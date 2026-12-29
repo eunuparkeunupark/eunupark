@@ -298,7 +298,7 @@ function keysMenu(btn) {
   const m = document.createElement('div'); m.id = 'keysMenu'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Keyboard and scale');
   const draw = () => {
     const c = keysCfg();
-    m.innerHTML = `<label class="km-row"><span>Play with computer keyboard</span><button class="km-sw${c.on ? ' on' : ''}" data-km="on" role="switch" aria-checked="${c.on}"><i></i></button></label>`
+    m.innerHTML = `<label class="km-row pc"><span>Play with computer keyboard</span><button class="km-sw${c.on ? ' on' : ''}" data-km="on" role="switch" aria-checked="${c.on}"><i></i></button></label>`
       + `<p class="km-hint">${c.mode === 'none' ? 'Z–/ and Q–P rows, starting at C4' : `Every key plays a note of ${NOTE_NAMES[c.root]} ${c.mode === 'major' ? 'Major' : 'Minor'}`}</p>`
       + `<h4>Scale</h4><div class="km-seg">${['none', 'major', 'minor'].map((x) => `<button data-mode="${x}" class="${c.mode === x ? 'on' : ''}">${x[0].toUpperCase() + x.slice(1)}</button>`).join('')}</div>`
       + `<h4>Key</h4><div class="km-roots">${NOTE_NAMES.map((n, i) => `<button data-root="${i}" class="${c.root === i && c.mode !== 'none' ? 'on' : ''}${n.includes('#') ? ' b' : ''}"${c.mode === 'none' ? ' disabled' : ''}>${n}</button>`).join('')}</div>`
@@ -306,7 +306,7 @@ function keysMenu(btn) {
       + (midiSupported() ? `<label class="km-row km-snap"><span>MIDI keyboard</span><button class="km-sw${UI.midi ? ' on' : ''}" data-km="midi" role="switch" aria-checked="${!!UI.midi}"><i></i></button></label><p class="km-hint">A connected MIDI keyboard plays the selected channel.</p>` : '');
   };
   draw(); document.body.appendChild(m);
-  const r = btn.getBoundingClientRect();
+  const r = stBar.at(btn).getBoundingClientRect();
   m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px';
   m.style.top = (r.bottom + 6 + m.offsetHeight > innerHeight - 8 ? Math.max(8, r.top - m.offsetHeight - 6) : r.bottom + 6) + 'px';
   m.addEventListener('click', (e) => {
@@ -328,7 +328,7 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#keysMenu')) {
 function initTools() {
   const chs = $('#chs'), pats = $('#pats'), pr = $('#pr');
   // where the last click was decides what Delete / Ctrl+V act on
-  chs.addEventListener('pointerdown', (e) => { S.focus = 'ch'; if (!e.target.closest('[data-mute]')) chHoldDown(e); });
+  chs.addEventListener('pointerdown', (e) => { S.focus = 'ch'; if (!stBar.finger(e) && !e.target.closest('[data-mute]')) chHoldDown(e); });
   pats.addEventListener('pointerdown', () => { S.focus = 'pat'; });
   $('#prScroll').addEventListener('pointerdown', () => { S.focus = 'notes'; });
   // a drag that just reordered, or a mute LED, should not also select/open the channel

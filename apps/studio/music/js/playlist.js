@@ -87,14 +87,14 @@ function renderPlaylist() {
   const g = $('#plGrid'), ruler = $('#plRuler'), box = $('#plScroll');
   // the table always fills the panel: enough bars for the width and enough tracks for the height
   const bars = Math.max(32, Math.ceil(songEnd() / 16) + 8, P.loop ? Math.ceil(P.loop.b / 16) + 4 : 0, Math.ceil(((box.clientWidth || 0) - plHW()) / (16 * PL.sw)) + 1), W = bars * 16 * PL.sw;
-  const need = Math.ceil(Math.max(0, (box.clientHeight || 0) - 20) / PL.th);
+  const need = Math.ceil(Math.max(0, (box.clientHeight || 0) - (stBar.phone ? 26 : 20)) / PL.th);
   while (P.tracks.length < need) P.tracks.push({ id: uid(), name: `Track ${P.tracks.length + 1}`, mute: false, solo: false });
   g.style.setProperty('--sw', PL.sw + 'px'); g.style.setProperty('--th', PL.th + 'px');
   g.style.width = W + 'px'; ruler.style.width = W + 'px';
   const lp = P.loop, band = lp ? `<div class="loopband${lp.on ? ' on' : ''}" style="left:${lp.a * PL.sw}px;width:${(lp.b - lp.a) * PL.sw}px" title="Loop — drag the ruler to change, double-click to turn ${lp.on ? 'off' : 'on'}"></div>` : '';
   ruler.innerHTML = band + Array.from({ length: bars }, (_, i) => `<span style="left:${i * 16 * PL.sw}px">${i + 1}</span>`).join('');
   $('#plHeads').style.setProperty('--th', PL.th + 'px');
-  $('#plHeads').innerHTML = '<div class="corner"></div>' + P.tracks.map((t) => `<div class="th${trackOn(t) ? '' : ' off'}${PL.th < 40 ? ' thin' : ''}" data-th="${t.id}"><span class="tn" title="${esc(t.name)} — double-click to rename">${esc(t.name)}</span><span class="tms"><button data-tmute="${t.id}" class="${t.mute ? 'on' : ''}" aria-pressed="${t.mute}" title="Mute track">M</button><button data-tsolo="${t.id}" class="${t.solo ? 'on' : ''}" aria-pressed="${t.solo}" title="Solo track">S</button></span></div>`).join('');
+  $('#plHeads').innerHTML = '<div class="corner"></div>' + (stBar.phone ? P.tracks.map((t, i) => `<button class="thn${trackOn(t) ? '' : ' off'}" data-tmute="${t.id}" title="Mute ${esc(t.name)}" aria-label="Mute ${esc(t.name)}" aria-pressed="${!!t.mute}">${i + 1}</button>`).join('') : P.tracks.map((t) => `<div class="th${trackOn(t) ? '' : ' off'}${PL.th < 40 ? ' thin' : ''}" data-th="${t.id}"><span class="tn" title="${esc(t.name)} — double-click to rename">${esc(t.name)}</span><span class="tms"><button data-tmute="${t.id}" class="${t.mute ? 'on' : ''}" aria-pressed="${t.mute}" title="Mute track">M</button><button data-tsolo="${t.id}" class="${t.solo ? 'on' : ''}" aria-pressed="${t.solo}" title="Solo track">S</button></span></div>`).join(''));
   const shapes = new Map(P.patterns.map((pt) => [pt.id, patShapes(pt)]));
   const on = new Set(P.tracks.filter(trackOn).map((t) => t.id));
   let h = P.tracks.map((t) => `<div class="lane" data-track="${t.id}"></div>`).join('');
@@ -113,7 +113,7 @@ function renderPlaylist() {
   if (lp && lp.on) h += `<div class="loopshade" style="left:${lp.a * PL.sw}px;width:${(lp.b - lp.a) * PL.sw}px"></div>`;
   h += '<div class="marq" id="plMarq" hidden></div><div class="ph" id="plPh" hidden></div>';
   g.innerHTML = h;
-  drawPlayhead();
+  drawPlayhead(); phoneCtx();
 }
 
 /* Ctrl+E (Ableton split): cut the selected clips (or the clip under the mouse) at the mouse, or at the play cursor. */
@@ -218,17 +218,20 @@ function plMarquee(e) {
     $$('#plGrid .clip').forEach((el) => el.classList.toggle('sel', S.clips.has(el.dataset.clip)));
   }, (moved) => {
     box.hidden = true;
-    if (moved) return;
-    const pt = curPat(); if (!pt) return;
-    const { step, ti } = plPoint(e);
-    edit(() => { const c = { id: uid(), track: P.tracks[ti].id, pattern: pt.id, start: snapDown(step), len: patLen(pt) }; P.clips.push(c); S.clip = c.id; S.clips = new Set([c.id]); S.sel.clear(); });
+    if (!moved) addClipAt(e);
   });
+}
+function addClipAt(e) {
+  const pt = curPat(); if (!pt) return;
+  const { step, ti } = plPoint(e);
+  edit(() => { const c = { id: uid(), track: P.tracks[ti].id, pattern: pt.id, start: snapDown(step), len: patLen(pt) }; P.clips.push(c); S.clip = c.id; S.clips = new Set(stBar.finger(e) ? [] : [c.id]); S.sel.clear(); });
 }
 
 function initPlaylist() {
   if (UI.thpl) PL.th = clamp(+UI.thpl, 24, 120);
   $('#pats').addEventListener('click', (e) => {
     const b = e.target.closest('[data-pat]');
+    if (b && stBar.phone && b.dataset.pat === S.pat) { patternMenu(b, S.pat); return; }
     if (b) { if (dbl('pat' + b.dataset.pat)) { openItem('pattern', b.dataset.pat); return; } S.pat = b.dataset.pat; S.sel.clear(); renderPatterns(); renderPiano(); return; }
     if (e.target.closest('#bAddPat')) edit(() => {
       const n = P.patterns.length + 1, pt = { id: uid(), name: `Pattern ${n}`, color: PALETTE[(n + 2) % PALETTE.length], notes: {} };
@@ -239,7 +242,18 @@ function initPlaylist() {
   const g = $('#plGrid');
   g.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
-    e.preventDefault(); S.focus = 'pl';
+    S.focus = 'pl';
+    const hit = e.target.closest('[data-clip]');
+    if (stBar.finger(e) && !(hit && S.clips.has(hit.dataset.clip))) { // a finger scrolls; a tap picks a clip, lets go of it, or places the pattern
+      stBar.tap(e, () => {
+        const c = hit && P.clips.find((x) => x.id === hit.dataset.clip);
+        if (c) { dbl('clip' + c.id); S.clips = new Set([c.id]); S.clip = c.id; S.sel.clear(); if (c.audio) S.ch = c.audio; else S.pat = c.pattern; renderPlaylist(); renderPiano(); }
+        else if (S.clips.size) { S.clips = new Set(); S.clip = null; renderPlaylist(); }
+        else addClipAt(e);
+      });
+      return;
+    }
+    e.preventDefault();
     if (e.altKey) { // Alt+drag: row height
       const th0 = PL.th, rows = Math.max(1, plPoint(e).ti + 1);
       drag(e, (dx, dy) => setTrackH(th0 + dy / rows));
@@ -248,13 +262,14 @@ function initPlaylist() {
     const el = e.target.closest('[data-clip]');
     if (!el) { plMarquee(e); return; }
     const c = P.clips.find((x) => x.id === el.dataset.clip); if (!c) return;
-    if (dbl('clip' + c.id)) { if (c.audio) { openItem('channel', c.audio); return; } S.pat = c.pattern; UI.pr = true; setMode('pattern'); saveUI(); applyLayout(); renderAll(); return; }
+    const finger = stBar.finger(e), open = () => { if (c.audio) { openItem('channel', c.audio); return; } S.pat = c.pattern; UI.pr = true; setMode('pattern'); saveUI(); applyLayout(); renderAll(); };
+    if (!finger && dbl('clip' + c.id)) { open(); return; }
     if (e.ctrlKey || e.metaKey) { if (S.clips.has(c.id)) S.clips.delete(c.id); else S.clips.add(c.id); S.clip = c.id; renderPlaylist(); return; }
     const was = S.clips.has(c.id);
     if (e.shiftKey) S.clips.add(c.id); else if (!was) S.clips = new Set([c.id]);
     S.clip = c.id; S.sel.clear(); if (c.audio) S.ch = c.audio; else S.pat = c.pattern;
     const sel = selClips();
-    beginEdit(); renderPlaylist(); renderPiano();
+    beginEdit(); if (!finger) { renderPlaylist(); renderPiano(); }
     if (e.target.classList.contains('rs')) {
       const len0 = new Map(sel.map((x) => [x.id, x.len]));
       drag(e, (dx) => { const d = Math.round(dx / PL.sw / PL.snap) * PL.snap; sel.forEach((x) => { x.len = Math.max(PL.snap, len0.get(x.id) + d); }); renderPlaylist(); },
@@ -270,6 +285,7 @@ function initPlaylist() {
       renderPlaylist();
     }, (moved) => {
       endEdit();
+      if (finger && !moved && dbl('clip' + c.id)) { open(); return; }
       if (!moved && was && !e.shiftKey && S.clips.size > 1) S.clips = new Set([c.id]); // click inside a group: keep just this one
       renderPlaylist();
     });
@@ -277,7 +293,7 @@ function initPlaylist() {
   g.addEventListener('pointermove', (e) => { PL.mouse = plPoint(e); });
   g.addEventListener('pointerleave', () => { PL.mouse = null; });
   g.addEventListener('contextmenu', (e) => {
-    e.preventDefault();
+    e.preventDefault(); if (stBar.finger(e)) return;
     const el = e.target.closest('[data-clip]'); if (!el) return;
     deleteClips([el.dataset.clip]);
   });

@@ -72,3 +72,42 @@
 .st-bar .ed-time{font-size:13px;font-weight:600;color:#50545c;font-variant-numeric:tabular-nums;white-space:nowrap;padding:0 6px;flex:none}
 @media (max-width:820px){.st-bar .title-row{padding-top:4px}.st-bar .st-name{font-size:18px;flex:1 1 0;width:auto}}
 @media (max-width:560px){.st-bar .save-state{display:none}}
+
+/* Phone layout of Video, Music and Photo (body.phone, set by studio-bar.js): title row with undo, download and more, one tool row, two halves below. */
+body.phone{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+body.phone .st-bar{padding:env(safe-area-inset-top,0px) max(4px,env(safe-area-inset-right,0px)) 0 max(4px,env(safe-area-inset-left,0px));touch-action:manipulation}
+body.phone .st-bar .title-row{gap:0;padding-top:2px;height:44px}
+body.phone .st-bar .title-row .tb{width:40px;height:40px;padding:0}
+body.phone .st-bar .st-name{font-size:17px;height:34px;flex:1 1 0;width:0}
+body.phone .st-bar .save-state,body.phone .st-bar .st-panels,body.phone .st-bar #toolbar{display:none}
+.st-bar .ph-row{height:50px;overflow:visible;gap:0}
+.ph-row [hidden]{display:none!important}
+.ph-row .ph-base,.ph-row .ph-ctx{display:flex;align-items:center;justify-content:space-between;flex:1;min-width:0;height:100%}
+.st-bar .ph-row .tb{min-width:40px;height:46px;padding:0 4px;border-radius:8px;flex:0 1 auto}
+.st-bar .ph-row .tb:hover{background:none}
+.st-bar .ph-row .tb.on{background:#e9e9e5}
+.st-bar .ph-row .tb[data-l]{flex-direction:column;gap:3px;min-width:0;flex:1 1 0}
+.st-bar .ph-row .tb[data-l]::after{content:attr(data-l);font-size:10.5px;line-height:1;font-weight:500;letter-spacing:-.01em}
+.st-bar .ph-row .ph-x{flex:0 0 40px;border-left:1px solid #e4e4df;border-radius:0;height:32px;margin-left:4px}
+.st-menu{position:fixed;z-index:90;min-width:216px;max-height:min(70vh,560px);overflow-y:auto;overscroll-behavior:contain;background:#fff;border-radius:12px;box-shadow:var(--w-sh-pop);padding:6px;font-size:14px}
+.st-menu button{display:flex;align-items:center;gap:12px;width:100%;min-height:42px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--fg,#16181d);font:inherit;text-align:left;white-space:nowrap}
+.st-menu button:active,.st-menu button:focus-visible{background:#f2f2ef}
+.st-menu button.del{color:var(--w-danger,#C5221F)}
+.st-menu button:disabled{opacity:.35}
+.st-menu svg.i{width:20px;height:20px;flex:none}
+.st-menu span{flex:1}
+.st-menu hr{border:0;border-top:1px solid #e9e9e5;margin:6px 4px}
+/* the two halves: the whole width, rounded like the panels of a wide screen */
+body.phone .ph-half{border-radius:16px;overflow:hidden}
+body.phone #edBody{padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);gap:0}
+.ph-split{display:none}
+body.phone .ph-split{display:block;flex:none;height:14px;position:relative;touch-action:none;cursor:row-resize;z-index:8}
+body.phone .ph-split::after{content:"";position:absolute;left:50%;top:50%;width:40px;height:4px;margin:-2px 0 0 -20px;border-radius:2px;background:#c4c4be}
+body.phone.land .ph-split{height:auto;width:14px;cursor:col-resize}
+body.phone.land .ph-split::after{width:4px;height:40px;margin:-20px 0 0 -2px}
+body.phone.land .st-bar{display:flex;align-items:center;gap:8px}
+body.phone.land .st-bar .title-row{flex:0 1 40%;min-width:0}
+body.phone.land .st-bar .ph-row{flex:1 1 60%;min-width:0;height:44px}
+body.phone.land .st-bar .ph-row .tb{height:40px}
+body.phone.land .st-bar .ph-row .tb[data-l]::after{display:none}
+body.phone input,body.phone select,body.phone textarea{font-size:16px} /* smaller text makes iOS zoom in on the field */

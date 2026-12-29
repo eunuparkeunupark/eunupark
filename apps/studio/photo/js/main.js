@@ -112,6 +112,10 @@ async function deleteProject(id) {
 /* Panel size from the gutter (saved in this browser). */
 const PS = (() => { try { return { w: 0, h: 0, ...JSON.parse(localStorage.getItem('epimage-panel') || '{}') }; } catch { return { w: 0, h: 0 }; } })();
 function panelSize(save) {
+  if (stBar.phone) { // photo | adjustments: share of the photo
+    const r = clamp(+UI.phr || 0.5, 0.15, 0.85); $('#pv').style.flex = `${r} 1 0`; $('#panel').style.flex = `${1 - r} 1 0`; return;
+  }
+  $('#pv').style.flex = $('#panel').style.flex = '';
   const b = $('#editor .ed-body'), off = $('#editor').classList.contains('nopanel'), narrow = innerWidth <= 860;
   b.style.gridTemplateColumns = !off && !narrow && PS.w ? `minmax(0,1fr) ${PS.w}px` : '';
   b.style.gridTemplateRows = !off && narrow && PS.h ? `minmax(0,1fr) ${PS.h}%` : '';
@@ -122,10 +126,11 @@ function panelSize(save) {
 const UI = (() => { try { return { panel: true, hist: true, info: true, ...JSON.parse(localStorage.getItem('epimage-ui') || '{}') }; } catch { return { panel: true, hist: true, info: true }; } })();
 function applyLayout(save) {
   $$('#edBar [data-ui]').forEach((b) => { b.classList.toggle('on', !!UI[b.dataset.ui]); b.setAttribute('aria-pressed', String(!!UI[b.dataset.ui])); });
-  $('#editor').classList.toggle('nopanel', !UI.panel);
-  const box = $('#histBox'); box.hidden = !UI.hist; // 패널을 끄면 히스토그램은 사진 위로
-  if (UI.panel) $('#panel').prepend(box); else $('#pv').append(box);
-  $('#pvZoom').hidden = !UI.info;
+  const ph = stBar.phone, panel = UI.panel || ph;
+  $('#editor').classList.toggle('nopanel', !panel);
+  const box = $('#histBox'); box.hidden = ph ? !UI.phist : !UI.hist; // 패널을 끄면(휴대폰은 늘) 히스토그램은 사진 위로
+  if (UI.panel && !ph) $('#panel').prepend(box); else $('#pv').append(box);
+  $('#pvZoom').hidden = ph || !UI.info; // on a phone the tool row shows it
   panelSize(); histDraw();
   if (save) try { localStorage.setItem('epimage-ui', JSON.stringify(UI)); } catch {}
 }
@@ -161,7 +166,7 @@ function applyLayout(save) {
     panelSize(true);
   }, (g) => { if (g.axis === 'x') PS.w = 0; else PS.h = 0; panelSize(true); });
   addEventListener('resize', () => panelSize());
-  applyLayout();
+  applyLayout(); initPhone();
   $('#bExport').addEventListener('click', openExport); $('#bSettings').addEventListener('click', openSettings);
   $('#pv').addEventListener('click', (e) => { if (e.target.id === 'bRelink') $('#relinkIn').click(); });
   $('#relinkIn').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f || !P) return; await idb.put(P.id, f).catch(() => {}); P.file = { name: f.name, size: f.size, type: f.type }; await loadBlob(f); scheduleSave(); });

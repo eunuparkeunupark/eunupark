@@ -10,13 +10,13 @@ function renderChannels() {
     const plug = !!c.plugin, miss = !plug && c.sample && AU.missing.has(c.sample.key), empty = !plug && !c.sample;
     const tip = plug ? `${PLUGINS[c.plugin.id]?.name || c.plugin.id} plugin` : empty ? 'Drop a sound file here' : miss ? `${c.sample.name} isn’t in this browser — drop it here again` : c.sample.name;
     return `<button class="c${c.id === S.ch ? ' sel' : ''}${miss ? ' miss' : ''}${empty ? ' empty' : ''}${plug ? ' plug' : ''}${c.mute ? ' muted' : ''}" data-ch="${c.id}" style="--cc:${c.color}" title="${esc(tip)} · double-click to edit · right-click for more · hold to reorder"><i class="mled${c.mute ? '' : ' on'}" data-mute="${c.id}" title="${c.mute ? 'Unmute' : 'Mute'}"></i>${esc(c.name)}</button>`;
-  }).join('') + (P.channels.length ? '' : '<div class="chs-empty">Drag sounds here</div>')
+  }).join('') + (P.channels.length ? '' : `<div class="chs-empty">${stBar.phone ? 'Add a sound with +' : 'Drag sounds here'}</div>`)
     + '<button class="add" id="bAddPlug" title="Add a plugin" aria-label="Add a plugin" aria-haspopup="menu">+</button>';
 }
 
 function renderPiano() {
   if (!P) return;
-  $$('#pr [data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === UI.tab));
+  $$('#pr [data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === UI.tab)); $('#pr').dataset.view = UI.tab;
   renderPatterns(); renderChannels();
   const ch = curCh();
   $('#prHint').textContent = UI.tab === 'piano'
@@ -25,6 +25,7 @@ function renderPiano() {
   $('#chs').hidden = UI.tab === 'mixer'; $('#pats').hidden = UI.tab === 'mixer'; toolState();
   if (UI.tab === 'mixer') { $('#prHint').textContent = 'Drag knobs and faders · double-click to reset'; renderMixer(); }
   else if (UI.tab === 'each') renderEach(); else renderRoll();
+  phoneCtx();
 }
 
 function gridSteps() { return Math.max(patLen(curPat()) + 16, 64); }
@@ -64,7 +65,7 @@ function renderNotes() {
   const ghosts = P.channels.filter((c) => c.id !== ch.id && c.tonal).flatMap((c) => (pt.notes[c.id] || []).map((n) =>
     `<div class="note ghost" style="left:${n.t * PR.sw + 1}px;top:${keyY(n.key) + 1}px;width:${n.len * PR.sw - 2}px;background:${c.color}"></div>`)).join('');
   el.innerHTML = ghosts + (pt.notes[ch.id] || []).map((n, i) => `<div class="note${S.sel.has(i) ? ' sel' : ''}" data-n="${i}" style="left:${n.t * PR.sw + 1}px;top:${keyY(n.key) + 1}px;width:${n.len * PR.sw - 2}px;background:${ch.color};opacity:${(0.4 + 0.6 * (n.vel ?? 100) / 127).toFixed(2)}" title="${noteName(n.key)} · velocity ${n.vel ?? 100}"><i class="rs"></i></div>`).join('');
-  drawPlayhead();
+  drawPlayhead(); phoneCtx();
 }
 function notesOf(ch) { const pt = curPat(); return pt.notes[ch.id] || (pt.notes[ch.id] = []); }
 function rollPoint(e) {
@@ -73,17 +74,26 @@ function rollPoint(e) {
 }
 function rollDown(e) {
   if (e.button !== 0) return;
-  e.preventDefault(); // no text caret / selection in the grid
   const ch = curCh(); if (!ch) { toast('Add a channel first.'); return; }
   const ns = notesOf(ch), el = e.target.closest('[data-n]');
+  if (stBar.finger(e) && !(el && S.sel.has(+el.dataset.n))) { // a finger scrolls the grid; a tap adds a note, picks one, or lets go of the picked ones
+    stBar.tap(e, () => {
+      if (el) { S.sel = new Set([+el.dataset.n]); S.clips = new Set(); S.clip = null; const n = ns[+el.dataset.n]; if (n) { dbl('note' + el.dataset.n); preview(ch, n.key, n.len); } renderNotes(); }
+      else if (S.sel.size) { S.sel.clear(); renderNotes(); }
+      else { S.focus = 'pr'; addNoteAt(e, ch, ns); }
+    });
+    return;
+  }
+  e.preventDefault(); // no text caret / selection in the grid
   if (!el) return marquee(e, ch, ns);
   const i = +el.dataset.n, n = ns[i]; if (!n) return;
-  if (dbl('note' + i)) { deleteNotes([i]); return; }
+  const finger = stBar.finger(e); // with a finger the second tap counts when it lifts, so tap-then-drag moves the note
+  if (!finger && dbl('note' + i)) { deleteNotes([i]); return; }
   if (e.shiftKey) { S.sel.has(i) ? S.sel.delete(i) : S.sel.add(i); renderNotes(); return; }
   if (!S.sel.has(i)) { S.sel.clear(); S.sel.add(i); }
   S.clip = null;
   const group = [...S.sel].map((j) => ns[j]).filter(Boolean), orig = group.map((x) => ({ t: x.t, key: x.key, len: x.len }));
-  beginEdit(); preview(ch, n.key, n.len); renderNotes();
+  beginEdit(); preview(ch, n.key, n.len); if (!finger) renderNotes(); // a finger only gets here on a picked note
   if (e.target.classList.contains('rs')) {
     drag(e, (dx) => { const g = prSnap(), d = Math.round(dx / PR.sw / g) * g; group.forEach((x, j) => { x.len = Math.max(1, orig[j].len + d); }); PR.lastLen[ch.id] = n.len; renderNotes(); }, () => { endEdit(); renderAll(); });
     return;
@@ -95,7 +105,7 @@ function rollDown(e) {
     group.forEach((x, j) => { x.t = orig[j].t + dt; x.key = snapActive() ? toScale(orig[j].key + dk) : orig[j].key + dk; });
     if (n.key !== lastK) { lastK = n.key; preview(ch, n.key, n.len); }
     renderNotes();
-  }, () => { endEdit(); renderAll(); });
+  }, (moved) => { endEdit(); if (finger && !moved && dbl('note' + i)) deleteNotes([i]); else renderAll(); });
 }
 /* Click on empty grid: add a note. Drag: select the notes inside the rectangle (Shift adds). */
 function marquee(e, ch, ns) {
@@ -109,15 +119,17 @@ function marquee(e, ch, ns) {
     renderNotes();
   }, (moved) => {
     box.hidden = true;
-    if (moved) return;
-    const pt = rollPoint(e), step = snapStep(pt.step), key = snapActive() ? toScale(pt.key) : pt.key;
-    const len = PR.lastLen[ch.id] || (ch.tonal ? Math.max(2, prSnap()) : 1), keys = ch.tonal ? stampKeys(key) : [key];
-    edit(() => {
-      const from = ns.length;
-      for (const k of keys) ns.push(N(step, len, k));
-      S.sel = new Set(keys.map((_, j) => from + j)); S.clip = null;
-      for (const k of keys) preview(ch, k, len);
-    });
+    if (!moved) addNoteAt(e, ch, ns);
+  });
+}
+function addNoteAt(e, ch, ns) {
+  const pt = rollPoint(e), step = snapStep(pt.step), key = snapActive() ? toScale(pt.key) : pt.key;
+  const len = PR.lastLen[ch.id] || (ch.tonal ? Math.max(2, prSnap()) : 1), keys = ch.tonal ? stampKeys(key) : [key];
+  edit(() => {
+    const from = ns.length;
+    for (const k of keys) ns.push(N(step, len, k));
+    S.sel = new Set(stBar.finger(e) ? [] : keys.map((_, j) => from + j)); S.clip = null;
+    for (const k of keys) preview(ch, k, len);
   });
 }
 function deleteNotes(idx) {
@@ -201,17 +213,19 @@ function renderEach() {
     let inner = '';
     if (c.tonal && ns.length) {
       const lo = Math.min(...ns.map((n) => n.key)), hi = Math.max(...ns.map((n) => n.key));
-      for (const n of ns) { const y = hi > lo ? 4 + (1 - (n.key - lo) / (hi - lo)) * 15 : 11; inner += `<i class="ln" style="left:${n.t * PR.sw}px;width:${n.len * PR.sw}px;top:${y}px;background:${c.color}"></i>`; }
+      for (const n of ns) { const y = (hi > lo ? 4 + (1 - (n.key - lo) / (hi - lo)) * 15 : 11) * (stBar.phone ? 36 / 28 : 1); inner += `<i class="ln" style="left:${n.t * PR.sw}px;width:${n.len * PR.sw}px;top:${y}px;background:${c.color}"></i>`; }
     } else for (const n of ns) inner += `<i class="st" style="left:${n.t * PR.sw + 2}px;width:${n.len * PR.sw - 4}px;background:${c.color}"></i>`;
     rows += `<div class="row" data-ch="${c.id}">${inner}</div>`;
   }
   box.innerHTML = `${rulerHTML(W, steps)}<div class="each gridbg" id="eachGrid" style="--sw:${PR.sw}px;width:${W}px">${rows}<div class="ph" id="prPh" hidden></div></div>`;
   drawPlayhead();
 }
-function eachDown(e) {
+function eachDown(e, tapped) {
   if (e.button !== 0) return;
   const row = e.target.closest('.row[data-ch]'); if (!row) return;
   const ch = chById(row.dataset.ch); if (!ch) return;
+  const finger = stBar.finger(e);
+  if (finger && !tapped) { stBar.tap(e, () => eachDown(e, true)); return; }
   S.ch = ch.id;
   if (ch.tonal) { UI.tab = 'piano'; saveUI(); renderPiano(); return; }
   const r = $('#eachGrid').getBoundingClientRect(), stepAt = (ev) => Math.max(0, Math.floor((ev.clientX - r.left) / PR.sw));
@@ -221,6 +235,7 @@ function eachDown(e) {
     if (on && i < 0) { ns.push(N(s)); preview(ch, 60, 1); } else if (!on && i >= 0) ns.splice(i, 1);
   };
   beginEdit(); apply(s0); IDX = null; renderEach(); renderChannels();
+  if (finger) { endEdit(); return; }
   let last = s0;
   drag(e, (dx, dy, ev) => { const s = stepAt(ev); if (s === last) return; last = s; apply(s); IDX = null; renderEach(); }, () => endEdit());
 }
@@ -269,9 +284,9 @@ function closePlugMenu() {
 /* Pop-up list (plugins, effects) under or above btn: items [{ id, letter, name, desc }]. */
 function popMenu(btn, title, items, pick) {
   const m = document.createElement('div'); m.id = 'plugMenu'; m.setAttribute('role', 'menu');
-  m.innerHTML = `<h4>${esc(title)}</h4>` + items.map((x) => `<button role="menuitem" data-pick="${x.id}"><span class="pi">${esc(x.letter)}</span><span><b>${esc(x.name)}</b><small>${esc(x.desc)}</small></span></button>`).join('');
+  m.innerHTML = `<h4>${esc(title)}</h4>` + items.map((x) => `<button role="menuitem" data-pick="${x.id}"><span class="pi">${esc(x.letter)}</span><span><b>${esc(x.name)}</b><small>${stBar.phone && /^(Ctrl\+|Delete key)/.test(x.desc) ? '' : esc(x.desc)}</small></span></button>`).join('');
   document.body.appendChild(m);
-  const r = btn.getBoundingClientRect(), h = m.offsetHeight;
+  const r = stBar.at(btn).getBoundingClientRect(), h = m.offsetHeight;
   m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px';
   m.style.top = (r.bottom + 4 + h > innerHeight - 8 ? Math.max(8, r.top - h - 4) : r.bottom + 4) + 'px';
   menuBtn = { el: btn, was: btn.classList.contains('on') };
@@ -280,7 +295,9 @@ function popMenu(btn, title, items, pick) {
 }
 function togglePlugMenu(btn) {
   if ($('#plugMenu')) { closePlugMenu(); return; }
-  popMenu(btn, 'Plugins', PLUGIN_ORDER.map((id) => ({ id, ...PLUGINS[id] })), addPlugin);
+  const list = PLUGIN_ORDER.map((id) => ({ id, ...PLUGINS[id] }));
+  if (stBar.phone) list.unshift({ id: 'files', letter: '♪', name: 'Sounds', desc: 'Files and Cloud' });
+  popMenu(btn, stBar.phone ? 'Add' : 'Plugins', list, (id) => (id === 'files' ? showFiles(true) : addPlugin(id)));
 }
 addEventListener('pointerdown', (e) => { if ($('#plugMenu') && !e.target.closest('#plugMenu, #bAddPlug, [data-fxadd]') && !menuBtn?.el.contains(e.target)) closePlugMenu(); }, true);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#plugMenu')) { e.stopPropagation(); closePlugMenu(); } }, true);
@@ -289,11 +306,13 @@ function initPiano() {
   $('#pr').addEventListener('click', (e) => {
     const t = e.target.closest('[data-tab]'); if (!t || t.disabled) return;
     UI.tab = t.dataset.tab; saveUI(); renderPiano();
+    if (stBar.phone && UI.tab !== 'piano') $('#prScroll').scrollTop = 0;
   });
   const chs = $('#chs');
   chs.addEventListener('click', (e) => {
     if (e.target.closest('#bAddPlug')) { togglePlugMenu(e.target.closest('#bAddPlug')); return; }
     const b = e.target.closest('[data-ch]'); if (!b) return;
+    if (stBar.phone) { if (b.dataset.ch === S.ch) channelMenu(b, S.ch); else { S.ch = b.dataset.ch; S.sel.clear(); renderPiano(); } return; }
     if (dbl('ch' + b.dataset.ch)) { const c = chById(b.dataset.ch); if (c && c.plugin) openPlug(c.id); else openItem('channel', b.dataset.ch); return; }
     S.ch = b.dataset.ch; S.sel.clear(); renderPiano();
   });
@@ -317,13 +336,14 @@ function initPiano() {
   });
   // keep the channel list next to the rows in Each
   $('#prScroll').addEventListener('scroll', () => { if (UI.tab === 'each') chs.scrollTop = $('#prScroll').scrollTop; });
+  chs.addEventListener('scroll', () => { if (stBar.phone && UI.tab === 'each') $('#prScroll').scrollTop = chs.scrollTop; });
   $('#prScroll').addEventListener('pointerdown', (e) => {
     if (UI.tab === 'mixer') return;
-    if (UI.tab === 'each') { e.preventDefault(); return eachDown(e); }
+    if (UI.tab === 'each') { if (!stBar.finger(e)) e.preventDefault(); return eachDown(e); }
     const key = e.target.closest('.keys [data-key]'); if (key) { preview(curCh(), +key.dataset.key); return; }
     if (e.target.closest('#prGrid')) rollDown(e);
   });
-  $('#prScroll').addEventListener('contextmenu', (e) => { const n = e.target.closest('[data-n]'); if (!n) return; e.preventDefault(); deleteNote(+n.dataset.n); });
+  $('#prScroll').addEventListener('contextmenu', (e) => { if (stBar.finger(e)) { e.preventDefault(); return; } const n = e.target.closest('[data-n]'); if (!n) return; e.preventDefault(); deleteNote(+n.dataset.n); });
   $('#prScroll').addEventListener('pointermove', (e) => { const g = $('#prGrid'); if (UI.tab !== 'piano' || !g || !e.target.closest('#prGrid')) { PR.mouse = null; return; } PR.mouse = Math.max(0, Math.floor((e.clientX - g.getBoundingClientRect().left) / PR.sw)); });
   $('#prScroll').addEventListener('pointerleave', () => { PR.mouse = null; });
   $('#prScroll').addEventListener('wheel', (e) => { if (!(e.ctrlKey || e.metaKey) || UI.tab === 'mixer') return; e.preventDefault(); zoomRoll(e); }, { passive: false });

@@ -4,8 +4,7 @@
 const UI_KEY = 'epvideo-ui';
 const UI = (() => {
   let u = null; try { u = JSON.parse(localStorage.getItem(UI_KEY) || 'null'); } catch {}
-  const narrow = innerWidth < 760;
-  const o = Object.assign({ timeline: true, preview: true, props: !narrow, files: !narrow, split: 0.55, open: ['audio', 'transform', 'style', 'timing', 'light', 'color'], rail: 'media', tool: 'select', snap: true, link: true, guides: false, pq: 1 }, u || {});
+  const o = Object.assign({ timeline: true, preview: true, props: true, files: true, split: 0.55, open: ['audio', 'transform', 'style', 'timing', 'light', 'color'], rail: 'media', tool: 'select', snap: true, link: true, guides: false, pq: 1 }, u || {});
   if (!o.v4) { o.v4 = 1; if (!o.open.includes('audio')) o.open.push('audio'); }
   return o;
 })();
@@ -13,28 +12,27 @@ const UI = (() => {
 let LAY = { timeline: true, preview: true, props: true, files: true };
 const saveUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify(UI)); } catch {} };
 function applyLayout() {
-  const narrow = innerWidth < 760;
-  LAY = { timeline: UI.timeline, preview: UI.preview, props: UI.props, files: UI.files };
+  const ph = stBar.phone;
+  LAY = ph ? { timeline: true, preview: true, props: PHS === 'props', files: PHS === 'files' } : { timeline: UI.timeline, preview: UI.preview, props: UI.props, files: UI.files };
   $$('[data-ui]').forEach((b) => { b.classList.toggle('on', !!UI[b.dataset.ui]); b.setAttribute('aria-pressed', String(!!UI[b.dataset.ui])); });
   $('#pvBar').inert = !LAY.preview; $('#tlBar').inert = !LAY.timeline; // tools of a panel that is off
   const sides = LAY.files || LAY.props;
   const row = $('#edRow'), tl = $('#tl');
   const showRow = !(LAY.timeline && !LAY.preview && !sides); // 위 칸을 다 끄면 타임라인만
-  const rowFlat = narrow && !LAY.preview && LAY.timeline;     // 좁은 화면: 위 칸은 겹쳐 뜨는 패널만
   $('#fp').hidden = !LAY.files; $('#propsPanel').hidden = !LAY.props; $('#pv').hidden = !LAY.preview;
-  $('#centerEmpty').hidden = LAY.preview || rowFlat || (!narrow && !sides && LAY.timeline);
+  $('#centerEmpty').hidden = LAY.preview || (!sides && LAY.timeline);
   row.hidden = !showRow; tl.hidden = !LAY.timeline;
-  $('#edSplit').hidden = !showRow || tl.hidden || rowFlat;
-  const sp = clamp(+UI.split || 0.55, 0.2, 0.8);
-  row.style.flex = rowFlat ? '0 0 0' : tl.hidden ? '1 1 0' : `${sp} 1 0`;
-  tl.style.flex = !showRow || rowFlat ? '1 1 0' : `${1 - sp} 1 0`;
-  row.style.setProperty('--cols', narrow ? '1fr' : [LAY.files && (UI.fpW ? `${UI.fpW}px` : 'minmax(230px,.85fr)'), 'minmax(0,1.25fr)', LAY.props && (UI.propsW ? `${UI.propsW}px` : 'minmax(260px,.9fr)')].filter(Boolean).join(' '));
+  $('#edSplit').hidden = !showRow || tl.hidden || ph;
+  const sp = ph ? phoneSplit() : clamp(+UI.split || 0.55, 0.2, 0.8);
+  $('#edBody').style.setProperty('--sp', sp);
+  row.style.flex = tl.hidden ? '1 1 0' : `${sp} 1 0`;
+  tl.style.flex = !showRow ? '1 1 0' : `${1 - sp} 1 0`;
+  row.style.setProperty('--cols', ph ? '1fr' : [LAY.files && (UI.fpW ? `${UI.fpW}px` : 'minmax(230px,.85fr)'), 'minmax(0,1.25fr)', LAY.props && (UI.propsW ? `${UI.propsW}px` : 'minmax(260px,.9fr)')].filter(Boolean).join(' '));
   saveUI();
   requestAnimationFrame(() => { fitPreview(); renderTimeline(); });
 }
 $$('[data-ui]').forEach((b) => b.addEventListener('click', () => {
   const k = b.dataset.ui; UI[k] = !UI[k];
-  if (innerWidth < 760 && UI[k] && (k === 'files' || k === 'props')) UI[k === 'files' ? 'props' : 'files'] = false; // 좁은 화면: 겹쳐 뜨는 패널은 하나만
   applyLayout(); if (b.dataset.ui === 'files' && UI.files) renderAssets(); if (b.dataset.ui === 'props') renderProps(); }));
 // 위 줄(파일·화면·속성)과 타임라인 사이 높이 조절
 $('#edSplit').addEventListener('pointerdown', (e) => {
@@ -109,11 +107,11 @@ function clipHTML(c) {
   if (c.speed !== 1 || c.reverse) inner += `<span class="spd">${c.reverse ? '◀ ' : ''}${c.speed !== 1 ? +c.speed.toFixed(2) + '×' : ''}</span>`;
   if (c.fadeIn > 0) inner += `<i class="fade l" style="width:${c.fadeIn * pps}px"></i>`;
   if (c.fadeOut > 0) inner += `<i class="fade r" style="width:${c.fadeOut * pps}px"></i>`;
-  if (c.kind !== 'adjust' && w > 30) inner += `<i class="fh l" style="left:${clamp(c.fadeIn * pps - 4.5, 0, w - 9)}px" title="페이드 인"></i><i class="fh r" style="right:${clamp(c.fadeOut * pps - 4.5, 0, w - 9)}px" title="페이드 아웃"></i>`;
-  if (c.kind === 'audio' || (c.kind === 'video' && sel)) inner += `<i class="gl" style="top:${(1 - clamp((c.props.volume ?? 100) / 100, 0, 1)) * 100}%" title="볼륨 ${Math.round(c.props.volume ?? 100)}"></i>`;
+  if (!stBar.phone && c.kind !== 'adjust' && w > 30) inner += `<i class="fh l" style="left:${clamp(c.fadeIn * pps - 4.5, 0, w - 9)}px" title="페이드 인"></i><i class="fh r" style="right:${clamp(c.fadeOut * pps - 4.5, 0, w - 9)}px" title="페이드 아웃"></i>`;
+  if (!stBar.phone && (c.kind === 'audio' || (c.kind === 'video' && sel))) inner += `<i class="gl" style="top:${(1 - clamp((c.props.volume ?? 100) / 100, 0, 1)) * 100}%" title="볼륨 ${Math.round(c.props.volume ?? 100)}"></i>`;
   if (sel && hasKf(c)) inner += `<div class="kfs">${kfTimes(c).filter((t) => t <= c.dur + 1e-3).map((t) => `<i class="kd" data-kt="${t}" style="left:${t * pps}px" title="키프레임 ${fmtT(c.start + t)}"></i>`).join('')}</div>`;
   inner += '<i class="h l"></i><i class="h r"></i>';
-  return `<div class="clip k-${c.kind}${c.live ? ' live' : ''}${sel ? ' sel' : ''}${missing ? ' missing' : ''}${graded ? ' graded' : ''}${c.link ? ' linked' : ''}" data-id="${c.id}" style="left:${c.start * pps}px;width:${w}px;${bg}">${inner}</div>`;
+  return `<div class="clip k-${c.kind}${c.live ? ' live' : ''}${sel ? ' sel' : ''}${missing ? ' missing' : ''}${graded ? ' graded' : ''}${c.link ? ' linked' : ''}${w < tlScroll.clientWidth * 0.6 ? ' fit' : ''}" data-id="${c.id}" style="left:${c.start * pps}px;width:${w}px;${bg}">${inner}</div>`;
 }
 // 테이블의 키프레임 다이아: 클릭 = 그 시점으로, 끌기 = 그 시점의 키 전부 시간 이동
 function kfDrag(e, c, el) {
@@ -138,6 +136,10 @@ function transHTML(tr) {
 }
 const TK_BTN = { hide: [IC.eye, IC.eyeOff, '숨기기'], mute: [IC.speaker, IC.muted, '음소거'], solo: ['S', 'S', '솔로'], lock: [IC.unlock, IC.lock, '잠금'] };
 function headHTML(tr, i) {
+  if (stBar.phone) { // short head: name and what is switched on; a tap opens its menu (headMenu)
+    const st = ['hide', 'mute', 'solo', 'lock'].filter((k) => tr[k]).map((k) => TK_BTN[k][1]).join('');
+    return `<div class="tl-head" role="button" style="--tc:${tr.color}" data-ti="${i}" aria-label="${esc(tr.name || '')}"><span class="tn">${esc(tr.name || (tr.kind === 'audio' ? 'A' : 'V'))}</span>${st ? `<span class="tbs">${st}</span>` : ''}</div>`;
+  }
   const keys = tr.kind === 'audio' ? ['mute', 'solo', 'lock'] : ['hide', 'mute', 'lock'];
   const btns = keys.map((k) => `<button data-tk="${k}" class="${tr[k] ? 'on' : ''}${k === 'solo' ? ' solo' : ''}" title="${TK_BTN[k][2]}" aria-pressed="${!!tr[k]}">${tr[k] ? TK_BTN[k][1] : TK_BTN[k][0]}</button>`).join('');
   return `<div class="tl-head" style="--tc:${tr.color}" data-ti="${i}"><span class="tn" title="Double-click to rename">${esc(tr.name || (tr.kind === 'audio' ? 'Audio' : 'Video'))}</span><span class="tbs">${btns}</span></div>`;
@@ -151,8 +153,8 @@ function renderTimeline() {
   if (P.range) th += `<div class="rng" style="left:${P.range.in * pps}px;width:${(P.range.out - P.range.in) * pps}px"></div>`;
   th += P.markers.map((mk) => `<b class="mk" data-mk="${mk.id}" style="left:${mk.t * pps}px;--mc:${mk.color || '#f2a81d'}" title="${esc(mk.name || 'Marker')} · ${fmtT(mk.t)}">${mk.name ? `<em>${esc(mk.name)}</em>` : ''}</b>`).join('');
   tlTicks.innerHTML = th;
-  const avail = tlScroll.clientHeight - RULER_H - ADD_H - 2;
-  RH = clamp(Math.floor(avail / P.tracks.length), 38, 80);
+  const avail = tlScroll.clientHeight - RULER_H - ADD_H;
+  RH = clamp(Math.floor(avail / P.tracks.length * 100) / 100, stBar.phone ? 40 : 38, 200); // the tracks fill the panel
   tlInner.style.setProperty('--rh', RH + 'px');
   tlRows.innerHTML = P.tracks.map((tr, i) => {
     const clips = P.clips.filter((c) => c.track === tr.id);
@@ -180,10 +182,11 @@ function drawWaves() {
 function markSel() {
   $$('.clip', tlRows).forEach((el) => el.classList.toggle('sel', SELS.has(el.dataset.id)));
   $$('.tr', tlRows).forEach((el) => el.classList.toggle('sel', el.dataset.tr === TRSEL));
+  phoneBar();
 }
 function setSel(ids, primary) {
   endEdit(); TRSEL = null; SELS = new Set(ids); SEL = primary !== undefined && SELS.has(primary) ? primary : ([...SELS].pop() || null);
-  const needGain = P && P.clips.some((c) => c.kind === 'video' && (SELS.has(c.id) !== !!$(`.clip[data-id="${c.id}"] .gl`, tlRows)));
+  const needGain = !stBar.phone && P && P.clips.some((c) => c.kind === 'video' && (SELS.has(c.id) !== !!$(`.clip[data-id="${c.id}"] .gl`, tlRows)));
   if (needGain) renderTimeline(); else markSel();
   renderProps(); requestRender();
 }
@@ -267,7 +270,18 @@ tlRows.addEventListener('pointerleave', () => { tlBlade.hidden = true; });
 
 // clips: select (Shift/Ctrl 클릭 = 추가·해제), move (선택 전체), trim, fade, gain; Alt = roll(가장자리)·slip(몸통)
 tlRows.addEventListener('pointerdown', (e) => {
-  if (!P || e.button > 0 || e.target.closest('.tl-head')) return;
+  if (!P || e.button > 0) return;
+  const head = e.target.closest('.tl-head');
+  if (!stBar.finger(e)) { if (!head) clipDown(e); return; }
+  // finger: a swipe scrolls, a tap picks, resting on a clip (or a picked clip that fits the screen) drags it
+  if (head) { stBar.tap(e, () => headMenu(head)); return; }
+  const trEl = e.target.closest('.tr'), clipEl = e.target.closest('.clip'), lane = e.target.closest('.tl-lane');
+  if (trEl) stBar.tap(e, () => selectTrans(trEl.dataset.tr));
+  else if (!clipEl) { if (lane) stBar.tap(e, () => { select(null); setT(laneT(lane, e.clientX)); }); }
+  else if (clipEl.classList.contains('sel') && (e.target.matches('.h') || clipEl.classList.contains('fit'))) clipDown(e);
+  else stBar.hold(e, clipDown, () => { select(clipEl.dataset.id); renderTimeline(); });
+});
+function clipDown(e) {
   const trEl = e.target.closest('.tr'); if (trEl) { e.preventDefault(); selectTrans(trEl.dataset.tr); return; }
   let clipEl = e.target.closest('.clip');
   const lane = e.target.closest('.tl-lane');
@@ -307,6 +321,7 @@ tlRows.addEventListener('pointerdown', (e) => {
   const box = clipEl.getBoundingClientRect(); const kf0 = hasKf(c) ? clone(c.kf) : null;
   const kindOK = (x, ti) => { const tk = P.tracks[ti]; return tk && !tk.lock && fitsTrack(x.kind, tk); };
   clipEl.onpointermove = (ev) => {
+    if (stBar.multi()) return;
     const dx = ev.clientX - x0, dy = ev.clientY - y0;
     if (!moved && Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
     moved = true; const dt = dx / pps;
@@ -368,18 +383,18 @@ tlRows.addEventListener('pointerdown', (e) => {
     if (snap() !== before) pushUndo(before);
     changed();
   };
-});
+}
 function refreshClipEl(el, c) { const nc = document.createElement('div'); nc.innerHTML = clipHTML(c); el.replaceChildren(...nc.firstChild.childNodes); drawWaves(); }
 tlRows.addEventListener('dblclick', (e) => {
   if (!P) return;
   const head = e.target.closest('.tl-head'); if (head) { if (!e.target.closest('[data-tk]')) renameTrack(+head.dataset.ti); return; }
   const clipEl = e.target.closest('.clip');
-  if (clipEl) { const c = selClip(); if (c && c.kind === 'text') { if (!LAY.props) { UI.props = true; applyLayout(); } ppTab = 'basic'; renderProps(); const ta = $('#props [data-k=text]'); if (ta) { ta.focus(); ta.select(); } } return; }
-  const lane = e.target.closest('.tl-lane'); if (!lane || UI.tool === 'blade') return;
+  if (clipEl) { const c = selClip(); if (c && c.kind === 'text') { showProps(); ppTab = 'basic'; renderProps(); const ta = $('#props [data-k=text]'); if (ta) { ta.focus(); ta.select(); } } return; }
+  const lane = e.target.closest('.tl-lane'); if (!lane || UI.tool === 'blade' || stBar.phone) return;
   addTextAt(+lane.parentElement.dataset.ti, Math.max(0, laneT(lane, e.clientX)));
 });
 function addTextAt(ti, t, preset) {
-  let c; edit(() => { c = addClip('text', ti, t); if (preset) applyTextPreset(c, preset); }); ppTab = 'basic'; select(c.id);
+  let c; edit(() => { c = addClip('text', ti, t); if (preset) applyTextPreset(c, preset); }); ppTab = 'basic'; select(c.id); if (stBar.phone) showProps();
   const ta = $('#props [data-k=text]'); if (ta) { ta.focus(); ta.select(); }
   return c;
 }
@@ -395,12 +410,12 @@ function applyTextPreset(c, id) {
 }
 function addAdjust(ti = 0, t = T, setup) {
   let c; edit(() => { c = addClip('adjust', ti, t); if (setup) setup(c); });
-  if (!LAY.props) { UI.props = true; applyLayout(); }
+  if (!stBar.phone) showProps(); // on a phone the effects stay open to try the next one
   if (ppTab === 'basic') ppTab = 'preset'; select(c.id); renderProps();
   return c;
 }
 tlRows.addEventListener('contextmenu', (e) => {
-  if (!P) return;
+  if (!P) return; if (stBar.phone && e.pointerType !== 'mouse') { e.preventDefault(); return; } // a resting finger drags
   const head = e.target.closest('.tl-head');
   if (head) {
     e.preventDefault(); const ti = +head.dataset.ti;
@@ -409,7 +424,7 @@ tlRows.addEventListener('contextmenu', (e) => {
       { label: 'Add video track', fn: () => edit(() => addTrack('video')) },
       { label: 'Add audio track', fn: () => edit(() => addTrack('audio')) },
       { sep: true },
-      { label: 'Delete track', del: true, disabled: P.tracks.length <= 1, fn: () => edit(() => { const id = P.tracks[ti].id; P.clips = P.clips.filter((c) => c.track !== id); P.tracks.splice(ti, 1); pruneSel(); }) },
+      { label: 'Delete track', del: true, disabled: P.tracks.length <= 1, fn: () => delTrack(ti) },
     ]);
     return;
   }
@@ -456,6 +471,7 @@ function clipMenu() {
     { label: cs.length > 1 ? `Delete ${cs.length} clips` : 'Delete', key: 'Del', del: true, fn: delSel },
   ];
 }
+function delTrack(ti) { edit(() => { const id = P.tracks[ti].id; P.clips = P.clips.filter((c) => c.track !== id); P.tracks.splice(ti, 1); pruneSel(); }); }
 function renameTrack(ti) {
   const head = $$('.tl-head', tlRows)[ti]; if (!head) return;
   const tr = P.tracks[ti]; const tn = $('.tn', head); tn.innerHTML = `<input value="${esc(tr.name)}" maxlength="20" aria-label="Track name">`;
@@ -725,14 +741,14 @@ function hitClip(c, pt) {
   return dx >= b.x && dx <= b.x + b.w && dy >= b.y && dy <= b.y + b.h;
 }
 function handleDrag(e, c, pt) {
-  const h = handlePts(c), th = 11 * h.k, p = evalClip(c, T).props;
+  const h = handlePts(c), th = (stBar.phone ? 22 : 11) * h.k, p = evalClip(c, T).props;
   const near = (q) => Math.hypot(q.x - pt.x, q.y - pt.y) < th;
   const mode = near(h.top) ? 'rot' : h.corners.some(near) ? 'scale' : null; if (!mode) return false;
   e.preventDefault(); pv.setPointerCapture(e.pointerId);
   const before = snap(), s0 = p.scale, d0 = Math.max(1, Math.hypot(pt.x - p.x, pt.y - p.y));
   let moved = false;
   pv.onpointermove = (ev) => {
-    const q = toProject(ev); moved = true;
+    if (stBar.multi()) return; const q = toProject(ev); moved = true;
     if (mode === 'scale') kset(c, 'p.scale', clamp(Math.round(s0 * Math.hypot(q.x - p.x, q.y - p.y) / d0), 5, 1000));
     else { let a = Math.atan2(q.y - p.y, q.x - p.x) * 180 / Math.PI + 90; if (a > 180) a -= 360; if (ev.shiftKey) a = Math.round(a / 15) * 15; kset(c, 'p.rot', Math.round(a)); }
     requestRender(); updatePropInputs();
@@ -741,7 +757,7 @@ function handleDrag(e, c, pt) {
   return true;
 }
 function maskPointer(e, c, pt) {
-  const h = maskHandles(c), ev0 = h.e, k = P.w / pv.getBoundingClientRect().width || 1, th = 10 * k;
+  const h = maskHandles(c), ev0 = h.e, k = P.w / pv.getBoundingClientRect().width || 1, th = (stBar.phone ? 22 : 10) * k;
   const near = (q) => Math.hypot(q.x - pt.x, q.y - pt.y) < th;
   const loc = (q) => projectToLocal(ev0, q);
   if (c.mask.type === 'pen' && penDraw) {
@@ -794,7 +810,7 @@ pv.addEventListener('pointerdown', (e) => {
   const start = new Map(moving.map((x) => { const q = evalClip(x, T).props; return [x.id, [q.x, q.y]]; }));
   const before = snap(); const [x0, y0] = start.get(c.id); let moved = false;
   pv.onpointermove = (ev) => {
-    const q = toProject(ev); let x = Math.round(x0 + q.x - pt.x), y = Math.round(y0 + q.y - pt.y);
+    if (stBar.multi()) return; const q = toProject(ev); let x = Math.round(x0 + q.x - pt.x), y = Math.round(y0 + q.y - pt.y);
     const th = 12 * P.w / pv.getBoundingClientRect().width;
     if (Math.abs(x - P.w / 2) < th) x = Math.round(P.w / 2); if (Math.abs(y - P.h / 2) < th) y = Math.round(P.h / 2);
     for (const m of moving) { const [a, b] = start.get(m.id); kset(m, 'p.x', a + x - x0); kset(m, 'p.y', b + y - y0); }

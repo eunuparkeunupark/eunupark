@@ -282,7 +282,7 @@ function renderPreview() {
   pctx.setLineDash([]);
   const hc = !playing && handleClip();
   if (hc) {
-    const h = handlePts(hc), r = 5 * h.k;
+    const h = handlePts(hc), r = Math.min((stBar.phone ? 7 : 5) * h.k, Math.hypot(h.corners[0].x - h.corners[3].x, h.corners[0].y - h.corners[3].y) / 5);
     pctx.fillStyle = '#fff'; pctx.strokeStyle = '#3d85c6'; pctx.lineWidth = 1.5 * h.k;
     pctx.beginPath(); pctx.moveTo(h.edgeTop.x, h.edgeTop.y); pctx.lineTo(h.top.x, h.top.y); pctx.stroke();
     for (const q of h.corners) { pctx.fillRect(q.x - r, q.y - r, r * 2, r * 2); pctx.strokeRect(q.x - r, q.y - r, r * 2, r * 2); }
@@ -365,6 +365,7 @@ function tick() {
 function setT(t) { T = clamp(t, 0, Math.max(duration(), 0)); if (ppTab !== 'basic') thumbsStale = true; if (playing) { p0 = T; t0 = performance.now(); syncPlaying(T, false, rate); } else { syncPaused(); refreshKfUI(); } placePlayhead(); requestRender(); }
 function placePlayhead(follow) {
   const x = HW + T * pps; $('#tlPh').style.left = x + 'px';
-  $('#edTime').textContent = `${fmtT(T)} / ${fmt(duration())}`;
+  $('#edTime').textContent = stBar.phone ? fmtT(T) : `${fmtT(T)} / ${fmt(duration())}`;
+  phoneBar(); // Split depends on where the playhead is
   if (follow && LAY.timeline) { const sc = $('#tlScroll'); if (x > sc.scrollLeft + sc.clientWidth - 40 || x < sc.scrollLeft + HW) sc.scrollLeft = x - HW - 20; }
 }

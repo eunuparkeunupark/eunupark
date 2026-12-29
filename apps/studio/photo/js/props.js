@@ -14,11 +14,14 @@ function renderPanel() {
   $('#histInfo').textContent = IMG ? `${IMG.w} × ${IMG.h}` : '';
   renderTabs();
   const b = $('#pBody'); const top = b.scrollTop;
-  if (pTab === 'basic') b.innerHTML = basicHTML();
+  if (stBar.phone) phoneTabs();
+  const chips = $('.ph-chips', b), cx = chips ? chips.scrollLeft : 0;
+  if (pTab === 'basic') b.innerHTML = stBar.phone ? phoneChips() : basicHTML();
   else if (pTab === 'presets') b.innerHTML = presetsHTML();
   else if (pTab === 'history') b.innerHTML = historyHTML();
   else b.innerHTML = `<p class="note">마스크(브러시 · 선형 · 방사형 그라디언트, AI 피사체 · 하늘 · 배경 선택, 색상 · 광도 범위)는 준비 중이에요.</p>`;
-  b.scrollTop = top;
+  b.scrollTop = top; const row = $('.ph-chips', b);
+  if (row) { const on = $('.on', row); row.scrollLeft = chips ? cx : on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2; }
   if (pTab === 'basic') { drawCurve(); drawWheels(); }
   if (pTab === 'presets') presetThumbs();
 }
@@ -192,6 +195,7 @@ function propsInit() {
   pb.addEventListener('click', (e) => {
     const t = e.target.closest('button'); if (!t) return;
     const d = t.dataset;
+    if (d.chip) { pickChip(d.chip); return; }
     if (d.toggle) { openSecs.has(d.toggle) ? openSecs.delete(d.toggle) : openSecs.add(d.toggle); localStorage.setItem('epimage-open', JSON.stringify([...openSecs])); renderPanel(); return; }
     if (d.eye) { off.has(d.eye) ? off.delete(d.eye) : off.add(d.eye); renderPanel(); draw(); return; }
     if (d.reset) { const sec = SECTIONS.find((x) => x.id === d.reset); for (const k of sec.keys) S[k] = clone(DEFAULT[k]); presetState = null; commit(`${sec.label} 초기화`); renderPanel(); return; }

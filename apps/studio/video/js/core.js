@@ -38,6 +38,9 @@ const IC = {
   gear: SVG('<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.6 7.6 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4 1 2-3.4z"/>'),
   back: SVG('<path d="M15 5l-7 7 7 7"/>', ' style="stroke-width:2.4"'),
   plus: SVG('<path d="M12 5v14M5 12h14"/>'),
+  trash: SVG('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
+  dup: SVG('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>'),
+  dots: SVG('<path d="M5 12h.01M12 12h.01M19 12h.01" style="stroke-width:3.2!important"/>'),
   x: SVG('<path d="M6 6l12 12M18 6L6 18"/>', ' style="stroke-width:2.2"'),
   note: SVG('<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>', ' style="stroke-width:2"'),
   openDir: SVG('<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l2 2h8.8A1.5 1.5 0 0 1 21 9.5v1M3 7.5v10A1.5 1.5 0 0 0 4.5 19h13l3.5-7H7z"/>'),
@@ -276,7 +279,7 @@ const TRACK_COLORS = ['#ea9999', '#f6b26b', '#c27ba0', '#3d85c6', '#f1c232', '#9
 const TEXT_COLORS = ['#6fa8dc', '#ffd966', '#6aa84f', '#e06666', '#b4a7d6', '#76a5af'];
 const PRESET_SIZES = [{ ar: '16:9', w: 2560, h: 1440 }, { ar: '16:9', w: 1920, h: 1080 }, { ar: '9:16', w: 1080, h: 1920 }, { ar: '4:3', w: 1440, h: 1080 }];
 let P = null, SEL = null, SELS = new Set(), T = 0, pps = 60, playing = false;
-const HW = 96, RULER_H = 18, ADD_H = 24;
+let HW = 96, RULER_H = 18, ADD_H = 24; // other sizes on a phone (phone.js)
 const VISUAL = (c) => !!c && (c.kind === 'image' || c.kind === 'video' || c.kind === 'adjust');
 const clone = (o) => JSON.parse(JSON.stringify(o));
 

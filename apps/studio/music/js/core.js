@@ -20,9 +20,11 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 /* Drag helper: calls move(dx, dy, ev) while the pointer is down, then up(moved). */
 function drag(e, move, up) {
   const x0 = e.clientX, y0 = e.clientY; let moved = false;
-  const mv = (ev) => { const dx = ev.clientX - x0, dy = ev.clientY - y0; if (!moved && Math.abs(dx) + Math.abs(dy) < 3) return; moved = true; move(dx, dy, ev); };
+  const mv = (ev) => { if (stBar.multi()) return; const dx = ev.clientX - x0, dy = ev.clientY - y0; if (!moved && Math.abs(dx) + Math.abs(dy) < 3) return; moved = true; move(dx, dy, ev); };
   const end = (ev) => { removeEventListener('pointermove', mv); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); up && up(moved, ev); };
   addEventListener('pointermove', mv); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+  // what was touched may be redrawn during the drag; the box around it keeps getting the events
+  if (e.pointerType === 'touch' && e.currentTarget && e.currentTarget.setPointerCapture) try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
 }
 
 /* Double-click/tap that survives re-rendering: true when the same key is hit twice within 400ms. */
@@ -54,6 +56,8 @@ const IC = {
   notes: svg('<path d="M8.5 17.5V5l8-1.5v5"/><circle cx="6" cy="17.5" r="2.5"/><path d="M17 12.5V20M13.8 17l3.2 3.2 3.2-3.2"/>'),
   tools: svg('<path d="M4 20l7-7M14.5 4.5a4 4 0 0 0 5 5l-2.5 2.5-5-5z"/><path d="M4 4l5 5M3 8l5-5"/>'),
   grid: svg('<path d="M4 4h16v16H4zM4 12h16M12 4v16M8 4v16M16 4v16"/>'),
+  cut: svg('<path d="M12 3v18"/><path d="M9 6H4v12h5M15 6h5v12h-5"/>'),
+  selAll: svg('<rect x="4" y="4" width="16" height="16" rx="2" stroke-dasharray="3 2.6"/><path d="M8.5 12.2l2.5 2.5 4.6-5"/>'),
   chord: svg('<rect x="4" y="4" width="9" height="4" rx="1"/><rect x="8" y="10" width="9" height="4" rx="1"/><rect x="11" y="16" width="9" height="4" rx="1"/>'),
 };
 

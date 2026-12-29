@@ -4,25 +4,25 @@ const TOUR = [
   { el: '#bHome', t: 'Home', d: 'Back to your projects. Everything saves on its own.' },
   { el: '#bExport', t: 'Download', d: 'WAV of the whole song, stems (one WAV per channel in a .zip) or MIDI. The button fills up while it renders.' },
   { el: '#bSettings', t: 'Settings', d: 'Project name, tempo and swing.' },
-  { el: '#bPlay', t: 'Play', d: 'Play or stop. Space does the same.' },
+  { el: '#bPlay', t: 'Play', d: 'Play or stop. Space does the same.', p: 'Play or stop.' },
   { el: '#bRec', t: 'Record', d: 'Record from the microphone into a new channel, pattern and clip.' },
-  { el: '#bBpm', t: 'Tempo', d: 'Drag up or down to change the BPM, or click to type it.' },
+  { el: '#bBpm', t: 'Tempo', d: 'Drag up or down to change the BPM, or click to type it.', p: 'Slide up or down to change the BPM, or tap to type it.' },
   { el: '#bMode', t: 'Song / Pattern', d: 'SONG plays the PlayTable. PAT loops only the pattern you are editing.' },
   { el: '#bMetro', t: 'Metronome', d: 'Clicks on every beat while playing. When it is on, recording starts after a one-bar count-in.' },
-  { el: '#bLoop', t: 'Loop', d: 'Plays the loop range over and over. Drag the PlayTable ruler to set the range, double-click it to turn it off.' },
-  { el: '#bUndo', t: 'Undo / Redo', d: 'Ctrl+Z and Ctrl+Y work too.', to: '#bRedo' },
+  { el: '#bLoop', t: 'Loop', d: 'Plays the loop range over and over. Drag the PlayTable ruler to set the range, double-click it to turn it off.', p: 'Plays the loop range over and over. Drag the numbers above the PlayTable to set the range.' },
+  { el: '#bUndo', t: 'Undo / Redo', d: 'Ctrl+Z and Ctrl+Y work too.', p: 'Take back the last change, or bring it back.', to: '#bRedo' },
   { el: '.st-panels', t: 'Panels', d: 'Show or hide the PlayTable, the piano panel and the Files panel.' },
-  { el: '#fp', t: 'Files', d: 'Open a folder on your computer. Drag sounds onto the channel list, the piano roll or the PlayTable.', ui: 'files' },
-  { el: '#pl', t: 'PlayTable', d: 'Arrange the song here. Click to place the current pattern, drag clips to move them, drag empty space to select. Drop audio files here to make audio clips. Ctrl+C / V / D copy, paste and duplicate.', ui: 'pl' },
-  { el: '#plHeads', t: 'Tracks', d: 'M mutes and S solos a track. Double-click a name to rename it. Ctrl+E splits clips at the mouse.', ui: 'pl' },
-  { el: '#pats', t: 'Patterns', d: 'Each pattern is a block of notes for all channels. + adds one. Right-click for copy, rename and delete.', ui: 'pr', tab: 'piano' },
-  { el: '#chs', t: 'Channels', d: 'Your instruments. + adds one, double-click opens its window, right-click for more. Drag to reorder, Delete removes the selected one.', ui: 'pr', tab: 'piano' },
-  { el: '#prScroll', t: 'Piano roll', d: 'Click to add a note, drag its end to make it longer, double-click to delete. Drag empty space to select. Arrows move notes (Shift+Up/Down: one octave). Ctrl+wheel zooms.', ui: 'pr', tab: 'piano' },
+  { el: '#fp', t: 'Files', d: 'Open a folder on your computer. Drag sounds onto the channel list, the piano roll or the PlayTable.', p: null, ui: 'files' },
+  { el: '#pl', t: 'PlayTable', p: 'Arrange the song here. Tap to place the current pattern. Tap a clip to pick it, then drag it, pull its right end, or use the tools on top. Pinch to zoom.', d: 'Arrange the song here. Click to place the current pattern, drag clips to move them, drag empty space to select. Drop audio files here to make audio clips. Ctrl+C / V / D copy, paste and duplicate.', ui: 'pl' },
+  { el: '#plHeads', t: 'Tracks', p: 'Tap a number to mute that track.', d: 'M mutes and S solos a track. Double-click a name to rename it. Ctrl+E splits clips at the mouse.', ui: 'pl' },
+  { el: '#pats', t: 'Patterns', p: 'Each pattern is a block of notes for all channels. + adds one. Tap the picked one again to rename, clone or delete it.', d: 'Each pattern is a block of notes for all channels. + adds one. Right-click for copy, rename and delete.', ui: 'pr', tab: 'piano' },
+  { el: '#chs', t: 'Channels', p: 'Your instruments. + adds one. Tap the picked one again to open, rename, mute or delete it.', d: 'Your instruments. + adds one, double-click opens its window, right-click for more. Drag to reorder, Delete removes the selected one.', ui: 'pr', tab: 'piano' },
+  { el: '#prScroll', t: 'Piano roll', p: 'Tap to add a note. Tap a note to pick it, then drag it or pull its end. Pinch to zoom.', d: 'Click to add a note, drag its end to make it longer, double-click to delete. Drag empty space to select. Arrows move notes (Shift+Up/Down: one octave). Ctrl+wheel zooms.', ui: 'pr', tab: 'piano' },
   { el: '#bKeys', t: 'Keyboard and scale', d: 'Play notes with your computer keyboard (Z row from C4, Q row an octave up). Pick a scale and every key plays a note of it. Snap keeps new notes in the scale.', ui: 'pr', tab: 'piano' },
   { el: '#bCopyMel', t: 'Melody files', d: 'Copy or download a pattern or one instrument’s melody as .epmn. Drop .epmn files on the piano panel to bring them back.', ui: 'pr', tab: 'piano', to: '#bSaveMel' },
   { el: '#bSnap', t: 'Snap, chords and tools', d: 'Snap sets the grid for notes. Chord stamps a whole chord with one click. Tools: quantize (Q), legato (Ctrl+L), humanize, reverse, double and half.', ui: 'pr', tab: 'piano', to: '#bNoteTools' },
   { el: '#prVel', t: 'Velocity', d: 'How hard each note is played. Drag across the bars to draw velocities. Brighter notes are louder.', ui: 'pr', tab: 'piano' },
-  { el: '#pr [data-tab="each"]', t: 'Each', d: 'A step sequencer: one row per channel, click the steps to turn them on.', ui: 'pr', tab: 'each' },
+  { el: '#pr [data-tab="each"]', t: 'Each', d: 'A step sequencer: one row per channel, click the steps to turn them on.', p: 'A step sequencer: one row per channel, tap the steps to turn them on.', ui: 'pr', tab: 'each' },
   { el: '#pr [data-tab="mixer"]', t: 'Mixer', d: 'EQ, reverb, pan, mute/solo and volume for every channel, plus 10 effect slots per strip.', ui: 'pr', tab: 'mixer' },
 ];
 let TOURI = -1, TOURUI = null; // the panels/tab before the tour, put back when it ends
@@ -34,6 +34,7 @@ function tourPrep(s) {
 }
 function tourShow(i, dir = 1) {
   while (i >= 0 && i < TOUR.length) {
+    if (stBar.phone && TOUR[i].p === null) { i += dir; continue; }
     tourPrep(TOUR[i]);
     if (tourVisible($(TOUR[i].el))) break;
     i += dir;
@@ -50,7 +51,7 @@ function tourDraw() {
   const hole = $('#tourHole'), card = $('#tourCard');
   Object.assign(hole.style, { left: box.l + 'px', top: box.t + 'px', width: box.w + 'px', height: box.h + 'px' });
   const n = TOUR.length;
-  card.innerHTML = `<div class="tc-n">${TOURI + 1} / ${n}</div><h3>${s.t}</h3><p>${s.d}</p>`
+  card.innerHTML = `<div class="tc-n">${TOURI + 1} / ${n}</div><h3>${s.t}</h3><p>${(stBar.phone && s.p) || s.d}</p>`
     + `<div class="tc-b"><button class="tc-skip" data-tour="end">${TOURI === n - 1 ? '' : 'Skip'}</button><span></span>`
     + `${TOURI > 0 ? '<button data-tour="back">Back</button>' : ''}<button class="pri" data-tour="next">${TOURI === n - 1 ? 'Done' : 'Next'}</button></div>`;
   // place the card below the part, else above, else beside it; always on screen

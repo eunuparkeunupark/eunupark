@@ -40,7 +40,6 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 #editor.nopanel .ed-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 #editor.nopanel #panel{display:none}
 @media (max-width:860px){.ed-body{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 46%}}
-@media (max-width:760px){.ed-body{padding:10px;gap:10px}}
 
 #pv{position:relative;min-width:0;min-height:0;overflow:hidden;border-radius:22px;background:#1b1b1d;box-shadow:0 2px 10px rgba(0,0,0,.2);touch-action:none;cursor:grab}
 #pv.pan{cursor:grabbing}
@@ -151,6 +150,47 @@ dialog h3{margin:0 0 14px;font-size:18px}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:99px;font-size:13px;z-index:4000;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100vw - 40px);text-align:center}
 #toast.on{opacity:1}
 
+/* phone (body.phone, studio-bar.js): the photo, then one group of adjustments at a time */
+body.phone #edBody{display:flex;flex-direction:column}
+body.phone.land #edBody{flex-direction:row}
+body.phone #pv{border-radius:16px;box-shadow:none;cursor:default}
+body.phone #panel{border-radius:16px 16px 0 0;min-width:0}
+body.phone.land #panel{border-radius:16px 0 0 0}
+body.phone .p-tabs{display:none}
+body.phone #pv .hist-box{top:auto;bottom:12px}
+body.phone .ph-row #bZoom{font-size:12px;line-height:24px}
+body.phone .ph-row #bZoom::after{margin-top:-3px}
+body.phone .p-body{padding:0 14px 20px}
+body.phone #panel{isolation:isolate}
+.ph-chips{position:sticky;top:0;z-index:3;display:flex;gap:6px;margin:0 -14px;padding:10px 14px;overflow:auto hidden;scrollbar-width:none;background:#fff;border-bottom:1px solid #eee}
+.ph-chips::-webkit-scrollbar{display:none}
+.ph-chips button{position:relative;flex:none;height:34px;padding:0 14px;border-radius:99px;font-size:13px;font-weight:600;color:#666;white-space:nowrap}
+.ph-chips button.on{background:#16181d;color:#fff}
+.ph-chips .dot{position:absolute;right:6px;top:6px;width:5px;height:5px;border-radius:50%;background:currentColor}
+.ph-sec{display:flex;justify-content:flex-end;gap:4px;padding-top:6px}
+.ph-sec button{display:flex;align-items:center;gap:5px;height:34px;padding:0 8px;font-size:12px;color:#666}
+.ph-sec svg.i{width:16px;height:16px}
+body.phone .sec{border-top:0}
+body.phone .sec-b{padding-top:0}
+body.phone .row{height:42px;grid-template-columns:84px minmax(0,1fr) 48px}
+body.phone .row label,body.phone .sel-row label{font-size:14px}
+body.phone .row .v{font-size:16px;height:34px}
+body.phone input[type=range]{height:34px;touch-action:pan-y}
+body.phone input[type=range]::-webkit-slider-thumb{width:22px;height:22px;margin-top:-9px}
+body.phone input[type=range]::-moz-range-thumb{width:22px;height:22px}
+body.phone .sel-row{margin:8px 0}
+body.phone .sel-row select{height:38px;min-width:0}
+body.phone .seg button{height:34px;font-size:13px}
+body.phone .ib.pick{width:38px;height:38px}
+body.phone .grp button{height:32px;padding:0 14px;font-size:13px}
+body.phone .ctabs button{width:48px;height:34px;font-size:13px}
+body.phone .curve-wrap{max-width:300px;margin:6px auto}
+body.phone .pcard .pl{font-size:12px}
+body.phone .pcard .px{opacity:1;width:26px;height:26px}
+body.phone .pbtns button{height:38px;padding:0 14px;font-size:13px}
+body.phone .hl li button{min-height:42px;align-items:center;font-size:14px}
+body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+
 #gutHint{position:fixed;z-index:60;pointer-events:none;border-radius:99px;background:#c4c4ca;transform:translate(-50%,-50%);transition:background .12s}
 #gutHint.x{width:4px;height:46px}
 #gutHint.y{width:46px;height:4px}
@@ -198,15 +238,15 @@ dialog h3{margin:0 0 14px;font-size:18px}
       <button class="tb" id="bExport" title="내보내기 (Ctrl+E)" aria-label="Export"></button>
       <button class="tb" id="bSettings" title="설정" aria-label="Settings"></button>
       <span class="sep"></span>
-      <button class="tb zoomv" id="bZoom" title="맞춤 / 100% (Z)">Fit</button>
+      <button class="tb zoomv" id="bZoom" data-l="확대" title="맞춤 / 100% (Z)">Fit</button>
       <span class="sep"></span>
-      <button class="tb" id="bCompare" title="전후 비교 (Y)" aria-label="Before / After"></button>
+      <button class="tb" id="bCompare" data-l="비교" title="전후 비교 (Y)" aria-label="Before / After"></button>
       <button class="tb" id="bClip" title="클리핑 표시 (J)" aria-label="Clipping"></button>
     </div>
   </header>
-  <div class="ed-body">
-    <div id="pv"><canvas id="pvCanvas"></canvas><div class="pv-msg" id="pvMsg" hidden></div><span class="pv-zoom" id="pvZoom"></span></div>
-    <aside id="panel">
+  <div class="ed-body" id="edBody">
+    <div id="pv" class="ph-half"><canvas id="pvCanvas"></canvas><div class="pv-msg" id="pvMsg" hidden></div><span class="pv-zoom" id="pvZoom"></span></div>
+    <aside id="panel" class="ph-half">
       <div class="hist-box" id="histBox"><canvas class="hist" id="hist"></canvas><div class="hist-row" id="histInfo"></div></div>
       <nav class="p-tabs" id="pTabs"></nav>
       <div class="p-body" id="pBody"></div>
@@ -254,6 +294,7 @@ window.EPI_LIB = G;
 <script defer src="js/view.js"></script>
 <script defer src="js/props.js"></script>
 <script defer src="js/presets.js"></script>
+<script defer src="js/phone.js"></script>
 <script defer src="js/main.js"></script>
 
 <script type="module">

@@ -395,15 +395,65 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
 #gutHint.on{background:#7a7a82}
 
 
-@media (max-width:760px){
-  .pl-heads{width:62px}
-  .ed-body{padding:10px;gap:10px}
-  .pr-head .hint{display:none}
-  #pr{padding:8px}
-  .keys{width:40px}
-  .pats,.chs{width:76px}
-  #fp{position:absolute;top:10px;left:10px;bottom:10px;width:min(280px,86vw);z-index:20;box-shadow:var(--w-sh-pop)}
-}
+/* phone (body.phone, studio-bar.js): PlayTable on top, patterns and notes below, edge to edge */
+body.phone .ed-col{gap:0}
+body.phone.land .ed-col{flex-direction:row}
+body.phone #bExport .caret{display:none}
+body.phone .ph-row .bpm{font-size:14px;font-weight:700}
+body.phone .ph-row .mode{min-width:46px;font-size:12px}
+body.phone .ph-row .ed-time{min-width:34px;text-align:center;padding:0 2px}
+body.phone .pl-heads{width:28px}
+.pl-heads .thn{display:block;width:100%;height:var(--th);box-sizing:border-box;border-bottom:1px solid #c9c9c9;font-size:12px;font-weight:700;color:#444;text-align:center}
+.pl-heads .thn.off{color:#c4c4c4;text-decoration:line-through;background:#f7f7f7}
+body.phone .ruler,body.phone .pl-heads .corner{height:26px}
+body.phone .ruler span{line-height:26px;font-size:11px}
+body.phone #plRuler{touch-action:pan-y}
+body.phone .clip,body.phone .pr-grid,body.phone .note,body.phone .each{touch-action:pan-x pan-y}
+body.phone .clip.sel,body.phone .note.sel{touch-action:none}
+body.phone .clip.sel{box-shadow:inset 0 0 0 2px #111;z-index:2}
+body.phone .clip.sel .rs{width:22px;background:#111}
+body.phone .clip.sel .rs::after,body.phone .note.sel .rs::after{content:"";position:absolute;left:50%;top:50%;width:2px;height:12px;margin:-6px 0 0 -1px;border-radius:1px;background:#fff}
+body.phone .note.sel{z-index:2}
+body.phone .note.sel .rs{right:-16px;width:16px;top:-6px;bottom:-6px;background:#111;border-radius:0 5px 5px 0}
+body.phone .note .rs{pointer-events:none}
+body.phone .note.sel .rs{pointer-events:auto}
+body.phone #pr{padding:0}
+body.phone .pr-head{gap:4px;margin:0;height:46px;padding:0 8px;border-bottom:1px solid #cfcfcf}
+body.phone .pr-head .hint{display:none}
+body.phone .pr-head .pill{flex:none;height:32px;padding:0 9px;font-size:12px;border:0;color:#767676;border-radius:8px}
+body.phone .pr-head .pill.on{background:#16181d;color:#fff}
+body.phone .pr-head .pats{flex:1;width:auto;min-width:0;flex-direction:row;align-items:center;gap:6px;overflow:auto hidden;border:0;border-left:1px solid #ddd;margin-left:4px;padding:0 0 0 8px;background:none;touch-action:pan-x}
+body.phone .pats button.p{height:32px;padding:0 10px;min-width:52px;max-width:120px;border:0;border-radius:8px;font-size:12px;font-weight:600}
+body.phone .pats button.add{width:36px;height:36px}
+body.phone .pr-body{border:0}
+body.phone .chs{width:84px;padding-top:27px;overscroll-behavior:contain}
+body.phone .chs button.c,body.phone .each .row{height:36px}
+body.phone .chs button.c{font-size:12px}
+body.phone .chs button.add{height:44px;font-size:24px}
+body.phone .each{padding-bottom:44px}
+body.phone .each .st{top:4px;bottom:4px}
+body.phone #pr[data-view="piano"] .pr-body{flex-direction:column}
+body.phone #pr[data-view="piano"] .chs{width:auto;height:44px;display:flex;align-items:center;gap:6px;padding:0 8px;overflow:auto hidden;border-right:0;border-bottom:1px solid #cfcfcf;touch-action:pan-x}
+body.phone #pr[data-view="piano"] .chs[hidden]{display:none}
+body.phone #pr[data-view="piano"] .chs button.c{flex:none;width:auto;max-width:130px;height:32px;border:0;border-radius:8px;padding-right:12px}
+body.phone #pr[data-view="piano"] .chs button.c.empty{border:1px dashed #cfcfcf}
+body.phone #pr[data-view="piano"] .chs button.add{flex:none;width:36px;height:36px}
+body.phone .chs-empty{border:0;padding:6px 4px;margin:0;white-space:nowrap}
+body.phone .keys{width:40px}
+body.phone .keys>div:first-child{height:26px!important}
+body.phone .pr-vel,body.phone .keys .vel-l{display:none}
+body.phone #fp{position:absolute;left:0;right:0;bottom:0;top:auto;width:auto!important;height:64%;z-index:20;border-radius:16px 16px 0 0;box-shadow:var(--w-sh-pop);padding:12px 12px calc(8px + env(safe-area-inset-bottom,0px))}
+body.phone.land #fp{left:50%;top:0;height:auto;border-radius:0}
+body.phone .fp-tabs button{height:32px;padding:0 14px;font-size:13px}
+body.phone .fp-ib{width:36px;height:36px}
+body.phone .fp-cats{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;flex:none}
+body.phone .fp-cats button{height:30px;padding:0 12px;font-size:12px;flex:none}
+body.phone .ft{position:relative}
+.ft-add{position:absolute;right:2px;top:-4px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#16181d;color:#fff}
+.ft-add svg.i{width:16px;height:16px}
+body.phone #plugMenu{max-height:min(66vh,520px);overflow-y:auto;overscroll-behavior:contain}
+body.phone #plugMenu small:empty,body.phone #keysMenu .pc,body.phone #keysMenu .km-hint{display:none}
+body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -470,7 +520,7 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
   <div class="ed-body" id="edBody">
     <aside class="panel" id="fp" aria-label="Files"><div id="fpBody"></div></aside>
     <div class="ed-col">
-    <section class="panel" id="pl">
+    <section class="panel ph-half" id="pl">
       <div class="scroll" id="plScroll">
         <div class="pl-wrap">
           <div class="pl-heads" id="plHeads" aria-label="Tracks"></div>
@@ -478,7 +528,7 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
         </div>
       </div>
     </section>
-    <section class="panel" id="pr">
+    <section class="panel ph-half" id="pr">
       <div class="pr-head">
         <button class="pill" data-tab="piano">Piano</button>
         <button class="pill" data-tab="each">Each</button>
@@ -583,6 +633,7 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
 <script defer src="js/mixer.js"></script>
 <script defer src="js/record.js"></script>
 <script defer src="js/tutorial.js"></script>
+<script defer src="js/phone.js"></script>
 <script defer src="js/main.js"></script>
 
 <script type="module">

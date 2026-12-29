@@ -73,14 +73,15 @@ const shortName = (n) => { const i = n.indexOf(' - '); return i > 0 && kindOnly(
 function tileHTML(en) {
   const th = en.kind === 'dir' ? `<span class="th">${FOLDER_SVG}</span>` : en.kind === 'mel' ? `<span class="th au mel">${isMidiName(en.name) ? 'M' : 'N'}</span>` : '<span class="th au">&#9835;</span>';
   const tip = en.kind === 'audio' ? ' — click to listen, drag onto the channel list or the playlist' : en.kind === 'mel' ? ' — drag onto the piano panel or double-click to add the notes' : '';
-  return `<div class="ft" data-id="${esc(en.id)}"${en.kind !== 'dir' ? ' draggable="true"' : ''} title="${esc(en.name)}${tip}">${th}<span class="nm">${esc(FP.tab === 'cloud' ? shortName(en.short || en.name) : en.name)}</span></div>`;
+  const add = stBar.phone && en.kind !== 'dir' ? `<button class="ft-add" data-fadd aria-label="Add ${esc(en.name)}">${IC.plus}</button>` : '';
+  return `<div class="ft" data-id="${esc(en.id)}"${en.kind !== 'dir' ? ' draggable="true"' : ''} title="${esc(en.name)}${tip}">${th}<span class="nm">${esc(FP.tab === 'cloud' ? shortName(en.short || en.name) : en.name)}</span>${add}</div>`;
 }
 function renderFiles() {
   const box = $('#fpBody'); if (!box || !P || !UI.files) return;
   const folder = FP.tab === 'folder';
   let h = `<div class="fp-top"><div class="fp-tabs">${canPick ? `<button data-ft="folder" class="${folder ? 'on' : ''}">Folder</button>` : ''}<button data-ft="cloud" class="${folder ? '' : 'on'}">Cloud</button></div>`;
   if (canPick) h += `<button class="fp-ib" data-fa="open" title="Open folder" aria-label="Open folder">${IC.openDir}</button>`;
-  h += `<button class="fp-ib" data-fa="add" title="Add files" aria-label="Add files">${IC.plus}</button></div>`;
+  h += `<button class="fp-ib" data-fa="add" title="Add files" aria-label="Add files">${IC.plus}</button>${stBar.phone ? `<button class="fp-ib" data-fa="close" aria-label="Close">${IC.x}</button>` : ''}</div>`;
   let entries = [];
   if (folder) {
     if (FP.root) {
@@ -153,6 +154,7 @@ function initFiles() {
     const b = e.target.closest('[data-fa]');
     if (b) {
       const a = b.dataset.fa;
+      if (a === 'close') { stopListen(); return showFiles(false); }
       if (a === 'open') return openFolder();
       if (a === 'reconnect') return reconnect();
       if (a === 'add') return $('#addIn').click();
@@ -164,7 +166,9 @@ function initFiles() {
     const tile = e.target.closest('.ft'); if (!tile) return;
     const en = FP.byId.get(tile.dataset.id); if (!en) return;
     if (en.kind === 'dir') { stopListen(); FP.stack.push(en.handle); return loadDir(); }
-    if (en.kind === 'mel') { if (dbl('fp' + en.id)) try { await importMelFiles([await en.handle.getFile()]); } catch { toast(`Couldn’t read ${en.name}.`); } return; }
+    const add = !!e.target.closest('[data-fadd]');
+    if (en.kind === 'mel') { if (add || dbl('fp' + en.id)) try { await importMelFiles([await en.handle.getFile()]); } catch { toast(`Couldn’t read ${en.name}.`); } return; }
+    if (add) { stopListen(); dropSamples(await fpSamples([en.id]), null); toast(`Added ${baseName(en.name)}.`); return; }
     if (dbl('fp' + en.id)) { stopListen(); dropSamples(await fpSamples([en.id]), null); return; }
     listen(en);
   });

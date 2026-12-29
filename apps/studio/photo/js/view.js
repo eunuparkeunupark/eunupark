@@ -24,9 +24,11 @@ function viewInit() {
     pv.setPointerCapture(e.pointerId);
     const sx = e.clientX, sy = e.clientY, ox = V.x, oy = V.y;
     if (!sp) pv.classList.add('pan');
+    let two = false; // a second finger zooms (phone.js); what is left of the touch then does nothing
     const move = (ev) => {
+      if (two || (two = stBar.multi())) return;
       if (sp) { const c = $('#pvCanvas').getBoundingClientRect(); V.split = clamp((ev.clientX - c.left) / c.width, 0, 1); draw(); return; }
-      if (V.zoom === 'fit') { V.zoom = 'free'; V.scale = curScale(); }
+      if (V.zoom === 'fit') { if (stBar.finger(e)) return; V.zoom = 'free'; V.scale = curScale(); }
       V.x = ox + ev.clientX - sx; V.y = oy + ev.clientY - sy; layout();
     };
     const up = () => { pv.classList.remove('pan'); pv.removeEventListener('pointermove', move); pv.removeEventListener('pointerup', up); pv.removeEventListener('pointercancel', up); };

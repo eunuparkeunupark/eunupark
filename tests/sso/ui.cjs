@@ -43,3 +43,19 @@ async function studioBar(page, uis, col) {
   return { ...r, sw, ok: r.state === 'Saved' && r.name === '막대 테스트' && r.writes.some((w) => w.startsWith(`set:${col}/u1/projects/`)) && uis.every((k) => sw[k]) };
 }
 module.exports.studioBar = studioBar;
+/* Studio tools on a phone (body.phone): top half and bottom half fill the width under the tool row, the divider between
+   them moves, the more menu opens, and a wide window gets the desktop bar back. Leaves the page at 1280x720. */
+async function studioPhone(page, top, bottom) {
+  const box = (s) => page.locator(s).boundingBox();
+  await page.setViewportSize({ width: 390, height: 780 }); await page.waitForTimeout(600);
+  const bar = await box('#edBar'), a = await box(top), b = await box(bottom), g = await box('.ph-split');
+  const r = { bar: bar.y + bar.height, top: [a.y, a.width, a.height], bottom: [b.y, b.width, b.height], side: await page.evaluate(() => document.documentElement.scrollWidth) };
+  await page.mouse.move(195, g.y + 7); await page.mouse.down(); await page.mouse.move(195, g.y - 53, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(200);
+  r.moved = Math.round(a.height - (await box(top)).height);
+  await page.click('#bMore'); await page.waitForTimeout(150); r.menu = await page.locator('.st-menu button').count(); await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1280, height: 720 }); await page.waitForTimeout(500);
+  r.back = await page.evaluate(() => !document.body.classList.contains('phone') && document.querySelector('.st-panels').offsetWidth > 0);
+  r.ok = a.y >= r.bar - 2 && b.y >= a.y + a.height && a.width > 360 && b.width > 360 && b.y + b.height > 765 && r.side === 390 && Math.abs(r.moved - 60) < 12 && r.menu > 2 && r.back;
+  return r;
+}
+module.exports.studioPhone = studioPhone;

@@ -12,7 +12,7 @@ const saveUI = () => { try { localStorage.setItem('epmusic-ui', JSON.stringify(U
 function applyLayout() {
   $('#pl').hidden = !UI.pl; $('#pr').hidden = !UI.pr; $('#fp').hidden = !UI.files;
   if (UI.files) initFolder();
-  const r = clamp(+UI.plr || 0.44, 0.12, 0.88);
+  const r = stBar.phone ? clamp(+UI.phr || 0.42, 0.15, 0.85) : clamp(+UI.plr || 0.44, 0.12, 0.88);
   $('#pl').style.flex = UI.pr ? `${r} 1 0` : '1 1 0'; $('#pr').style.flex = UI.pl ? `${1 - r} 1 0` : '1 1 0';
   $('#fp').style.width = UI.fpW && innerWidth > 760 ? `${UI.fpW}px` : '';
   $$('#edBar [data-ui]').forEach((b) => { b.classList.toggle('on', !!UI[b.dataset.ui]); b.setAttribute('aria-pressed', String(!!UI[b.dataset.ui])); });
@@ -36,6 +36,7 @@ function renderTransport() {
   if (!P) return;
   const b = $('#bPlay'); b.innerHTML = PB.on ? IC.stop : IC.play; b.title = PB.on ? 'Stop (Space)' : 'Play (Space)'; b.classList.toggle('on', PB.on);
   $('#bBpm').innerHTML = `${P.bpm}<small>BPM</small>`;
+  phoneCtx();
   $('#bMode').textContent = PB.mode === 'song' ? 'SONG' : 'PAT';
   drawTime();
   $('#bUndo').disabled = !undoS.length && !pendingSnap; $('#bRedo').disabled = !redoS.length;
@@ -46,7 +47,7 @@ function renderTransport() {
 function drawTime() {
   const pm = PB.on ? PB.pm : PB.mode, end = pm === 'pattern' ? patLen(curPat()) : songEnd();
   const pos = PB.on ? (playPos() ?? 0) : (pm === 'song' ? Math.min(PB.cursor || 0, end) : 0), sd = stepSec();
-  const t = `${fmtTime(Math.floor(pos * sd))} / ${fmtTime(end * sd)}`, el = $('#edTime');
+  const t = fmtTime(Math.floor(pos * sd)) + (stBar.phone ? '' : ` / ${fmtTime(end * sd)}`), el = $('#edTime');
   if (el.textContent !== t) el.textContent = t;
 }
 function drawPlayhead() { if (!P) return; drawPlaylistHead(); drawPianoHead(); drawTime(); }
@@ -235,7 +236,7 @@ function openEditor(p) {
   S.pat = P.patterns[0].id; S.ch = P.channels[0]?.id || null; S.clip = null; S.sel.clear();
   undoS = []; redoS = []; pendingSnap = null; PB.cursor = 0; PB.mode = 'song'; PR.scrolled = false;
   $('#prScroll').dataset.view = '';
-  if (!P.channels.some((c) => c.sample || c.plugin)) { UI.files = true; saveUI(); } // start by bringing sounds in
+  if (!P.channels.some((c) => c.sample || c.plugin)) { if (!stBar.phone) { UI.files = true; saveUI(); } } // start by bringing sounds in
   $('#home').hidden = true; $('#editor').hidden = false;
   stBar.name(P.name); stBar.state('');
   applyLayout(); renderAll(); ensureSamples();
@@ -250,7 +251,7 @@ function route() {
   $('#editor').hidden = true; $('#home').hidden = false; renderHome();
 }
 
-initTopBar(); initItemDialog(); initHome(); initPlaylist(); initPiano(); initNoteTools(); initFiles(); initPlugWin(); initMixer(); initTools(); initTutorial(); initGutters();
+initTopBar(); initItemDialog(); initHome(); initPlaylist(); initPiano(); initNoteTools(); initFiles(); initPlugWin(); initMixer(); initTools(); initTutorial(); initGutters(); initPhone();
 addEventListener('hashchange', route);
 window.__epm = { get P() { return P; }, S, PB, AU, UI, store, play, stop, exportWav, exportStems, exportMidi, midiFile, parseMidi, importMidiFile, wavBlob, songEnd, splitClips, noteTool, fireStep, buildIndex };
 window.__musicAuth.then(async (auth) => { await store.init(auth); route(); });

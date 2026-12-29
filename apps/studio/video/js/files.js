@@ -112,10 +112,15 @@ $('#fp').addEventListener('click', async (e) => {
   }
   const t = e.target.closest('.ft'); if (!t) return;
   const en = findEntry(t.dataset.id); if (!en) return;
+  if (stBar.phone) { // one tap: open the folder, or put the file on the timeline
+    if (en.kind === 'dir') { FP.stack.push(en.handle); return loadDir(); }
+    const m = await entryMedia(en); if (m) { closeSheet(); placeAtPlayhead(m); } return;
+  }
   if (en.kind === 'dir') return;
   FP.sel = en.id; $$('#fp .ft').forEach((x) => x.classList.toggle('sel', x === t)); renderInfo();
 });
 $('#fp').addEventListener('dblclick', async (e) => {
+  if (stBar.phone) return;
   const t = e.target.closest('.ft'); if (!t) return;
   const en = findEntry(t.dataset.id); if (!en) return;
   if (en.kind === 'dir') { FP.stack.push(en.handle); return loadDir(); }
@@ -134,7 +139,11 @@ $('#fp').addEventListener('dragend', () => { setTimeout(() => { FP.drag = null; 
 function placeAtPlayhead(m) { placeMedia(m, prefTrack(m.kind), T); }
 $('#fileIn').addEventListener('change', async (e) => {
   const files = [...e.target.files]; e.target.value = '';
-  for (const f of files) { if (!kindOf(f.type, f.name)) continue; const m = await probe(f); SESSION.add(m.key); }
+  const got = [];
+  for (const f of files) { if (!kindOf(f.type, f.name)) continue; const m = await probe(f); SESSION.add(m.key); got.push(m); }
+  if (stBar.phone && got.length) { // picked from the phone: straight onto the timeline, one after another
+    closeSheet(); let t = T; for (const m of got) { const c = placeMedia(m, prefTrack(m.kind), t); if (c) t = c.start + c.dur; }
+  }
   FP.mode = 'project'; if (UI.rail !== 'media' && UI.rail !== 'audio') UI.rail = 'media'; renderAssets();
 });
 // don't let the browser open files dropped outside the timeline

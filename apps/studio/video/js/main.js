@@ -388,6 +388,7 @@ window.__epv = { get P() { return P; }, get T() { return T; }, get SELS() { retu
 
 window.__videoAuth.then(async (auth) => { await store.init(auth); route(); });
 
+initPhone();
 stBar.init((name) => { P.name = name; document.title = name + ' · Video · EP Studio'; renderProps(); scheduleSave(); });
 
 /* Toolbar undo / redo */
