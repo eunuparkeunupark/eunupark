@@ -188,7 +188,8 @@ export function initPlan({ store, rid, me, call, box, people, nameOf, toast, onC
         <a class="pn-b gh" href="https://www.youtube.com/" target="_blank" rel="noopener">YouTube 열기</a></div>`;
     },
   };
-  const hub = () => `<div class="pn-hub">${TOOLS.map(([k, n, ic]) => `<button type="button" class="pn-t" data-x="open" data-v="${k}">${icon(ic)}<b>${n}</b>${U.dots.has(k) ? '<i class="dot"></i>' : ''}</button>`).join('')}<button type="button" class="pn-t" data-x="photo">${icon('image')}<b>사진 공유</b></button>${share.canScreen() ? `<button type="button" class="pn-t${share.on() ? ' on' : ''}" data-x="screen">${icon('screen')}<b>${share.on() ? '화면 공유 끄기' : '화면 공유'}</b></button>` : ''}</div>`;
+  const nowOn = () => { const s = share.now(); return s ? `<button type="button" class="pn-now" data-x="ytbig">${icon(s.kind === 'yt' ? 'yt' : s.kind === 'photo' ? 'image' : 'screen')}<span><b>지금 같이 보는 중</b><i>${s.kind === 'yt' ? esc(yt.cur?.x || '유튜브') : s.kind === 'photo' ? '사진' : '화면 공유'} · ${esc(nameOf(s.by))}</i></span>${icon('full')}</button>` : ''; };
+  const hub = () => `${nowOn()}<div class="pn-hub">${TOOLS.map(([k, n, ic]) => `<button type="button" class="pn-t" data-x="open" data-v="${k}">${icon(ic)}<b>${n}</b>${U.dots.has(k) ? '<i class="dot"></i>' : ''}</button>`).join('')}<button type="button" class="pn-t" data-x="photo">${icon('image')}<b>사진 공유</b></button>${share.canScreen() ? `<button type="button" class="pn-t${share.on() ? ' on' : ''}" data-x="screen">${icon('screen')}<b>${share.on() ? '화면 공유 끄기' : '화면 공유'}</b></button>` : ''}</div>`;
 
   function paint() {
     if (!visible) return;

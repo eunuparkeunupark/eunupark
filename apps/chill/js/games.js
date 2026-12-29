@@ -85,6 +85,7 @@ export function createGames({ call, me, nameOf, onChange }) {
   const playersOf = (G) => {
     const who = present().filter((u) => !(G.watch || []).includes(u)).concat(G.bots || []);
     const g = GAMES[G.game]; if (!g) return who;
+    if (g.max === 2 && G.pair && G.pair.every((u) => who.includes(u))) return G.pair.slice(); // 1대1: 누른 사람과 고른 상대
     return (g.pickPlayers ? g.pickPlayers(who) : who).slice(0, g.max);
   };
   // 사람이 최소 인원보다 적으면 로봇으로 채움
@@ -126,6 +127,7 @@ export function createGames({ call, me, nameOf, onChange }) {
   function start() {
     const G = st.G, game = GAMES[G.game];
     if (!game || !canStart(G)) return;
+    if (G.pair) G.pair.reverse(); // 고른 상대가 먼저 두고, 한 판 더 하면 순서를 바꿈
     G.players = playersOf(G).slice().sort(() => Math.random() - 0.5);
     if (game.pickPlayers) G.players = playersOf(G); // 오목·체스: 순서 = 흑/백
     G.s = {}; G.over = null; G.gone = []; st.sentPriv = {}; st.bm = {};
@@ -135,7 +137,7 @@ export function createGames({ call, me, nameOf, onChange }) {
     const G = st.G; if (!G) return;
     const inRoom = present().includes(uid) || isBot(uid);
     const idle = G.phase === 'pick' || G.phase === 'lobby' || G.phase === 'over';
-    if (m.a === 'pick' && inRoom && idle && GAMES[m.v]) { G.stop = false; if (G.game !== m.v) G.bots = []; G.game = m.v; G.watch = []; ctx.by = uid; ctx.pack = cleanPack(m.pack, m.v); ctx.free = !!m.free; begin(G); }
+    if (m.a === 'pick' && inRoom && idle && GAMES[m.v]) { G.stop = false; if (G.game !== m.v) G.bots = []; G.game = m.v; G.watch = []; G.pair = GAMES[m.v].max === 2 && m.vs !== uid && present().includes(m.vs) ? [uid, m.vs] : null; ctx.by = uid; ctx.pack = cleanPack(m.pack, m.v); ctx.free = !!m.free; begin(G); }
     else if (m.a === 'back' && inRoom && (G.phase === 'lobby' || G.phase === 'over')) { G.phase = 'pick'; G.game = null; G.s = null; G.over = null; G.stop = false; }
     else if (m.a === 'stop' && inRoom && G.phase !== 'pick') { G.phase = 'pick'; G.game = null; G.s = null; G.over = null; G.stop = true; } // 그만하기: 모두 통화 탭으로
     else if (m.a === 'start' && inRoom && (G.phase === 'lobby' || G.phase === 'over') && G.game) { ctx.by = uid; ctx.free = !!m.free; begin(G); }
@@ -190,7 +192,7 @@ export function createGames({ call, me, nameOf, onChange }) {
     if (!amHost()) { if (st.G) st.G = null; return; }
     if (!st.G) { // 내가 새 호스트: 받은 공개 상태를 잇는다(게임 중이던 판은 숨긴 정보가 없어 끝낸다)
       const p = st.pub && now() - st.pubAt < 8000 ? st.pub : null;
-      st.G = p ? { phase: p.phase === 'play' ? 'over' : p.phase, game: p.game, players: p.players, watch: p.watch, bots: p.bots, over: p.phase === 'play' ? { text: 'The host left' } : p.over, seq: (p.seq || 0) + 1, s: null } : { phase: 'pick', game: null, seq: 1, watch: [], bots: [] };
+      st.G = p ? { phase: p.phase === 'play' ? 'over' : p.phase, game: p.game, players: p.players, pair: GAMES[p.game]?.max === 2 && p.players?.length === 2 ? p.players.slice() : null, watch: p.watch, bots: p.bots, over: p.phase === 'play' ? { text: 'The host left' } : p.over, seq: (p.seq || 0) + 1, s: null } : { phase: 'pick', game: null, seq: 1, watch: [], bots: [] };
       if (st.G.phase === 'over' && !st.G.s) st.G.phase = st.G.game ? 'lobby' : 'pick';
       st.sentPriv = {}; push();
     }

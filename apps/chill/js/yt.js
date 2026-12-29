@@ -1,4 +1,4 @@
-// YouTube 같이 보기(플랜 탭 '유튜브 같이 보기' → 통화 탭 캠 줄 아래 큰 화면, 다른 탭에서는 작은 창).
+// YouTube 같이 보기(플랜 탭 '유튜브 같이 보기' → 그 자리에서 캠과 함께 큰 화면, 다른 탭에서는 작은 창).
 // 영상은 사람마다 자기 기기에서 YouTube 가 직접 틀고(우리 서버·P2P 로 영상이 지나가지 않음), P2P 로는 "무엇을·어디까지·재생 중인지"만 맞춘다. 서버 저장 없음.
 //  · 'yt'  지금 상태 하나 { s 세션, at, by, i 항목, v 영상, x 제목, play, wait, pos } — 나중에 쓴 것(at)이 이긴다. pos 는 보낸 순간의 자리라 기기 시계가 달라도 됨
 //  · 'ytq' 목록에 담기 { a: [{ i, v, x, n, o }] } · 'ytd' 목록에서 빼기 { i }. 새로 연결된 사람에게는 가진 사람이 모두 보낸다(open)
@@ -169,8 +169,8 @@ export function initYt({ call, me, box, toast, nameOf, onBegin, onStop, onChange
   const short = matchMedia('(max-height:500px) and (orientation:landscape)');
   // 크게: 남은 자리에 16:9 로 가장 크게 + 아래 조작 줄
   function fit() {
-    if (mode !== 'full') return; const W = box.clientWidth, H = box.clientHeight; if (W <= 0 || H <= 0) return;
-    if (short.matches) { inn.style.width = ''; box.classList.add('nar'); return; } // 가로로 든 휴대폰: 영상 옆에 조작 줄(CSS)
+    if (mode !== 'full') return; if (short.matches) { inn.style.width = ''; box.classList.add('nar'); return; } // 가로로 든 휴대폰: 조작 줄을 한 줄로 줄이고 크기는 CSS 가
+    const W = box.clientWidth, H = box.clientHeight; if (W <= 0 || H <= 0) return;
     const w = Math.min(W, 1280, Math.max(Math.min(W, 300), ((H - $('.yv-bar').offsetHeight) * 16) / 9)); inn.style.width = `${Math.floor(w)}px`; box.classList.toggle('nar', w < 620);
   }
   if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(box);
