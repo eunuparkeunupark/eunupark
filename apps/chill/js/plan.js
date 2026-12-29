@@ -1,12 +1,13 @@
-// 플랜 탭(스패너 버튼): 친구·팀이 뭘 정할 때 쓰는 도구들. 돌림판·투표·약속 잡기·캘린더·사다리 타기·팀 나누기·정산·체크리스트·타이머 + 사진·화면 공유.
+// 플랜 탭(스패너 버튼): 친구·팀이 뭘 정할 때 쓰는 도구들. 돌림판·투표·약속 잡기·캘린더·사다리 타기·팀 나누기·정산·체크리스트·타이머·유튜브 같이 보기(js/yt.js) + 사진·화면 공유.
 // 바꾼 것은 방 모두에게 바로 보이고 방에 남는다(js/plansync.js). 타이머만 남기지 않고 P2P('plt')로 지금 있는 사람과 같이 본다.
 // 새 도구: TOOLS 에 추가 + 저장하는 값이면 plansync.js 의 SHAPE 와 firestore.rules 의 plan 문서 이름에도.
 import { esc, icon } from './util.js';
 import { sound } from './sound.js';
 import { wheelSVG, spin, SPIN } from './games/wheel.js';
 import { planSync, newKey } from './plansync.js';
+import { thumb } from './yt.js';
 
-const TOOLS = [['wheel', '돌림판', 'pie'], ['poll', '투표', 'poll'], ['when', '약속 잡기', 'when'], ['cal', '캘린더', 'cal'], ['ladder', '사다리 타기', 'ladder'], ['team', '팀 나누기', 'team'], ['split', '정산', 'split'], ['todo', '체크리스트', 'todo'], ['timer', '타이머', 'timer']];
+const TOOLS = [['wheel', '돌림판', 'pie'], ['poll', '투표', 'poll'], ['when', '약속 잡기', 'when'], ['cal', '캘린더', 'cal'], ['ladder', '사다리 타기', 'ladder'], ['team', '팀 나누기', 'team'], ['split', '정산', 'split'], ['todo', '체크리스트', 'todo'], ['timer', '타이머', 'timer'], ['yt', '유튜브 같이 보기', 'yt']];
 const NAME = Object.fromEntries(TOOLS.map(([k, n]) => [k, n]));
 const pad = (n) => String(n).padStart(2, '0');
 const dayKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -60,7 +61,7 @@ export function icsOf(list) {
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//EP Chill//Plan//KO', ...list.flatMap((e) => { const [a, b] = span(e), v = e.h ? '' : ';VALUE=DATE'; return ['BEGIN:VEVENT', `UID:${e.id}@chill.eunupark.com`, `DTSTAMP:${now}`, `DTSTART${v}:${a}`, `DTEND${v}:${b}`, `SUMMARY:${t(e.x)}`, ...(e.m ? [`DESCRIPTION:${t(e.m)}`] : []), 'END:VEVENT']; }), 'END:VCALENDAR', ''].join('\r\n');
 }
 
-export function initPlan({ store, rid, me, call, box, people, nameOf, toast, onChange, share }) {
+export function initPlan({ store, rid, me, call, box, people, nameOf, toast, onChange, share, yt }) {
   const U = { tool: null, sel: dayKey(new Date()), ym: null, edit: '', made: false, multi: 0, anon: 0, nw: 2, pay: '', who: null, dots: new Set() }; // 이 화면만의 상태
   let visible = false, shown = null, composing = false, dirty = false;
   const anim = { spin: null, ladder: new Map(), team: '' }; // 받은 때부터 움직임(처음 불러온 것은 멈춘 모습으로)
@@ -179,6 +180,13 @@ export function initPlan({ store, rid, me, call, box, people, nameOf, toast, onC
     timer() {
       return `<div class="pn-c"><div class="pn-ring"><b class="pn-clock"></b></div><div class="pn-acts">${T.end ? btn('tstop', '멈춤') : btn('tgo', '시작')}${btn('treset', '처음으로', { cls: 'gh' })}</div><div class="pn-acts">${btn('tadd', '− 1분', { v: -60000, cls: 'gh' })}${[1, 3, 5, 10, 25, 50].map((m) => btn('tset', `${m}분`, { v: m * 60000, cls: `gh tg${T.ms === m * 60000 ? ' on' : ''}` })).join('')}${btn('tadd', '+ 1분', { v: 60000, cls: 'gh' })}</div></div>`;
     },
+    // 유튜브 같이 보기(js/yt.js): 주소를 넣으면 통화 탭에서 모두 같이 봄. 틀고 있으면 목록에 담김
+    yt() {
+      const c = yt.cur, l = yt.list(), row = (v, x, sub, acts, cls = '') => `<div class="pn-line pn-yt${cls}"><img src="${thumb(v)}" alt="" loading="lazy"><span><b>${esc(x || 'YouTube 영상')}</b><small>${esc(sub)}</small></span>${acts}</div>`;
+      return `<div class="pn-one"><form class="pn-row" data-f="yt"><input class="pn-in" name="yt" type="text" inputmode="url" maxlength="300" autocomplete="off" enterkeyhint="go" placeholder="YouTube 주소 붙여넣기"><button class="pn-b">${c ? '담기' : '보기'}</button></form>
+        ${c ? `${row(c.v, c.x, c.play ? '지금 같이 보는 중' : '잠시 멈춤', mini('ytbig', 'full', '', '크게 보기'), ' on')}` : ''}${l.length ? `<h4>다음 영상</h4>${l.map((x) => row(x.v, x.x, x.n, mini('ytplay', 'play', x.i, '바로 보기') + mini('ytdel', 'close', x.i, '지우기'))).join('')}` : ''}
+        <a class="pn-b gh" href="https://www.youtube.com/" target="_blank" rel="noopener">YouTube 열기</a></div>`;
+    },
   };
   const hub = () => `<div class="pn-hub">${TOOLS.map(([k, n, ic]) => `<button type="button" class="pn-t" data-x="open" data-v="${k}">${icon(ic)}<b>${n}</b>${U.dots.has(k) ? '<i class="dot"></i>' : ''}</button>`).join('')}<button type="button" class="pn-t" data-x="photo">${icon('image')}<b>사진 공유</b></button>${share.canScreen() ? `<button type="button" class="pn-t${share.on() ? ' on' : ''}" data-x="screen">${icon('screen')}<b>${share.on() ? '화면 공유 끄기' : '화면 공유'}</b></button>` : ''}</div>`;
 
@@ -211,6 +219,7 @@ export function initPlan({ store, rid, me, call, box, people, nameOf, toast, onC
   // ── 누르기 ──
   const X = {
     open(v) { U.tool = v; U.dots.delete(v); box.parentNode.scrollTop = 0; onChange(); }, back() { U.tool = null; U.edit = ''; box.parentNode.scrollTop = 0; },
+    ytbig: () => share.big(), ytplay: (i) => yt.play(i), ytdel: (i) => yt.drop(i),
     photo: () => share.photo(), screen: () => share.screen(),
     del(v) { const [d, k] = v.split('|'); put(d, { [k]: null }); if (d === 'cal') U.edit = ''; },
     room(v) { const [d, p, max] = v.split('|'), have = new Set(list(d, p).map((x) => x.x)); addAll(d, p, +max, names().filter((n) => !have.has(n))); },
@@ -259,6 +268,9 @@ export function initPlan({ store, rid, me, call, box, people, nameOf, toast, onC
       const w = parseFloat(val('sp-w').replace(/[^\d.]/g, '')), ms = members(), on = f.querySelector('[data-x=payer].on'), who = ms.filter((x) => !U.who || U.who.has(x));
       if (!(w > 0)) { toast('금액을 써 주세요'); return; } if (!who.length || !on) { toast('같이 쓴 사람을 골라 주세요'); return; }
       if (save('split', { [`e:${newKey()}`]: { x: val('sp-x') || '쓴 돈', w, p: on.dataset.v, m: who, o: Date.now() } })) U.who = null;
+    } else if (k === 'yt') {
+      const i = f.querySelector('input'), x = i.value.trim(); if (!x) return; const r = yt.add(x);
+      if (!r) { toast('YouTube 영상 주소를 넣어 주세요'); return; } if (r === 'full') { toast('더 담을 수 없어요'); return; } i.value = '';
     } else if (k === 'todo') { const x = val('td'); if (x) save('todo', { [`i:${newKey()}`]: { x, w: '', d: 0, o: Date.now() } }); }
     paint();
   });
@@ -266,7 +278,7 @@ export function initPlan({ store, rid, me, call, box, people, nameOf, toast, onC
   box.addEventListener('compositionend', () => { composing = false; if (dirty) { dirty = false; setTimeout(paint, 0); } });
 
   return {
-    S, U, start: S.start, get dot() { return U.dots.size > 0; },
+    S, U, paint, start: S.start, get dot() { return U.dots.size > 0; },
     show(on) { if (visible !== on) { visible = on; shown = null; if (on && U.tool) U.dots.delete(U.tool); } if (on) paint(); },
     onData(uid, m) {
       if (m.t === 'open' && (T.end || T.left !== T.ms)) tellT(uid);
