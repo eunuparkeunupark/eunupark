@@ -434,7 +434,7 @@ export function createPark(D) {
     const R = D.ring, h = (R.rect.x1 - R.rect.x0) / 2, ph = 1.0, rope = h - 0.25;
     prism(g, boxP(-h, h, -h, h), 0, ph, '#1f3f63', 0, 0, 0, '#3a6b9c');
     const [, cy] = pj(0, ph, 0); g.save(); g.translate(0, cy); g.scale(1, K); g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 0.06; g.strokeRect(-h + 0.4, -h + 0.4, (h - 0.4) * 2, (h - 0.4) * 2);
-    g.font = '900 1.3px Montserrat, Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(255,255,255,.75)'; g.fillText('EP', 0, 0); g.restore();
+    g.font = '900 1.3px Outfit, Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(255,255,255,.75)'; g.fillText('EP', 0, 0); g.restore();
     const post = (x, z, c) => cyl(g, x, z, 0.12, ph, ph + 1.3, c);
     const ropes = (z) => { for (const [hh, c] of [[1.45, '#e53935'], [1.8, '#ffffff'], [2.15, '#1e5fd0']]) line(g, pj(-rope, hh, z), pj(rope, hh, z), 0.05, c); };
     const side = (x) => { for (const [hh, c] of [[1.45, '#e53935'], [1.8, '#ffffff'], [2.15, '#1e5fd0']]) line(g, pj(x, hh, -rope), pj(x, hh, rope), 0.05, c); };

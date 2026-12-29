@@ -77,7 +77,7 @@ function woodSignTex(title, sub) {
   g.strokeStyle = '#4a2c14'; g.lineWidth = 10; g.strokeRect(5, 5, W - 10, H - 10);
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f6ead2';
   g.shadowColor = 'rgba(30,14,4,.7)'; g.shadowOffsetY = 3; g.shadowBlur = 2;
-  g.font = `900 ${sub ? 84 : 96}px Montserrat, Inter, sans-serif`; g.fillText(title, W / 2, sub ? H * 0.4 : H / 2);
+  g.font = `900 ${sub ? 84 : 96}px Outfit, Inter, sans-serif`; g.fillText(title, W / 2, sub ? H * 0.4 : H / 2);
   if (sub) { g.font = '700 46px Inter, sans-serif'; g.fillText(sub, W / 2, H * 0.76); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;

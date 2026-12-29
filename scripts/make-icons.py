@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """모든 앱의 탭 아이콘(favicon.svg)과 홈 화면 아이콘(apple-touch-icon.png)을 만든다.
 
-규칙(Eunu Park 브랜드): 앱 색 리본(왼쪽 ◀ 끝, 오른쪽 제비꼬리) + 큰 흰 글자 한 개(표시 이름의 첫 글자), Montserrat Black.
+규칙(Eunu Park 브랜드): 앱 색 리본(왼쪽 ◀ 끝, 오른쪽 제비꼬리) + 큰 흰 글자 한 개(표시 이름의 첫 글자), Outfit Black.
 메인(eunupark.com)과 로그인(auth)은 검정 리본에 E. scripts/avatars/<app>.png 는 Vercel 프로젝트 아이콘(.github/workflows/avatars.yml 이 올린다).
-파비콘 SVG는 웹폰트를 못 쓰므로 scripts/fonts/Montserrat-Black.woff2 의 글자를 벡터 경로로 바꿔 넣는다.
+파비콘 SVG는 웹폰트를 못 쓰므로 scripts/fonts/Outfit-Black.woff2 의 글자를 벡터 경로로 바꿔 넣는다.
 favicon.svg 는 투명 배경·그림자 없음, apple-touch-icon.png 와 avatar 는 흰 배경 + 옅은 그림자(iOS 는 투명을 검게 칠한다).
 
 필요: pip install fonttools brotli, tests/sso 의 playwright (PNG 렌더용)
@@ -20,7 +20,7 @@ from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FONT = os.path.join(ROOT, 'scripts/fonts/Montserrat-Black.woff2')
+FONT = os.path.join(ROOT, 'scripts/fonts/Outfit-Black.woff2')
 
 # 앱: (아이콘을 둘 폴더, 첫 글자, 앱 색)
 APPS = {
@@ -77,7 +77,12 @@ WIDEST = max(layout(l)[1][2] - layout(l)[1][0] for _, l, _ in APPS.values() if l
 
 # 리본(64 기준): 왼쪽은 ◀ 끝, 오른쪽은 안으로 파인 제비꼬리. EP 배너의 앱 리본 조각과 같은 모양.
 RIBBON = [(2, 32), (15, 8), (63, 8), (50, 32), (63, 56), (15, 56)]
-CX, CY, CAP_H, MAX_W = 33, 32, 32, 42
+CX, CY, CAP_H, MAX_W = 32, 32, 32, 37
+
+
+def mix(color, to, k=.118):
+    """wae.css 의 --w-grad 와 같은 비율: 위는 흰색 11.8%, 아래는 검정 11.8%."""
+    return '#' + ''.join('%02x' % round(int(color[i:i + 2], 16) * (1 - k) + to * k) for i in (1, 3, 5))
 
 
 def svg(letter, color, size=64, bg=None, shadow=False, pad=0):
@@ -93,12 +98,14 @@ def svg(letter, color, size=64, bg=None, shadow=False, pad=0):
     name, gx = items[0]
     gs[name].draw(TransformPen(pen, (s, 0, 0, -s, ox + gx * s, oy)))
     poly = ' '.join('%g,%g' % tuple(round(v, 2) for v in pt(x, y)) for x, y in RIBBON)
-    defs = ('<defs><filter id="s" x="-10%" y="-10%" width="120%" height="130%">'
-            '<feDropShadow dx="0" dy="1.2" stdDeviation="1.2" flood-color="#101218" flood-opacity=".22"/></filter></defs>') if shadow else ''
+    grad = (f'<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="{mix(color, 255)}"/>'
+            f'<stop offset="1" stop-color="{mix(color, 0)}"/></linearGradient>')
+    flt = ('<filter id="s" x="-10%" y="-10%" width="120%" height="130%" color-interpolation-filters="sRGB">'
+            '<feDropShadow dx="0" dy="1.2" stdDeviation="1.2" flood-color="#101218" flood-opacity=".22"/></filter>') if shadow else ''
     back = f'<rect width="64" height="64" fill="{bg}"/>' if bg else ''
     g = ' filter="url(#s)"' if shadow else ''
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="{size}" height="{size}">{defs}{back}'
-            f'<g{g}><polygon points="{poly}" fill="{color}"/><path fill="#ffffff" d="{pen.getCommands()}"/></g></svg>\n')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="{size}" height="{size}"><defs>{grad}{flt}</defs>{back}'
+            f'<g{g}><polygon points="{poly}" fill="url(#g)"/><path fill="#ffffff" d="{pen.getCommands()}"/></g></svg>\n')
 
 
 AVATARS = os.path.join(ROOT, 'scripts/avatars')

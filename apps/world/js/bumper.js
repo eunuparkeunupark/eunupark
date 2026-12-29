@@ -64,7 +64,7 @@ export function* buildBumper(add, scene, cx, cz) {
   const net = new THREE.Mesh(new THREE.PlaneGeometry(BC_W * 2, BC_D * 2), new THREE.MeshStandardMaterial({ map: netT, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, metalness: 0.6, roughness: 0.4 }));
   net.rotation.x = Math.PI / 2; yield; net.position.set(0, NY, 0); st.add(net);
   // 네온 간판(서쪽 입구 위, 양면) BUMPER CARS
-  const sg = fontTex(1024, 256, (x, w, h) => { x.fillStyle = '#0b0d14'; x.fillRect(0, 0, w, h); x.shadowColor = '#ff4fd8'; x.shadowBlur = 26; x.strokeStyle = '#ff7be3'; x.lineWidth = 10; x.strokeRect(14, 14, w - 28, h - 28); x.font = '800 130px Outfit, Montserrat, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = '#3ad1ff'; x.fillStyle = '#bff3ff'; x.fillText('BUMPER CARS', w / 2, h / 2 + 6); });
+  const sg = fontTex(1024, 256, (x, w, h) => { x.fillStyle = '#0b0d14'; x.fillRect(0, 0, w, h); x.shadowColor = '#ff4fd8'; x.shadowBlur = 26; x.strokeStyle = '#ff7be3'; x.lineWidth = 10; x.strokeRect(14, 14, w - 28, h - 28); x.font = '800 130px Outfit, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = '#3ad1ff'; x.fillStyle = '#bff3ff'; x.fillText('BUMPER CARS', w / 2, h / 2 + 6); });
   const sgM = new THREE.MeshStandardMaterial({ map: sg, emissive: '#ffffff', emissiveMap: sg, emissiveIntensity: 0.5, roughness: 0.4 }); yield;
   for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.25), sgM); b.position.set(-BC_W - 1.85 + s * 0.06, roofY + 1.6, 0); b.rotation.y = s < 0 ? -Math.PI / 2 : Math.PI / 2; st.add(b); yield; } yield;
   st.add(put(mk(new THREE.BoxGeometry(0.1, 2.5, 9.3), m.black), { position: V(-BC_W - 1.85, roofY + 1.6, 0) }));

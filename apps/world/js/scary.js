@@ -34,7 +34,7 @@ export function* buildScary(add, scene, cx, cz) {
     // 지붕 위 뾰족 탑 둘 + 깨진 창
     for (const sx of [-12, 12]) { g.add(put(mk(new THREE.BoxGeometry(4, 4, 4), ext), { position: V(sx, EH + 2.5, -6) })); g.add(put(mk(new THREE.ConeGeometry(3.4, 5, 4), M('#2b1f2e', { rough: 0.8 })), { position: V(sx, EH + 7, -6), rotation: new THREE.Euler(0, Math.PI / 4, 0) })); g.add(put(mk(new THREE.BoxGeometry(1.2, 1.6, 0.1), M('#ffb347', { emissive: '#ff8a1a', ei: 1.4 })), { position: V(sx, EH + 2.6, -3.95) })); yield; } yield;
     // 출구 위 EXIT
-    const ex = fontTex(256, 96, (x, w, h) => { x.fillStyle = '#0a2a12'; x.fillRect(0, 0, w, h); x.fillStyle = '#5dff7a'; x.font = '800 64px Outfit, Montserrat, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('EXIT', w / 2, h / 2 + 3); });
+    const ex = fontTex(256, 96, (x, w, h) => { x.fillStyle = '#0a2a12'; x.fillRect(0, 0, w, h); x.fillStyle = '#5dff7a'; x.font = '800 64px Outfit, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('EXIT', w / 2, h / 2 + 3); });
     g.add(put(new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.68), new THREE.MeshBasicMaterial({ map: ex, toneMapped: false })), { position: V(W + 0.42, 3.5, 7), rotation: new THREE.Euler(0, Math.PI / 2, 0) }));
     // 바깥 벽 걷기(입구·출구 틈만)
     const t = 0.35;
@@ -212,7 +212,7 @@ function facade(add, scene, fx, fz, glow) {
     const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#000000'); gr.addColorStop(1, '#434343'); x.fillStyle = gr;
     x.beginPath(); x.moveTo(0, h); x.lineTo(0, 90); for (let i = 0; i <= 12; i++) x.lineTo((i / 12) * w, 70 + (i % 2 ? 40 : 0) + Math.sin(i * 1.7) * 14); x.lineTo(w, h); x.closePath(); x.fill();
     for (let i = 0; i < 140; i++) { x.fillStyle = `rgba(255,255,255,${Math.random() * 0.04})`; x.fillRect(Math.random() * w, 90 + Math.random() * (h - 90), 30 + Math.random() * 90, 2); }
-    x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '800 132px Outfit, Montserrat, sans-serif';
+    x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '800 132px Outfit, sans-serif';
     x.fillText('SCARYSCARY', w / 2, 200); x.fillText('HOUSE', w / 2, 330);
     for (let i = 0; i < 16; i++) { const px = 150 + i * 46 + (i % 3) * 7; x.fillRect(px, 258 + (i % 2) * 6, 6, 18 + (i * 13) % 26); x.beginPath(); x.arc(px + 3, 278 + (i % 2) * 6 + (i * 13) % 26, 5, 0, TAU); x.fill(); }
     // 아치: 초록 테두리를 그리고 안은 뚫음(지나갈 수 있는 실제 입구)

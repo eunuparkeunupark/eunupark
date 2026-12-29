@@ -64,7 +64,7 @@ export function* buildAmuse(statics, scene0) {
         g.add(put(mk(new THREE.ConeGeometry(2.5, 1.5, 4), m.red), { position: V(bx, 3.85, bz), rotation: new THREE.Euler(0, Math.PI / 4, 0) }));
         g.add(put(new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.0), m.glass), { position: V(bx, 1.7, bz - s * 1.51), rotation: new THREE.Euler(0, s > 0 ? Math.PI : 0, 0) })); yield;
         g.add(put(mk(new THREE.BoxGeometry(2.2, 0.08, 0.4), m.gold), { position: V(bx, 1.15, bz - s * 1.6) }));
-        const tk = fontTex(256, 64, (x, w, h) => { x.fillStyle = '#0b5394'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.font = '800 44px Outfit, Montserrat, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('TICKETS', w / 2, h / 2 + 2); });
+        const tk = fontTex(256, 64, (x, w, h) => { x.fillStyle = '#0b5394'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.font = '800 44px Outfit, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('TICKETS', w / 2, h / 2 + 2); });
         g.add(put(new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), new THREE.MeshStandardMaterial({ map: tk, roughness: 0.5 })), { position: V(bx, 2.55, bz - s * 1.52), rotation: new THREE.Euler(0, s > 0 ? Math.PI : 0, 0) })); yield;
         colliders.push({ x: gx + bx, z: bz, r: 2.0 });
       } yield;
@@ -83,12 +83,13 @@ export function* buildAmuse(statics, scene0) {
     g.add(mk(new THREE.TubeGeometry(arc2, 48, 0.2, 8), m.gold));
     const sign = fontTex(2048, 360, (x, w, h) => {
       x.clearRect(0, 0, w, h); x.textBaseline = 'middle';
-      const fit = (t, px, max) => { x.font = `900 ${px}px Montserrat, Outfit, sans-serif`; const m2 = x.measureText(t).width; if (m2 > max) { px = Math.floor(px * max / m2); x.font = `900 ${px}px Montserrat, Outfit, sans-serif`; } return x.measureText(t).width; };
+      const fit = (t, px, max) => { x.font = `900 ${px}px Outfit, sans-serif`; const m2 = x.measureText(t).width; if (m2 > max) { px = Math.floor(px * max / m2); x.font = `900 ${px}px Outfit, sans-serif`; } return x.measureText(t).width; };
       const a = fit('WORLD', 240, 880); x.fillStyle = '#111'; x.textAlign = 'left'; x.fillText('WORLD', 40, h / 2 + 12);
       const rx = 40 + a + 34, rw = w - rx - 30, t = 50;
-      x.fillStyle = '#6aa84f'; x.beginPath(); x.moveTo(rx, t); x.lineTo(rx + rw, t); x.lineTo(rx + rw - 60, h / 2); x.lineTo(rx + rw, h - t); x.lineTo(rx, h - t); x.lineTo(rx + 48, h / 2); x.closePath(); x.fill();
-      fit('WORLD', 170, rw - 200); x.fillStyle = '#fff'; x.textAlign = 'center'; x.fillText('WORLD', rx + rw / 2 - 6, h / 2 + 10);
-    }, '900 100px Montserrat'); yield;
+      const gr = x.createLinearGradient(0, t, 0, h - t); gr.addColorStop(0, '#7cb264'); gr.addColorStop(1, '#5d9446'); // 로고 그라데이션(위 연하게·아래 진하게)
+      x.fillStyle = gr; x.beginPath(); x.moveTo(rx + 94, t); x.lineTo(rx + rw, t); x.lineTo(rx + rw - 94, h / 2); x.lineTo(rx + rw, h - t); x.lineTo(rx + 94, h - t); x.lineTo(rx, h / 2); x.closePath(); x.fill();
+      fit('WORLD', 190, rw - 280); x.fillStyle = '#fff'; x.textAlign = 'center'; x.fillText('WORLD', rx + rw / 2, h / 2 + 10);
+    }, '900 100px Outfit'); yield;
     const sm = new THREE.MeshStandardMaterial({ map: sign, transparent: true, alphaTest: 0.4, roughness: 0.5, emissive: '#ffffff', emissiveMap: sign, emissiveIntensity: 0 });
     const SW = 12.4, SH = SW * 360 / 2048;
     const back = mk(new THREE.BoxGeometry(0.4, SH + 0.8, SW + 0.8), m.white); back.position.set(0, 9.6, 0); g.add(back);
@@ -144,8 +145,8 @@ export function* buildAmuse(statics, scene0) {
   const drawSign = (rid, text2, hot) => {
     const S = boardSigns[rid]; if (!S) return; const key = text2 + hot; if (S.last === key) return; S.last = key;
     const x = S.c.getContext('2d'), w = 512, h = 192; x.fillStyle = '#111316'; x.fillRect(0, 0, w, h); x.fillStyle = '#6aa84f'; x.fillRect(0, 0, 14, h);
-    x.fillStyle = '#fff'; x.font = '800 64px Outfit, Montserrat, sans-serif'; x.textBaseline = 'middle'; x.fillText(NAMES[rid].toUpperCase(), 40, 62);
-    x.fillStyle = hot ? '#ffb000' : '#9fe28a'; x.font = '700 48px Outfit, Montserrat, sans-serif'; x.fillText(text2, 40, 140); S.t.needsUpdate = true;
+    x.fillStyle = '#fff'; x.font = '800 64px Outfit, sans-serif'; x.textBaseline = 'middle'; x.fillText(NAMES[rid].toUpperCase(), 40, 62);
+    x.fillStyle = hot ? '#ffb000' : '#9fe28a'; x.font = '700 48px Outfit, sans-serif'; x.fillText(text2, 40, 140); S.t.needsUpdate = true;
   };
 
   // ── 포차 둘(빨간 줄무늬 차양 수레) ──
@@ -160,7 +161,7 @@ export function* buildAmuse(statics, scene0) {
     const awn = mk(new THREE.BoxGeometry(4.0, 0.06, 2.2), M('#fff', { map: aw, rough: 0.6 })); awn.position.set(0, 3.25, 0.1); awn.rotation.x = 0.22; g.add(awn);
     const scal = tex(512, 64, (c, w, h) => { c.clearRect(0, 0, w, h); for (let i = 0; i < 10; i++) { c.fillStyle = i % 2 ? '#fff' : '#cc0000'; c.beginPath(); c.arc((i + 0.5) * w / 10, 0, w / 20, 0, Math.PI); c.fill(); } });
     const sc = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 0.45), new THREE.MeshStandardMaterial({ map: scal, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide })); sc.position.set(0, 2.87, 1.22); g.add(sc);
-    const sg = fontTex(512, 128, (c, w, h) => { c.fillStyle = '#fff8e8'; c.fillRect(0, 0, w, h); c.strokeStyle = '#cc0000'; c.lineWidth = 8; c.strokeRect(4, 4, w - 8, h - 8); c.fillStyle = '#cc0000'; c.font = '700 70px Outfit, Montserrat, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(title, w / 2, h / 2 + 4); });
+    const sg = fontTex(512, 128, (c, w, h) => { c.fillStyle = '#fff8e8'; c.fillRect(0, 0, w, h); c.strokeStyle = '#cc0000'; c.lineWidth = 8; c.strokeRect(4, 4, w - 8, h - 8); c.fillStyle = '#cc0000'; c.font = '700 70px Outfit, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(title, w / 2, h / 2 + 4); });
     const sgn = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65), new THREE.MeshStandardMaterial({ map: sg, roughness: 0.5 })); sgn.position.set(0, 3.75, 0.25); sgn.rotation.x = -0.1; g.add(sgn);
     g.add(put(mk(new THREE.BoxGeometry(2.7, 0.7, 0.06), m.white), { position: V(0, 3.75, 0.2) }));
     items(g);
@@ -187,7 +188,7 @@ export function* buildAmuse(statics, scene0) {
     g.add(put(mk(new THREE.BoxGeometry(w - 0.4, 0.2, d - 0.4), M('#e9e2d4')), { position: V(0, 0.1, 0) }));
     const aw = tex(256, 64, (c, ww, hh) => { for (let i = 0; i < 10; i++) { c.fillStyle = i % 2 ? '#fff' : roofC; c.fillRect((i * ww) / 10, 0, ww / 10 + 1, hh); } });
     const awn = mk(new THREE.BoxGeometry(w, 0.06, 1.6), M('#fff', { map: aw, rough: 0.6 })); awn.position.set(0, 3.35, -d / 2 - 0.7); awn.rotation.x = -0.3; g.add(awn);
-    const sg = fontTex(1024, 192, (c, ww, hh) => { c.fillStyle = roofC; c.fillRect(0, 0, ww, hh); c.fillStyle = '#fff'; c.font = '700 130px Outfit, Montserrat, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(title, ww / 2, hh / 2 + 6); });
+    const sg = fontTex(1024, 192, (c, ww, hh) => { c.fillStyle = roofC; c.fillRect(0, 0, ww, hh); c.fillStyle = '#fff'; c.font = '700 130px Outfit, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(title, ww / 2, hh / 2 + 6); });
     const sgn = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.8, w * 0.8 * 0.1875), new THREE.MeshStandardMaterial({ map: sg, roughness: 0.5, emissive: '#fff', emissiveMap: sg, emissiveIntensity: 0.1 })); sgn.position.set(0, h + 0.9, -d / 2 + 0.2); sgn.rotation.y = Math.PI; g.add(sgn);
     g.add(put(mk(new THREE.BoxGeometry(w * 0.82, w * 0.82 * 0.1875 + 0.15, 0.12), trim), { position: V(0, h + 0.9, -d / 2 + 0.28) }));
     // 계산대(창 안쪽)
@@ -242,7 +243,7 @@ export function* buildAmuse(statics, scene0) {
       } yield;
     } yield;
     // 가운데 푸드트럭 간판 기둥
-    const sg = fontTex(512, 128, (c, w, h) => { c.fillStyle = '#cc0000'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = '800 76px Outfit, Montserrat, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('FOOD COURT', w / 2, h / 2 + 4); });
+    const sg = fontTex(512, 128, (c, w, h) => { c.fillStyle = '#cc0000'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = '800 76px Outfit, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('FOOD COURT', w / 2, h / 2 + 4); });
     add(put(mk(new THREE.CylinderGeometry(0.12, 0.14, 4, 10), m.black), { position: V(C.x, 2, C.z) })); colliders.push({ x: C.x, z: C.z, r: 0.3 });
     for (let k = 0; k < 3; k++) { const b = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), new THREE.MeshStandardMaterial({ map: sg, roughness: 0.5, side: THREE.DoubleSide, emissive: '#fff', emissiveMap: sg, emissiveIntensity: 0.2 })); b.position.set(C.x, 3.7, C.z); b.rotation.y = (k / 3) * Math.PI; b.translateZ(0.0); add(b); yield; } yield;
   } yield;

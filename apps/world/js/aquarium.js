@@ -40,7 +40,7 @@ const box = (w, h, d, m, x, y, z) => { const o = mk(boxGeo(w, h, d), m); o.posit
 const plane = (w, h, m) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.castShadow = false; o.receiveShadow = false; return o; };
 const textTex = (t, { w = 1024, h = 160, size = 120, color = '#fff', bg = null, font = '900' } = {}) => tex(w, h, (x) => {
   if (bg) { x.fillStyle = bg; x.fillRect(0, 0, w, h); }
-  x.fillStyle = color; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `${font} ${size}px Montserrat, Inter, system-ui, sans-serif`; x.fillText(t, w / 2, h / 2 + size * 0.04);
+  x.fillStyle = color; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `${font} ${size}px Outfit, Inter, system-ui, sans-serif`; x.fillText(t, w / 2, h / 2 + size * 0.04);
 });
 // 꺾은선의 모서리를 둥글려(2차 베지어) step 간격으로 촘촘히: [[x,z]...] → [[x,z]...]
 function roundLine(pts, r, step = 0.3) {
@@ -291,7 +291,7 @@ export function* buildAquarium(statics, scene) {
   ext.add(box(2 * DOOR + 0.46, 0.12, 0.12, trimM, 0, 3.62, 0.06));
   // 네온 간판: 배경 없이 흰 글자 + 번지는 빛
   const neon = (glow) => tex(2048, 320, (x, w, h) => {
-    x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '900 220px Montserrat, Inter, system-ui, sans-serif';
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '900 220px Outfit, Inter, system-ui, sans-serif';
     if (glow) { x.fillStyle = 'rgba(190,235,255,1)'; for (const [b, a] of [[70, 0.5], [40, 0.6], [18, 0.8]]) { x.shadowColor = `rgba(150,220,255,${a})`; x.shadowBlur = b; x.globalAlpha = a; x.fillText('AQUARIUM', w / 2, h / 2 + 8); } }
     else { x.fillStyle = '#ffffff'; x.fillText('AQUARIUM', w / 2, h / 2 + 8); }
   });

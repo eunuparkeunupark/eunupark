@@ -477,7 +477,7 @@ export function* ferris(add, scene, cx, cz) {
   const logoDraw = (x, w, h) => {
     x.clearRect(0, 0, w, h); x.fillStyle = '#ffffff'; x.beginPath(); x.arc(w / 2, h / 2, w / 2 - 6, 0, TAU); x.fill();
     x.lineWidth = 14; x.strokeStyle = '#1b1c1f'; x.stroke();
-    x.font = '700 236px Outfit, Montserrat, sans-serif'; x.textBaseline = 'middle';
+    x.font = '700 236px Outfit, sans-serif'; x.textBaseline = 'middle';
     const Lt = [['W', '#CC0000'], ['O', '#E69138'], ['R', '#6AA84F'], ['L', '#1474C8'], ['D', '#674EA7']];
     const ws = Lt.map(([c]) => x.measureText(c).width), tot = ws.reduce((a, b) => a + b, 0) - 8 * 4; let px = (w - tot) / 2;
     Lt.forEach(([c, col], i) => { x.lineJoin = 'round'; x.lineWidth = 16; x.strokeStyle = 'rgba(0,0,0,.18)'; x.strokeText(c, px + 4, h / 2 + 8); x.lineWidth = 12; x.strokeStyle = '#fff'; x.strokeText(c, px, h / 2 + 4); x.fillStyle = col; x.fillText(c, px, h / 2 + 4); px += ws[i] - 8; });
@@ -520,7 +520,7 @@ export function* ferris(add, scene, cx, cz) {
     lamp: M('#fff3c8', { emissive: '#ffe2a0', ei: 1.4 }), led: M('#ffd9a0', { emissive: '#ffc070', ei: 1.6 }), gold: m.gold }; yield;
   const glassD = M('#cfe8ff', { rough: 0.05, metal: 0.1, transparent: true, opacity: 0.24, side: THREE.DoubleSide });
   // 곤돌라 번호판(1..16): 숫자 칸 4×4 아틀라스 한 장
-  const numT = fontTex(512, 512, (x, w, h) => { x.clearRect(0, 0, w, h); for (let i = 0; i < 16; i++) { const cx2 = (i % 4) * 128, cy = Math.floor(i / 4) * 128; x.fillStyle = '#ffffff'; x.beginPath(); x.roundRect(cx2 + 10, cy + 22, 108, 84, 16); x.fill(); x.strokeStyle = '#1b1c1f'; x.lineWidth = 6; x.stroke(); x.fillStyle = '#1b1c1f'; x.font = '700 64px Outfit, Montserrat, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(i + 1), cx2 + 64, cy + 66); } }); yield;
+  const numT = fontTex(512, 512, (x, w, h) => { x.clearRect(0, 0, w, h); for (let i = 0; i < 16; i++) { const cx2 = (i % 4) * 128, cy = Math.floor(i / 4) * 128; x.fillStyle = '#ffffff'; x.beginPath(); x.roundRect(cx2 + 10, cy + 22, 108, 84, 16); x.fill(); x.strokeStyle = '#1b1c1f'; x.lineWidth = 6; x.stroke(); x.fillStyle = '#1b1c1f'; x.font = '700 64px Outfit, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(i + 1), cx2 + 64, cy + 66); } }); yield;
   const numM = new THREE.MeshStandardMaterial({ map: numT, transparent: true, alphaTest: 0.5, roughness: 0.5 });
   const gond = [], seats = [], proto = {}, gInst = new Instancer('live-gondolas'), glassP = new THREE.Group();
   { // 유리: 위 경사면 둘 + 양 끝 위 절반(양면 한 장씩)
@@ -637,7 +637,7 @@ export function* dropTower(add, scene, cx, cz) {
   tw.add(put(mk(new THREE.CylinderGeometry(1.5, 1.9, H, 24), M('#fff', { map: stripe, rough: 0.4, metal: 0.2 })), { position: V(0, H / 2, 0) }));
   for (let k = 0; k < 4; k++) { const a = (k / 4) * TAU + 0.4; tw.add(put(mk(new THREE.BoxGeometry(0.28, H - 3, 0.28), m.steel), { position: V(Math.sin(a) * 1.75, H / 2, Math.cos(a) * 1.75) })); yield; } yield;
   tw.add(put(mk(new THREE.CylinderGeometry(3.2, 2.6, 4, 24), m.red), { position: V(0, H + 2, 0) }));
-  const band = fontTex(1024, 128, (x, w, h) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.fillStyle = '#cc0000'; x.font = '700 92px Outfit, Montserrat, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('GYRO DROP 150   ·   GYRO DROP 150', w / 2, h / 2 + 4); });
+  const band = fontTex(1024, 128, (x, w, h) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.fillStyle = '#cc0000'; x.font = '700 92px Outfit, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('GYRO DROP 150   ·   GYRO DROP 150', w / 2, h / 2 + 4); });
   tw.add(put(new THREE.Mesh(new THREE.CylinderGeometry(3.22, 3.22, 1.4, 40, 1, true), new THREE.MeshStandardMaterial({ map: band, roughness: 0.5, emissive: '#ffffff', emissiveMap: band, emissiveIntensity: 0.2 })), { position: V(0, H + 2.2, 0) })); yield;
   tw.add(put(mk(new THREE.ConeGeometry(1.6, 3, 16), m.white), { position: V(0, H + 5.5, 0) }));
   tw.add(put(mk(new THREE.CylinderGeometry(0.08, 0.08, 6, 6), m.steel), { position: V(0, H + 9, 0) }));

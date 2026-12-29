@@ -6,7 +6,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="../wae/wae.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+KR:wght@400;500;700;800;900&family=Montserrat:wght@900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+KR:wght@400;500;700;800;900&family=Outfit:wght@900&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--pink:#D75696;--hot:#ED4096;--ink:#141014;--blue:#2f7cf6;--red:#ef3b3b}
 *{box-sizing:border-box;min-width:0}
@@ -225,7 +225,7 @@ sun.shadow.mapSize.set(COARSE?2048:4096,COARSE?2048:4096);Object.assign(sun.shad
 scene.add(sun,sun.target);
 const fill=new THREE.DirectionalLight('#d6e4ff',.45);fill.position.set(-8,10,-12);scene.add(fill);
 
-try{await Promise.race([Promise.all([document.fonts.load('900 150px Montserrat'),document.fonts.load('800 16px Inter'),document.fonts.load('800 16px "Noto Sans KR"','가')]),new Promise(r=>setTimeout(r,1500))])}catch(e){}
+try{await Promise.race([Promise.all([document.fonts.load('900 150px Outfit'),document.fonts.load('800 16px Inter'),document.fonts.load('800 16px "Noto Sans KR"','가')]),new Promise(r=>setTimeout(r,1500))])}catch(e){}
 /* ---- textures ---- */
 function canvasEl(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);return c}
 function tex(c,rx=1,ry=1,color=true){const t=new THREE.CanvasTexture(c);if(color)t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.anisotropy=8;return t}
@@ -255,11 +255,12 @@ const panelC=canvasEl(256,512,(c,w,h)=>{c.fillStyle='#d8d0d5';c.fillRect(0,0,w,h
 const panelNrm=normalFrom(panelC,3);
 // banner
 function bannerC(){return canvasEl(1024,512,(c,w,h)=>{c.fillStyle='#141014';c.fillRect(0,0,w,h);c.fillStyle='#D75696';c.fillRect(0,h-26,w,26);
- const y=h/2-20,H=170;c.font='900 150px Montserrat, Inter, sans-serif';c.textBaseline='middle';
- c.fillStyle='#000';c.beginPath();c.moveTo(150,y);c.lineTo(190,y-H/2);c.lineTo(450,y-H/2);c.lineTo(410,y);c.lineTo(450,y+H/2);c.lineTo(190,y+H/2);c.closePath();c.fill();
- c.strokeStyle='#fff';c.lineWidth=3;c.stroke();c.fillStyle='#fff';c.textAlign='center';c.fillText('EP',310,y+8);
- c.fillStyle='#D75696';c.beginPath();c.moveTo(420,y-H/2);c.lineTo(900,y-H/2);c.lineTo(860,y);c.lineTo(900,y+H/2);c.lineTo(420,y+H/2);c.lineTo(460,y);c.closePath();c.fill();
- c.fillStyle='#fff';c.fillText('WARS',660,y+8)})}
+ const y=h/2-20,H=170;c.font='900 118px Outfit, Inter, sans-serif';c.textBaseline='middle';
+ const gr=(a,b)=>{const g=c.createLinearGradient(0,y-H/2,0,y+H/2);g.addColorStop(0,a);g.addColorStop(1,b);return g};
+ c.fillStyle=gr('#1e1e1e','#000');c.beginPath();c.moveTo(150,y);c.lineTo(211,y-H/2);c.lineTo(450,y-H/2);c.lineTo(389,y);c.lineTo(450,y+H/2);c.lineTo(211,y+H/2);c.closePath();c.fill();
+ c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.moveTo(450,y-H/2);c.lineTo(211,y-H/2);c.lineTo(150,y);c.lineTo(211,y+H/2);c.lineTo(450,y+H/2);c.stroke();c.fillStyle='#fff';c.textAlign='center';c.fillText('EP',302,y+4);
+ c.fillStyle=gr('#dc6aa2','#be4c84');c.beginPath();c.moveTo(450,y-H/2);c.lineTo(900,y-H/2);c.lineTo(839,y);c.lineTo(900,y+H/2);c.lineTo(450,y+H/2);c.lineTo(389,y);c.closePath();c.fill();
+ c.fillStyle='#fff';c.fillText('WARS',645,y+4)})}
 
 /* ---- static geometry, merged per material ---- */
 const MG=new Map();

@@ -117,7 +117,7 @@ function gate(x, word, c) {
   const a = X(x); if (a < -S * 3 || a > W + S * 3) return;
   const d = S * 0.32; for (const [dx, y] of [[d, -1.02], [-d, 0.5]]) { g.fillStyle = '#495057'; g.fillRect(a + dx - S * 0.08, base + y * S - S * 4.1, S * 0.16, S * 4.1); }
   poly([[a - d - S * 0.1, base - S * 3.65], [a + d + S * 0.1, base - S * 5.2], [a + d + S * 0.1, base - S * 4.35], [a - d - S * 0.1, base - S * 2.8]], c);
-  const w = S * word.length * 0.62 + S; rr(a - w / 2, base - S * 4.6, w, S * 0.95, S * 0.18, c); g.fillStyle = '#fff'; g.font = `900 ${S * 0.62}px Montserrat,Inter,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(word, a, base - S * 4.1);
+  const w = S * word.length * 0.62 + S; rr(a - w / 2, base - S * 4.6, w, S * 0.95, S * 0.18, c); g.fillStyle = '#fff'; g.font = `900 ${S * 0.62}px Outfit,Inter,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(word, a, base - S * 4.1);
 }
 function finishGate() {
   const a = X(FIN); if (a < -S * 4 || a > W + S * 4) return;

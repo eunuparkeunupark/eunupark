@@ -29,7 +29,7 @@ export async function compose(cells, px) {
   const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high';
   const g = document.createElement('canvas'); g.width = g.height = 256;
   { const y = g.getContext('2d'), d = y.createImageData(256, 256); for (let i = 0; i < d.data.length; i += 4) { d.data[i] = d.data[i + 1] = d.data[i + 2] = 128 + (Math.random() - 0.5) * 190; d.data[i + 3] = 255; } y.putImageData(d, 0, 0); }
-  try { await Promise.race([document.fonts.load('900 40px Montserrat'), wait(1200)]); } catch {}
+  try { await Promise.race([document.fonts.load('900 40px Outfit'), wait(1200)]); } catch {}
   const now = new Date(), stamp = `'${String(now.getFullYear()).slice(2)} ${String(now.getMonth() + 1).padStart(2, ' ')} ${String(now.getDate()).padStart(2, ' ')}`;
   cells.forEach((im, i) => {
     const row = Math.floor(i / cols), inRow = Math.min(cols, cells.length - row * cols), X = pad + (i % cols) * (cw + gap) + ((cols - inRow) * (cw + gap)) / 2, Y = pad + row * (ch + gap);
@@ -45,7 +45,7 @@ export async function compose(cells, px) {
     if (i === cells.length - 1) { x.font = `600 ${Math.round(cw * 0.062)}px "Courier New",monospace`; x.textAlign = 'right'; x.shadowColor = 'rgba(255,90,0,.9)'; x.shadowBlur = cw * 0.018; x.fillStyle = '#ffa04a'; x.fillText(stamp, X + cw * 0.94, Y + ch - cw * 0.06); }
     x.restore();
   });
-  x.fillStyle = '#111'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `900 ${Math.round(foot * 0.34)}px Montserrat,Inter,sans-serif`; x.fillText('EP CHILL', c.width / 2, c.height - foot / 2);
+  x.fillStyle = '#111'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `900 ${Math.round(foot * 0.34)}px Outfit,Inter,sans-serif`; x.fillText('EP CHILL', c.width / 2, c.height - foot / 2);
   return c;
 }
 

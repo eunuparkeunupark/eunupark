@@ -47,7 +47,7 @@ export function buildBoxing(scene, statics) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 512; const g = cv.getContext('2d');
   g.fillStyle = '#2f5d8a'; g.fillRect(0, 0, 512, 512); g.fillStyle = '#3a6b9c'; g.fillRect(40, 40, 432, 432);
   g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 6; g.beginPath(); g.arc(256, 256, 70, 0, Math.PI * 2); g.stroke();
-  g.fillStyle = 'rgba(255,255,255,.85)'; g.font = '900 54px Montserrat, Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('EP', 256, 258);
+  g.fillStyle = 'rgba(255,255,255,.85)'; g.font = '900 54px Outfit, Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('EP', 256, 258);
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const top = new THREE.Mesh(new THREE.BoxGeometry(R.half * 2 + 0.1, 0.06, R.half * 2 + 0.1), [lit('#e8e8e8'), lit('#e8e8e8'), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }), lit('#e8e8e8'), lit('#e8e8e8'), lit('#e8e8e8')]);
   top.position.set(CX, R.h - 0.03, CZ); top.receiveShadow = true; top.castShadow = true; top.name = 'live-canvas'; scene.add(top);

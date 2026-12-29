@@ -17,7 +17,7 @@ import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 const TOP = 0.80; // 책상 상판 높이
 const COL = { r: '#CC0000', y: '#FFC929', g: '#6AA84F', b: '#0B5394' };
 const CW = 0.11, CH = 0.165; // 카드 크기(m)
-const FONT = '900 1px Montserrat, Inter, Arial, sans-serif';
+const FONT = '900 1px Outfit, Inter, Arial, sans-serif';
 
 // ── 캔버스 그림 ──
 function rr(x, cx, cy, w, h, r) { x.beginPath(); x.moveTo(cx + r, cy); x.arcTo(cx + w, cy, cx + w, cy + h, r); x.arcTo(cx + w, cy + h, cx, cy + h, r); x.arcTo(cx, cy + h, cx, cy, r); x.arcTo(cx, cy, cx + w, cy, r); x.closePath(); }

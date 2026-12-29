@@ -179,7 +179,7 @@ function* makeCoaster(add, scene, o) {
   for (let i = 0; i < n; i += 2) { const c = C[i], low = U[i].y < -0.3 ? P[i].y - 1.6 : c.y; if (low < 2.4 && !inStation(c)) colliders.push({ x: c.x, z: c.z, r: 1.1 }); yield; } yield;
   // ── 역: 두 코스터가 함께 쓰는 검은 건물 하나(빨강이 지을 때만), 이름 간판은 각자 ──
   if (o.station) yield* dualStation(add, scene, colliders, rects, m);
-  const sign = fontTex(1024, 192, (x, w, h) => { x.clearRect(0, 0, w, h); x.fillStyle = '#ffffff'; x.font = '800 150px Outfit, Montserrat, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = o.glow; x.shadowBlur = 24; x.fillText(o.title, w / 2, h / 2 + 8); x.fillText(o.title, w / 2, h / 2 + 8); });
+  const sign = fontTex(1024, 192, (x, w, h) => { x.clearRect(0, 0, w, h); x.fillStyle = '#ffffff'; x.font = '800 150px Outfit, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = o.glow; x.shadowBlur = 24; x.fillText(o.title, w / 2, h / 2 + 8); x.fillText(o.title, w / 2, h / 2 + 8); });
   const sgM = new THREE.MeshBasicMaterial({ map: sign, transparent: true, toneMapped: false, depthWrite: false });
   const SZ = o.station ? 32 : 52; yield; // 동쪽 면(놀이공원 안쪽)에 둘을 나란히
   const sg = new THREE.Mesh(new THREE.PlaneGeometry(12, 2.2), sgM); sg.position.set(182.95, 8.9, SZ); sg.rotation.y = Math.PI / 2; sg.name = 'live-cosign'; scene.add(sg);
@@ -347,7 +347,7 @@ export function* flume(add, scene) {
   for (const x of [FX - 8.5, FX - 2.8, FX + 2.8, FX + 8.5]) for (const z of [FZ - 4.4, FZ + 3.8]) { g.add(put(mk(new THREE.CylinderGeometry(0.16, 0.18, 4.4, 8), wood), { position: V(x, 2.2, z) })); colliders.push({ x, z, r: 0.25 }); } yield;
   const roofT = tex(256, 128, (x, w, h) => { x.fillStyle = '#5a3d1a'; x.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 12) { x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(0, y, w, 2); } }, [6, 2]);
   const roof = mk(new THREE.CylinderGeometry(4.6, 4.6, 19.6, 3, 1, false), M('#fff', { map: roofT, rough: 0.8 })); roof.geometry.rotateZ(Math.PI / 2); roof.scale.set(1, 0.55, 1); roof.position.set(FX, 5.4, FZ); g.add(roof);
-  const sign = fontTex(1024, 192, (x, w, h) => { x.fillStyle = '#0b5394'; x.fillRect(0, 0, w, h); x.strokeStyle = '#fff'; x.lineWidth = 8; x.strokeRect(8, 8, w - 16, h - 16); x.fillStyle = '#fff'; x.font = '800 118px Outfit, Montserrat, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('LOG FLUME', w / 2, h / 2 + 6); }); yield;
+  const sign = fontTex(1024, 192, (x, w, h) => { x.fillStyle = '#0b5394'; x.fillRect(0, 0, w, h); x.strokeStyle = '#fff'; x.lineWidth = 8; x.strokeRect(8, 8, w - 16, h - 16); x.fillStyle = '#fff'; x.font = '800 118px Outfit, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('LOG FLUME', w / 2, h / 2 + 6); }); yield;
   const sgm = new THREE.Mesh(new THREE.PlaneGeometry(8, 1.5), new THREE.MeshStandardMaterial({ map: sign, roughness: 0.5, emissive: '#ffffff', emissiveMap: sign, emissiveIntensity: 0.2 })); sgm.position.set(FX, 4.1, FZ - 4.1); sgm.rotation.y = Math.PI; g.add(sgm);
   const dl = []; for (let x = FX - 9; x <= FX + 9; x += 1.1) dl.push(V(x, 4.0, FZ - 3.9)); yield; const dLights = bulbs(dl, 0.5, '#ffe2a0'); scene.add(dLights);
   // 배 8척

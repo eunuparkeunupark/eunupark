@@ -11,10 +11,9 @@ body { margin: 0; background: #f5f5f5; color: #111; font-family: var(--w-font); 
 .brand { position: absolute; left: 0; top: calc(30 * var(--u)); }
 .banner { margin: 0; line-height: 1; }
 .banner a {
-  display: block; color: #fff; text-decoration: none;
-  font: 900 calc(96 * var(--u))/1 'Montserrat', 'Inter', sans-serif; letter-spacing: -0.01em;
-  background: #000; --tip: calc(42 * var(--u)); padding: calc(10 * var(--u)) calc(var(--tip) + 30 * var(--u)) calc(10 * var(--u)) calc(var(--tip) + 26 * var(--u)); white-space: nowrap;
-  clip-path: polygon(var(--tip) 0, 100% 0, calc(100% - var(--tip)) 50%, 100% 100%, var(--tip) 100%, 0 50%);
+  display: flex; align-items: center; box-sizing: border-box; height: var(--w-flag-h); padding: var(--w-flag-pad); color: #fff; text-decoration: none;
+  font: 900 calc(96 * var(--u))/1 'Outfit', 'Inter', sans-serif; white-space: nowrap;
+  background: var(--w-grad), #000; clip-path: var(--w-flag);
   animation: inL .7s cubic-bezier(.2, .8, .2, 1) both;
 }
 
@@ -22,10 +21,10 @@ body { margin: 0; background: #f5f5f5; color: #111; font-family: var(--w-font); 
 .tags { --t: calc(var(--u) * var(--k, 1)); position: absolute; right: 0; top: calc(204 * var(--u)); display: flex; flex-direction: column; align-items: flex-end; gap: calc(26 * var(--t)); padding-bottom: 40px; }
 .tag {
   position: relative; display: block; text-decoration: none; color: var(--ink);
-  background: var(--c); line-height: 1;
+  background: var(--w-grad), var(--c); line-height: 1;
   padding: calc(12 * var(--t)) calc(32 * var(--t)) calc(12 * var(--t)) calc(80 * var(--t));
-  font: 900 calc(66 * var(--t))/1 'Montserrat', 'Inter', sans-serif; letter-spacing: 0.005em;
-  clip-path: polygon(calc(38 * var(--t)) 0, 100% 0, 100% 100%, calc(38 * var(--t)) 100%, 0 50%);
+  font: 900 calc(66 * var(--t))/1 'Outfit', 'Inter', sans-serif; letter-spacing: 0.005em;
+  clip-path: polygon(calc(33 * var(--t)) 0, 100% 0, 100% 100%, calc(33 * var(--t)) 100%, 0 50%);
   filter: drop-shadow(0 calc(4 * var(--t)) calc(4 * var(--t)) rgba(0, 0, 0, .14));
   transition: transform .25s cubic-bezier(.2, .8, .2, 1);
   animation: inR .6s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(.05s + var(--i) * .06s);
@@ -39,10 +38,10 @@ body { margin: 0; background: #f5f5f5; color: #111; font-family: var(--w-font); 
 
 @media (max-width: 720px) {
   :root { --u: 0.5px; }
-  .brand { --u: min(0.5px, calc(100vw / 780)); top: 60px; } /* 좁은 폰에서도 오른쪽 홈까지 보이게 */
+  .brand { --u: min(0.5px, calc(100vw / 690)); top: 60px; } /* 좁은 폰에서도 오른쪽 홈까지 보이게 */
   .tags { top: 150px; gap: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .banner a, .tag { animation: none; } }
 
 /* Private services (only the admin sees them): striped fill */
-.tag.priv { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,0) 0 calc(14 * var(--t)), rgba(0,0,0,.16) calc(14 * var(--t)) calc(28 * var(--t))); background-color: var(--c); }
+.tag.priv { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,0) 0 calc(14 * var(--t)), rgba(0,0,0,.16) calc(14 * var(--t)) calc(28 * var(--t))), var(--w-grad); background-color: var(--c); }
