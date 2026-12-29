@@ -47,6 +47,12 @@
   R(['lat_pulldown', 'incline_db_press', 'db_bench', 'db_shoulder_press', 'arnold_press', 'seated_cable_row', 'db_rdl'], 8, 12); R(['db_row', 'goblet_squat', 'walking_lunge', 'reverse_lunge', 'lateral_lunge', 'step_up', 'sumo_squat'], 8, 15);
   R(['bulgarian_split'], 6, 12); R(['split_squat_bw'], 10, 20);
   const repRange = (id) => REPS[id] || { lo: 8, hi: 15, unit: '' };
+  // 반복 수는 5 단위로 깔끔하게(5·10·15·20…): 범위 안의 5의 배수 가운데 가장 가까운 것
+  const neat = (n, lo, hi, st = 5) => {
+    let best = null;
+    for (let k = Math.ceil(lo / st) * st; k <= hi; k += st) if (best == null || Math.abs(k - n) <= Math.abs(best - n)) best = k;
+    return best == null ? Math.max(5, Math.round(n / 5) * 5) : best;
+  };
   // AI 가 준 반복을 범위 안으로. 반복이 바뀌면 같은 힘(Epley: kg·(1+r/30))이 되도록 무게도 바꾼다.
   // "5/leg"·"10/side" 같은 꼬리는 그대로, 반복 운동의 "30s"(시간 세트)는 건드리지 않는다.
   function fitDose(id, reps, kg) {
@@ -56,13 +62,15 @@
     let tail = m[3];
     if (rg.unit === 's') { if (tail && !/^s/i.test(tail)) return { reps: r, kg: k, changed: false }; tail = 's'; }
     else if (/^s/i.test(tail)) return { reps: r, kg: k, changed: false };
-    // 너무 적으면 범위 아래쪽 1/3 지점으로(최솟값에 딱 붙이면 여전히 적게 느껴진다), 너무 많으면 최댓값
-    const clamp = (n) => (n < rg.lo ? Math.round((rg.lo + (rg.hi - rg.lo) / 3) / (rg.unit === 's' ? 5 : 1)) * (rg.unit === 's' ? 5 : 1) : Math.min(rg.hi, n));
+    // 너무 적으면 범위 아래쪽 1/3 지점으로(최솟값에 딱 붙이면 여전히 적게 느껴진다), 너무 많으면 최댓값. 그다음 5 단위로
+    const clamp = (n) => neat(n < rg.lo ? rg.lo + (rg.hi - rg.lo) / 3 : Math.min(rg.hi, n), rg.lo, rg.hi);
     const a = +m[1], b = m[2] != null ? +m[2] : null, a2 = clamp(a), b2 = b == null ? null : Math.max(a2, clamp(b));
     const out = `${a2}${b2 != null && b2 !== a2 ? `-${b2}` : ''}${tail}`;
     if (out === r) return { reps: r, kg: k, changed: false };
     const mid = (x, y) => (y == null ? x : (x + y) / 2);
-    const k2 = k > 0 && rg.unit !== 's' ? Math.round((k * (1 + mid(a, b) / 30)) / (1 + mid(a2, b2) / 30) * 4) / 4 : k;
+    // 범위 안에서 5 단위로만 맞춘 것이면 무게는 그대로
+    const out5 = a < rg.lo || (b == null ? a : b) > rg.hi;
+    const k2 = k > 0 && rg.unit !== 's' && out5 ? Math.round((k * (1 + mid(a, b) / 30)) / (1 + mid(a2, b2) / 30) * 4) / 4 : k;
     return { reps: out, kg: k2, changed: true };
   }
 
@@ -218,7 +226,7 @@
     return s;
   }
 
-  /* ---------- 코드 플래너: 점수(score) · 최적화(optimize) · 교체 제안(suggest) ----------
+  /* ---------- 코드 플래너: 점수(score) · 최적화(optimize) · 한 칸의 교체 순위(alternatives) ----------
      AI 없이도 목표에 맞는 플랜이 나오게, 플랜 하나를 숫자 하나로 매기고(높을수록 좋음) 그 점수를 올리는 쪽으로 짠다. */
   const MNAME = { chest: 'Chest', shoulders: 'Shoulders', biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms', abs: 'Abs', obliques: 'Obliques', traps: 'Traps', lats: 'Back', lowerback: 'Lower back', glutes: 'Glutes', quads: 'Quads', hamstrings: 'Hamstrings', calves: 'Calves' };
   const MUSCLES = Object.keys(MNAME);
@@ -260,9 +268,9 @@
   }
   // 반복: 운동별 범위에서 고중량은 아래쪽, 나머지는 조금 아래(약 2회 남기는 무게와 짝)
   function startReps(id) {
-    const rg = repRange(id), at = HEAVY.includes(id) ? 0.3 : 0.4;
-    if (rg.unit === 's') return `${Math.round((rg.lo + (rg.hi - rg.lo) * at) / 5) * 5}s`;
-    const n = Math.round(rg.lo + (rg.hi - rg.lo) * at);
+    const rg = repRange(id), at = 0.4;
+    if (rg.unit === 's') return `${neat(rg.lo + (rg.hi - rg.lo) * at, rg.lo, rg.hi, 10)}s`;
+    const n = neat(rg.lo + (rg.hi - rg.lo) * at, rg.lo, rg.hi);
     return PER_SIDE.includes(id) ? `${n}/side` : String(n);
   }
   const patternOf = {}; for (const k in PATTERN) PATTERN[k].forEach((id) => { patternOf[id] = k; });
@@ -468,60 +476,24 @@
     return (g.length ? `Built for your goals: ${g.join(', ')}.` : 'A balanced full-body week.').slice(0, 200);
   }
 
-  // 지금 플랜에서 칸 하나만 바꿔(다른 운동 또는 세트·반복) 점수가 가장 오르는 것 최대 4개. days: [{slots}], 칸 번호는 0부터.
-  function suggest(days, ctx, max = 4) {
-    const M = prep(ctx), letters = 'ABCDEF';
-    const base = { minutes: [] }, v0 = evalOuter(days, M, base), out = [];
-    const tryOne = (di, k, to) => {
-      const after = days.map((d, j) => (j === di ? { slots: d.slots.map((x, q) => (q === k ? to : x)) } : d));
-      const o = { minutes: [] }, v = evalOuter(after, M, o);
-      return { v, o };
-    };
-    days.forEach((d, di) => (d.slots || []).forEach((cur, k) => {
-      if (!cur || !cur.id) return;
-      const cands = [];
-      // 이미 채운 핵심 묶음을 비우는 교체는 권하지 않는다(점수가 올라도 목표의 핵심 운동을 빼면 안 됨)
-      const consider = (to, type) => { const r = tryOne(di, k, to); if (r.v - v0 > 1 && (base.have & ~r.o.have) === 0) cands.push({ ...r, to, type }); };
-      M.info.forEach((x) => {
-        if (x.id === cur.id || d.slots.some((y) => y && y.id === x.id)) return;
-        const reps = x.reps;
-        consider({ id: x.id, sets: Math.min(M.maxSets, Math.max(1, +cur.sets || 3)), reps, kg: startKg(x.id, reps, M) }, 'swap');
-      });
-      if (M.idx[cur.id] != null) {
-        [-1, 1].forEach((ds) => { const s = (+cur.sets || 3) + ds; if (s >= 1 && s <= M.maxSets) consider({ id: cur.id, sets: s, reps: cur.reps, kg: cur.kg || 0 }, 'dose'); });
+  // 칸 하나를 바꿀 때 나에게 맞는 순서(1위부터). 지금 운동과 같은 자리(주동근·동작)가 먼저이고, 그 안에서 플랜 점수(목표·주간 세트·시간·균형·운동 질)가 오르는 순.
+  // 점수 차이는 ±35 로 눌러서, 플랜에 등이 모자란다고 이두 운동 대신 로우가 1위가 되지 않게 한다.
+  // 빈 칸이면 플랜 점수만. 못 하는 운동(기구)·목표가 피하라는 운동·그날 이미 있는 운동은 뺀다. → [{id, sets, reps, kg}]
+  function alternatives(days, di, k, ctx) {
+    const M = prep(ctx), slots = days[di].slots, cur = slots[k], was = cur && M.EX[cur.id], pat = cur && patternOf[cur.id];
+    const sets = Math.min(M.maxSets, Math.max(1, +(cur && cur.sets) || 3)), list = [], v0 = evalOuter(days, M);
+    M.info.forEach((x) => {
+      if (slots.some((y) => y && y.id === x.id)) return;
+      const v = evalOuter(days.map((d, j) => (j === di ? { slots: d.slots.map((y, q) => (q === k ? { id: x.id, sets, reps: x.reps } : y)) } : d)), M);
+      let same = 0;
+      if (was) {
+        const e = M.EX[x.id], hit = (a, b) => a.filter((m) => b.includes(m)).length;
+        same = 60 * hit(was.p, e.p) / Math.max(was.p.length, e.p.length) + 10 * hit(was.p, e.s) / was.p.length + 4 * hit(was.s, e.p.concat(e.s)) / Math.max(1, was.s.length) + (patternOf[x.id] === pat ? 25 : 0);
       }
-      cands.sort((a, b) => b.v - a.v).slice(0, 3).forEach((best) => out.push({ day: letters[di], di, slot: k, type: best.type, to: best.to, gain: best.v - v0, reason: reasonOf(cur, best, base, M, di) }));
-    }));
-    out.sort((a, b) => b.gain - a.gain);
-    // 칸마다 하나, 같은 운동을 두 번 권하지 않음(교체는 서로 겹치는 효과가 많아서)
-    const picked = [], slotsUsed = new Set(), idsUsed = new Set();
-    for (const s of out) {
-      if (picked.length >= max) break;
-      if (slotsUsed.has(s.di + ':' + s.slot) || (s.type === 'swap' && idsUsed.has(s.to.id))) continue;
-      slotsUsed.add(s.di + ':' + s.slot); if (s.type === 'swap') idsUsed.add(s.to.id); picked.push(s);
-    }
-    return picked.map(({ di, ...s }) => ({ ...s, gain: Math.round(s.gain * 10) / 10 }));
-  }
-  function reasonOf(cur, best, base, M, di) {
-    const from = M.EX[cur.id], to = M.EX[best.to.id], parts = [];
-    if (M.idx[cur.id] == null) parts.push(`${from ? from.name : cur.id} doesn't fit your goals or equipment.`);
-    const newKey = M.groups.find((g, gi) => !(base.have & (1 << gi)) && (best.o.have & (1 << gi)));
-    if (newKey) parts.push(`Adds the missing key move for ${GOALS[newKey.goal].label} (#${newKey.r + 1}).`);
-    const bm = base.minutes[di], am = best.o.minutes[di];
-    if (bm > M.minutes && am < bm) parts.push(`Day ${'ABCDEF'[di]} ${bm} → ${am} min (limit ${M.minutes}).`);
-    // 목표 근육 중 가장 크게 달라지는 것
-    let top = null;
-    MUSCLES.forEach((m, i) => {
-      const t = M.T[i]; if (t[3] < 0) return;
-      const a = base.week[i], b = best.o.week[i]; if (a === b) return;
-      const gain = (b - a) * t[2] * (a < t[0] ? 1 : a < t[1] ? 0.3 : -0.5);
-      if (gain > 0 && (!top || gain > top.gain)) top = { gain, m, a, b, t };
+      list.push({ id: x.id, sets, reps: x.reps, v: was ? same + 35 * Math.tanh((v - v0) / 25) : v });
     });
-    if (top) parts.push(`${MNAME[top.m]} ${Math.round(top.a * 2) / 2} → ${Math.round(top.b * 2) / 2} sets a week (target ${top.t[0]}-${top.t[1]}).`);
-    const head = best.type === 'dose' ? `${best.to.sets} sets instead of ${cur.sets}.` : `${to.name} instead of ${from ? from.name : cur.id}.`;
-    if (parts.length < 2 && (QUALITY[best.to.id] || 2) > (QUALITY[cur.id] || 2)) parts.push(`${to.name} trains ${MNAME[to.p[0]].toLowerCase()} more effectively.`);
-    return `${head} ${parts.join(' ') || 'Better balance for your week.'}`.slice(0, 300);
+    return list.sort((a, b) => b.v - a.v).map(({ id, reps }) => ({ id, sets, reps, kg: startKg(id, reps, M) }));
   }
 
-  return { PATTERN, ONE_DB, GOALS, upgradeGoals, repRange, fitDose, setMinutes, dayMinutes, analyse, dumbbellList, snapKg, goalTargets, goalCheck, slotScore, REPS, MNAME, QUALITY, LOAD, startKg: (id, reps, ctx) => startKg(id, reps, prep(ctx)), startReps, prep, score, optimize, suggest };
+  return { PATTERN, ONE_DB, GOALS, upgradeGoals, repRange, fitDose, setMinutes, dayMinutes, analyse, dumbbellList, snapKg, goalTargets, goalCheck, slotScore, REPS, MNAME, QUALITY, LOAD, startKg: (id, reps, ctx) => startKg(id, reps, prep(ctx)), startReps, prep, score, optimize, alternatives, neat };
 });
