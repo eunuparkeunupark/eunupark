@@ -3,13 +3,15 @@
 let pTab = 'presets';
 const openSecs = new Set(JSON.parse(localStorage.getItem('epimage-open') || '["basic"]'));
 let curveCh = 'm', mixTab = 'h';
-const TABS = [['presets', '프리셋'], ['basic', '보정'], ['masks', '마스크', true], ['history', '기록']];
+const TABS = [['presets', '프리셋'], ['basic', '보정'], ['masks', '마스크'], ['history', '기록']];
 const ROWS = Object.fromEntries(SECTIONS.flatMap((s) => s.groups.flatMap((g) => (g.rows || []).map((r) => [r[0], r]))));
 const fmtV = (k, v) => k === 'exposure' ? (v > 0 ? '+' : '') + v.toFixed(2) : String(Math.round(v));
 
 function renderTabs() {
-  $('#pTabs').innerHTML = TABS.map(([id, l, soon]) => `<button data-tab="${id}" class="${pTab === id ? 'on' : ''}">${l}${soon ? '<span class="soon">Soon</span>' : ''}</button>`).join('');
+  $('#pTabs').innerHTML = TABS.map(([id, l]) => `<button data-tab="${id}" class="${pTab === id ? 'on' : ''}">${l}</button>`).join('');
 }
+// 마스크 탭을 드나들면 사진 위의 손잡이·빨간 표시도 바뀐다
+function setTab(id) { const mk = pTab === 'masks' || id === 'masks'; pTab = id; MK.pend = null; renderPanel(); if (mk) draw(); }
 function renderPanel() {
   $('#histInfo').textContent = IMG ? `${IMG.w} × ${IMG.h}` : '';
   renderTabs();
@@ -19,7 +21,7 @@ function renderPanel() {
   if (pTab === 'basic') b.innerHTML = stBar.phone ? phoneChips() : basicHTML();
   else if (pTab === 'presets') b.innerHTML = presetsHTML();
   else if (pTab === 'history') b.innerHTML = historyHTML();
-  else b.innerHTML = `<p class="note">마스크(브러시 · 선형 · 방사형 그라디언트, AI 피사체 · 하늘 · 배경 선택, 색상 · 광도 범위)는 준비 중이에요.</p>`;
+  else b.innerHTML = masksHTML();
   b.scrollTop = top; const row = $('.ph-chips', b);
   if (row) { const on = $('.on', row); row.scrollLeft = chips ? cx : on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2; }
   if (pTab === 'basic') { drawCurve(); drawWheels(); }
@@ -51,7 +53,8 @@ function secBody(sec) {
     if (g.mixer) { h += mixerHTML(); continue; }
     if (g.wheels) { h += wheelsHTML(); continue; }
     if (g.film) h += filmHTML();
-    if (g.label) h += `<div class="grp">${g.label}${g.auto ? '<button data-act="auto" title="자동 톤">자동</button>' : ''}</div>`;
+    if (g.grain) h += `<div class="seg" style="margin:4px 0 6px">${GRAINS.map(([v, l]) => `<button data-grain="${v}" class="${S.grainType === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    if (g.label) h += `<div class="grp">${g.label}${g.auto ? '<button data-act="auto" title="자동 톤">자동</button>' : ''}${g.reseed ? '<button data-act="reseed">자리 바꾸기</button>' : ''}</div>`;
     h += g.rows.map((r) => slider(r)).join('');
   }
   return h;
@@ -182,7 +185,7 @@ function historyHTML() {
 /* ---------- 이벤트 ---------- */
 function propsInit() {
   const pb = $('#pBody');
-  $('#pTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b || b.dataset.tab === 'masks' && false) return; pTab = b.dataset.tab; renderPanel(); });
+  $('#pTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
   pb.addEventListener('input', (e) => { const t = e.target; if (t.matches('input[type=range][data-k]')) onSliderInput(t); if (t.matches('#pAmt')) presetAmount(+t.value); });
   pb.addEventListener('change', (e) => {
     const t = e.target;
@@ -208,6 +211,8 @@ function propsInit() {
     if (d.toggle) { openSecs.has(d.toggle) ? openSecs.delete(d.toggle) : openSecs.add(d.toggle); localStorage.setItem('epimage-open', JSON.stringify([...openSecs])); renderPanel(); return; }
     if (d.eye) { off.has(d.eye) ? off.delete(d.eye) : off.add(d.eye); renderPanel(); draw(); return; }
     if (d.reset) { const sec = SECTIONS.find((x) => x.id === d.reset); for (const k of sec.keys) S[k] = clone(DEFAULT[k]); presetState = null; commit(`${sec.label} 초기화`); renderPanel(); return; }
+    if (pTab === 'masks' && mkClick(t)) return;
+    if (d.grain) { S.grainType = d.grain; if (!S.grain) S.grain = 40; presetState = null; commit(`그레인: ${GRAINS.find(([k]) => k === d.grain)[1]}`); renderPanel(); return; } // 0 이면 눌러도 안 보이므로 바로 보이게
     if (d.profile) { S.profile = d.profile; presetState = null; commit(d.profile === 'mono' ? '흑백' : '컬러'); renderPanel(); return; }
     if (d.curve) { curveCh = d.curve; renderPanel(); return; }
     if (d.mix) { mixTab = d.mix; renderPanel(); return; }
@@ -222,6 +227,7 @@ function propsInit() {
       case 'pickwb': V.pick ? stopPick() : startPick('wb', (wb) => { S.temp = wb.temp; S.tint = wb.tint; S.wb = 'custom'; presetState = null; commit('화이트 밸런스: 스포이드'); renderPanel(); }); renderPanel(); return;
       case 'snap': { const n = prompt('스냅숏 이름', `스냅숏 ${(P.snaps || []).length + 1}`); if (!n) return; (P.snaps = P.snaps || []).push({ l: n.slice(0, 60), s: clone(S) }); scheduleSave(); renderPanel(); return; }
       case 'histclear': P.hist = [{ l: '내역 지움', s: clone(S) }]; P.hi = 0; scheduleSave(); renderPanel(); return;
+      case 'reseed': S.dustSeed = (S.dustSeed + 1) % 100; if (!S.dust && !S.scratch) S.dust = S.scratch = 40; presetState = null; commit('필름 손상: 자리 바꾸기'); renderPanel(); return;
       case 'savepreset': openPresetDialog(); return;
       case 'copy': copySettings(); return;
       case 'paste': pasteSettings(); return;

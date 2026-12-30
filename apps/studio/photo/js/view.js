@@ -20,6 +20,7 @@ function viewInit() {
   pv.addEventListener('pointerdown', (e) => {
     if (!IMG || e.button !== 0) return;
     if (V.pick) { pickAt(e); return; }
+    if (maskDown(e)) return;
     const sp = e.target.closest('.pv-split');
     pv.setPointerCapture(e.pointerId);
     const sx = e.clientX, sy = e.clientY, ox = V.x, oy = V.y;
@@ -28,13 +29,13 @@ function viewInit() {
     const move = (ev) => {
       if (two || (two = stBar.multi())) return;
       if (sp) { const c = $('#pvCanvas').getBoundingClientRect(); V.split = clamp((ev.clientX - c.left) / c.width, 0, 1); draw(); return; }
-      if (V.zoom === 'fit') { if (stBar.finger(e)) return; V.zoom = 'free'; V.scale = curScale(); }
+      if (V.zoom === 'fit') { if (stBar.finger(e)) return; V.scale = curScale(); V.zoom = 'free'; }
       V.x = ox + ev.clientX - sx; V.y = oy + ev.clientY - sy; layout();
     };
     const up = () => { pv.classList.remove('pan'); pv.removeEventListener('pointermove', move); pv.removeEventListener('pointerup', up); pv.removeEventListener('pointercancel', up); };
     pv.addEventListener('pointermove', move); pv.addEventListener('pointerup', up); pv.addEventListener('pointercancel', up);
   });
-  pv.addEventListener('dblclick', (e) => { if (!e.target.closest('.pv-split')) toggleZoom(e); });
+  pv.addEventListener('dblclick', (e) => { if (!e.target.closest('.pv-split, [data-mh]') && !mkBrushing() && !MK.pend) toggleZoom(e); });
 }
 // 화면에서 미리보기 캔버스 1px 이 차지하는 CSS px
 const fitScale = () => { const r = $('#pv').getBoundingClientRect(); return ENG && ENG.width ? Math.min((r.width - 24) / ENG.width, (r.height - 24) / ENG.height) : 1; };
@@ -75,6 +76,7 @@ function layout() {
     const x = L.x + ENG.width * s * V.split; sp.style.left = x + 'px';
     lb[0].style.left = Math.max(8, x - 40) + 'px'; lb[1].style.left = (x + 10) + 'px';
   } else { sp?.remove(); lb.forEach((e) => e.remove()); }
+  maskLayout();
 }
 async function viewSetImage() {
   if (!ENG) return;
@@ -88,9 +90,9 @@ function draw() {
   if (renderQ) return; renderQ = true;
   requestAnimationFrame(() => {
     renderQ = false; if (!ENG || !IMG) return;
-    const s = V.peek || effective(); if (!filmReady(s.film)) needFilm(s.film);
-    ENG.render(s, { split: V.hold ? 1.01 : V.compare ? V.split : null, clip: V.clip });
-    layout(); histDraw();
+    const s = V.peek || effective(); if (!filmReady(s.film)) needFilm(s.film); if (!masksReady(s.masks)) loadMasks(s.masks).then(draw);
+    const mk = maskView(); ENG.render(s, { split: V.hold ? 1.01 : V.compare ? V.split : null, clip: V.clip, ...mk });
+    layout(); if (!mk.overlay) histDraw(); // 빨간 표시는 히스토그램에 넣지 않는다
   });
 }
 // 필름 색 표를 받은 다음 다시 그린다
