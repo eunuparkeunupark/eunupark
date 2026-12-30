@@ -80,13 +80,8 @@ export function fireStore(F, db, me, rt) {
     // 릴레이(net.js): P2P 가 안 열린 사람과 위치·메시지를 Realtime Database(world_rt)로. 규칙: firebase/database.rules.json
     relay: rt ? rtRelay(rt, me) : null,
     put: (name, id, data) => F.setDoc(id != null ? F.doc(db, name, String(id)) : F.doc(col(name)), { ...data, ts: Date.now() }),
-    // 준 칸만 바꾼다(집: 가구를 저장해도 아이디·소개·공개 범위는 그대로)
+    // 준 칸만 바꾼다(집: 가구를 저장해도 소개·공개 범위는 그대로)
     patch: (name, id, data) => F.setDoc(F.doc(db, name, String(id)), data, { merge: true }),
-    // 집 아이디 정하기: world_ids/{아이디} 와 내 집 문서를 한 번에. 바꾸는 거면 옛 아이디는 놓아 준다
-    claim: (id, old, data) => {
-      const b = F.writeBatch(db); if (old && old !== id) b.delete(F.doc(db, 'world_ids', old));
-      b.set(F.doc(db, 'world_ids', id), { uid: me.uid, ts: Date.now() }); b.set(F.doc(db, 'world_homes', me.uid), { ...data, id }, { merge: true }); return b.commit();
-    },
     drop: (name, id) => F.deleteDoc(F.doc(db, name, String(id))),
   }, createSafety({ F, db, me, app: 'world' }));
 }

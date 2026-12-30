@@ -110,7 +110,7 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
       o.gl = E.GR.ok; o.before = px();
       document.querySelector('[data-rail="filter"]').click(); document.querySelector('#props [data-tab="preset"]').click(); await wait(300);
       o.tabs = [...document.querySelectorAll('#props [data-lookg]')].map((b) => b.textContent); document.querySelector('#props [data-lookg="movie"]').click(); o.rail = document.querySelector('#fpBody [data-lookg].on').dataset.lookg;
-      document.querySelector('#props [data-look="bladerunner"]').click(); await wait(1200); o.after = px(); o.now = document.querySelector('.lk-now b').textContent; o.fx = clip().fx.map((f) => f.type);
+      document.querySelector('#props [data-look="bladerunner"]').click(); for (let i = 0; i < 100; i++) { await wait(150); o.after = px(); if (Math.max(...o.after.map((v, k) => Math.abs(v - o.before[k]))) > 25) break; } /* 색 표를 다 받을 때까지(느린 CI 는 1초를 넘김) */ o.now = document.querySelector('.lk-now b').textContent; o.fx = clip().fx.map((f) => f.type);
       E.edit(() => { clip().grade.exposure = 20; }); document.querySelector('#props [data-look="dune"]').click(); await wait(300); const d = clip().grade; o.keep = [d.film, d.exposure, d._p];
       const b = document.querySelector('#props [data-look="matrix"]'); b.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })); await wait(300); o.tried = [clip().grade.film, clip().fx.some((f) => f._look === 'matrix')]; document.body.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
       E.applyLook('original'); await wait(100); o.off = [clip().grade.film, clip().fx.length]; o.back = px();

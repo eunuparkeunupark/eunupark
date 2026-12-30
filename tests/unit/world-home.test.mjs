@@ -65,17 +65,19 @@ for (const q of PRESETS) test('추천 집 ' + q.name, () => {
   assert.deepEqual(bad, [])
 })
 
-test('집 아이디·놀러 가기: 이상한 아이디·프로필은 거르고, 못 들어가는 까닭은 하나로만 알린다', async () => {
+test('집 놀러 가기: EP 아이디로 찾고, 이상한 아이디·프로필은 거르고, 못 들어가는 까닭은 하나로만 알린다', async () => {
   const W = await import('../../apps/world/js/home/who.js');
   assert.equal(W.cleanId('  @Mina.1 '), 'mina.1');
-  for (const ok of ['abc', 'a_b.c', '0ab', 'x'.repeat(20)]) assert.ok(W.okId(ok), ok);
-  for (const bad of ['ab', '_ab', '__a__', '.ab', 'x'.repeat(21), '한글집', 'a b', 'a/b', '']) assert.ok(!W.okId(bad), bad);
+  for (const ok of ['abc', 'a_b.c', '0ab', '_ab', 'x'.repeat(24)]) assert.ok(W.okId(ok), ok);
+  for (const bad of ['ab', '__a__', 'x'.repeat(25), '한글집', 'a b', 'a/b', '']) assert.ok(!W.okId(bad), bad);
   const p = W.profileOf({ id: '../x', name: 'a\u202eb\n'.repeat(40), bio: 'x'.repeat(500), look: '<img>', vis: 'zzz' });
   assert.deepEqual([p.id, p.look, p.vis, p.bio.length], ['', '', '', W.BIO]); assert.ok(!/[\u202e\n]/.test(p.name) && p.name.length <= 40);
-  const docs = { 'world_ids/mina': { uid: 'u9' }, 'world_homes/u9': { uid: 'u9', id: 'mina', vis: 'all', data: '' }, 'world_ids/shut': { uid: 'u8' }, 'world_ids/me1': { uid: 'u1' }, 'world_ids/old': { uid: 'u9' } };
-  const store = { safety: { has: (u) => u === 'u7' }, read: async (n, id) => { if (n === 'world_homes' && id === 'u8') throw Object.assign(new Error('x'), { code: 'permission-denied' }); if (id === 'down') throw new Error('offline'); return docs[`${n}/${id}`] || null; } }, me = { uid: 'u1' }, find = (id) => W.findHome(store, me, id);
+  const docs = { 'diary_usernames/mina': { uid: 'u9' }, 'diary_users/u9': { username: 'mina' }, 'world_homes/u9': { uid: 'u9', id: 'other', vis: 'all', data: '' }, 'diary_usernames/shut': { uid: 'u8' }, 'diary_usernames/bare': { uid: 'u6' }, 'diary_usernames/me1': { uid: 'u1' }, 'diary_usernames/old': { uid: 'u9' }, 'world_ids/other': { uid: 'u9' } }, wrote = [];
+  const store = { safety: { has: (u) => u === 'u7' }, read: async (n, id) => { if (n === 'world_homes' && id === 'u8') throw Object.assign(new Error('x'), { code: 'permission-denied' }); if (id === 'down') throw new Error('offline'); return docs[`${n}/${id}`] || null; }, patch: async (...a) => { wrote.push(a); } }, me = { uid: 'u1' }, find = (id) => W.findHome(store, me, id);
   assert.equal((await find('@Mina')).uid, 'u9'); assert.equal((await find('me1')).mine, true);
   assert.match((await find('nope')).err, /없어요/); assert.match((await find('a')).err, /다시 확인/);
-  assert.equal((await find('shut')).err, (await find('old')).err); // 막힌 집 = 주인이 놓은 옛 아이디
+  assert.equal((await find('shut')).err, (await find('bare')).err); // 막힌 집 = 집이 없는 사람
+  assert.equal((await find('old')).row.id, 'mina'); assert.match((await find('other')).err, /없어요/); // 옛 EP 아이디는 지금 아이디로, 옛 집 아이디는 안 씀
+  assert.ok((await W.saveProfile(store, { uid: 'u1', name: 'Me' }, { uid: 'u1', data: 'x' }, { bio: 'hi', vis: 'all', look: '1' })).row); assert.deepEqual([wrote[0][0], wrote[0][1], Object.keys(wrote[0][2]).sort().join()], ['world_homes', 'u1', 'bio,look,name,uid,vis']);
   const log = console.warn; console.warn = () => {}; assert.match((await find('down')).err, /잠시 뒤/); console.warn = log;
 });

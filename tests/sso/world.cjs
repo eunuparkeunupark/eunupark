@@ -98,7 +98,7 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
   if (process.env.WORLD_PART === 'home') {
   { const ctx = await browser.newContext({ viewport: { width: 1000, height: 600 } });
     const { page, errors } = await setup(ctx, { session: { value: U }, seed: SEED });
-    await page.addInitScript(() => { Object.assign(window.__seed, { 'world_ids/mina': { uid: 'u9', ts: 1 }, 'world_homes/u9': { uid: 'u9', id: 'mina', vis: 'all', name: '미나', look: '', bio: '<b>놀다 가세요</b>', ts: 1, data: JSON.stringify({ v: 2, walls: [], doors: [], fin: [], items: [{ t: 'sofa', x: 200, y: 200 }] }) } }); });
+    await page.addInitScript(() => { Object.assign(window.__seed, { 'diary_usernames/mina': { uid: 'u9' }, 'diary_users/u9': { username: 'mina' }, 'world_homes/u9': { uid: 'u9', vis: 'all', name: '미나', look: '', bio: '<b>놀다 가세요</b>', ts: 1, data: JSON.stringify({ v: 2, walls: [], doors: [], fin: [], items: [{ t: 'sofa', x: 200, y: 200 }] }) } }); });
     await page.goto(base + '/?hometest'); await page.waitForSelector('#lbHome', { state: 'visible', timeout: 90000 });
     const ready = () => page.waitForFunction(() => window.__home && document.querySelector('#home.ready'), null, { timeout: 120000, polling: 200 });
     // 3D 를 CPU 로 그리는 동안 진짜 클릭은 몇 초씩 걸리므로 누르기는 스크립트로
@@ -122,11 +122,11 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     rec('W18 로비 → 내 집으로 가기: 처음엔 빈 큰 방 + 추천이 열림, 추천을 누르면 벽·가구가 다 된 집, 꾸미는 동안에도 WASD, world_homes/u1 에 저장되어 다시 가도 그대로',
       h0.n === 0 && h0.walls === 0 && h0.edit && h0.cat === 'preset' && h0.read && !h0.pre && h1.n === hp.n + 1 && h1.sky > 6 && Math.abs(h1.x - hp.x) > 0.3 && h2.lobby && h2.doc?.uid === 'u1' && Object.keys(h2.doc).sort().join() === 'data,ts,uid' && again.n === h1.n && !again.edit && !errors.length, { h0, hp, h1, h2: { ...h2, doc: h2.doc && Object.keys(h2.doc) }, again, errors });
 
-    // 집 설정: 아이디를 만들면 world_ids 와 집 문서가 같이 써지고, 가구는 그대로
-    await tap('[data-h=set]'); await see('[name=homeid]'); const form = (id, vis) => page.evaluate(([a, b]) => { document.querySelector('[name=homeid]').value = a; if (b) document.querySelector(`[data-v=${b}]`).click(); document.querySelector('.hd-go').click(); }, [id, vis]);
+    // 집 설정: 아이디 칸은 없고(EP 아이디를 그대로 보여 줌) 공개 범위만 저장, 가구는 그대로
+    await tap('[data-h=set]'); await see('.hd-seg'); const card = await page.evaluate(() => ({ text: document.querySelector('.hd-card').innerText, id: !!document.querySelector('.hd-card input') }));
     const said = () => page.waitForFunction(() => document.querySelector('.hd-msg')?.textContent, null, { timeout: 60000, polling: 100 }).then((r) => r.jsonValue());
-    await form('mina', 'friends'); const used = await said(); await form('Me.Home', 'friends'); await page.waitForFunction(() => !document.querySelector('.hd-over'), null, { timeout: 60000, polling: 100 });
-    const me = await page.evaluate(() => ({ home: { ...window.__fdb.docs['world_homes/u1'], data: window.__fdb.docs['world_homes/u1'].data.length }, id: window.__fdb.docs['world_ids/me.home'] }));
+    await tap('.hd-go'); const pickVis = await said(); await tap('[data-v=friends]'); await tap('.hd-go'); await page.waitForFunction(() => !document.querySelector('.hd-over'), null, { timeout: 60000, polling: 100 });
+    const me = await page.evaluate(() => ({ home: { ...window.__fdb.docs['world_homes/u1'], data: window.__fdb.docs['world_homes/u1'].data.length }, ids: Object.keys(window.__fdb.docs).filter((k) => k.startsWith('world_ids/')) }));
     await tap('[data-h=back]'); await gone();
     // 남의 집: 없는 아이디 · 못 들어가는 집 · 열린 집(보기만, 왼쪽 위에 이름·소개) · 문을 닫으면 나감
     await tap('#lbHome'); await tap('[data-go=visit]'); await see('[name=visit]');
@@ -135,8 +135,8 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     await page.evaluate(() => { window.__denyGet = null; }); await find('@Mina'); await ready();
     const v = await page.evaluate(() => { dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyB', key: 'b' })); return { who: document.querySelector('.hm-who').innerText, html: document.querySelector('.hm-who p').children.length, edit: __home.editing || !!document.querySelector('[data-h=edit]'), n: __home.st.items.length, wrote: window.__fb.writes.filter((w) => w.includes('u9')), here: Object.keys(localStorage).filter((k) => k.includes('u9')) }; });
     await page.evaluate(() => { delete window.__fdb.docs['world_homes/u9']; window.__fdb.notify(); }); await gone(); const out2 = await page.evaluate(() => document.documentElement.className);
-    rec('W19 집 아이디·놀러 가기: 남이 쓰는 아이디는 거절, 만들면 world_ids + 공개 범위 저장(가구 그대로), 없는·닫힌 집 안내, 열린 집은 보기만 하고 왼쪽 위에 이름·아이디·소개, 문을 닫으면 로비로',
-      /다른 사람/.test(used) && me.home.id === 'me.home' && me.home.vis === 'friends' && me.home.data > 100 && me.id?.uid === 'u1' && /없어요/.test(none) && /들어갈 수 없는/.test(closed) && /미나/.test(v.who) && /@mina/.test(v.who) && /<b>놀다 가세요<\/b>/.test(v.who) && !v.html && !v.edit && v.n === 1 && !v.wrote.length && !v.here.length && /lobby/.test(out2) && !errors.length, { used, me, none, closed, v, out2, errors }); await ctx.close(); }
+    rec('W19 집 설정·놀러 가기: 집 아이디를 따로 안 만들고 EP 아이디(@eunu.k)를 씀, 공개 범위 저장(가구 그대로), 없는·닫힌 집 안내, 열린 집은 보기만 하고 왼쪽 위에 이름·아이디·소개, 문을 닫으면 로비로',
+      /@eunu\.k/.test(card.text) && !card.id && /골라 주세요/.test(pickVis) && !('id' in me.home) && me.home.vis === 'friends' && me.home.data > 100 && !me.ids.length && /없어요/.test(none) && /들어갈 수 없는/.test(closed) && /미나/.test(v.who) && /@mina/.test(v.who) && /<b>놀다 가세요<\/b>/.test(v.who) && !v.html && !v.edit && v.n === 1 && !v.wrote.length && !v.here.length && /lobby/.test(out2) && !errors.length, { card, pickVis, me, none, closed, v, out2, errors }); await ctx.close(); }
   { const ctx = await browser.newContext({ viewport: { width: 900, height: 560 } });
     const { page, errors } = await setup(ctx, { session: { value: U }, seed: SEED });
     await page.goto(base + '/?enter&hometest'); await page.waitForFunction(() => window.__world?.P && window.__fdb.docs['world_players/u1'], null, { timeout: 180000, polling: 300 });

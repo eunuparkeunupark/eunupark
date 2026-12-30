@@ -42,6 +42,8 @@ export function localStore(me) {
   // 릴레이(Realtime Database 대신 BroadcastChannel, ?nop2p 시험용)
   const RS = new Set(), RI = new Set(); let rtOn = false;
   bc.postMessage({ k: 'hello' });
+  // 집 놀러 가기는 아이디로 찾는다: 서버의 diary_usernames·diary_users 자리에 데모 아이디를 적어 둔다
+  if (me.epId) { kvSet('diary_usernames', { ...kvGet('diary_usernames'), [me.epId]: { uid: me.uid } }); kvSet('diary_users', { ...kvGet('diary_users'), [me.uid]: { username: me.epId } }); }
   return guardStore({
     me,
     local: true,
@@ -70,10 +72,6 @@ export function localStore(me) {
     read: async (name, id) => kvGet(name)[String(id)] || null,
     put: async (name, id, data) => { const o = kvGet(name); o[id != null ? String(id) : 'k' + Date.now() + Math.random().toString(36).slice(2, 5)] = { ...data, ts: Date.now() }; kvSet(name, o); },
     patch: async (name, id, data) => { const o = kvGet(name); o[id] = { ...o[id], ...data }; kvSet(name, o); },
-    claim: async (id, old, data) => {
-      const o = kvGet('world_ids'), hs = kvGet('world_homes'); if (o[id] && o[id].uid !== me.uid) throw Object.assign(new Error('taken'), { code: 'permission-denied' });
-      if (old && old !== id) delete o[old]; o[id] = { uid: me.uid, ts: Date.now() }; kvSet('world_ids', o); hs[me.uid] = { ...hs[me.uid], ...data, id }; kvSet('world_homes', hs);
-    },
     drop: async (name, id) => { const o = kvGet(name); delete o[String(id)]; kvSet(name, o); },
   }, createSafety({ me, app: 'world' }));
 }

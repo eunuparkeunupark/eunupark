@@ -237,7 +237,7 @@ export async function runHome(A) {
   await breathe(1); ui.classList.add('ready'); if (got.local) say('집을 이 브라우저에만 저장해요.'); if (dirty) flush();
   if (!visit && !got.st) setEdit(true); // 처음 온 집은 빈 방 하나: 추천부터 보여 준다
   // 이름·캐릭터가 바뀌었으면 놀러 온 사람에게도 새 얼굴로
-  if (!visit && row?.id && !got.local) { const p = profileOf(row), look = encode(mine.look); if (me.name && (p.name !== me.name || p.look !== look)) saveProfile(store, me, row, { ...p, look }).then((r) => { if (r.row) row = r.row; }); }
+  if (!visit && row?.vis && !got.local) { const p = profileOf(row), look = encode(mine.look); if (me.name && (p.name !== me.name || p.look !== look)) saveProfile(store, me, row, { ...p, look }).then((r) => { if (r.row) row = r.row; }); }
 
   function finish(to) { if (!end) return; const f = end; end = null; f(to); }
   const loop = new Promise((ok) => { end = ok; });
@@ -245,12 +245,12 @@ export async function runHome(A) {
   // 남의 집: 집주인이 소개를 고치면 바로 바뀌고, 문을 닫거나(나만·차단) 내가 차단하면 나간다
   const offs = []; if (visit) {
     let bye = false; const leave = (t) => { if (bye || over) return; bye = true; say(t); setTimeout(() => finish(A.from === 'park' ? 'park' : 'lobby'), 1800); };
-    offs.push(store.watch(NAME, visit.uid, (r) => { if (!r || (store.local && r.vis !== 'all')) return leave('집주인이 문을 닫았어요'); row = r; who.paint(profileOf(r)); }));
+    offs.push(store.watch(NAME, visit.uid, (r) => { if (!r || (store.local && r.vis !== 'all')) return leave('집주인이 문을 닫았어요'); row = { ...r, id: row.id }; who.paint(profileOf(row)); }));
     if (store.safety) offs.push(store.safety.on(() => { if (store.safety.has(visit.uid)) leave('차단했어요'); }));
   }
   function openSet() {
     if (document.querySelector('.hd-over')) return; keys.clear(); if (got.local) return say('지금은 집 설정을 바꿀 수 없어요. 잠시 뒤 다시 해 주세요.');
-    const close = sheet(settingsForm({ store, me, look: () => encode(mine.look), row, back: () => close(), done: (r) => { row = r; close(); say(r.vis === 'only' ? '나만 들어올 수 있어요' : `@${r.id} 로 놀러 올 수 있어요`); } }));
+    const close = sheet(settingsForm({ store, me, look: () => encode(mine.look), row, back: () => close(), done: (r) => { row = r; close(); say(r.vis === 'only' ? '나만 들어올 수 있어요' : `@${me.epId || '내 아이디'} 로 놀러 올 수 있어요`); } }));
   }
   let last = performance.now(), raf = 0;
   function frame(now) {
