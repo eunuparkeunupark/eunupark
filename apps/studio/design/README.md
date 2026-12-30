@@ -51,3 +51,4 @@ Pages can hold `guides` `{x:[],y:[]}` and `grid` `{on,cols,gutter,margin}`. The 
 - the canvas (`drawEl`/`drawEls`, used for thumbnails and PNG/JPG/PDF)
 - the SVG export (`svgEl`)
 
+`assist.js` is what the AI chat at the bottom can do here (see `../README.md`, AI chat).

@@ -21,3 +21,5 @@ Browser photo editor at studio.eunupark.com/photo/. Most people come to try look
 - **Export** (`Ctrl+E`): JPEG / PNG / WebP, quality, size (original or long edge), file name. Rendered at full resolution with the same shader (capped by the GPU texture limit, 8192 px).
 - **Storage**: project (settings, history, snapshots JSON + a small thumbnail) in Firestore `imageedit_users/{uid}/projects/{id}`. The original photo never leaves the device: it is kept in this browser's IndexedDB (`epimage`); on another device the editor asks to relink it. Outside `*.eunupark.com` (local dev) projects are saved in localStorage.
 - **Not yet** (planned): crop / straighten / transform, masks (brush, linear, radial, AI subject / sky / background, color / luminance range), spot removal, `.EPIE` files.
+
+`js/assist.js` is what the AI chat at the bottom can do here (see `../README.md`, AI chat).

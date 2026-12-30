@@ -4,6 +4,9 @@
     "deploymentEnabled": false
   },
   "functions": {
+    "api/assist.js": {
+      "maxDuration": 300
+    },
     "api/subs.js": {
       "maxDuration": 60
     },

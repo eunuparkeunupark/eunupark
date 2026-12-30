@@ -29,7 +29,7 @@ if out=$(scripts/sync-furniture.sh --check 2>&1); then ok "World 집 가구(apps
 if out=$(scripts/sync-ui.sh --check 2>&1); then ok "복사본이 정본과 같음"; else bad "복사본이 정본과 다름"; echo "$out" | head -20; fi
 
 step "정적 JS 문법 (빌드 없는 앱들)"
-for f in apps/auth/public/*.js apps/invest/public/*.js apps/connect/public/*.js apps/studio/video/grade.js apps/studio/photo/grade.js packages/wae-ui/*.js; do
+for f in apps/studio/*.js apps/studio/design/assist.js apps/auth/public/*.js apps/invest/public/*.js apps/connect/public/*.js apps/studio/video/grade.js apps/studio/photo/grade.js packages/wae-ui/*.js; do
   node --check --input-type=module < "$f" 2>/dev/null || { bad "문법 오류: $f"; continue; }
 done
 # ES 모듈은 --input-type=module 로(파일 경로로 주면 export 가 있는 파일의 문법 오류를 놓친다)
@@ -37,7 +37,7 @@ for f in apps/studio/video/js/*.js apps/studio/music/js/*.js apps/studio/photo/j
 node apps/world/tools/make-preload.mjs --check >/dev/null 2>&1 || bad "apps/world/index.html modulepreload 목록이 최신이 아님: node apps/world/tools/make-preload.mjs"
 node apps/world/tools/bake-people.cjs --check >/dev/null 2>&1 || bad "apps/world/data/people.bin 이 옷·머리 소스보다 옛것: node apps/world/tools/bake-people.cjs"
 node --check apps/games/shared/whygames.js 2>/dev/null || bad "문법 오류: apps/games/shared/whygames.js"
-for f in apps/invest/lib/*.js apps/invest/api/*.js apps/connect/api/*.js apps/connect/api/_lib/*.js apps/studio/api/*.js apps/fitness/api/*.js apps/fitness/figures.js apps/fitness/coach.js apps/fitness/reps.js apps/fitness/calendar.js; do node --check "$f" 2>/dev/null || bad "문법 오류: $f"; done
+for f in apps/invest/lib/*.js apps/invest/api/*.js apps/connect/api/*.js apps/connect/api/_lib/*.js apps/studio/api/*.js apps/studio/api/_lib/*.js apps/fitness/api/*.js apps/fitness/figures.js apps/fitness/coach.js apps/fitness/reps.js apps/fitness/calendar.js; do node --check "$f" 2>/dev/null || bad "문법 오류: $f"; done
 node --check apps/chill/sw.js 2>/dev/null || bad "문법 오류: apps/chill/sw.js"
 node scripts/assetlinks.mjs --check >/dev/null || bad "assetlinks.json 이 서로 다르거나 손으로 고쳐짐: node scripts/assetlinks.mjs <SHA-256 지문…>"
 [ $fail -eq 0 ] && ok "정적 JS 문법 통과"

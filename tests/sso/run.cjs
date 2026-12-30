@@ -23,6 +23,7 @@ const APPS = {
   video: { port: 8775, dir: 'apps/studio' },
   music: { port: 8776, dir: 'apps/studio' },
   imageedit: { port: 8777, dir: 'apps/studio' },
+  assist: { port: 8790, dir: 'apps/studio' }, // 다섯 도구의 AI 채팅
   fitness: { port: 8778, dir: 'apps/fitness' },
   group: { port: 8779, dir: 'apps/group' },
   home: { port: 8780, dir: 'apps/home' },

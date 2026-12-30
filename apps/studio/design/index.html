@@ -377,6 +377,8 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
   </div>
 </div>
 
+<script src="../studio-ai.js"></script>
+<script src="assist.js"></script>
 <script>
 (() => {
 'use strict';
@@ -1480,7 +1482,7 @@ function undo() { if (S.hi <= 0) return; S.hi--; restore(); }
 function redo() { if (S.hi >= S.hist.length - 1) return; S.hi++; restore(); }
 function restore() {
   const curId = page() && page().id;
-  const d = JSON.parse(S.hist[S.hi]); S.proj.pages = d.pages; S.proj.w = d.w; S.proj.h = d.h; S.pi = Math.min(S.pi, S.proj.pages.length - 1);
+  const d = JSON.parse(S.hist[S.hi]); if (d.w !== S.proj.w || d.h !== S.proj.h) requestAnimationFrame(fit); S.proj.pages = d.pages; S.proj.w = d.w; S.proj.h = d.h; S.pi = Math.min(S.pi, S.proj.pages.length - 1);
   if (curId && page().id !== curId) { const at = d.pages.findIndex(p => p.id === curId); if (at >= 0) S.pi = at; } // stay on the same slide when undo moves it
   if (!selEl()) S.sel = null; S.multi = []; S.editing = null; renderAll(); scheduleSave();
 }
@@ -3909,6 +3911,7 @@ async function boot() {
   const m = /^#d-([a-z0-9]+)$/i.exec(location.hash);
   if (m) { const p = store.list.find(x => x.id === m[1]); if (p) openEditor(clone(p)); }
 }
+designAssist({ S, page, findEl, uid, clone, clamp, endEdit, renderAll, commit, undo, translateEl, initShapeText, RUNKEY, normRuns, FONTS, SHAPES, renderPage, prune, goPage, reId, fit });
 boot();
 })();
 </script>
@@ -3963,7 +3966,7 @@ async function boot(cfg) {
       },
     };
   };
-  done({ col });
+  done({ col, token: () => u.getIdToken() });
   // 다른 탭/서비스에서 로그인·로그아웃하고 돌아왔을 때: 세션 사용자가 바뀌었으면 새로고침
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden) return;

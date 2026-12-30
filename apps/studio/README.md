@@ -23,6 +23,16 @@ Recent on the Studio home reads `orderBy('updated','desc')`, 100 per tool. Desig
 
 `api/subs.js` is the Video subtitle API (`ANTHROPIC_API_KEY`). Video calls `/api/subs`.
 
+## AI chat
+
+The long pill at the very bottom of every editor (`studio-ai.js`, `stAI.init`, looks `.st-ai*` in `studio.css`). The person types what they want and it happens: the browser sends the chat and a short JSON of the open project to `api/assist.js`, the model answers with tool calls, the browser runs them and sends the results back until it is done. One message is one undo step (Undo in the chat, or Ctrl+Z).
+
+- `api/_lib/assist-tools.js`: the instructions and tool definitions of all five tools. Only the server's copy counts.
+- `music/js/assist.js`, `video/js/assist.js`, `photo/js/assist.js`, `design/assist.js`, `house/js/assist.js`: the same tool names, run with the tool's own functions. Values from the AI are checked there like values from anyone else.
+- `api/assist.js` env: `ANTHROPIC_API_KEY` (required), `AI_MODEL_ASSIST` (default in the file), `ALLOWED_EMAILS` (comma separated). Only signed-in allowed accounts, 100 calls in 10 minutes each (one message is a few calls). Other accounts don't see the pill.
+- The AI sees small pictures only in Photo (the open photo, about 768 px) and when it asks to look (Video frames, Design page, House plan).
+- Tests: `tests/unit/studio-assist.test.mjs`, `tests/sso/assist.cjs` (the model is faked).
+
 `api/cloud.js` is the Music Cloud (Firebase Storage of `whyhot-60910`, called with the user's own login token): the official sounds, every member reads, only `ALLOWED_EMAILS` adds and deletes (also enforced by `firebase/storage.rules`). It needs no key and no package.
 
 `vercel.json` redirects `/design` to `/design/` (and the same for the other tools), so relative paths resolve inside the tool folder.

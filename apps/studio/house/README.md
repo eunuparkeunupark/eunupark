@@ -27,3 +27,5 @@ Saved document: `{ name, updated, thumb, data }`, `data` is the plan JSON string
 3D in metres: X = x / 100, Z = y / 100, item rotation `r` degrees clockwise on screen → `rotation.y = -r°`. Floors sit at y 0 and the ground at -0.06 so they never share a plane.
 
 Floors are per-pixel tileable textures (`floorMaps`: colour + height → bump map in 3D), 1024 px in 3D, 512 in 2D.
+
+`js/assist.js` is what the AI chat at the bottom can do here (see `../README.md`, AI chat).

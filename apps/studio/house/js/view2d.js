@@ -35,7 +35,7 @@ export function createView2D(cv, app) {
   function fit() {
     if (!V.w) return; const b = bounds(app.plan);
     if (!b) { V.s = 0.8; V.ox = V.w / 2 - 250 * V.s; V.oy = V.h / 2 - 200 * V.s; render(); return; }
-    const pad = 110, bw = Math.max(100, b[2] - b[0]), bh = Math.max(100, b[3] - b[1]);
+    const pad = Math.min(110, Math.max(44, Math.min(V.w, V.h) * 0.16)), bw = Math.max(100, b[2] - b[0]), bh = Math.max(100, b[3] - b[1]);
     V.s = clamp(Math.min((V.w - pad * 2) / bw, (V.h - pad * 2) / bh), 0.08, 4);
     V.ox = V.w / 2 - (b[0] + b[2]) / 2 * V.s; V.oy = V.h / 2 - (b[1] + b[3]) / 2 * V.s; render();
   }

@@ -189,6 +189,7 @@ dialog h3{margin:0 0 14px;font-size:18px}
   .hint{margin-top:14px;font-size:13px}
   #right{position:fixed;left:0;right:0;bottom:0;max-height:58vh;border-radius:18px 18px 0 0;transform:translateY(105%);transition:transform .22s;padding:18px 18px calc(24px + env(safe-area-inset-bottom));z-index:20}
   body.has-sel #right{transform:none}
+  body:has(.st-ai:not([hidden])) #left{padding-bottom:12px}body:has(.st-ai:not([hidden])) #right{padding-bottom:calc(72px + env(safe-area-inset-bottom))} /* AI 입력 칸 위로 */
   #hintBar{display:none}
   .topr{right:10px;top:10px}.vb,.tall{width:44px}.vb{height:44px}.tall input{height:min(70px,9vh)}
 }
@@ -304,6 +305,7 @@ dialog h3{margin:0 0 14px;font-size:18px}
 <input type="file" id="imgIn" accept="image/png,image/jpeg,image/webp" hidden>
 <div id="toast" role="status"></div>
 
+<script defer src="../studio-ai.js"></script>
 <script type="module" src="js/main.js"></script>
 <script type="module">
 // 로그인(SSO) → Firestore house_users/{uid}/projects. *.eunupark.com 밖에서는 이 브라우저에만 저장.

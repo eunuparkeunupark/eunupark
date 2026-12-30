@@ -43,3 +43,5 @@ FL Studio를 단순화한 웹 작곡 앱. 정적 단일 HTML + 클래식 스크�
   - 손님·정지 계정·Storage 를 안 켰거나 규칙 미게시(503, 이유를 토스트로)·로컬에서는 이 브라우저에 저장된 소리만 보인다. Cloud 가 될 때 브라우저에만 있는 소리는 `This browser` 분류에 따로.
 - 다음 후보: 오토메이션 클립, 사이드체인, 아르페지에이터·1/32, 박자·템포 변화, 마커, MIDI/키보드 녹음.
 - 디버그: `window.__epm`.
+
+`js/assist.js` is what the AI chat at the bottom can do here (see `../README.md`, AI chat).

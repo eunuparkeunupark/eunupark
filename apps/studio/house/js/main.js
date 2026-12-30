@@ -5,6 +5,7 @@ import { ITEMS, OPENINGS, restZ, ridersOf, prefetch, prefetchView } from './cata
 import { createView2D } from './view2d.js';
 import { createPanels, IC } from './panel.js';
 import { loadImage, shrink, readImage, toPlan } from './ai.js';
+import { initAssist } from './assist.js';
 
 const LS = (k, d) => { const v = localStorage.getItem('ephouse-' + k); return v == null ? d : v === '1'; };
 const RATIOS = [1, 1.5, 2]; // 3D 선명도(기본 1)
@@ -63,6 +64,17 @@ function goHist(i) {
   refresh(); scheduleSave(); updUndo();
 }
 const undo = () => goHist(hi - 1), redo = () => goHist(hi + 1);
+// AI 채팅용: 메시지 하나가 되돌리기 한 번이 되게 기록 한 줄을 갈아 끼운다
+let aiMine = null;
+const aiHist = {
+  begin() { aiMine = null; }, can: () => aiMine !== null && hi > 0 && hist[hi] === aiMine, undo() { undo(); aiMine = null; },
+  step(fn) {
+    if (aiHist.can()) { hist.splice(hi); hi--; } const base = hist[hi];
+    try { return fn(); } finally { if (app.sel && !exists(app.sel)) app.sel = null; app.commit('AI'); aiMine = hist[hi] !== base ? hist[hi] : null; } // 도중에 실패해도 바뀐 만큼은 되돌릴 수 있게
+  },
+};
+// AI 가 보는 평면도: 바닥 재질까지 칠해진 그림이라 흰 바탕에 얹어 JPEG 로
+function aiPicture() { const c = v2.snapshot(1000), t = document.createElement('canvas'), x = t.getContext('2d'); t.width = c.width; t.height = c.height; x.fillStyle = '#ffffff'; x.fillRect(0, 0, t.width, t.height); x.drawImage(c, 0, 0); return t.toDataURL('image/jpeg', 0.85); }
 function updUndo() { const u = $('#bUndo'), r = $('#bRedo'); if (u) u.disabled = hi <= 0; if (r) r.disabled = hi >= hist.length - 1; }
 const COLS = { wall: 'walls', room: 'rooms', open: 'opens', item: 'items', dim: 'dims' };
 const exists = (s) => COLS[s.kind] && (app.plan[COLS[s.kind]] || []).some((x) => x.id === s.id);
@@ -425,6 +437,7 @@ function viewMenu(anchor) {
   addEventListener('beforeunload', () => { if (saveT) saveNow(); });
   addEventListener('hashchange', route);
 
+  initAssist({ app, hist: aiHist, project: () => P, setMode, fit: () => v2.fit(), snapshot: aiPicture });
   const auth = await window.__houseAuth;
   await store.init(auth);
   $('#home').hidden = false; renderHome(); route();
