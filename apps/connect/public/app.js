@@ -367,12 +367,6 @@ async function countView(entry) {
 }
 const baseName = (n) => String(n || '').replace(/\.[^.]+$/, '');
 
-function photoGrid(entry, photos, all) {
-  return h('div', { class: `e-photos n-${photos.length > 3 ? 'many' : photos.length}` }, photos.map((f) => h('button', {
-    type: 'button', class: 'e-photo', 'aria-label': `Photo ${f.i + 1}`, onClick: () => openViewer(all.map((x) => ({ e: entry, f: x })), all.indexOf(f)),
-  }, h('img', { src: safeImg(f.thumb), alt: '', loading: 'lazy' }))));
-}
-
 /** 영상·음악: 처음엔 포스터/커버 + 재생 버튼. 누르면 파일 조각을 받아 재생한다(받는 동안 진행 막대). */
 function playerEl(entry, { k, thumb, m }, onPlay) {
   const isVideo = k === 'v';
@@ -428,24 +422,80 @@ function fileEl(entry, { m }, onPlay) {
 }
 const mediaEl = (entry, f, onPlay) => (f.k === 'f' ? fileEl : playerEl)(entry, f, onPlay);
 
-/** 글의 파일들을 올린 순서대로. 이어진 사진은 한 묶음으로, 캡션이 있는 것은 하나씩 크게 캡션과 함께. */
-function entryMedia(entry, onPlay) {
+/**
+ * 사진·영상은 한 장씩 옆으로 넘겨 본다(사용자가 정함: 격자로 늘어놓지 말 것). 바로 밑은 지금 보는 것의 캡션.
+ * 칸 모양은 첫 장을 따르고 모양이 다른 장도 자르지 않는다. 원본은 넘겨서 본 사진만(sharp 면 첫 장도) 받는다.
+ */
+function carousel(entry, list, onPlay, sharp) {
+  const photos = list.filter((f) => f.k === 'p');
+  const n = list.length;
+  let i = 0; let goal = null; let width = 0;
+  const shape = (w, hh) => { if (w > 0 && hh > 0) stage.style.setProperty('--ar', Math.min(1.91, Math.max(0.75, w / hh)).toFixed(4)); };
+  const slides = list.map((f, k) => {
+    if (f.k === 'v') return h('div', { class: 'e-slide' }, playerEl(entry, f, onPlay));
+    const img = h('img', { src: safeImg(f.thumb), alt: entry.caps?.[f.i] || '', loading: k ? 'lazy' : null, draggable: 'false' });
+    if (!k) img.addEventListener('load', () => shape(img.naturalWidth, img.naturalHeight), { once: true });
+    return h('div', { class: 'e-slide' }, h('button', { type: 'button', class: 'e-photo', 'aria-label': `Photo ${k + 1} of ${n}`, onClick: () => openViewer(photos.map((x) => ({ e: entry, f: x })), photos.indexOf(f)) }, img));
+  });
+  const track = h('div', { class: 'e-track-x' }, slides);
+  const prev = h('button', { type: 'button', class: 'e-nav prev', 'aria-label': 'Previous photo', onClick: () => go(i - 1) }, '‹');
+  const next = h('button', { type: 'button', class: 'e-nav next', 'aria-label': 'Next photo', onClick: () => go(i + 1) }, '›');
+  const count = h('span', { class: 'e-count' });
+  const dots = list.map(() => h('i'));
+  const cap = h('figcaption', { 'aria-live': 'polite' });
+  const stage = h('div', { class: 'e-stage' }, track, n > 1 && [prev, next, count]);
+  if (list[0].k === 'v') shape(list[0].m.w, list[0].m.h);
+  const sharpen = (k) => {
+    const f = list[k];
+    if (f.k !== 'p' || f.asked) return;
+    f.asked = true;
+    data.getPhoto(entry, f.i).then((src) => { if (safeImg(src)) slides[k].querySelector('img').src = src; }).catch((e) => console.warn('photo', e));
+  };
+  const paint = () => {
+    prev.hidden = i === 0; next.hidden = i === n - 1;
+    count.textContent = `${i + 1} / ${n}`;
+    dots.forEach((d, k) => d.classList.toggle('on', k === i));
+    const t = entry.caps?.[list[i].i] || '';
+    cap.textContent = t; cap.hidden = !t;
+  };
+  const set = (k) => {
+    if (k === i) return;
+    slides[i].querySelectorAll('video').forEach((v) => v.pause());
+    i = k; paint(); sharpen(i);
+  };
+  function go(k) {
+    if (k < 0 || k >= n) return;
+    goal = k; set(k);
+    track.scrollTo({ left: k * width, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+  track.addEventListener('scroll', () => {
+    const w = track.getBoundingClientRect().width;
+    if (!w || Math.abs(w - width) > 1) return; // 크기가 바뀌거나 화면에 다시 붙은 직후: 아래에서 제자리로
+    if (goal !== null && Math.abs(track.scrollLeft - goal * w) > 2) return;
+    goal = null;
+    set(Math.min(n - 1, Math.max(0, Math.round(track.scrollLeft / w))));
+  }, { passive: true });
+  for (const t of ['pointerdown', 'wheel']) track.addEventListener(t, () => { goal = null; }, { passive: true });
+  new ResizeObserver(() => { width = track.getBoundingClientRect().width; goal = null; if (width) track.scrollTo({ left: i * width, behavior: 'instant' }); }).observe(track);
+  stage.addEventListener('keydown', (e) => {
+    const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (!d || n < 2 || e.target.closest('video')) return;
+    e.preventDefault(); go(i + d);
+  });
+  paint();
+  if (sharp) sharpen(0);
+  return h('figure', { class: 'e-car' }, stage, n > 1 && h('div', { class: 'e-dots', 'aria-hidden': 'true' }, dots), cap);
+}
+
+/** 글의 파일들: 사진·영상은 넘겨 보기 하나로, 음악·파일은 그 아래에 올린 순서대로(캡션은 바로 밑). */
+function entryMedia(entry, onPlay, sharp) {
   if (entry.type === 'article') return null; // 사진은 각 줄 안에
   const files = data.filesOf(entry).filter((f) => f.k !== 'p' || safeImg(f.thumb));
-  const photos = files.filter((f) => f.k === 'p');
-  const cap = (f) => entry.caps?.[f.i] || '';
-  const item = (f) => h('figure', { class: 'e-item' },
-    f.k === 'p' ? h('button', { type: 'button', class: 'e-photo e-item-photo', 'aria-label': `Photo ${f.i + 1}`, onClick: () => openViewer(photos.map((x) => ({ e: entry, f: x })), photos.indexOf(f)) },
-      h('img', { src: safeImg(f.thumb), alt: '', loading: 'lazy' })) : mediaEl(entry, f, onPlay),
-    cap(f) && h('figcaption', {}, cap(f)));
-  const any = files.some(cap);
-  const out = [];
-  for (let i = 0; i < files.length; i++) {
-    const run = [];
-    while (files[i]?.k === 'p' && !cap(files[i])) run.push(files[i++]);
-    if (run.length) { i -= 1; out.push(any && run.length === 1 ? item(run[0]) : photoGrid(entry, run, photos)); } else out.push(cap(files[i]) ? item(files[i]) : mediaEl(entry, files[i], onPlay));
-  }
-  return any ? h('div', { class: 'e-items' }, out) : out;
+  const seen = files.filter((f) => f.k === 'p' || f.k === 'v');
+  return [seen.length > 0 && carousel(entry, seen, onPlay, sharp), files.filter((f) => !seen.includes(f)).map((f) => {
+    const t = entry.caps?.[f.i];
+    return t ? h('figure', { class: 'e-item' }, mediaEl(entry, f, onPlay), h('figcaption', {}, t)) : mediaEl(entry, f, onPlay);
+  })];
 }
 
 /** Article 한 줄(옛 Connect): 사진(왼쪽/오른쪽) + 서식 있는 글. 저장된 HTML 은 늘 다시 거른다. */
@@ -463,7 +513,7 @@ function blockEl(entry, b) {
 }
 
 /* ---------- entry card (PDF p.1, p.5) ---------- */
-function entryCard(entry) {
+function entryCard(entry, { sharp = false } = {}) {
   const { author } = entry;
   let comments = null;
   let expanded = false;
@@ -495,7 +545,6 @@ function entryCard(entry) {
   const bodyEl = entry.type === 'article'
     ? h('div', { class: 'blocks clamp' }, entry.blocks.map((b) => blockEl(entry, b)))
     : data.bodyOf(entry) ? h('p', { class: 'e-body clamp' }, data.bodyOf(entry)) : null;
-  const captioned = entry.type !== 'article' && !!entry.caps?.some(Boolean); // 캡션이 있으면 본문은 사진 위에(마지막 사진의 캡션과 섞여 보이지 않게)
   const readMore = h('button', { class: 'read-more', type: 'button', hidden: true }, 'Read more');
   readMore.addEventListener('click', async () => {
     if (!me) { loginPrompt('Sign in to keep reading'); return; }
@@ -624,14 +673,13 @@ function entryCard(entry) {
       h('div', { class: 'e-headtext' },
         h('div', { class: 'e-dayrow' }, h('a', { class: 'e-day', href: `#/e/${entry.id}` }, h('b', {}, seqLabel(entry)), h('span', { class: 'e-date' }, fmtDate(entry.date))), orig, visBtn),
         entry.title && h('h2', { class: 'e-title' }, h('a', { href: `#/e/${entry.id}` }, entry.title)))),
-    !captioned && entryMedia(entry, seen),
     bodyEl,
     bodyEl && readMore,
-    captioned && entryMedia(entry, seen),
+    entryMedia(entry, seen, sharp),
     h('div', { class: 'e-stats' },
       likesStat,
       viewsStat,
-      h('span', { class: 'stat' }, icon('chat'), commentN),
+      h('button', { class: 'stat stat-btn', type: 'button', 'aria-label': 'Comments', onClick: () => { if (!expanded) more.click(); if (me && canComment) input.focus(); } }, icon('chat'), commentN),
       ownerMenu),
     commentsBox,
     more);
@@ -902,7 +950,7 @@ async function viewEntry(id) {
   const rest = h('div', { class: 'more-from' });
   app.replaceChildren(h('div', { class: `feed${entry.type === 'article' || data.filesOf(entry).some((f) => f.k === 'v') ? ' wide' : ''}` },
     h('a', { class: 'back', href: `#/u/${entry.author.username}` }, icon('back'), `Go back to ${pageOf(entry.author)}`),
-    entryCard(entry)), rest);
+    entryCard(entry, { sharp: true })), rest);
 
   try {
     const others = (await data.listUserEntries(entry.uid)).filter((e) => e.id !== entry.id).slice(0, 24);
