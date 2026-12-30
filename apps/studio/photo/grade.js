@@ -21,7 +21,7 @@ export const DEFAULT = {
   sharpen: 0, sharpR: 10, sharpD: 25, sharpM: 0, nrL: 0, nrC: 0,
   lensVig: 0, defringe: 0,
   vig: 0, vigMid: 50, vigRound: 0, vigFeather: 50, vigHi: 0, halation: 0, glow: 0, grainType: 'soft', grain: 0, grainSize: 25, grainRough: 50, dust: 0, scratch: 0, dustSeed: 0,
-  film: '', filmAmt: 100, look: null, // film: 필름 색 표(FILMS), look: { id, amt } 마지막으로 고른 프리셋
+  film: '', filmAmt: 100, look: null, // film: 필름 색 표(FILMS), look: { id, amt, v } 마지막으로 고른 프리셋(v = 자동이 이 사진에서 푼 값)
   masks: [], // 부분 보정 (masks.js)
 };
 // 그레인 종류: 차례가 셰이더의 u_gk. soft 는 처음부터 있던 것이라 모양을 바꾸지 않는다(저장된 사진·프리셋이 달라진다)
@@ -29,12 +29,15 @@ export const GRAINS = [['soft', '고운'], ['film', '필름'], ['rough', '깨진
 export const clone = (o) => JSON.parse(JSON.stringify(o));
 export const fresh = () => clone(DEFAULT);
 // 저장된 값 + 빠진 키를 기본값으로 채움
+// 자동 보정이 사진마다 푸는 값. look.v 에 들어 있고, 프리셋처럼 더해지고 빠진다(auto.js · js/autoui.js)
+export const AUTO_KEYS = ['temp', 'tint', 'exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks', 'dehaze', 'vibrance', 'saturation', 'nrL', 'nrC'];
+const autoV = (v) => (v && typeof v === 'object' ? { v: { ...Object.fromEntries(AUTO_KEYS.filter((k) => Number.isFinite(v[k])).map((k) => [k, Math.min(200, Math.max(-200, v[k]))])), ...(v.wb === 'auto' && { wb: 'auto' }) } } : null);
 export const normalize = (s) => {
   const o = fresh(); if (s) for (const k of Object.keys(o)) if (s[k] !== undefined) o[k] = clone(s[k]);
   if (o.film && !FILMS[o.film]) o.film = '';
   if (!GRAINS.some(([k]) => k === o.grainType)) o.grainType = 'soft';
   o.masks = normalizeMasks(o.masks);
-  o.look = o.look && typeof o.look.id === 'string' ? { id: o.look.id, amt: Number.isFinite(+o.look.amt) ? Math.min(2, Math.max(0, +o.look.amt)) : 1 } : null;
+  o.look = o.look && typeof o.look.id === 'string' ? { id: o.look.id, amt: Number.isFinite(+o.look.amt) ? Math.min(2, Math.max(0, +o.look.amt)) : 1, ...autoV(o.look.v) } : null;
   return o;
 };
 
@@ -241,6 +244,7 @@ export function removePreset(s, ps, amount = 1) {
 // films/<id>.bin (tools/make-films.py): 33³ 표. 실측 LUT 가 있는 필름은 그것을, 없는 필름(calc)은 데이터시트의 분광 곡선으로 계산한 것.
 const FN = 33, filmData = {}, filmWait = {};
 export const filmReady = (id) => !id || !FILMS[id] || !!filmData[id];
+export const filmTable = (id) => filmData[id] || null;
 export function loadFilm(id) {
   if (filmReady(id)) return Promise.resolve();
   return filmWait[id] || (filmWait[id] = (async () => {
@@ -588,25 +592,5 @@ export function createEngine(canvas) {
       return { r, g, b };
     },
     dispose() { const e = gl.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); },
-  };
-}
-
-// 원본 히스토그램으로 자동 톤 (Lightroom 의 자동처럼 노출·대비·밝은/어두운 영역·흰색/검정을 정한다)
-export function autoTone(img) {
-  const w = 200, h = Math.max(1, Math.round(200 * (img.naturalHeight || img.height) / (img.naturalWidth || img.width)));
-  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h);
-  const d = x.getImageData(0, 0, w, h).data; const hist = new Uint32Array(256); let rs = 0, gs = 0, bs = 0, n = 0;
-  for (let i = 0; i < d.length; i += 4) { const l = Math.round(0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]); hist[l]++; rs += d[i]; gs += d[i + 1]; bs += d[i + 2]; n++; }
-  const pct = (p) => { let a = 0; for (let i = 0; i < 256; i++) { a += hist[i]; if (a >= n * p) return i / 255; } return 1; };
-  const lo = pct(0.005), hi = pct(0.995), med = pct(0.5);
-  const exposure = Math.max(-2, Math.min(2, Math.log2(0.46 / Math.max(0.03, med)) * 0.8));
-  const r = (v) => Math.round(Math.max(-100, Math.min(100, v)));
-  // 회색 세계 가정으로 색온도·틴트
-  const ra = rs / n, ga = gs / n, ba = bs / n;
-  return {
-    exposure: Math.round(exposure * 100) / 100, contrast: r((0.75 - (hi - lo)) * 60),
-    highlights: r(-(hi > 0.9 ? (hi - 0.9) * 400 : 0) - 10), shadows: r(lo < 0.1 ? (0.1 - lo) * 300 + 10 : 5),
-    whites: r((0.97 - hi) * 150), blacks: r(-(lo) * 150), vibrance: 10,
-    _wb: { temp: r((ba - ra) / 255 * 160), tint: r(((ra + ba) / 2 - ga) / 255 * 160) },
   };
 }

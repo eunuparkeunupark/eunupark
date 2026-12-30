@@ -38,7 +38,7 @@
       return { ...state(), ...(un.length && { unknown: un }) };
     },
     async apply_preset(i) {
-      ready(); const none = i.id === 'none' || i.id === '', p = none ? null : presetById(str(i.id, 60)) || bad('No such preset. Use an id from the catalog.');
+      ready(); const none = i.id === 'none' || i.id === '', p = none ? null : presetById(str(i.id, 60)) || bad('No such preset. Use an id from the catalog.'); if (p && autoById(p.id)) return run.auto({ look: p.id });
       if (p) { try { await loadFilm(p.s.film || ''); } catch { bad('That film could not be loaded.'); } }
       step(() => {
         const base = lookBase(); // 직접 맞춘 값은 남기고 프리셋만 갈아 끼운다
@@ -46,7 +46,12 @@
       });
       return state();
     },
-    auto() { ready(); step(() => { const a = autoTone(IMG.src), c = curLook(); delete a._wb; if (c && !c.own) { Object.assign(c.base, a); setLook(c); } else { Object.assign(S, a); presetState = null; } }, 'auto'); return state(); },
+    async auto(i) {
+      ready(); const id = str(i.look, 60), c = curLook(); if (id && id !== 'best' && !autoById(id)) bad('No such automatic look. Use an id of auto_looks in the catalog.');
+      if (!id && c) { const s = await autoRun((m) => autoTone(m, S), S.film); if (!s) bad('Another photo was opened.'); step(() => { S = s; presetState = null; }, 'auto'); return state(); } // 입힌 프리셋은 그대로 두고 밝기·색만
+      await autoRun(() => {}); const n = await autoTake(autoById(id) ? id : autoItems()[0].id); if (!n) bad('Another photo was opened.');
+      step(() => setLook(n)); return state();
+    },
     reset(i) {
       ready(); const ks = arr(i.keys, 100).map((k) => str(k, 30)).filter((k) => Object.hasOwn(R, k));
       step(() => { if (i.keys == null) S = normalize(clone(DEFAULT)); else for (const k of ks) put(k, R[k][2]); presetState = null; }, i.keys == null ? 'copy' : '');
@@ -83,7 +88,7 @@
     app: 'photo', ko: true, hint: '노을 느낌으로 따뜻하게 바꿔줘', auth: window.__imgAuth, project: () => (P ? P.id : null), state,
     catalog: () => ({
       ranges: R, mask_ranges: Object.fromEntries(Object.entries(LROWS).map(([k, r]) => [k, [r[2], r[3], 0]])), colors_of_mix: HSL_COLORS.map((c) => c[0]), about: 'mixH/mixS/mixL.N: hue, saturation, brightness of one color. bw.N: brightness of a color in black and white, only with mono 1. grainType: 0 fine, 1 film clumps, 2 crunchy broken grain; grain is its amount. dust and scratch: damaged old film. sh/mid/hi/gl + H/S/L: color grading of shadows, midtones, highlights, everything (hue 0-360, strength, brightness).',
-      presets: [...PRESETS.map((p) => ({ id: p.id, name: p.label, about: p.d })), ...presetStore.list.map((p) => ({ id: 'u:' + p.id, name: p.name, about: 'saved by the person' }))],
+      auto_looks: autoItems().map((a) => ({ id: a.id, name: a.label, about: a.d })), presets: [...PRESETS.map((p) => ({ id: p.id, name: p.label, about: p.d })), ...presetStore.list.map((p) => ({ id: 'u:' + p.id, name: p.name, about: 'saved by the person' }))],
     }),
     pictures: async () => (IMG && ENG ? [await picture(768)] : []),
     run, begin() { mine = null; }, undo: { can: () => !!mine && top() === mine && P.hi > 0, run() { goHist(P.hi - 1); mine = null; } },

@@ -11,6 +11,11 @@ const model = (k, kind, path, opt) => once(k, async () => {
   const { V, fs } = await lib(), mk = (delegate) => V[kind].createFromOptions(fs, { baseOptions: { modelAssetPath: `${MODEL}/${path}`, delegate }, outputConfidenceMasks: true, outputCategoryMask: false, ...opt });
   try { return await mk('GPU'); } catch { return mk('CPU'); }
 });
+const facer = () => once('facer', async () => { const { V, fs } = await lib(); return V.FaceDetector.createFromOptions(fs, { baseOptions: { modelAssetPath: `${MODEL}/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite`, delegate: 'CPU' }, runningMode: 'IMAGE', minDetectionConfidence: 0.7 }); });
+/** 얼굴들(자동 보정용) → [{ x, y 가운데, w, h }] 0~1 */
+export async function findFaces(c) {
+  const W = c.width, H = c.height; return (await facer()).detect(c).detections.map(({ boundingBox: b }) => ({ x: (b.originX + b.width / 2) / W, y: (b.originY + b.height / 2) / H, w: b.width / W, h: b.height / H }));
+}
 const people = () => model('people', 'ImageSegmenter', 'image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite', { runningMode: 'IMAGE' });
 const things = () => model('things', 'ImageSegmenter', 'image_segmenter/deeplab_v3/float32/latest/deeplab_v3.tflite', { runningMode: 'IMAGE' });
 const touch = () => model('touch', 'InteractiveSegmenterLegacy', 'interactive_segmenter/magic_touch/float32/latest/magic_touch.tflite', {});

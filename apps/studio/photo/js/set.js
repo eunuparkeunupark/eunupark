@@ -65,7 +65,7 @@ async function setImport(files) {
 }
 
 /* ================= 같이 바꾸기 ================= */
-const baseOf = (s) => { const p = s.look && presetById(s.look.id), b = p && !p.own ? removePreset(s, p.s, s.look.amt) : clone(s); b.look = null; return b; };
+const baseOf = (s) => { const c = lookOf(s); if (c) return c.base; const b = clone(s); b.look = null; return b; };
 // o(다른 사진의 값)에 prev → S 의 바뀐 것을 넣는다
 function setNext(o, prev, how) {
   if (how === 'copy') return normalize({ ...clone(S), masks: o.masks });
@@ -75,6 +75,7 @@ function setNext(o, prev, how) {
   }
   for (const k of Object.keys(S)) {
     if (k === 'masks' || setSame(prev[k], S[k])) continue;
+    if (o.look?.v && S.look?.v && AUTO_KEYS.includes(k)) { n[k] = Math.round((o[k] + S[k] - prev[k]) * 100) / 100; continue; } // 자동은 사진마다 값이 달라서 내가 움직인 만큼만
     if (Array.isArray(S[k]) && typeof S[k][0] === 'number') S[k].forEach((v, i) => { if (v !== prev[k][i]) n[k][i] = v; }); else n[k] = clone(S[k]);
   }
   return n;
@@ -87,21 +88,21 @@ function setPut(p, s, label, b) {
 }
 function setMark(p, s) { p.s = clone(s); setDirty.add(p); setTouch(p); clearTimeout(setT); setT = setTimeout(setFlush, 5000); }
 const setTake = (row) => { setMerge = SET && SET.all && row && row.b ? row : null; };
-/** commit 뒤에: 이 사진에서 바뀐 것을 나머지에. how: 'copy' 전부 그대로 · 'auto' 사진마다 자동 보정 · 'wb' 사진마다 자동 화이트 밸런스 */
+/** commit 뒤에: 이 사진에서 바뀐 것을 나머지에. how: 'copy' 전부 그대로 · 'auto' 사진마다 자동 톤 · 'wb' 사진마다 자동 화이트 밸런스. 자동 느낌은 저절로 사진마다 따로 푼다 */
 function setSync(prev, label, how) {
   const m = setMerge; setMerge = null; if (!SET || !SET.all) return; if (m) prev = m.s;
   if (!m && !Object.keys(S).some((k) => k !== 'masks' && !setSame(prev[k], S[k]))) return; // 마스크는 그 사진에만
   const b = m ? m.b : uid(), rest = SET.list.filter((p) => p !== P); P.hist[P.hi].b = b;
-  if (how === 'auto' || how === 'wb') { setAuto(rest, label, b, how); return; }
+  if (!how && S.look?.v && !setSame(prev.look, S.look)) how = 'look';
+  if (how === 'auto' || how === 'wb' || how === 'look') { setAuto(rest, label, b, how); return; }
   for (const p of rest) setPut(p, setNext(normalize(p.s), prev, how), label, b);
 }
 async function setAuto(rest, label, b, how) {
-  const from = P;
+  const from = P, look = S.look;
   for (const p of rest) {
-    let a; try { a = autoTone(await smallOf(p)); } catch (e) { console.warn(e); continue; }
+    let m; try { const c = await smallOf(p); m = await autoMeasure({ src: c, w: c.width, h: c.height }); await filmOr(how === 'look' ? autoById(look.id).s.film : (p === P ? S : p.s).film); } catch (e) { console.warn(e); continue; }
     if (from.hist[from.hi]?.b !== b) return; // 그사이 되돌렸거나 다른 것을 바꿨다
-    const o = p === P ? S : normalize(p.s), l = o.look && presetById(o.look.id), v = how === 'wb' ? { temp: a._wb.temp, tint: a._wb.tint, wb: 'auto' } : (delete a._wb, a);
-    let n; if (how === 'auto' && l && !l.own) { n = baseOf(o); Object.assign(n, v); n = normalize(overlay(n, l, o.look.amt)); n.look = clone(o.look); } else n = Object.assign(clone(o), v);
+    const o = p === P ? S : normalize(p.s), n = how === 'wb' ? Object.assign(clone(o), autoWB(m, o)) : how === 'look' ? withLook(autoLook(m, look.id, lookOf(o), baseOf(o), look.amt)) : autoTone(m, o);
     setPut(p, n, label, b); if (p === P) { S = normalize(p.s); presetState = null; afterEdit(true); renderPanel(); }
   }
 }
