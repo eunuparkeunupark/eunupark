@@ -9,26 +9,27 @@ const P = await import('../../apps/world/js/home/plan.js'), L = await import('..
 const { PRESETS } = await import('../../apps/world/js/home/presets.js'), { ITEMS, restZ } = await import('../../apps/world/js/house/catalog.js')
 const build = (st, prev) => P.buildPlan(st, prev), m2 = (r) => { let s = 0; r.pts.forEach((a, i) => { const b = r.pts[(i + 1) % r.pts.length]; s += a[0] * b[1] - b[0] * a[1] }); return Math.abs(s) / 20000 }
 
-test('처음 집은 크게 트인 방 하나(약 600 sq ft)', () => {
+test('처음 집은 크게 트인 방 하나(안쪽 약 113㎡, 예전 집의 두 배)·천장 3.6m', () => {
   const st = P.emptyHome(), p = build(st)
-  assert.equal(p.rooms.length, 1); assert.equal(st.items.length, 0); assert.ok(Math.abs(m2(p.rooms[0]) * 10.764 - 626) < 5) // 벽 가운데 선 기준 626, 안쪽 602
+  assert.equal(p.rooms.length, 1); assert.equal(st.items.length, 0); assert.ok(Math.abs(m2(p.rooms[0]) - 116.6) < 1) // 벽 가운데 선 기준
+  assert.ok(m2(p.rooms[0]) > 1.95 * 8.75 * 6.65); assert.equal(P.CEIL, 360)
   assert.equal(p.opens.filter((o) => o.kind === 'window').length, 4); assert.equal(p.opens.filter((o) => o.type === 'door_front').length, 1)
 })
 test('벽을 끝에서 끝까지 세우면 방이 둘이 되고 바닥·벽지를 이어받는다. 지우면 다시 하나', () => {
   const st = P.emptyHome(); st.fin[0].fl = 'walnut'; let p = build(st)
-  const w = L.addLine(st, L.draft(st, [402, 20], [410, 650])); p = build(st, p)
-  assert.deepEqual([w.a, w.b], [[400, 0], [400, 665]]); assert.equal(p.rooms.length, 2); assert.deepEqual(st.fin.map((f) => f.fl), ['walnut', 'walnut'])
-  assert.equal(p.opens.filter((o) => o.kind === 'window').length, 4) // 창(359~489)에 벽이 걸리면 조각으로: 왼쪽은 45cm 가 안 되어 오른쪽만
-  st.doors.push(P.makeDoor('door', 400, 300)); p = build(st, p); assert.equal(p.opens.filter((o) => o.type === 'door').length, 1)
+  const w = L.addLine(st, L.draft(st, [542, 20], [550, 925])); p = build(st, p)
+  assert.deepEqual([w.a, w.b], [[540, 0], [540, P.H]]); assert.equal(p.rooms.length, 2); assert.deepEqual(st.fin.map((f) => f.fl), ['walnut', 'walnut'])
+  assert.equal(p.opens.filter((o) => o.kind === 'window').length, 4) // 창(509~693)에 벽이 걸리면 조각으로: 왼쪽은 45cm 가 안 되어 오른쪽만
+  st.doors.push(P.makeDoor('door', 540, 300)); p = build(st, p); assert.equal(p.opens.filter((o) => o.type === 'door').length, 1)
   L.shift(st, w, 300); p = build(st, p); assert.equal(st.doors[0].x, 300); assert.equal(p.opens.filter((o) => o.type === 'door').length, 1)
   L.remove(st, w); p = build(st, p); assert.equal(p.rooms.length, 1); assert.equal(st.doors.length, 0)
 })
 test('T자로 닿은 벽은 옮긴 벽을 따라오고, 짧은 벽·현관 앞은 막는다', () => {
-  const st = P.emptyHome(), a = L.addLine(st, L.draft(st, [300, 0], [300, 665])), b = L.addLine(st, L.draft(st, [10, 330], [290, 335]))
+  const st = P.emptyHome(), a = L.addLine(st, L.draft(st, [300, 0], [300, P.H])), b = L.addLine(st, L.draft(st, [10, 330], [290, 335]))
   assert.deepEqual([b.a, b.b], [[0, 330], [300, 330]]); L.shift(st, a, 360); assert.deepEqual(b.b, [360, 330]); assert.equal(build(st).rooms.length, 3)
   assert.equal(L.draft(st, [100, 100], [120, 100]), null)
-  const d = L.draft(st, [500, 270], [870, 270]); assert.ok(Math.abs(d.c - P.ENTRY.y) >= 64 && d.e === P.W)
-  const v = L.draft(st, [840, 100], [840, 400]); assert.ok(v.c <= P.W - 115)
+  const d = L.draft(st, [500, P.ENTRY.y - 16], [P.W - 5, P.ENTRY.y - 16]); assert.ok(Math.abs(d.c - P.ENTRY.y) >= 64 && d.e === P.W)
+  const v = L.draft(st, [P.W - 35, 100], [P.W - 35, 500]); assert.ok(v.c <= P.W - 115)
 })
 test('혼자 선 벽·방 안에 따로 선 칸도 방을 깨지 않는다', () => {
   const st = P.emptyHome(); L.addLine(st, { k: 1, c: 400, s: 200, e: 450 }); assert.equal(build(st).rooms.length, 1)
@@ -38,10 +39,21 @@ test('혼자 선 벽·방 안에 따로 선 칸도 방을 깨지 않는다', () 
 test('저장 글자: 그대로 돌아오고, 이상한 값은 버리고, 옛 집(판 1)은 방 둘·욕실 벽을 그대로', () => {
   const st = P.fromPreset(PRESETS[3], restZ); build(st); const s = P.pack(st), b = P.unpack(s); build(b); assert.equal(P.pack(b), s)
   const x = P.unpack(JSON.stringify({ v: 2, walls: [[0, 0, 100, 100], [10, 10, 10, 'x'], 'no', [100, 0, 100, 9e9]], doors: [{ t: 'door_garage', x: 1, y: 1 }, null], fin: [{ x: 1, y: 1, fl: 'constructor', wc: 'red' }], items: [{ t: 'car' }, { t: 'chair', x: 'a', c: '<b>' }] }))
-  assert.equal(x.walls.length, 1); assert.deepEqual(x.walls[0].b, [100, P.H]); assert.equal(x.doors.length, 0); assert.equal(x.fin[0].fl, 'oak'); assert.equal(x.items.length, 1); assert.equal(x.items[0].c, ITEMS.chair.c)
+  assert.equal(x.walls.length, 1); assert.deepEqual(x.walls[0].b, [Math.round(100 * P.W / 875), P.H]); assert.equal(x.doors.length, 0); assert.equal(x.fin[0].fl, 'oak'); assert.equal(x.items.length, 1); assert.equal(x.items[0].c, ITEMS.chair.c)
   const o = P.unpack(JSON.stringify({ v: 1, fin: { bath: { fl: 'marble', wf: 'subway', wc: '#ffffff' } }, items: [{ t: 'bed_queen', x: 157, y: 118 }] })), p = build(o)
-  assert.equal(p.rooms.length, 4); assert.equal(p.rooms[P.roomAt(p, 417, 110)].floor, 'marble'); assert.equal(p.opens.filter((q) => q.type === 'door').length, 3)
+  assert.equal(p.rooms.length, 4); assert.equal(p.rooms[P.roomAt(p, 417 * P.W / 875, 110 * P.H / 665)].floor, 'marble'); assert.equal(p.opens.filter((q) => q.type === 'door').length, 3)
   assert.equal(P.unpack(''), null); assert.equal(P.unpack('{"items":3}'), null)
+})
+// 예전(8.75 × 6.65m·천장 2.8m, 판 2)에 꾸민 집은 넓어진 집에 맞춰 벌어진다: 벽에 붙은 것은 벽에, 천장에 단 것은 천장에
+test('작은 집(판 2)으로 저장된 집 넓히기', () => {
+  const lamp = ITEMS.pendant || Object.values(ITEMS).find((d) => d.cat === 'Light' && d.z > 100), lt = Object.keys(ITEMS).find((k) => ITEMS[k] === lamp)
+  const s = JSON.stringify({ v: 2, walls: [[400, 0, 400, 665]], doors: [{ t: 'door', x: 400, y: 300, w: 90 }], fin: [{ x: 200, y: 300, fl: 'walnut' }, { x: 600, y: 300, fl: 'marble' }],
+    items: [{ t: 'wardrobe', x: 200, y: 7.5 + ITEMS.wardrobe.d / 2 }, { t: 'sofa', x: 875 - 7.5 - ITEMS.sofa.d / 2, y: 500, r: 90 }, { t: lt, x: 600, y: 300, z: lamp.z }].filter((i) => ITEMS[i.t]) })
+  const a = P.unpack(s), p = build(a), w = a.walls[0], ward = a.items[0], top = a.items.at(-1)
+  assert.deepEqual([w.a[1], w.b], [0, [w.a[0], P.H]]); assert.ok(Math.abs(w.a[0] - 400 * P.W / 875) <= 1); assert.equal(p.rooms.length, 2); assert.equal(p.opens.filter((o) => o.type === 'door').length, 1)
+  assert.deepEqual(a.fin.map((f) => f.fl).sort(), ['marble', 'walnut']); assert.ok(Math.abs(ward.y - ward.d / 2 - P.IN.y0) < 1.5, '옷장이 벽에서 떨어짐')
+  assert.equal(P.CEIL - (top.z + top.h), 280 - (lamp.z + lamp.h), '천장등과 천장 사이가 달라짐')
+  const t = P.pack(a), b = P.unpack(t); build(b); assert.equal(JSON.parse(t).v, 3); assert.equal(P.pack(b), t) // 한 번 넓힌 집은 다시 넓히지 않는다
 })
 // 추천 집: 가구끼리·벽과 겹치지 않고, 문 앞이 비어 있고, 현관에서 모든 방에 걸어갈 수 있다
 for (const q of PRESETS) test('추천 집 ' + q.name, () => {
@@ -59,7 +71,7 @@ for (const q of PRESETS) test('추천 집 ' + q.name, () => {
   const blocks = solid.filter((i) => i.z < 120 && i.z + i.h > 22 && ITEMS[i.type].cat !== 'Windows').map((it) => { const r = it.r * Math.PI / 180; return { x: it.x, y: it.y, c: Math.cos(r), s: Math.sin(r), w: it.w / 2, d: it.d / 2 } })
   for (const w of wall) { let parts = [w]; for (const d of doors) parts = parts.flatMap((v) => (!hit(v, d, 0) ? [v] : v[2] - v[0] < v[3] - v[1] ? [[v[0], v[1], v[2], d[1]], [v[0], d[3], v[2], v[3]]] : [[v[0], v[1], d[0], v[3]], [d[2], v[1], v[2], v[3]]])); for (const v of parts) blocks.push({ x: (v[0] + v[2]) / 2, y: (v[1] + v[3]) / 2, c: 1, s: 0, w: (v[2] - v[0]) / 2, d: (v[3] - v[1]) / 2 }) }
   const free = (x, y) => x > P.IN.x0 + R && y > P.IN.y0 + R && x < P.IN.x1 - R && y < P.IN.y1 - R && blocks.every((o) => { const dx = x - o.x, dy = y - o.y, u = Math.max(0, Math.abs(dx * o.c + dy * o.s) - o.w), v = Math.max(0, Math.abs(-dx * o.s + dy * o.c) - o.d); return Math.hypot(u, v) >= R })
-  const seen = new Uint8Array(gw * gh), go = [[Math.round(800 / N), Math.round(P.ENTRY.y / N)]]; assert.ok(free(go[0][0] * N, go[0][1] * N), '현관 앞이 막힘'); seen[go[0][1] * gw + go[0][0]] = 1
+  const seen = new Uint8Array(gw * gh), go = [[Math.round((P.W - 75) / N), Math.round(P.ENTRY.y / N)]]; assert.ok(free(go[0][0] * N, go[0][1] * N), '현관 앞이 막힘'); seen[go[0][1] * gw + go[0][0]] = 1
   while (go.length) { const [i, j] = go.pop(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, y = j + b; if (x < 0 || y < 0 || x >= gw || y >= gh || seen[y * gw + x] || !free(x * N, y * N)) continue; seen[y * gw + x] = 1; go.push([x, y]) } }
   p.rooms.forEach((r, i) => { let n = 0; for (let j = 0; j < gh; j++) for (let k = 0; k < gw; k++) if (seen[j * gw + k] && P.roomAt(p, k * N, j * N) === i) n++; if (n * N * N < 3000) bad.push(P.roomNames(p)[i] + ' 에 못 들어감 ' + n) })
   assert.deepEqual(bad, [])

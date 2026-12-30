@@ -1104,17 +1104,17 @@ export async function start(store) {
   }
   async function goHome(visit) {
     if (away) return; controls.wasLocked = false; panel.close();
-    const mic = net.micOn, off = () => { if (document.pointerLockElement) document.exitPointerLock(); };
+    const off = () => { if (document.pointerLockElement) document.exitPointerLock(); };
     away = true; controls.off = true; off(); document.addEventListener('pointerlockchange', off);
     document.documentElement.classList.add('lobby', 'away'); if (view === 'first') hands.group.visible = false;
-    if (mic) await net.setMic(false); net.pause(true); radios?.update(0, { x: 1e4, y: 0, z: 1e4 }, camera.position);
+    if (net.micOn) await net.setMic(false); net.pause(true); radios?.update(0, { x: 1e4, y: 0, z: 1e4 }, camera.position);
     let ok = true;
     try { const { runHome } = await import('./home/home.js'); await runHome({ renderer, scene, camera, gfx: look, mine, me, store, sound, prep, streamer, map, visit, from: 'park' }); }
     catch (e) { ok = false; console.warn('world: home', e); document.documentElement.classList.remove('home'); document.getElementById('home')?.remove(); }
     document.removeEventListener('pointerlockchange', off); document.documentElement.classList.remove('lobby', 'away'); controls.off = false;
     P.x = HOME_PAD.x; P.z = HOME_PAD.z + HOME_PAD.r + 0.9; P.y = P.vy = 0; P.ry = 0; camYaw = Math.PI;
     resize(); away = false; envK = null; last = performance.now(); requestAnimationFrame(frame);
-    net.pause(false); if (mic) net.setMic(true).then(() => paintMic());
+    net.pause(false); if (micPref()) net.setMic(true).finally(() => paintMic()); else paintMic(); // 집에서 바꾼 대로
     if (!ok) ui.say('집을 불러오지 못했어요. 잠시 뒤 다시 해 주세요.');
   }
   function frame(nowMs) {

@@ -5,7 +5,7 @@ import { lambertize } from '../gfx.js';
 import { wallGeo, opensOf, openPos, finishOf, sideRoom } from '../house/plan.js';
 import { buildOpening, floorTexture, floorBump, FLOORS, WALLS, wallTexture, wallBump, M } from '../house/catalog.js';
 import { rb, fuse } from '../house/kit.js';
-import { CEIL } from './plan.js';
+import { CEIL, W, H } from './plan.js';
 import { inPoly } from '../house/util.js';
 
 const V3 = THREE.Vector3;
@@ -74,6 +74,8 @@ export function buildShell(p) {
     const m = new THREE.Mesh(geo, floorMat(r.floor)); m.receiveShadow = true; floors.add(m);
     const c = new THREE.Mesh(flat(r.pts, CEIL / 100 - isle, false), ceilMat()); c.castShadow = c.receiveShadow = true; ceil.add(c);
   }
+  // 3인칭에서 벽을 숨겼을 때 벽 두께만큼 비는 자리: 바닥 밑·천장 위 한 장과, 벽이 만나는 곳의 기둥(만난 벽 가운데 일부만 숨겼을 때만 보인다)
+  const fill = M('#d9d4ca', { r: 0.9, t: '' }), all = [[0, 0], [W, 0], [W, H], [0, H]], posts = new Map(); floors.add(new THREE.Mesh(flat(all, -0.03), fill)); ceil.add(new THREE.Mesh(flat(all, CEIL / 100 + 0.03, false), fill));
   for (const [id, info] of G) {
     const ops = opensOf(p, id), raw = new THREE.Group();
     wallMesh(raw, info, ops); for (const k of ['sl', 'sr']) trims(raw, info, ops, k, sideRoom(p, info.w, k));
@@ -83,7 +85,8 @@ export function buildShell(p) {
       if (m.leaves?.length) doors.push({ x: pos.c[0] / 100, z: pos.c[1] / 100, k: 0, leaves: m.leaves, entry: o.type === 'door_front' });
     }
     g.add(w); walls.push({ g: w, a: info.w.a, b: info.w.b, src: info.w.src });
+    for (const e of [info.w.a, info.w.b]) { const k = e.map(Math.round).join(); let q = posts.get(k); if (!q) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.11, CEIL / 100, 0.11), fill); m.position.set(e[0] / 100, CEIL / 200, e[1] / 100); m.visible = false; g.add(m); posts.set(k, q = { m, gs: [] }); } q.gs.push(w); }
   }
   if (Q.lambert) lambertize(g);
-  return { g, walls, doors, ceil, geo: G, dispose() { g.removeFromParent(); g.traverse((o) => o.geometry?.dispose()); } };
+  return { g, walls, doors, posts: [...posts.values()], ceil, geo: G, dispose() { g.removeFromParent(); g.traverse((o) => o.geometry?.dispose()); } };
 }

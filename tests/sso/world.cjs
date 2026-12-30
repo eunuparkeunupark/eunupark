@@ -90,6 +90,23 @@ const SEED = () => { const now = Date.now(); window.__seed = {
 };
 // 게이트가 뜰 때까지(최대 40초). 새로고침 중에는 evaluate 가 실패하니 그냥 다시 본다
 const untilGate = async (page) => { for (const end = Date.now() + 40000; Date.now() < end;) { if (await gateShown(page).catch(() => false)) return; await page.waitForTimeout(300); } };
+// 집 안에서 오른쪽 위 메뉴를 눌러 보고 결과를 모은다(로비에서 간 집·공원에서 간 집 둘 다)
+const homeMenu = (page) => page.evaluate(async () => {
+  const $ = (i) => document.getElementById(i), vis = (i) => !!$(i)?.getClientRects().length, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const key = (code, k) => document.body.dispatchEvent(new KeyboardEvent('keydown', { code, key: k, bubbles: true, cancelable: true })), out = {};
+  if (__home.editing) __home.setEdit(false);
+  out.shown = ['snapBtn', 'emoBtn', 'danceBtn', 'mic', 'setBtn'].map(vis); out.hidden = ['chatBtn', 'mapBtn', 'partyBtn', 'people'].map(vis);
+  $('snapBtn').click(); out.snap = [vis('snap')]; key('Escape', 'Escape'); out.snap.push(vis('snap'));
+  key('KeyC', 'c'); out.snapKey = [vis('snap')]; key('KeyC', 'c'); out.snapKey.push(vis('snap'));
+  $('danceBtn').click(); out.dance = [vis('wpanel')]; key('Digit2', '2'); out.dance.push(vis('wpanel')); out.pose = __home.menu.emote.pose;
+  key('KeyI', 'i'); out.set = [vis('settings')]; key('KeyI', 'i'); out.set.push(vis('settings')); $('setBtn').click(); out.set.push(vis('settings')); key('Escape', 'Escape'); out.set.push(vis('settings'));
+  // 마이크: 가짜 마이크로 켜고 끈다(테스트 페이지에는 진짜 마이크가 없다). 켜면 열리고 끄면 닫혀야 한다
+  const on = () => $('mic').classList.contains('on'), live = []; Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { enumerateDevices: async () => [], addEventListener() {}, getUserMedia: async () => { const c = new AudioContext(), d = c.createMediaStreamDestination(); live.push(d.stream.getTracks()[0]); return d.stream; } } });
+  if (on()) $('mic').click(); key('KeyM', 'm'); await wait(500); out.mic = [on(), live.at(-1)?.readyState]; $('mic').click(); await wait(100); out.mic.push(on(), live.at(-1)?.readyState);
+  const end = Date.now() + 25000; let d = 0; do { await wait(200); d = __home.camera.position.distanceTo({ x: __home.P.x, y: 1.3, z: __home.P.z }); } while (d < 4 && Date.now() < end); out.dist = Math.round(d * 10) / 10;
+  return out;
+});
+const menuOk = (m) => m.shown.every(Boolean) && !m.hidden.some(Boolean) && [m.snap, m.snapKey, m.dance].every((v) => v.join() === 'true,false') && m.pose === 'emo:dance' && m.set.join() === 'true,false,true,false' && m.mic.join() === 'true,live,false,ended' && m.dist > 4;
 const writes = (page) => page.evaluate(() => window.__fb.writes);
 (async () => {
   const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP world.eunupark.com 127.0.0.1', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -118,9 +135,11 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     const h1 = await page.evaluate(() => { return { n: __home.st.items.length, x: __home.P.x, sky: __home.camera.position.y }; });
     await tap('[data-h=back]'); await gone();
     const h2 = await page.evaluate(() => ({ lobby: document.documentElement.classList.contains('lobby'), doc: window.__fdb.docs['world_homes/u1'] }));
-    await tap('#lbHome'); await tap('[data-go=mine]'); await ready(); const again = await page.evaluate(() => ({ n: __home.st.items.length, edit: __home.editing }));
+    await tap('#lbHome'); await tap('[data-go=mine]'); await ready(); const again = await page.evaluate(() => ({ n: __home.st.items.length, edit: __home.editing })), m1 = await homeMenu(page);
     rec('W18 로비 → 내 집으로 가기: 처음엔 빈 큰 방 + 추천이 열림, 추천을 누르면 벽·가구가 다 된 집, 꾸미는 동안에도 WASD, world_homes/u1 에 저장되어 다시 가도 그대로',
       h0.n === 0 && h0.walls === 0 && h0.edit && h0.cat === 'preset' && h0.read && !h0.pre && h1.n === hp.n + 1 && h1.sky > 6 && Math.abs(h1.x - hp.x) > 0.3 && h2.lobby && h2.doc?.uid === 'u1' && Object.keys(h2.doc).sort().join() === 'data,ts,uid' && again.n === h1.n && !again.edit && !errors.length, { h0, hp, h1, h2: { ...h2, doc: h2.doc && Object.keys(h2.doc) }, again, errors });
+
+    rec('W21 집에서도 오른쪽 위 메뉴: 캡처·감정·댄스·마이크·설정이 보이고 버튼과 키로 열고 닫힘, 채팅·지도·파티는 숨김, 뒤에서 보는 카메라는 벽 앞에서도 4m 넘게 떨어짐', menuOk(m1) && !errors.length, { m1, errors });
 
     // 집 설정: 아이디 칸은 없고(EP 아이디를 그대로 보여 줌) 공개 범위만 저장, 가구는 그대로
     await tap('[data-h=set]'); await see('.hd-seg'); const card = await page.evaluate(() => ({ text: document.querySelector('.hd-card').innerText, id: !!document.querySelector('.hd-card input') }));
@@ -142,9 +161,9 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     await page.goto(base + '/?enter&hometest'); await page.waitForFunction(() => window.__world?.P && window.__fdb.docs['world_players/u1'], null, { timeout: 180000, polling: 300 });
     const at = (k) => page.evaluate((k) => ({ k, me: !!window.__fdb.docs['world_players/u1'], cls: document.documentElement.className, open: __world.panel.isOpen, off: __world.controls.off, seen: __world.net.remote.size, P: [__world.P.x, __world.P.z].map((v) => Math.round(v * 10) / 10) }), k);
     await page.evaluate(() => { __world.P.x = 1.9; __world.P.z = -8.3; }); await page.waitForSelector('#wpanel [data-go=mine]', { state: 'attached', timeout: 120000 }); const p0 = await at('원 위');
-    await page.evaluate(() => document.querySelector('[data-go=mine]').click()); await page.waitForFunction(() => window.__home && document.querySelector('#home.ready'), null, { timeout: 120000, polling: 200 }); const p1 = await at('집');
-    await page.evaluate(() => document.querySelector('[data-h=back]').click()); await page.waitForFunction(() => !document.getElementById('home') && window.__fdb.docs['world_players/u1'], null, { timeout: 60000, polling: 200 }); await page.waitForTimeout(1500); const p2 = await at('돌아옴');
-    rec('W20 공원의 초록 원(집 가기): 올라서면 고르는 창, 집에 있는 동안은 공원 접속에서 빠지고 돌아오면 원 옆에서 다시 이어짐', p0.open && p0.me && p1.off && !p1.me && !p1.seen && /home/.test(p1.cls) && p2.me && p2.seen === 1 && !p2.off && !p2.open && !/lobby|home|away/.test(p2.cls) && p2.P[1] > -7 && !errors.length, { p0, p1, p2, errors }); await ctx.close(); }
+    await page.evaluate(() => document.querySelector('[data-go=mine]').click()); await page.waitForFunction(() => window.__home && document.querySelector('#home.ready'), null, { timeout: 120000, polling: 200 }); const p1 = await at('집'), m2 = await homeMenu(page);
+    await page.evaluate(() => document.querySelector('[data-h=back]').click()); await page.waitForFunction(() => !document.getElementById('home') && window.__fdb.docs['world_players/u1'], null, { timeout: 60000, polling: 200 }); await page.waitForTimeout(1500); const p2 = { ...await at('돌아옴'), set: await page.evaluate(async () => { document.getElementById('setBtn').click(); const s = document.getElementById('settings'), on = !s.hidden; s.querySelector('[data-b=back]').click(); return [on, s.hidden]; }) };
+    rec('W20 공원의 초록 원(집 가기): 올라서면 고르는 창, 집에 있는 동안은 공원 접속에서 빠지고 돌아오면 원 옆에서 다시 이어짐', p0.open && p0.me && p1.off && !p1.me && !p1.seen && /home/.test(p1.cls) && p2.me && p2.seen === 1 && !p2.off && !p2.open && !/lobby|home|away/.test(p2.cls) && p2.P[1] > -7 && menuOk(m2) && p2.set.join() === 'true,true' && !errors.length, { p0, p1, m2, p2, errors }); await ctx.close(); }
   } else {
   { const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
     const { page, errors, reqs } = await setup(ctx, { session: { value: U }, seed: SEED });

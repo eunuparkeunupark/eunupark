@@ -1,26 +1,29 @@
 // EP World 집(로비의 '집으로 가기', 공원의 초록 원): 같은 렌더러·캔버스에 아파트 장면을 띄운다. 네트워크(P2P)는 쓰지 않아 집에서는 혼자다.
 // A.visit = { uid, row } 이면 남의 집: 둘러보기만(꾸미기·저장 없음), 왼쪽 위에 집주인 얼굴·이름·소개. 찾기·아이디는 who.js, 창은 door.js.
 // 걷기: WASD·방향키, 끌어서 둘러보기, Shift 앉기/눕기, Tab 시점. 꾸미기(B)는 EP House 처럼 공중에서 각도를 돌려 보는 3D(edit.js)이고, 그동안에도 WASD 로 캐릭터가 걷는다. 집 모양 plan.js·shell.js, 창밖 view.js, 가구는 EP Studio House 것(js/house, scripts/sync-furniture.sh).
+// 오른쪽 위 버튼(캡처·감정·댄스·마이크·설정·전체화면)은 menu.js 가 공원 것을 빌려 쓴다.
 // 저장: Firestore world_homes/{uid} { uid, data(글자), ts, + 프로필(who.js) } + 이 브라우저(localStorage epw.home.<uid>)
 import * as THREE from 'three';
 import { Q } from '../quality.js';
 import { lambertize, sortFrontToBack } from '../gfx.js';
 import { tick as dayTick, skyAt } from '../daytime.js';
-import { prefs } from '../settings.js';
-import { ITEMS, buildItem, prefetch } from '../house/catalog.js';
+import { prefs, onPrefs } from '../settings.js';
+import { ITEMS, buildItem, prefetch, ridersOf } from '../house/catalog.js';
 import { opensOf } from '../house/plan.js';
 import { buildPlan, emptyHome, pack, unpack, ENTRY, W, H, CEIL } from './plan.js';
 import { buildShell } from './shell.js';
 import { createView } from './view.js';
 import { seatsOf } from './seats.js';
-import { createEdit } from './edit.js';
+import { createEdit, onWall } from './edit.js';
+import { createMenu } from './menu.js';
 import { css, sheet, settingsForm } from './door.js';
 import { profileOf, saveProfile } from './who.js';
 import { encode } from '../look.js';
 import { paintHead, faceicon } from '../faceicon.js';
 
-const BODY = 0.27, SPEED = 2.9, HEAD = 1.3, NAME = 'world_homes';
+const BODY = 0.27, SPEED = 3.3, DIST = [1.4, 4.6, 8], HEAD = 1.3, NAME = 'world_homes';
 const ls = { get: (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const GHOST = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // 안 그리지만 그림자는 드리운다
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // 셰이더를 미리 만든다(최대 4초). three 의 compileAsync 는 그사이 지운 재질(추천으로 바꾼 벽, 금방 나간 집)을 계속 들여다보다 에러가 나서 직접 기다린다
@@ -46,7 +49,7 @@ export async function runHome(A) {
   de.classList.add('home'); if (Q.touch) de.classList.add('touch');
   const ui = document.createElement('div'); ui.id = 'home';
   ui.innerHTML = `<div class="hm-load"><b></b><i><em></em></i></div>
-    <div class="hm-top"><button type="button" class="hm-b" data-h="back">← ${A.from === 'park' ? '공원' : '로비'}</button><button type="button" class="hm-b" data-h="view">시점<kbd>Tab</kbd></button>${visit ? '' : '<button type="button" class="hm-b go" data-h="edit">꾸미기<kbd>B</kbd></button><button type="button" class="hm-b" data-h="set">설정</button>'}</div>
+    <div class="hm-top"><button type="button" class="hm-b" data-h="back">← ${A.from === 'park' ? '공원' : '로비'}</button><button type="button" class="hm-b" data-h="view">시점<kbd>Tab</kbd></button>${visit ? '' : '<button type="button" class="hm-b go" data-h="edit">꾸미기<kbd>B</kbd></button><button type="button" class="hm-b" data-h="set">집 설정</button>'}</div>
     <button type="button" class="hm-act" hidden></button><div class="hm-joy" hidden><i></i></div><div class="hm-joy2"><i></i></div><div class="hm-toast" role="status"></div>`;
   ui.classList.toggle('visit', !!visit); document.body.append(ui);
   const $ = (s) => ui.querySelector(s), who = visit && createWho(ui, visit.uid, profileOf(row), () => store.safety?.open({ target: visit.uid, name: profileOf(row).name || '집주인', ref: 'home', lang: 'ko', sample: profileOf(row).bio }));
@@ -60,11 +63,18 @@ export async function runHome(A) {
   scene.environment = A.scene.environment;
   const hemi = new THREE.HemisphereLight('#ffffff', '#cdbfae', 1), sun = new THREE.DirectionalLight('#fff3e2', 2.4); scene.add(hemi, sun, sun.target);
   sun.castShadow = Q.shadow > 0; sun.shadow.mapSize.setScalar(Math.max(256, Math.min(2048, Q.shadow))); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
-  { const c = sun.shadow.camera; c.left = c.bottom = -7.5; c.right = c.top = 7.5; c.near = 1; c.far = 40; }
-  const lamps = Array.from({ length: Math.min(4, Q.lights) }, () => { const l = new THREE.PointLight('#ffdcae', 0, 7, 1.5); scene.add(l); return l; });
+  { const c = sun.shadow.camera; c.left = c.bottom = -10.6; c.right = c.top = 10.6; c.near = 1; c.far = 55; }
+  const lamps = Array.from({ length: Math.min(4, Q.lights) }, () => { const l = new THREE.PointLight('#ffdcae', 0, 9.5, 1.4); scene.add(l); return l; });
   const plain = new THREE.Color('#e9e8e4'), world = new THREE.Group(); scene.add(world);
+  // 3인칭 카메라가 바깥벽을 지나 물러났을 때 둘레에 보이는 빈 곳: 그쪽으로 집이 이어진 것 같은 민무늬 방(카메라가 그쪽 밖에 있을 때만 보인다)
+  const porchMat = new THREE.MeshLambertMaterial({ color: '#dcd8d0', side: THREE.BackSide }), noFace = new THREE.MeshBasicMaterial({ visible: false }), L = 12, w = (W - 15) / 100, d = (H - 15) / 100, h = CEIL / 100;
+  const porches = [[1, W / 100 - 0.075, 0], [0, 0.075, 0], [5, 0, H / 100 - 0.075], [4, 0, 0.075]].map(([open, x, z], i) => { // open = 집 쪽으로 뚫린 면(+x −x +y −y +z −z)
+    const g = new THREE.BoxGeometry(i < 2 ? L : w, h, i < 2 ? d : L), m = new THREE.Mesh(g, [0, 1, 2, 3, 4, 5].map((k) => (k === open ? noFace : porchMat)));
+    m.position.set(i < 2 ? x + (i ? -L / 2 : L / 2) : W / 200, h / 2, i < 2 ? H / 200 : z + (i === 3 ? -L / 2 : L / 2)); m.visible = false; scene.add(m); return m;
+  });
+  const porch = (c) => { const T2 = -0.07; [c && c.x > W / 100 + T2, c && c.x < -T2, c && c.z > H / 100 + T2, c && c.z < -T2].forEach((v, i) => { porches[i].visible = !!v; }); };
   const items = new Map(); // id → 메시 묶음
-  let shell = null, plan = null, solids = [], seats = [], lights = [];
+  let shell = null, plan = null, solids = [], veil = [], ghosts = new Set(), seats = [], lights = [];
   const fit = () => { camera.aspect = innerWidth / innerHeight; camera.fov = editing ? 42 : (first ? prefs.fov : 58) + (camera.aspect < 1 ? 16 : 0); camera.updateProjectionMatrix(); edit?.resize(); };
   const poseItem = (g, it) => { g.position.set(it.x / 100, (it.z || 0) / 100 + (it.h < 4 && !ITEMS[it.type].on ? 0.002 : 0), it.y / 100); g.rotation.y = -it.r * Math.PI / 180; g.scale.x = it.mx ? -1 : 1; };
   function drop(id) { const g = items.get(id); if (!g) return; items.delete(id); g.removeFromParent(); g.traverse((o) => o.geometry?.dispose()); }
@@ -75,17 +85,20 @@ export async function runHome(A) {
 
   /* ---------- 부딪힘: 돌아간 직사각형 { x, z, ux, uz, hw, hd, y1, wall } ---------- */
   function solidsOf() {
-    const out = [];
+    const out = [], hung = new Map(shell.walls.map((w) => [w, [w.g]])); let n = 0; // hung = 벽마다 같이 숨길 것(벽 + 거기 걸린 커튼·액자)
+    for (const it of st.items) if (onWall(it.type)) { let b = null; for (const w of shell.walls) { const dx = (w.b[0] - w.a[0]), dy = (w.b[1] - w.a[1]), l = Math.hypot(dx, dy), u = ((it.x - w.a[0]) * dx + (it.y - w.a[1]) * dy) / l, v = Math.abs(dx * (it.y - w.a[1]) - dy * (it.x - w.a[0])) / l; if (u > -5 && u < l + 5 && v < 45 && (!b || v < b.v)) b = { v, w }; } if (b && items.has(it.id)) hung.get(b.w).push(items.get(it.id)); }
     for (const [id, f] of shell.geo) {
+      const gs = hung.get(shell.walls[n++]);
+      out.push({ x: (f.w.a[0] + f.w.b[0]) / 200, z: (f.w.a[1] + f.w.b[1]) / 200, ux: f.d[0], uz: f.d[1], hw: (f.L + f.w.t) / 200, hd: f.w.t / 200, y1: CEIL / 100, sight: true, gs }); // 문 자리까지 이어진 한 장: 카메라를 가리는지만 본다
       let parts = [[-f.w.t / 2, f.L + f.w.t / 2]];
       for (const o of opensOf(plan, id)) if (o.kind === 'door' && o.type !== 'door_front') { const c = o.at * f.L, a = c - o.w / 2 + 4, b = c + o.w / 2 - 4; parts = parts.flatMap(([s, e]) => (b <= s || a >= e ? [[s, e]] : [[s, a], [b, e]])); }
-      for (const [s, e] of parts) { const u = (s + e) / 2; out.push({ x: (f.w.a[0] + f.d[0] * u) / 100, z: (f.w.a[1] + f.d[1] * u) / 100, ux: f.d[0], uz: f.d[1], hw: (e - s) / 200, hd: f.w.t / 200, y1: CEIL / 100, wall: true }); }
+      for (const [s, e] of parts) { const u = (s + e) / 2; out.push({ x: (f.w.a[0] + f.d[0] * u) / 100, z: (f.w.a[1] + f.d[1] * u) / 100, ux: f.d[0], uz: f.d[1], hw: (e - s) / 200, hd: f.w.t / 200, y1: CEIL / 100, wall: true, gs }); }
     }
     for (const it of st.items) {
       const z = it.z || 0, d = ITEMS[it.type]; if (z + it.h <= 22 || z >= 120 || d.on || d.cat === 'Windows' || d.cat === 'Rugs') continue;
-      const r = it.r * Math.PI / 180; out.push({ x: it.x / 100, z: it.y / 100, ux: Math.cos(r), uz: Math.sin(r), hw: it.w / 200, hd: it.d / 200, y1: (z + it.h) / 100 });
+      const r = it.r * Math.PI / 180; out.push({ x: it.x / 100, z: it.y / 100, ux: Math.cos(r), uz: Math.sin(r), hw: it.w / 200, hd: it.d / 200, y1: (z + it.h) / 100, gs: [it, ...ridersOf(it, st.items)].map((o) => items.get(o.id)).filter(Boolean) });
     }
-    return out;
+    veil = out.filter((o) => o.sight || (!o.wall && o.y1 > 1.2)); return out.filter((o) => !o.sight);
   }
   function gap(o, x, z) { // 점에서 직사각형까지 거리(안이면 음수)와 밀어낼 방향
     const dx = x - o.x, dz = z - o.z, u = dx * o.ux + dz * o.uz, v = -dx * o.uz + dz * o.ux, qx = Math.abs(u) - o.hw, qz = Math.abs(v) - o.hd, su = u < 0 ? -1 : 1, sv = v < 0 ? -1 : 1; let d, nu, nv;
@@ -111,8 +124,8 @@ export async function runHome(A) {
   }
 
   /* ---------- 걷기 ---------- */
-  const P = { x: 6.75, z: 3.0, y: 0, vy: 0, ry: -1.0, yaw: Math.PI - 1.0, pitch: -0.2, seat: null, moving: false, dist: 2.6 };
-  let first = false, editing = false, edit = null, end = null, over = false, near = null, stepT = 0;
+  const P = { x: W / 100 - 1.9, z: ENTRY.y / 100 + 0.35, y: 0, vy: 0, ry: -1.0, yaw: Math.PI - 1.0, pitch: -0.24, seat: null, moving: false, dist: DIST[1] };
+  let first = false, editing = false, edit = null, menu = null, end = null, over = false, near = null, stepT = 0;
   const keys = new Set(), joy = { on: null, x: 0, y: 0, cx: 0, cy: 0 }, look = { id: null, x: 0, y: 0 };
   const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
   const setView = (v) => { first = v; fit(); };
@@ -123,16 +136,16 @@ export async function runHome(A) {
   }
   function setEdit(v) {
     if (editing === v) return; getUp(); keys.clear(); joy.on = look.id = null; joy.x = joy.y = 0; editing = v; ui.classList.toggle('editing', v); mine.g.visible = true; shell.ceil.visible = !v; $('.hm-joy').hidden = true;
-    if (v) edit.open(); else { edit.close(); for (const w of shell.walls) w.g.visible = true; settle(); }
+    if (v) { setGhosts(new Set()); porch(null); edit.open(); } else { edit.close(); for (const w of shell.walls) w.g.visible = true; settle(); lookIn(); }
     fit(); $('[data-h=edit]').innerHTML = v ? '완료<kbd>B</kbd>' : '꾸미기<kbd>B</kbd>';
   }
   const KM = { ArrowUp: 'KeyW', ArrowDown: 'KeyS', ArrowLeft: 'KeyA', ArrowRight: 'KeyD' };
   // 공원에서 왔으면 공원 단축키(controls.js 등)도 살아 있다: 먼저(capture) 받고 거기서 멈춘다
-  const onKey = (e) => { if (over || typing() || document.querySelector('.hd-over,.w-report')) return; e.stopPropagation(); press(e); };
+  const onKey = (e) => { if (over || typing() || document.querySelector('.hd-over,.w-report')) return; e.stopPropagation(); if (!e.defaultPrevented) press(e); };
   const press = (e) => {
-    const c = e.code;
+    const c = e.code; if (menu.open) return void menu.key(e);
     if (c === 'Tab' || c === 'Space' || c.startsWith('Arrow')) e.preventDefault();
-    if (editing && edit.key(e)) return; if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (editing && edit.key(e)) return; if (e.ctrlKey || e.metaKey || e.altKey || menu.key(e, editing)) return;
     if (c === 'KeyB' && !visit && !e.repeat) return setEdit(!editing);
     if (editing) { if (c === 'Space') { if (!P.y) P.vy = 3.4; } else keys.add(KM[c] || c); return; }
     if (c === 'Tab' && !e.repeat) setView(!first);
@@ -155,7 +168,10 @@ export async function runHome(A) {
     else if (e.pointerId === look.id) { const s = 0.0045 * prefs.sens; P.yaw -= (e.clientX - look.x) * s; P.pitch = clamp(P.pitch - (e.clientY - look.y) * s * (prefs.invY ? -1 : 1), -1.1, 0.9); look.x = e.clientX; look.y = e.clientY; }
   };
   const pUp = (e) => { if (e.pointerId === joy.on) { joy.on = null; joy.x = joy.y = 0; joy.el.style.transform = ''; $('.hm-joy').hidden = true; } else if (e.pointerId === look.id) look.id = null; };
-  const onWheel = (e) => { if (!editing) P.dist = clamp(P.dist + Math.sign(e.deltaY) * 0.25, 1.4, 3.6); };
+  const onWheel = (e) => { if (!editing) P.dist = clamp(P.dist + Math.sign(e.deltaY) * 0.4, DIST[0], DIST[2]); };
+  // 오른쪽 위 메뉴는 키를 먼저 받게(이모트 창의 1~8 등) onKey 보다 앞에 만든다
+  const leave = async () => { if (A.from !== 'park') return finish('lobby'); await Promise.race([flush(), new Promise((r) => setTimeout(r, 1500))]); const u = new URL(location.href); u.searchParams.delete('enter'); location.replace(u.href); };
+  menu = createMenu({ renderer: R, render: () => R.render(scene, camera), sound, store, say, onLobby: leave, canEmote: () => !editing && !over && !P.seat?.lie && !P.y, onEmote: () => { if (first) setView(false); } });
   addEventListener('keydown', onKey, true); addEventListener('keyup', onUp); addEventListener('blur', onBlur); addEventListener('resize', fitLate);
   canvas.addEventListener('pointerdown', pDown); canvas.addEventListener('pointermove', pMove); canvas.addEventListener('pointerup', pUp); canvas.addEventListener('pointercancel', pUp); canvas.addEventListener('wheel', onWheel, { passive: true });
   function fitLate() { setTimeout(() => { if (!over) fit(); }, 0); }
@@ -183,17 +199,42 @@ export async function runHome(A) {
   // 벽 너머 자리에는 못 앉게
   const blocked = (x0, z0, x1, z1) => { for (let i = 1; i < 8; i++) { const x = x0 + (x1 - x0) * i / 8, z = z0 + (z1 - z0) * i / 8; for (const o of solids) if (o.wall && gap(o, x, z).d < 0) return true; } return false; };
 
-  const tgt = new THREE.Vector3(), dir = new THREE.Vector3(); let camD = 2.6;
+  const tgt = new THREE.Vector3(), dir = new THREE.Vector3(); let camD = DIST[1], through = false;
+  // 카메라와 캐릭터 사이를 가리는 벽·키 큰 가구는 안 보이게(그림자는 그대로 남아 방 밝기가 바뀌지 않는다)
+  function setGhosts(next) {
+    for (const g of ghosts) if (!next.has(g)) g.traverse((o) => { if (o.userData.solidMat) { o.material = o.userData.solidMat; delete o.userData.solidMat; } });
+    for (const g of next) if (!ghosts.has(g)) g.traverse((o) => { if (o.material && !o.userData.solidMat) { o.userData.solidMat = o.material; o.material = GHOST; } });
+    ghosts = next; for (const q of shell.posts) q.m.visible = q.gs.some((g) => next.has(g)) && q.gs.some((g) => !next.has(g));
+  }
+  // 뒤로 얼마나 물러날 수 있나: [벽·키 큰 가구에 막히기 전까지, 천장·바닥에 닿기 전까지]
+  function roomBehind(yaw, pitch, max) {
+    const cp = Math.cos(pitch), dx = Math.sin(yaw) * cp, dy = -Math.sin(pitch), dz = Math.cos(yaw) * cp; let a = 0;
+    for (let d = 0.1; d < max; d += 0.06) { const x = tgt.x + dx * d, y = tgt.y + dy * d, z = tgt.z + dz * d; if (y > CEIL / 100 - 0.12 || y < 0.15) return [a || d, d]; if (!a && (!inside(x, z) || solids.some((o) => (o.wall || o.y1 > 1.5) && y < o.y1 && gap(o, x, z).d < 0.12))) a = d; }
+    return [a || max, max];
+  }
+  // 집에 들어왔을 때·꾸미기를 마쳤을 때: 뒤가 트인 쪽에 카메라를 두고 방 안을 본다
+  function lookIn() {
+    tgt.set(P.x, HEAD, P.z); let best = null; for (let i = 0; i < 24; i++) { const y = P.yaw + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 12, v = roomBehind(y, P.pitch, DIST[1])[0] - i * 0.03; if (!best || v > best.v) best = { v, y }; }
+    P.yaw = best.y; P.ry = P.yaw + Math.PI;
+  }
   function follow(dt) {
     const s = P.seat, hy = s ? (s.lie ? s.y + 0.25 : s.y + 0.82) : HEAD + P.y;
     tgt.set(P.x, hy, P.z); if (s) tgt.set(s.x, hy, s.z);
     if (s?.lie) { const b = first ? 1.25 : 0.5; tgt.x -= Math.sin(s.ry) * b; tgt.z -= Math.cos(s.ry) * b; } // 누우면 1인칭은 머리, 3인칭은 몸 가운데를 본다
     const cp = Math.cos(P.pitch); dir.set(Math.sin(P.yaw) * cp, -Math.sin(P.pitch), Math.cos(P.yaw) * cp); // 몸에서 카메라 쪽
-    if (first) { camera.position.copy(tgt); if (s?.lie) camera.position.y += 0.1; mine.g.visible = false; }
+    if (first) { camera.position.copy(tgt); if (s?.lie) camera.position.y += 0.1; mine.g.visible = false; if (ghosts.size) setGhosts(new Set()); porch(null); }
     else {
-      // 3인칭: 벽·키 큰 가구·천장에 닿기 전까지만 물러난다
-      let d = 0.1; for (; d < P.dist; d += 0.06) { const x = tgt.x + dir.x * d, y = tgt.y + dir.y * d, z = tgt.z + dir.z * d; if (y > CEIL / 100 - 0.12 || y < 0.15 || !inside(x, z) || solids.some((o) => (o.wall || o.y1 > 1.5) && y < o.y1 && gap(o, x, z).d < 0.12)) break; }
-      camD = d < camD ? d : camD + (d - camD) * Math.min(1, dt * 6); camera.position.copy(tgt).addScaledVector(dir, camD); mine.g.visible = camD > 0.95; // 너무 가까우면(벽에 등을 댔을 때) 머리가 화면을 가리지 않게 숨긴다
+      // 3인칭: 보통은 벽 앞에서 멈추지만, 그러면 뒤통수에 너무 붙을 때는 벽을 지나 제 거리까지 물러나고 사이를 가리는 것만 숨긴다
+      const [a, b] = roomBehind(P.yaw, P.pitch, P.dist); through = a < Math.min(through ? 3.5 : 3, P.dist - 0.1) && a < b;
+      camD += ((through ? b : a) - camD) * Math.min(1, dt * 7); camera.position.copy(tgt).addScaledVector(dir, camD); mine.g.visible = camD > 0.95; // 너무 가까우면(천장·바닥에 막혔을 때) 머리가 화면을 가리지 않게 숨긴다
+      porch(camera.position);
+      // 몸 가운데와 양옆에서 카메라까지 세 줄을 본다
+      const hide = new Set(), end = camD + (through ? 0.3 : 0), c = Math.cos(P.yaw), n = Math.sin(P.yaw);
+      for (const o of veil) ray: for (const e of [0, -0.42, 0.42]) for (let d = 0.35, near = true; d < end; d += 0.1) { // near: 바로 옆에 나란한 벽은 가리는 것이 아니다
+        const f = Math.max(0, 1 - d / camD), k = e * f; if (tgt.y + dir.y * d - 0.5 * f > o.y1) break; // 몸통까지 보이게 머리보다 조금 아래를 본다
+        if (gap(o, tgt.x + dir.x * d + c * k, tgt.z + dir.z * d - n * k).d >= (o.sight ? 0.02 : 0.1)) near = false; else if (!near || !e) { for (const g of o.gs) hide.add(g); break ray; }
+      }
+      if (hide.size !== ghosts.size || [...hide].some((g) => !ghosts.has(g))) setGhosts(hide);
     }
     camera.lookAt(camera.position.x - dir.x, camera.position.y - dir.y, camera.position.z - dir.z);
   }
@@ -214,14 +255,14 @@ export async function runHome(A) {
   function light() {
     const N = dayTick(), k = skyAt(N.h), n = N.night, sh = Q.shadow > 0;
     sun.color.copy(k.lCol); hemi.color.set('#ffffff').lerp(warm, n * 0.7); hemi.groundColor.set('#cdbfae');
-    if (editing) { sun.color.set('#fff3e2'); sun.intensity = sh ? 2 : 1.3; sun.position.set(W / 200 + 6, 14, H / 200 + 7); hemi.intensity = 1.25; R.toneMappingExposure = 1; }
+    if (editing) { sun.color.set('#fff3e2'); sun.intensity = sh ? 2 : 1.3; sun.position.set(W / 200 + 8, 18, H / 200 + 9); hemi.intensity = 1.25; R.toneMappingExposure = 1; }
     else { // 해는 남서쪽 창으로만 들어온다(그림자가 없는 단계에서는 천장이 못 막으니 약하게)
-      sun.intensity = sh ? k.lI * 0.95 : 0.5; sun.position.set(W / 200 - 8 * Math.max(0.15, Math.abs(k.dir.x)), 6 + k.dir.y * 6, H / 200 + 11); hemi.intensity = (sh ? 1.5 : 2.1) - n * 0.55; R.toneMappingExposure = 1.02;
+      sun.intensity = sh ? k.lI * 0.95 : 0.5; sun.position.set(W / 200 - 11 * Math.max(0.15, Math.abs(k.dir.x)), 8 + k.dir.y * 8, H / 200 + 15); hemi.intensity = (sh ? 1.5 : 2.1) - n * 0.55; R.toneMappingExposure = 1.02;
     }
     sun.target.position.set(W / 200, 0, H / 200);
     scene.background = editing ? plain : view.texture; scene.backgroundIntensity = editing ? 1 : k.exp;
     // 실제 빛은 몇 개만: 가까운 조명부터
-    if (lamps.length) { const L = lights.map((i) => [Math.hypot(i.x / 100 - P.x, i.y / 100 - P.z), i]).sort((a, b) => a[0] - b[0]); lamps.forEach((l, i) => { const q = L[i]?.[1]; l.intensity = q ? (editing ? 0.6 : 1.1 + n * 1.9) : 0; if (q) l.position.set(q.x / 100, Math.min((q.z + q.h * (q.z > 100 ? 0.05 : 0.8)) / 100, 2.45), q.y / 100); }); }
+    if (lamps.length) { const L = lights.map((i) => [Math.hypot(i.x / 100 - P.x, i.y / 100 - P.z), i]).sort((a, b) => a[0] - b[0]); lamps.forEach((l, i) => { const q = L[i]?.[1]; l.intensity = q ? (editing ? 0.6 : 1.1 + n * 1.9) : 0; if (q) l.position.set(q.x / 100, Math.min((q.z + q.h * (q.z > 100 ? 0.05 : 0.8)) / 100, CEIL / 100 - 0.35), q.y / 100); }); }
   }
   const warm = new THREE.Color('#ffe3bd');
 
@@ -229,10 +270,11 @@ export async function runHome(A) {
   const flo = new Set(), wal = new Set(); for (const f of Object.values(st.fin)) { flo.add(f.fl); wal.add(f.wf); } if (!Q.lambert) prefetch(flo, wal);
   await breathe(0.1); build(); await breathe(0.25);
   let t0 = performance.now(); for (let i = 0; i < st.items.length; i++) { draw(st.items[i]); if (performance.now() - t0 > 24) { await breathe(0.25 + 0.55 * (i + 1) / st.items.length); t0 = performance.now(); } }
-  settle(); dayTick(); view.all(); await breathe(0.88);
+  settle(); lookIn(); dayTick(); view.all(); await breathe(0.88);
   scene.add(mine.g); mine.label.style.display = 'none'; R.shadowMap.autoUpdate = true; sortFrontToBack(R, camera);
   if (!visit) edit = createEdit({ ui, canvas, camera, st, R, scene, world, items, draw, drop, poseItem, rebuild: build, pose: (it) => { const g = items.get(it.id); if (g) poseItem(g, it); }, settle, changed, say, sound, get shell() { return shell; }, get plan() { return plan; } });
   fit(); light(); await warmShaders(R, scene, camera);
+  sound?.listen?.(new THREE.Object3D()); // 듣는 자리를 (0,0,0)으로: 집에서 나는 소리는 모두 그 자리에서 낸다(공원에서 왔으면 듣는 자리가 멀리 남아 있었다)
   const wasPlaying = A.prep.playing; A.prep.playing = true; // 집에 있는 동안에도 공원은 뒤에서 조금씩 짓는다
   await breathe(1); ui.classList.add('ready'); if (got.local) say('집을 이 브라우저에만 저장해요.'); if (dirty) flush();
   if (!visit && !got.st) setEdit(true); // 처음 온 집은 빈 방 하나: 추천부터 보여 준다
@@ -243,7 +285,8 @@ export async function runHome(A) {
   const loop = new Promise((ok) => { end = ok; });
   ui.addEventListener('click', (e) => { const b = e.target.closest('[data-h],.hm-act'); if (!b) return; b.blur(); const h = b.dataset.h; if (h === 'back') finish(A.from === 'park' ? 'park' : 'lobby'); else if (h === 'set') openSet(); else if (h === 'view') setView(!first); else if (h === 'edit') setEdit(!editing); else act(); });
   // 남의 집: 집주인이 소개를 고치면 바로 바뀌고, 문을 닫거나(나만·차단) 내가 차단하면 나간다
-  const offs = []; if (visit) {
+  const base = Math.min(devicePixelRatio || 1, Q.dpr); let res = prefs.res;
+  const offs = [onPrefs(() => { menu.onPrefs(); fitLate(); if (A.from !== 'park' && res !== prefs.res) R.setPixelRatio(Math.max(0.5, base * (res = prefs.res))); })]; if (visit) {
     let bye = false; const leave = (t) => { if (bye || over) return; bye = true; say(t); setTimeout(() => finish(A.from === 'park' ? 'park' : 'lobby'), 1800); };
     offs.push(store.watch(NAME, visit.uid, (r) => { if (!r || (store.local && r.vis !== 'all')) return leave('집주인이 문을 닫았어요'); row = { ...r, id: row.id }; who.paint(profileOf(row)); }));
     if (store.safety) offs.push(store.safety.on(() => { if (store.safety.has(visit.uid)) leave('차단했어요'); }));
@@ -257,26 +300,26 @@ export async function runHome(A) {
     if (over) return; raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     view.update();
-    walk(dt); if (editing) edit.frame(dt); else follow(dt);
+    walk(dt); menu.frame(dt, P.moving || P.y > 0.05 || !!P.seat?.lie || editing); if (editing) edit.frame(dt); else follow(dt);
     {
       const s = P.seat;
       if (s) { mine.g.position.set(s.x, s.lie ? s.y : s.y - 0.5, s.z); mine.g.rotation.y = s.ry; } else { mine.g.position.set(P.x, P.y, P.z); mine.g.rotation.y = P.ry; }
-      mine.update(dt, { moving: P.moving, sit: !!s && !s.lie, y: P.y, hit: 0, level: 0, pose: s?.lie ? 'lie' : null, pitch: 0 });
+      mine.update(dt, { moving: P.moving, sit: !!s && !s.lie, y: P.y, hit: 0, level: menu.level, pose: s?.lie ? 'lie' : menu.emote.pose, pitch: 0 });
       for (const d of shell.doors) { if (d.entry) continue; const k = Math.hypot(d.x - P.x, d.z - P.z) < 1.25 ? 1 : 0; if (Math.abs(d.k - k) < 0.002) continue; d.k += (k - d.k) * Math.min(1, dt * 5); for (const [g, ax, v] of d.leaves) if (ax === 'x') g.position.x = v * d.k; else g.rotation.y = v * d.k; }
     }
     light(); R.render(scene, camera);
   }
   raf = requestAnimationFrame(frame);
-  if (/[?&]hometest\b/.test(location.search)) window.__home = { P, st, scene, camera, items, setEdit, setView, get edit() { return edit; }, get near() { return near; }, act, flush, free, get editing() { return editing; } };
+  if (/[?&]hometest\b/.test(location.search)) window.__home = { P, st, scene, camera, items, setEdit, setView, get edit() { return edit; }, get menu() { return menu; }, get near() { return near; }, act, flush, free, get editing() { return editing; } };
 
   /* ---------- 나가기 ---------- */
   const to = await loop;
-  if (edit) setEdit(false); over = true; offs.forEach((f) => f?.()); who?.dispose(); document.querySelector('.hd-over')?.remove(); cancelAnimationFrame(raf); ui.classList.remove('ready'); flush();
+  if (edit) setEdit(false); over = true; offs.forEach((f) => f?.()); menu.dispose(); who?.dispose(); document.querySelector('.hd-over')?.remove(); cancelAnimationFrame(raf); ui.classList.remove('ready'); flush();
   removeEventListener('keydown', onKey, true); removeEventListener('keyup', onUp); removeEventListener('blur', onBlur); removeEventListener('resize', fitLate); removeEventListener('pagehide', flush); document.removeEventListener('visibilitychange', onHide);
   canvas.removeEventListener('pointerdown', pDown); canvas.removeEventListener('pointermove', pMove); canvas.removeEventListener('pointerup', pUp); canvas.removeEventListener('pointercancel', pUp); canvas.removeEventListener('wheel', onWheel);
-  edit?.dispose(); saved.parent?.add(mine.g);
+  setGhosts(new Set()); edit?.dispose(); saved.parent?.add(mine.g);
   const used = new Set(); scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) used.add(m); }); mine.g.position.copy(saved.pos); mine.g.rotation.y = saved.ry; mine.g.visible = true;
-  for (const id of [...items.keys()]) drop(id); shell.dispose(); view.dispose(); sun.shadow.map?.dispose();
+  for (const id of [...items.keys()]) drop(id); for (const m of porches) m.geometry.dispose(); shell.dispose(); view.dispose(); sun.shadow.map?.dispose();
   // 이 장면에서만 쓴 재질·무늬를 GPU 에서 내린다(다시 들어오면 저절로 다시 올라간다)
   for (const m of used) { for (const k of ['map', 'bumpMap', 'emissiveMap']) m[k]?.dispose(); m.dispose(); }
   R.toneMappingExposure = saved.exp; R.shadowMap.autoUpdate = saved.auto; R.shadowMap.needsUpdate = true; sortFrontToBack(R, A.camera); A.streamer.update(0, 0); A.prep.playing = wasPlaying;

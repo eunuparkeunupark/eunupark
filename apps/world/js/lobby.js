@@ -122,7 +122,7 @@ export function runLobby(A) {
       try { const { runHome } = await import('./home/home.js'); home = true; drag = null; to = await runHome({ renderer, scene, camera, gfx, mine, me, store, sound, prep, streamer, map, visit }); }
       catch (e) { console.warn('world: home', e); document.documentElement.classList.remove('home'); document.getElementById('home')?.remove(); tell('집을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.'); }
       homeBtn.disabled = false; homeBtn.textContent = '집으로 가기';
-      if (home) { home = false; resize(); last = performance.now(); requestAnimationFrame(frame); }
+      paintMic(); if (home) { home = false; resize(); last = performance.now(); requestAnimationFrame(frame); }
       if (to === 'park') go();
     }
 
