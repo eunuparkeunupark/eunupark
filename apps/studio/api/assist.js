@@ -5,7 +5,7 @@
 // 지시문과 도구 정의는 _lib/assist-tools.js 에만 있다(브라우저가 보낸 것은 쓰지 않는다).
 //
 //   ANTHROPIC_API_KEY   필수
-//   AI_MODEL_ASSIST     optional, 기본 claude-opus-5-6
+//   AI_MODEL_ASSIST     optional, 기본 claude-sonnet-5-6
 //   ALLOWED_EMAILS      optional, 쉼표 구분 (기본 tcoaep@gmail.com)
 // 로그인한 허용 계정만 부를 수 있고, 계정마다 10분에 LIMIT 번까지.
 
@@ -13,7 +13,7 @@ const { APPS } = require('./_lib/assist-tools.js');
 
 const FB_KEY = process.env.FIREBASE_WEB_API_KEY || 'AIzaSyC45mUKnz-HcurgLFqzkgT7S5j8ma0ede0';
 const ALLOWED = (process.env.ALLOWED_EMAILS || 'tcoaep@gmail.com').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-const MODEL = process.env.AI_MODEL_ASSIST || 'claude-opus-5-6';
+const MODEL = process.env.AI_MODEL_ASSIST || 'claude-sonnet-5-6';
 const LIMIT = 100, WINDOW = 10 * 60e3, MAX_MESSAGES = 80, MAX_BYTES = 4e6;
 
 async function verify(req) {
