@@ -6,6 +6,7 @@ const phTabs = [];
 const PH_IC = {
   basic: SVG('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
   presets: SVG('<circle cx="9" cy="9.5" r="5.5"/><circle cx="15" cy="9.5" r="5.5"/><circle cx="12" cy="15" r="5.5"/>'),
+  masks: SVG('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="12" cy="12" r="4" stroke-dasharray="2.4 2"/>'),
   history: SVG('<path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v5h5M12 8v4.5l3 2"/>'),
   auto: SVG('<path d="M12 3l2 6.5L20.5 12 14 14.5 12 21l-2-6.5L3.5 12 10 9.5z"/>'),
 };
@@ -22,7 +23,7 @@ function pickChip(id) {
 }
 function initPhone() {
   const mk = (id, l, ic, run) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tb'; b.dataset.l = l; b.title = l; b.setAttribute('aria-label', l); b.innerHTML = ic; if (id) b.dataset.tab = id; b.addEventListener('click', run); return b; };
-  for (const [id, l] of [['presets', '프리셋'], ['basic', '보정'], ['history', '기록']]) phTabs.push(mk(id, l, PH_IC[id], () => { pTab = id; renderPanel(); $('#pBody').scrollTop = 0; }));
+  for (const [id, l] of [['presets', '프리셋'], ['basic', '보정'], ['masks', '마스크'], ['history', '기록']]) phTabs.push(mk(id, l, PH_IC[id], () => { setTab(id); $('#pBody').scrollTop = 0; }));
   stBar.split($('#pv'), (r) => { if (r == null) delete UI.phr; else UI.phr = +r.toFixed(3); applyLayout(true); });
   let s0 = 1, last = null;
   stBar.pinch($('#pv'), {
@@ -30,7 +31,7 @@ function initPhone() {
     move(k, cx, cy) {
       if (!IMG || !ENG) return;
       const r = $('#pv').getBoundingClientRect();
-      if (V.zoom === 'fit') { V.zoom = 'free'; V.scale = curScale(); V.x = V.y = 0; }
+      if (V.zoom === 'fit') { V.scale = curScale(); V.zoom = 'free'; V.x = V.y = 0; }
       V.x += cx - last[0]; V.y += cy - last[1]; last = [cx, cy];
       zoomAt(s0 * k, cx - r.left, cy - r.top);
     },
@@ -46,7 +47,6 @@ function initPhone() {
       { t: '설정', ic: IC.gear, run: openSettings },
     ],
     change() {
-      if (stBar.phone && pTab === 'masks') pTab = 'presets';
       applyLayout(); if (P) renderPanel();
     },
   });

@@ -68,7 +68,7 @@ async function presetThumbs() {
     q.width = q.height = n; q.getContext('2d').drawImage(sc, (n - sc.width) / 2, (n - sc.height) / 2);
     thumbEng.setImage(q, n, n); thumbSrc = IMG; thumbCache.clear();
   }
-  const base = lookBase(), bkey = JSON.stringify(base); let wait = Promise.resolve();
+  const base = { ...lookBase(), masks: [] }, bkey = JSON.stringify(base); let wait = Promise.resolve();
   if (thumbCache.size > 240) thumbCache.clear();
   await Promise.all($$('#pBody img[data-pt]').map(async (img) => {
     const id = img.dataset.pt, k = id + '|' + bkey;
@@ -128,10 +128,10 @@ async function savePresetFromDialog() {
   const p = { id: uid(), name: name.slice(0, 60), updated: Date.now(), s };
   $('#dlgPreset').close(); await presetStore.save(p); toast('프리셋을 저장했어요'); if (pTab === 'presets') pCat = 'mine'; renderPanel();
 }
-// 보정 복사/붙여넣기 (탭·사진 사이, localStorage)
-function copySettings() { localStorage.setItem('epimage-clip', JSON.stringify(S)); toast('보정값을 복사했어요'); }
+// 보정 복사/붙여넣기 (탭·사진 사이, localStorage). 마스크는 그 사진에만 맞으므로 빼고, 붙여넣는 사진의 마스크는 남긴다
+function copySettings() { localStorage.setItem('epimage-clip', JSON.stringify({ ...S, masks: [] })); toast('보정값을 복사했어요'); }
 function pasteSettings() {
   let s; try { s = JSON.parse(localStorage.getItem('epimage-clip') || 'null'); } catch {}
   if (!s) { toast('복사한 보정값이 없어요'); return; }
-  S = normalize(s); presetState = null; commit('보정 붙여넣기'); renderPanel();
+  S = normalize({ ...s, masks: S.masks }); presetState = null; commit('보정 붙여넣기'); renderPanel();
 }

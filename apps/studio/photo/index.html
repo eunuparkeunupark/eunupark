@@ -30,7 +30,6 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 /* ---------- Home ---------- */
 #home{overflow:auto;display:flex;flex-direction:column}
 #home .w-header{flex:none}
-.soon{position:absolute;right:6px;top:6px;font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:var(--w-app);color:#fff;border-radius:99px;padding:2px 6px}
 .empty{color:var(--muted);font-size:14px;padding:6px 0}
 
 /* ---------- Editor ---------- */
@@ -55,7 +54,6 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .p-tabs{flex:none;display:flex;gap:8px;padding:16px 16px 10px}
 .p-tabs button{height:32px;padding:0 16px;border-radius:99px;font-size:12px;font-weight:600;background:#fff;box-shadow:var(--w-sh-1)}
 .p-tabs button.on{background:#e2e2e2;box-shadow:inset 0 1px 2px rgba(0,0,0,.12)}
-.p-tabs button .soon{position:static;margin-left:4px;font-size:8px;padding:1px 4px}
 .p-body{flex:1;min-height:0;overflow:auto;padding:0 16px 24px;overscroll-behavior:contain}
 /* histogram: on top of the panel; over the photo while the panel is off */
 .hist-box{flex:none;padding:16px 16px 0}
@@ -134,6 +132,52 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radiu
 .pbtns{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px}
 .pbtns button{font-size:12px;font-weight:600;background:var(--btn);padding:6px 10px;border-radius:6px}
 .pbtns button:hover{background:var(--btn-h)}
+
+/* masks */
+.mk-new{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:4px 0 10px}
+.mk-new button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:54px;border-radius:10px;font-size:11.5px;font-weight:600;color:#333;box-shadow:var(--w-sh-1)}
+.mk-new button:hover{background:#f6f6f4}
+.mk-new button:disabled{opacity:.4}
+.mk-new button.on,.mk-new button.busy{background:#16181d;color:#fff;opacity:1}
+.mk-new button.busy svg{animation:mkb 1s ease-in-out infinite alternate}
+@keyframes mkb{to{opacity:.3}}
+.mk-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.mk-list li{display:flex;align-items:center;gap:2px;height:38px;padding:0 4px 0 8px;border-bottom:1px solid var(--line)}
+.mk-list li.on{background:#efefed}
+.mk-list li.off .t{opacity:.4}
+.mk-list .t{flex:1;min-width:0;height:100%;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;text-align:left}
+.mk-list .t span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mk-list .ib{width:30px;height:30px;border-radius:6px;display:grid;place-items:center;color:#777}
+.mk-list .ib:hover{background:#e2e2df;color:#222}
+.mk-list .ib svg.i{width:16px;height:16px}
+.mk-parts{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 8px}
+.mk-parts button{display:flex;align-items:center;gap:5px;height:30px;padding:0 10px;border-radius:99px;font-size:12px;font-weight:600;color:#555;box-shadow:var(--w-sh-1)}
+.mk-parts button.on{background:#16181d;color:#fff}
+.mk-parts svg.i{width:15px;height:15px}
+.mk-parts i{font-style:normal;font-weight:800}
+.pbtns button.on{background:var(--btn-on);color:#fff}
+.mk-sw{display:inline-block;width:12px;height:12px;margin-left:6px;border-radius:3px;vertical-align:-2px;box-shadow:0 0 0 1px rgba(0,0,0,.2)}
+#mkSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
+#mkSvg .l{fill:none;stroke:#fff;stroke-width:1.5;filter:drop-shadow(0 0 1.5px rgba(0,0,0,.8))}
+#mkSvg .d{stroke-dasharray:6 5}
+#mkSvg .t{opacity:.6}
+#mkSvg g{pointer-events:all;cursor:pointer}
+#mkSvg g.mid{cursor:move}
+#mkSvg g.rot{cursor:grab}
+#mkSvg .hit{fill:transparent}
+#mkSvg .k{fill:#fff;stroke:rgba(0,0,0,.55);stroke-width:1}
+#mkSvg .mid .k{fill:#16181d;stroke:#fff;stroke-width:2}
+#mkCur{position:absolute;left:0;top:0;box-sizing:border-box;border:1.5px solid #fff;border-radius:50%;pointer-events:none;filter:drop-shadow(0 0 1.5px rgba(0,0,0,.9))}
+#mkCur::after{content:'';position:absolute;left:50%;top:50%;width:var(--in);height:var(--in);transform:translate(-50%,-50%);border:1px dashed rgba(255,255,255,.75);border-radius:50%;box-sizing:border-box}
+#mkCur.er{border-style:dashed}
+#pv.mkbrush{cursor:none}
+#pv.mkpick,#pv.mkdraw{cursor:crosshair}
+body.phone .mk-new{margin:12px -14px 8px;padding:2px 14px 4px;display:flex;overflow-x:auto;scrollbar-width:none}
+body.phone .mk-new::-webkit-scrollbar{display:none}
+body.phone .mk-new button{height:58px;flex:0 0 66px}
+body.phone .mk-list li{height:46px}
+body.phone .mk-list .ib{width:42px;height:42px}
+body.phone .mk-parts button{height:36px}
 
 /* history */
 .hl{list-style:none;margin:6px 0 0;padding:0}
@@ -314,6 +358,7 @@ window.EPI_LIB = G;
 <script defer src="js/view.js"></script>
 <script defer src="js/props.js"></script>
 <script defer src="js/presets.js"></script>
+<script defer src="js/maskui.js"></script>
 <script defer src="js/phone.js"></script>
 <script defer src="js/main.js"></script>
 <script defer src="js/assist.js"></script>

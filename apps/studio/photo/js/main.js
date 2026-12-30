@@ -21,7 +21,7 @@ async function newFromFile(file) {
 async function openProject(id) {
   const p = store.list.find((x) => x.id === id);
   if (!p) { location.hash = ''; return; }
-  P = p; S = normalize(p.s); off.clear(); presetState = null; V.peek = null; IMG = null; histInit();
+  P = p; p.mk = p.mk && typeof p.mk === 'object' ? p.mk : {}; maskData(p.mk); maskReset(); S = normalize(p.s); off.clear(); presetState = null; V.peek = null; IMG = null; histInit();
   $('#home').hidden = true; $('#editor').hidden = false; document.title = `${p.name} · Photo · EP Studio`;
   pCat = !S.look ? 'best' : S.look.id.startsWith('u:') ? 'mine' : (PRESET_GROUPS.find((g) => g.items.some((x) => x.id === S.look.id)) || PRESET_GROUPS[0]).id;
   stBar.name(p.name); stBar.state(''); updateButtons(); renderPanel(); histClear();
@@ -79,7 +79,7 @@ async function doExport() {
   const [w, h] = exportDims(); const type = $('#xFmt').value; const q = +$('#xQ').value / 100;
   const btn = $('#xGo'); btn.disabled = true; btn.textContent = '만드는 중…';
   try {
-    await loadFilm(S.film);
+    await loadFilm(S.film); await loadMasks(S.masks);
     const c = document.createElement('canvas'); const eng = createEngine(c);
     eng.setImage(scaled(IMG.src, IMG.w, IMG.h, Math.max(w, h)), w, h);
     eng.render(S, {});
@@ -143,7 +143,7 @@ function applyLayout(save) {
   $('#bCompare').innerHTML = IC.compare; $('#bClip').innerHTML = IC.clip; for (const b of $$('#edBar [data-ui]')) b.innerHTML = IC[b.dataset.ui];
   stBar.init((name) => { P.name = name; document.title = `${name} · Photo · EP Studio`; scheduleSave(); });
   $('#bUndo').innerHTML = IC.undo; $('#bRedo').innerHTML = IC.redo; $('#bExport').innerHTML = IC.download; $('#bSettings').innerHTML = IC.gear;
-  viewInit(); propsInit();
+  maskInit(); viewInit(); propsInit();
 
   // 홈
   $('#bUpload').addEventListener('click', () => $('#fileIn').click());
@@ -194,6 +194,7 @@ function applyLayout(save) {
     if (mod && e.shiftKey && k === 'c') { e.preventDefault(); copySettings(); return; }
     if (mod && e.shiftKey && k === 'v') { e.preventDefault(); pasteSettings(); return; }
     if (mod) return;
+    if (maskKey(e, k)) { e.preventDefault(); return; }
     if (e.key === '\\') { e.preventDefault(); if (!V.hold) { V.hold = true; draw(); } return; }
     if (k === 'y') { V.compare = !V.compare; updateButtons(); draw(); return; }
     if (k === 'j') { toggleClip(); return; }

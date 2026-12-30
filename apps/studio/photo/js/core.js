@@ -1,7 +1,7 @@
 'use strict';
 // Image Edit — 헬퍼, 저장(Firestore 또는 이 브라우저), 이미지(IndexedDB), 프로젝트 모델, 기록(undo/history).
 // 클래식 스크립트들은 전역 범위를 같이 쓴다(index.html 순서대로 로드).
-const { DEFAULT, SECTIONS, HSL_COLORS, WB_PRESETS, PRESET_GROUPS, PRESETS, IDENTITY_CURVE, curveFn, paramFn, curveIsId, sectionChanged, isDefault, applyPreset, removePreset, FILMS, loadFilm, filmReady, createEngine, autoTone, wbGains, fresh, normalize, clone } = window.EPI_LIB;
+const { DEFAULT, SECTIONS, HSL_COLORS, WB_PRESETS, PRESET_GROUPS, PRESETS, IDENTITY_CURVE, curveFn, paramFn, curveIsId, sectionChanged, isDefault, applyPreset, removePreset, FILMS, loadFilm, filmReady, createEngine, autoTone, wbGains, fresh, normalize, clone, GRAINS, LOCAL, LROWS, PARTS, MASK_MAX, PART_MAX, isAI, maskIds, maskData, packStroke, masksReady, loadMasks } = window.EPI_LIB;
 
 /* ================= helpers ================= */
 const $ = (s, r = document) => r.querySelector(s);
@@ -53,8 +53,19 @@ const idb = (() => {
 
 /* ================= 저장소 (계정 Firestore 또는 이 브라우저) ================= */
 // 프로젝트 문서: name, w, h, thumb(작은 JPEG dataURL), updated, data(JSON 문자열: 보정값·기록·스냅샷·파일 정보)
-const DATA_KEYS = ['s', 'hist', 'hi', 'snaps', 'file'];
-const toDoc = (p) => ({ name: p.name, w: p.w, h: p.h, thumb: p.thumb || '', updated: p.updated || Date.now(), data: JSON.stringify(Object.fromEntries(DATA_KEYS.map((k) => [k, p[k]]))) });
+// mk = 붓 자국과 찾은 영역(id → 글자). 기록 여러 줄이 같은 것을 같이 쓴다
+const DATA_KEYS = ['s', 'hist', 'hi', 'snaps', 'file', 'mk'];
+const DATA_MAX = 780000; // 규칙(firestore.rules)의 한도 80만 글자보다 조금 작게
+const usedMk = (p, hist) => { const ids = new Set([p.s, ...(hist || []).map((h) => h.s), ...(p.snaps || []).map((x) => x.s)].flatMap((s) => maskIds(s && s.masks))); return Object.fromEntries(Object.entries(p.mk || {}).filter(([k]) => ids.has(k))); };
+function packData(p) {
+  let hist = p.hist, hi = p.hi;
+  for (;;) { // 너무 크면 오래된 기록부터 뺀다(열려 있는 동안의 기록은 그대로)
+    const s = JSON.stringify(Object.fromEntries(DATA_KEYS.map((k) => [k, { ...p, hist, hi, mk: usedMk(p, hist) }[k]])));
+    if (s.length <= DATA_MAX || !hist || hist.length < 2) return s;
+    const n = Math.min(hist.length - 1, Math.max(1, hist.length >> 2)), cut = Math.min(n, hi); if (cut) { hist = hist.slice(cut); hi -= cut; } else hist = hist.slice(0, Math.max(1, hist.length - n));
+  }
+}
+const toDoc = (p) => ({ name: p.name, w: p.w, h: p.h, thumb: p.thumb || '', updated: p.updated || Date.now(), data: packData(p) });
 const fromDoc = (id, d) => { if (!d) return null; let x = {}; try { x = JSON.parse(d.data || '{}'); } catch {} return { id, name: d.name || 'No name', w: d.w || 0, h: d.h || 0, thumb: d.thumb || '', updated: d.updated || 0, ...x }; };
 function makeStore(kind, lkey, to, from) {
   const localList = () => { try { return JSON.parse(localStorage.getItem(lkey) || '[]'); } catch { return []; } };
@@ -143,7 +154,7 @@ function scheduleSave() { stBar.state('saving'); clearTimeout(saveT); saveT = se
 async function saveNow() {
   clearTimeout(saveT); saveT = null; if (!P) return;
   P.s = clone(S); P.updated = Date.now();
-  try { if (filmReady(S.film)) P.thumb = makeThumb(); } catch {}
+  try { if (filmReady(S.film) && masksReady(S.masks)) P.thumb = makeThumb(); } catch {}
   const ok = await store.save(P);
   if (!saveT) stBar.state(!ok ? 'failed' : store.mode === 'db' ? 'saved' : 'local');
 }
