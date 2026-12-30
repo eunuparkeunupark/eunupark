@@ -46,7 +46,7 @@ const { base, setup, U, SEED, loggedOutView, profileLoggedOut } = require('./con
     const post = async () => { await page.locator('.composer button[type=submit]').click(); await page.waitForURL(/#\/e\/[^/]+$/, { timeout: 8000 }).catch(() => {}); await page.waitForTimeout(700); };
     await page.goto(base + '/#/'); await page.waitForTimeout(2500);
     await page.goto(base + '/#/new'); await page.waitForTimeout(1200);
-    const form = await page.evaluate(() => ({ kids: [...document.querySelector('.c-fields').children].map((x) => x.className), add: document.querySelector('.c-addfile span:not(.ico)')?.textContent, any: !document.querySelector('.c-fields input[type=file]').accept && document.querySelector('.c-fields input[type=file]').multiple, picks: document.querySelectorAll('.composer .seg, .composer [role=radio], .c-title').length }));
+    const form = await page.evaluate(() => ({ kids: [...document.querySelector('.c-fields').children].map((x) => x.className), add: document.querySelector('.c-addfile span:not(.ico)')?.textContent, any: !document.querySelector('.c-fields input[type=file]').accept && document.querySelector('.c-fields input[type=file]').multiple, picks: document.querySelectorAll('.composer .seg, .composer [role=radio]:not(.vis-row), .c-title').length }));
     await shot(page, 'connect-new');
     rec('C7 + 작성기 = Add file(아무 파일, 여러 개) + 글 칸, 종류 고르기·제목 없음', form.kids.join() === 'c-tiles-wrap,c-body' && form.add === 'Add file' && form.any && !form.picks, form);
     await page.locator('.composer button[type=submit]').click(); await page.waitForTimeout(200);
@@ -296,6 +296,46 @@ const { base, setup, U, SEED, loggedOutView, profileLoggedOut } = require('./con
     await page.locator('.settings .field input').first().fill('은우'); await page.locator('.settings .field textarea').fill('안녕'); await page.locator('.settings [type=submit]').click(); await page.waitForTimeout(800);
     const db = await page.evaluate(() => JSON.parse(localStorage.getItem('__fakedb') || '{}')['diary_users/u1']), sent = reqs.filter((x) => x.profile);
     rec('C18 프로필 수정: 이름은 EP 프로필(auth)로 보내고 소개는 Connect 에, 아이디는 보여 주고 바꾸기는 공통 설정으로', /^@.+Change$/.test(row) && link === 'https://eunupark.com/settings' && sent.length === 1 && sent[0].profile.name === '은우' && !('picture' in sent[0].profile) && db.bio === '안녕' && !errors.length, { row, link, sent, db, errors }); await ctx.close(); }
+  // 공개범위 다섯 단계: 글마다 · 프로필 · 친한 친구
+  { const E = (id, v, x = {}) => ({ [`diary_entries/80000000000${id}`]: { uid: 'u2', type: 'post', seq: 9, date: '2026-12-20', title: '', body: `David ${v}`, thumbs: [], mood: 0, visibility: v, likes: 0, views: 0, comments: 0, createdAt: Date.now() - 3 * 86400e3, ...x } });
+    const seed = { ...SEED, ...E('11a', 'members'), ...E('12a', 'close') };
+    const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U }, seed });
+    const shot = require('./ui.cjs').shot; const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('__fakedb')));
+    const mine = async () => Object.entries(await db()).filter(([k, v]) => /^diary_entries\/[^/]+$/.test(k) && v.uid === 'u1').map(([k, v]) => ({ id: k.split('/')[1], ...v }));
+    const feed = async () => { await page.goto(base + '/#/'); await page.reload(); await page.waitForTimeout(1800); return page.locator('#app').innerText(); };
+    const f1 = await feed(); // David 의 회원 공개 글은 보이고, 친한 친구 글은 별을 받기 전이라 안 보임
+    await page.evaluate(() => window.__put('connect_friends/u2/u/u1', { close: true })); const f2 = await feed();
+    await page.goto(base + '/#/u/jdavid'); await page.waitForTimeout(1200); const p2 = await page.locator('.profile-body').innerText();
+    rec('C19 홈·프로필: Members 글은 로그인하면, Close friends 글은 나를 친한 친구로 넣은 사람 것만', /David members/.test(f1) && !/David close/.test(f1) && /David close/.test(f2) && /David members/.test(p2) && /David close/.test(p2) && !/Secret/.test(f2 + p2), { f1, f2, p2 });
+
+    const write = async (text, v) => { await page.goto(base + '/#/new'); await page.waitForTimeout(700); await page.locator('textarea.c-body').fill(text);
+      if (v) { await page.locator('.vis-pick').click(); if (v === 'close') await shot(page, 'connect-vis-pick'); await page.locator(`.vis-menu [data-v=${v}]`).click(); }
+      const label = await page.locator('.vis-pick').innerText(); await page.locator('.composer [type=submit]').click(); await page.waitForURL(/#\/e\/[^/]+$/, { timeout: 8000 }).catch(() => {}); await page.waitForTimeout(600); return label.trim(); };
+    const l1 = await write('follows profile'), l2 = await write('for close', 'close'); await shot(page, 'connect-vis-entry');
+    const [w2, w1] = [(await mine()).find((e) => e.body === 'for close'), (await mine()).find((e) => e.body === 'follows profile')];
+    rec('C20 글쓰기: 그대로 두면 프로필대로, 고르면 이 글만(own)', l1 === 'Anyone' && l2 === 'Close friends' && w1.visibility === 'anyone' && !('own' in w1) && w2.visibility === 'close' && w2.own === true, { l1, l2, w1, w2 });
+
+    await page.locator('.vis-btn').click(); await page.waitForTimeout(200); await shot(page, 'connect-vis-post'); await page.locator('.modal [data-v=only]').click(); await page.waitForTimeout(400);
+    const quick = (await mine()).find((e) => e.id === w2.id).visibility === 'only' && /Only me/.test(await page.locator('.vis-btn').getAttribute('aria-label')) && (await page.locator('.modal').count()) === 0;
+    await page.locator('.w-avatar').click(); await page.getByRole('menuitem', { name: 'Edit profile' }).first().click(); await page.waitForTimeout(300);
+    await page.locator('.settings [data-v=members]').click(); await shot(page, 'connect-vis-profile'); await page.locator('.settings [type=submit]').click(); await page.waitForTimeout(900);
+    const a = await mine(); const u1 = (await db())['diary_users/u1'];
+    rec('C21 글 카드의 아이콘으로 바로 바꿈, 프로필을 바꾸면 따로 정한 글만 그대로', quick && u1.accountType === 'members' && a.find((e) => e.id === w1.id).visibility === 'members' && a.find((e) => e.id === w2.id).visibility === 'only', { quick, a, t: u1.accountType });
+
+    await page.goto(base + `/#/e/${w2.id}/edit`); await page.waitForTimeout(900); const el = await page.locator('.vis-pick').innerText(); // 고치기: 지금 값이 보이고, 프로필과 같게로 되돌리기
+    await page.locator('.vis-pick').click(); await page.locator('.vis-menu [data-v=profile]').click(); await page.locator('.composer [type=submit]').click(); await page.waitForTimeout(1000);
+    const back = (await mine()).find((e) => e.id === w2.id);
+    rec('C22 고치기에서 Same as profile 로 되돌리기', el.trim() === 'Only me' && back.visibility === 'members' && !back.own, { el, back });
+
+    await page.goto(base + '/#/lists'); await page.waitForTimeout(1300); const star = page.locator('.list-row .close-btn');
+    const before = await star.isVisible(); await page.locator('.friend-btn').click(); await page.waitForTimeout(200); await star.click(); await page.waitForTimeout(300);
+    const st = (await db())['connect_friends/u1/u/u2']; await shot(page, 'connect-vis-lists'); await star.click(); await page.waitForTimeout(300); const st2 = (await db())['connect_friends/u1/u/u2'];
+    rec('C23 Lists: 친구로 넣으면 별이 나오고, 별 = 친한 친구(다시 누르면 친구)', !before && st?.close === true && !!st2 && !st2.close && !errors.length, { before, st, st2, errors }); await ctx.close();
+
+    // 로그인 안 함: 회원 공개 프로필·글은 로그인 버튼
+    const c2 = await browser.newContext(); const s2 = await setup(c2, { session: { value: { user: null } }, seed: { ...SEED, 'diary_users/u2': { ...SEED['diary_users/u2'], accountType: 'members' }, ...E('11a', 'members'), 'diary_entries/8000000000001a': { ...SEED['diary_entries/8000000000001a'], visibility: 'members' } } });
+    await s2.page.goto(base + '/#/u/jdavid'); await s2.page.waitForTimeout(2500); const out2 = await s2.page.locator('.profile-body').innerText(); await shot(s2.page, 'connect-vis-out');
+    rec('C24 로그인 전에는 Members 글이 안 보이고 Sign in 버튼', /Sign in to see posts/.test(out2) && !/David members/.test(out2) && !s2.errors.length, { out2, e: s2.errors }); await c2.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();

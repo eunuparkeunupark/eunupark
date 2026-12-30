@@ -1,11 +1,11 @@
 // Data layer: Firebase Auth (SSO) + Firestore. 서버 없음, Storage 없음(Blaze 요금제 없이 동작).
 // Connect = 옛 Diary + 옛 Connect 통합. 데이터는 Diary 가 쓰던 diary_* 컬렉션을 그대로 이어 쓴다(기존 일기·팔로우·알림 보존).
-//   diary_users/{uid}            username, name, bio, avatar, accountType(anyone|friends|only), commentPolicy(allowed|friends|banned), postCount(올린 글 수), createdAt, notifSeenAt
+//   diary_users/{uid}            username, name, bio, avatar, accountType(글의 기본 공개범위 anyone|members|friends|close|only), commentPolicy(allowed|friends|banned), postCount(올린 글 수), createdAt, notifSeenAt
 //   diary_usernames/{username}   { uid }
 //   diary_follows/{a_b}          follower(a), followee(b), createdAt
 //   diary_entries/{id}           uid, type(새 글은 파일이 있으면 mixed, 글만 있으면 post. 옛 글: photo|video|music|article, 없으면 post. 화면에는 종류를 안 보여 준다),
 //                                seq(몇 번째 글), date(YYYY-MM-DD), title(새 글은 빈 문자열), mood(옛 일기만 1-5, 새 글 0),
-//                                thumbs[≤20], body(글, article 은 글 전체의 평문), visibility, likes, views, comments, createdAt, w·h(첫 그림 크기)
+//                                thumbs[≤20], body(글, article 은 글 전체의 평문), visibility(accountType 과 같은 다섯), own(true = 이 글만 따로 정함), likes, views, comments, createdAt, w·h(첫 그림 크기)
 //                                items(mixed: [{k:'p'} | {k:'v'|'a'|'f'(영상·음악·그 밖의 파일), mime, size, p0(첫 조각 번호), parts, dur, w?, h?, name?}], thumbs[i] = 그 파일의 그림(없으면 ''))
 //                                옛 글만: caps(사진·항목마다 캡션), blocks(article: [{side, html, photo(사진 번호|null)}]), media(video|music|post 의 파일 하나: {mime, size, parts, dur, name?})
 //                                → 어떤 글이든 filesOf(entry) 로 같은 모양의 파일 목록을 얻는다
@@ -174,7 +174,7 @@ export async function logout() {
 
 export const refreshMe = () => getUserById(currentUid(), true);
 
-/** 프로필 수정. 공개범위(accountType)를 바꾸면 내 일기 전부의 visibility 도 같이 바꾼다. */
+/** 프로필 수정. 공개범위(accountType)를 바꾸면 내 글의 visibility 도 같이 바꾼다. 따로 정한 글(own)은 그대로 둔다. */
 export async function updateProfile({ name, bio, avatar, accountType, commentPolicy }) {
   const uid = currentUid();
   const before = await getUserById(uid, true);
@@ -191,7 +191,7 @@ export async function updateProfile({ name, bio, avatar, accountType, commentPol
     batch.update(userRef, data);
     await batch.commit();
   } else {
-    const mine = (await getDocs(query(collection(db, 'diary_entries'), where('uid', '==', uid)))).docs;
+    const mine = (await getDocs(query(collection(db, 'diary_entries'), where('uid', '==', uid)))).docs.filter((d) => d.data().own !== true);
     for (let i = 0; i < Math.max(1, mine.length); i += 400) {
       const batch = writeBatch(db);
       if (i === 0) batch.update(userRef, data);
@@ -209,10 +209,10 @@ export async function relation(owner) {
   const me = currentUid();
   if (!me || me === owner) return { self: me === owner, following: false, followedBy: false, friends: me === owner, together: null };
   const [a, b, together, theirs, mine, blocks] = await Promise.all([getDoc(followRef(me, owner)), getDoc(followRef(owner, me)), togetherWith(owner).catch(() => null),
-    isFriendOf(owner, me), isFriendOf(me, owner), myBlocks()]);
+    friendLevel(owner, me), friendLevel(me, owner), myBlocks()]);
   // Friends = 예전 서로 팔로우, 또는 글 주인이 나를 친구로 넣음(규칙 diaryFriends 와 같은 조건)
   const mutual = a.exists() && b.exists();
-  return { self: false, following: a.exists(), followedBy: b.exists(), friends: mutual || theirs, added: mine, mutual, blocked: blocks.has(owner), together };
+  return { self: false, following: a.exists(), followedBy: b.exists(), friends: mutual || theirs > 0, close: theirs === 2, added: mine, mutual, blocked: blocks.has(owner), together };
 }
 
 export async function follow(owner) {
@@ -257,7 +257,7 @@ async function toEntry(id, d) {
     mood: type === 'post' ? (d.mood || 3) : (d.mood || 0), thumbs: d.thumbs || [], body: d.body || '',
     w: d.w || 0, h: d.h || 0, blocks: Array.isArray(d.blocks) ? d.blocks : [], media: d.media || null,
     items: Array.isArray(d.items) ? d.items : [], caps: Array.isArray(d.caps) ? d.caps.map((c) => String(c || '')) : null,
-    visibility: d.visibility || 'anyone', likes: d.likes || 0, views: d.views || 0, comments: d.comments || 0,
+    visibility: d.visibility || 'anyone', own: d.own === true, likes: d.likes || 0, views: d.views || 0, comments: d.comments || 0,
     createdAt: ms(d.createdAt), author: await getUserById(d.uid),
   };
 }
@@ -284,14 +284,19 @@ export function filesOf(e) {
 
 const byNewest = (a, b) => b.createdAt - a.createdAt || (a.id < b.id ? -1 : 1);
 
+/** 공개범위 하나의 글 목록. 모두 공개가 아닌 단계는 못 읽어도(차단당함·규칙 게시 전) 나머지는 보이게 빈 목록으로 */
+const listLevel = (v, ...cs) => {
+  const p = getDocs(query(collection(db, 'diary_entries'), ...cs));
+  return v === 'anyone' ? p : p.catch((e) => { console.warn('posts', v, e); return { docs: [] }; });
+};
+
 /** 한 사람의 일기 중 지금 사용자가 볼 수 있는 것만(규칙과 똑같은 조건으로 쿼리해야 한다). */
 export async function listUserEntries(owner, rel) {
   rel = rel || await relation(owner);
   const col = collection(db, 'diary_entries');
-  const queries = rel.self
-    ? [query(col, where('uid', '==', owner), limit(300))]
-    : (rel.friends ? ['anyone', 'friends'] : ['anyone']).map((v) => query(col, where('uid', '==', owner), where('visibility', '==', v), limit(300)));
-  const snaps = await Promise.all(queries.map(getDocs));
+  const see = ['anyone', currentUid() && 'members', rel.friends && 'friends', rel.close && 'close'].filter(Boolean);
+  const snaps = await Promise.all(rel.self ? [getDocs(query(col, where('uid', '==', owner), limit(300)))]
+    : see.map((v) => listLevel(v, where('uid', '==', owner), where('visibility', '==', v), limit(300))));
   const entries = await Promise.all(snaps.flatMap((s) => s.docs).map((d) => toEntry(d.id, d.data())));
   entries.sort(byNewest);
   if (rel.self && owner === currentUid()) {
@@ -390,47 +395,49 @@ export async function importFromConnect() {
   return n;
 }
 
-/** 공개 글 말고 내가 볼 수 있는 글: 나를 친구로 넣은 사람(또는 옛 맞팔)의 친구공개 글 + 공개가 아닌 내 글 */
+/** 모두·회원 공개 말고 내가 볼 수 있는 글: 나를 친구로 넣은 사람(또는 옛 맞팔)의 친구공개 글(친한 친구면 그 글도) + 내 글 */
 async function privateEntries() {
   const me = currentUid();
-  const col = collection(db, 'diary_entries');
   const [follows, list] = await Promise.all([
     getDocs(query(collection(db, 'diary_follows'), where('follower', '==', me), limit(200))),
     getDoc(doc(db, 'connect_lists', me)),
   ]);
   const known = Object.entries(list.exists() ? list.data().people || {} : {}).filter(([, v]) => (v.secs || 0) >= KNOWN)
     .sort((x, y) => y[1].secs - x[1].secs).slice(0, 100).map(([id]) => id);
-  const friends = new Set((await Promise.all(known.map(async (id) => ((await isFriendOf(id, me)) ? id : null)))).filter(Boolean));
-  await Promise.all(follows.docs.map(async (d) => {
-    const id = d.data().followee;
-    if (!friends.has(id) && (await getDoc(followRef(id, me))).exists()) friends.add(id);
+  const followed = new Set(follows.docs.map((d) => d.data().followee));
+  const wants = [[me, 'friends'], [me, 'close'], [me, 'only']];
+  await Promise.all([...new Set([...known, ...followed])].map(async (id) => {
+    const lv = await friendLevel(id, me);
+    if (lv || (followed.has(id) && (await getDoc(followRef(id, me))).exists())) wants.push([id, 'friends']);
+    if (lv === 2) wants.push([id, 'close']);
   }));
-  const wants = [[me, 'friends'], [me, 'only'], ...[...friends].map((id) => [id, 'friends'])];
-  const snaps = await Promise.all(wants.map(([uid, vis]) => getDocs(query(col, where('uid', '==', uid), where('visibility', '==', vis), limit(60)))
-    .catch((e) => { console.warn('feed', uid, e); return { docs: [] }; })));
+  const snaps = await Promise.all(wants.map(([uid, vis]) => listLevel(vis, where('uid', '==', uid), where('visibility', '==', vis), limit(60))));
   return (await Promise.all(snaps.flatMap((s) => s.docs).map((d) => toEntry(d.id, d.data())))).sort(byNewest);
 }
 
 /**
- * 홈 피드: 모두의 공개 글 + privateEntries(), 최신순. next(n) 을 부를 때마다 다음 n 개, 끝이면 빈 배열.
+ * 홈 피드: 모두의 공개 글(anyone·members 두 줄기) + privateEntries(), 최신순. next(n) 을 부를 때마다 다음 n 개, 끝이면 빈 배열.
  * 글 ID 가 최신이 앞에 오게 만들어져 있어(timeId) 공개 글은 정렬 없이 차례로 받아도 최신순이다.
  */
 export function feedPager() {
-  const col = collection(db, 'diary_entries');
   const seen = new Set();
-  let queue = []; let last = null; let more = true; let first = true;
+  const streams = ['anyone', 'members'].map((v) => ({ v, last: null, more: true }));
+  let queue = []; let first = true;
   let blocks = new Set();
   const add = (list) => { list.forEach((e) => { if (!seen.has(e.id) && !blocks.has(e.uid)) { seen.add(e.id); queue.push(e); } }); };
   return async function next(n = 10) {
     if (first) blocks = await myBlocks();
     if (first) { first = false; add(await privateEntries().catch((e) => { console.warn('feed', e); return []; })); }
-    while (more && queue.filter((e) => e.visibility === 'anyone').length < n) {
-      const size = n * 2;
-      const snap = await getDocs(query(col, where('visibility', '==', 'anyone'), ...(last ? [startAfter(last)] : []), limit(size)));
-      last = snap.docs[snap.docs.length - 1] || last;
-      more = snap.docs.length === size;
-      add(await Promise.all(snap.docs.map((d) => toEntry(d.id, d.data()))));
-    }
+    // 줄기마다 n 개씩은 있어야 합쳐서 고른 n 개가 정말 최신순이다
+    await Promise.all(streams.map(async (s) => {
+      while (s.more && queue.filter((e) => e.visibility === s.v).length < n) {
+        const size = n * 2;
+        const snap = await listLevel(s.v, where('visibility', '==', s.v), ...(s.last ? [startAfter(s.last)] : []), limit(size));
+        s.last = snap.docs[snap.docs.length - 1] || s.last;
+        s.more = snap.docs.length === size;
+        add(await Promise.all(snap.docs.map((d) => toEntry(d.id, d.data()))));
+      }
+    }));
     queue.sort(byNewest);
     return queue.splice(0, n);
   };
@@ -575,8 +582,19 @@ async function uploadAll(entryRef, uploads, onProgress) {
   }
 }
 
-/** 새 글. 파일(items, layoutFiles)이 있으면 mixed, 글만 있으면 post 로 저장한다. */
-export async function createEntry({ title = '', body, items = [], w, h, onProgress }) {
+/** 이 글의 공개범위: own 이 null 이면 프로필 설정을 따라가고, 값이 있으면 이 글만 따로. create 면 빈 칸을 지우는 표시를 넣지 않는다 */
+const levelFields = (me, own, create) => (own ? { visibility: own, own: true } : { visibility: me.accountType, ...(!create && { own: deleteField() }) });
+const WIDE = ['anyone', 'members', 'friends', 'close', 'only']; // 넓은 것부터
+export async function setVisibility(entry, own) {
+  const f = levelFields(await getUserById(currentUid(), true), own);
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'diary_entries', entry.id), f);
+  await batch.commit();
+  return { visibility: f.visibility, own: !!own };
+}
+
+/** 새 글. 파일(items, layoutFiles)이 있으면 mixed, 글만 있으면 post 로 저장한다. own = 이 글만의 공개범위(없으면 프로필대로) */
+export async function createEntry({ title = '', body, items = [], w, h, own = null, onProgress }) {
   const uid = currentUid();
   const me = await getUserById(uid, true);
   const { seq, date } = await nextSeq(me);
@@ -584,7 +602,7 @@ export async function createEntry({ title = '', body, items = [], w, h, onProgre
   const entryRef = doc(db, 'diary_entries', id);
   const files = await layoutFiles(items);
   const data = {
-    uid, type: items.length ? 'mixed' : 'post', seq, date, title, mood: 0, body, thumbs: files.thumbs, visibility: me.accountType,
+    uid, type: items.length ? 'mixed' : 'post', seq, date, title, mood: 0, body, thumbs: files.thumbs, ...levelFields(me, own, true),
     likes: 0, views: 0, comments: 0, createdAt: serverTimestamp(),
   };
   if (items.length) data.items = files.meta;
@@ -617,9 +635,13 @@ function typeAfter(entry, title, items) {
  * 수정. items 는 지금 파일 전부(changed 가 아니면 글만 고친다). caps 가 null 이면 사진마다 캡션을 지움(undefined 면 그대로).
  * 옛 Article 은 blocks·photos 를 넘긴다(사진 전부 교체).
  */
-export async function updateEntry(entry, { title, body, caps, items, changed, blocks, photos, w, h, onProgress }) {
+export async function updateEntry(entry, { title, body, caps, items, changed, blocks, photos, w, h, own, onProgress }) {
   const entryRef = doc(db, 'diary_entries', entry.id);
   const data = { title, body };
+  if (own !== undefined) { // 좁히는 것이면 먼저, 넓히는 것이면 고친 내용과 함께(고치기 전 내용이 새 사람에게 보이지 않게)
+    const f = levelFields(await getUserById(currentUid(), true), own);
+    if (WIDE.indexOf(f.visibility) > WIDE.indexOf(entry.visibility)) await setVisibility(entry, own); else Object.assign(data, f);
+  }
   if (entry.type === 'post' && entry.mood) data.mood = 0;
   if (w && h) { data.w = Math.round(w); data.h = Math.round(h); }
   if (caps !== undefined) data.caps = caps || deleteField();
@@ -730,17 +752,18 @@ export async function deleteComments(entry, ids) {
 export async function search(q) {
   const k = String(q || '').trim().toLowerCase();
   if (!k) return { users: [], titles: [], contents: [] };
-  const [userSnap, mine, pub, blocks] = await Promise.all([
+  const [userSnap, mine, pub, mem, blocks] = await Promise.all([
     getDocs(query(collection(db, 'diary_users'), limit(1000))),
     currentUid() ? privateEntries().catch(() => []) : [],
     getDocs(query(collection(db, 'diary_entries'), where('visibility', '==', 'anyone'), limit(400))),
+    currentUid() ? listLevel('members', where('visibility', '==', 'members'), limit(400)) : { docs: [] },
     myBlocks(),
   ]);
   const users = userSnap.docs.filter((d) => !blocks.has(d.id)).map((d) => toUser(d.id, d.data()))
     .filter((u) => (u.name || '').toLowerCase().includes(k) || (u.username || '').toLowerCase().includes(k));
   const seen = new Map();
   mine.forEach((e) => seen.set(e.id, e));
-  const rest = pub.docs.filter((d) => !seen.has(d.id) && `${d.data().title || ''}\n${d.data().body || ''}\n${(d.data().caps || []).join('\n')}`.toLowerCase().includes(k));
+  const rest = [...pub.docs, ...mem.docs].filter((d) => !seen.has(d.id) && `${d.data().title || ''}\n${d.data().body || ''}\n${(d.data().caps || []).join('\n')}`.toLowerCase().includes(k));
   (await Promise.all(rest.map((d) => toEntry(d.id, d.data())))).forEach((e) => seen.set(e.id, e));
   const all = [...seen.values()].filter((e) => !blocks.has(e.uid)).sort(byNewest);
   const text = (e) => `${e.body}\n${(e.caps || []).join('\n')}`.toLowerCase();
@@ -823,8 +846,8 @@ export async function getList(uid, minSecs = KNOWN) {
   const mine = uid === currentUid();
   // 내 목록이면 그 사람을 친구로 넣었는지도(친구만 친구공개 글을 본다)
   const [blocks, added] = await Promise.all([myBlocks(), mine
-    ? getDocs(collection(db, 'connect_friends', uid, 'u')).then((x) => new Set(x.docs.map((d) => d.id)), () => new Set()) : new Set()]);
-  const out = await Promise.all(rows.filter(([id]) => !blocks.has(id)).map(async ([id, v]) => ({ user: await getUserById(id), secs: v.secs || 0, days: v.days || 0, last: v.last || 0, friend: added.has(id) })));
+    ? getDocs(collection(db, 'connect_friends', uid, 'u')).then((x) => new Map(x.docs.map((d) => [d.id, levelIn(d.data())])), () => new Map()) : new Map()]);
+  const out = await Promise.all(rows.filter(([id]) => !blocks.has(id)).map(async ([id, v]) => ({ user: await getUserById(id), secs: v.secs || 0, days: v.days || 0, last: v.last || 0, friend: added.get(id) || 0 })));
   return out.filter((r) => r.user.username !== 'deleted');
 }
 let myListCache = null;
@@ -993,11 +1016,13 @@ export async function listBlocked() {
   return Promise.all([...await myBlocks()].map((id) => getUserById(id)));
 }
 const friendRef = (owner, other) => doc(db, 'connect_friends', owner, 'u', other);
-export const isFriendOf = (owner, other) => getDoc(friendRef(owner, other)).then((s) => s.exists(), () => false);
-/** 내 친구공개 글을 볼 수 있는 사람으로 넣거나 뺀다 */
-export async function setFriend(other, on) {
+const levelIn = (d) => (d.close === true ? 2 : 1);
+/** owner 가 other 를 어디까지 넣었나: 0 아님 · 1 친구 · 2 친한 친구 */
+const friendLevel = (owner, other) => getDoc(friendRef(owner, other)).then((s) => (s.exists() ? levelIn(s.data()) : 0), () => 0);
+/** 내 친구공개 글을 볼 수 있는 사람으로 넣거나 뺀다. level 0 빼기 · 1 친구 · 2 친한 친구 */
+export async function setFriend(other, level) {
   const batch = writeBatch(db);
-  if (on) batch.set(friendRef(currentUid(), other), { at: serverTimestamp() }); else batch.delete(friendRef(currentUid(), other));
+  if (level) batch.set(friendRef(currentUid(), other), { at: serverTimestamp(), ...(level === 2 && { close: true }) }); else batch.delete(friendRef(currentUid(), other));
   await batch.commit();
 }
 /** 신고 하나를 보낸다(wae-report.js 의 reportDoc) */
@@ -1011,7 +1036,7 @@ export async function setBlocked(other, on) {
   if (on) batch.set(blockRef(other), { at: serverTimestamp() }); else batch.delete(blockRef(other));
   await batch.commit();
   blockCache = null;
-  if (on) await setFriend(other, false).catch(() => {}); // 차단하면 친구에서도 뺀다
+  if (on) await setFriend(other, 0).catch(() => {}); // 차단하면 친구에서도 뺀다
 }
 
 /** listPublic · familyPublic · recHide */

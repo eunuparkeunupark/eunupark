@@ -8,6 +8,7 @@ import { sanitizeToFragment } from './richtext.js';
 import { h, icon, ICONS, avatarEl, timeAgo, toast, seqLabel, fmtDate, fmtDur, fmtSize, localDate, fmtSpent, levelOf } from './ui.js';
 import { viewToday } from './today.js';
 import { friendBtn, listBody, ownLists } from './lists.js';
+import { visList, visIcon, visLabel } from './vis.js';
 import { viewChat, startChats, hasUnread, onChats } from './chat.js';
 import { startCalls } from './call.js';
 import { startPush, pushSignOut, pushRow } from './push.js';
@@ -210,6 +211,25 @@ function segmented(options, value) {
   return { el: wrap, get value() { return current; } };
 }
 
+/** 내 프로필의 Lists(친구·친한 친구를 고르는 곳) */
+function openLists() {
+  try { sessionStorage.setItem('wc-tab', 'lists'); } catch { /* noop */ }
+  const to = `#/u/${me.username}`;
+  if (location.hash === to) route(); else location.hash = to;
+}
+
+/** 글 하나의 공개범위 바꾸기(누르면 바로 저장) */
+function openVis(entry, done) {
+  const list = visList({ value: entry.own ? entry.visibility : null, profile: me.accountType, onPick: async (v) => {
+    list.el.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    try {
+      Object.assign(entry, await data.setVisibility(entry, v));
+      closeModal(); done(); toast(visLabel(entry.visibility));
+    } catch (ex) { closeModal(); toast(errText(ex)); }
+  } });
+  openModal(h('div', {}, h('h2', {}, 'Who can see this post'), list.el));
+}
+
 function openSettings() {
   let avatar; // undefined = 그대로
   const preview = h('div', { class: 'set-avatar' }, avatarEl(me, 72));
@@ -224,7 +244,7 @@ function openSettings() {
   });
   const name = h('input', { value: me.name, maxlength: 40, required: true });
   const bio = h('textarea', { rows: 2, maxlength: 200 }, me.bio || '');
-  const account = segmented([['anyone', 'Anyone'], ['friends', 'Friends'], ['only', 'Only Me']], me.accountType);
+  const account = visList({ value: me.accountType });
   const comment = segmented([['allowed', 'Allowed'], ['friends', 'Friends'], ['banned', 'Banned']], me.commentPolicy);
   const blockedBox = h('div', { class: 'people' }, h('p', { class: 'muted small' }, 'Loading…'));
   const paintBlocked = async () => {
@@ -243,6 +263,7 @@ function openSettings() {
         setMe(await data.updateProfile({
           name: name.value.trim(), bio: bio.value, avatar, accountType: account.value, commentPolicy: comment.value,
         }));
+        homeKept = null; // 공개범위를 바꿨으면 글 카드의 아이콘도 새로
         closeModal(); renderAccount(); toast('Saved'); route();
       } catch (ex) { err.textContent = errText(ex); submit.disabled = false; }
     },
@@ -256,8 +277,10 @@ function openSettings() {
   h('label', { class: 'field' }, h('span', {}, 'Name'), name),
   h('div', { class: 'field' }, h('span', {}, 'ID'), h('p', { class: 'set-id' }, `@${me.username}`, h('a', { href: 'https://eunupark.com/settings' }, 'Change'))),
   h('label', { class: 'field' }, h('span', {}, 'Bio'), bio),
-  h('h3', {}, 'Account Type'),
+  h('h3', {}, 'Who can see my posts'),
   account.el,
+  h('p', { class: 'set-hint' }, 'Posts you set separately keep their own setting. ',
+    h('button', { type: 'button', class: 'link-btn', onClick: () => { closeModal(); openLists(); } }, 'Choose friends')),
   h('h3', {}, 'Comment'),
   comment.el,
   h('h3', {}, 'Location'),
@@ -562,10 +585,16 @@ function entryCard(entry) {
   else { comments = []; paint(); }
 
   const owner = me?.id === author.id;
+  // 내 글에만: 지금 누가 볼 수 있는지 작은 아이콘(누르면 바꾸기)
+  const visBtn = owner && h('button', { type: 'button', class: 'vis-btn', onClick: () => changeVis() });
+  const paintVis = () => { const l = `Who can see: ${visLabel(entry.visibility)}`; visBtn.replaceChildren(visIcon(entry.visibility)); visBtn.title = l; visBtn.setAttribute('aria-label', l); };
+  if (owner) paintVis();
+  const changeVis = () => openVis(entry, paintVis);
   let ownerMenu = null;
   if (owner) {
     const menu = h('div', { class: 'menu e-menu', hidden: true },
       h('a', { href: `#/e/${entry.id}/edit` }, 'Edit'),
+      h('button', { type: 'button', onClick: () => { menu.hidden = true; changeVis(); } }, 'Who can see'),
       h('button', {
         class: 'danger', type: 'button',
         onClick: async () => {
@@ -588,7 +617,7 @@ function entryCard(entry) {
     h('a', { class: 'e-author', href: `#/u/${author.username}` }, avatarEl(author, 48), h('span', {}, author.name)),
     h('div', { class: 'e-head' },
       h('div', { class: 'e-headtext' },
-        h('a', { class: 'e-day', href: `#/e/${entry.id}` }, h('b', {}, seqLabel(entry)), h('span', { class: 'e-date' }, fmtDate(entry.date))),
+        h('div', { class: 'e-dayrow' }, h('a', { class: 'e-day', href: `#/e/${entry.id}` }, h('b', {}, seqLabel(entry)), h('span', { class: 'e-date' }, fmtDate(entry.date))), visBtn),
         entry.title && h('h2', { class: 'e-title' }, h('a', { href: `#/e/${entry.id}` }, entry.title)))),
     entryMedia(entry, seen),
     bodyEl,
@@ -806,7 +835,10 @@ async function viewProfile(username) {
     }
     if (!entries.length) {
       let msg = rel.blocked ? `You blocked ${profile.name}` : 'No posts yet';
-      if (!rel.self && profile.accountType === 'only') msg = 'This account is private.';
+      if (!rel.self && !me && profile.accountType !== 'anyone') {
+        return body.replaceChildren(h('div', { class: 'empty' }, h('p', {}, 'Sign in to see posts'), h('button', { class: 'btn', type: 'button', onClick: startLogin }, 'Sign in')));
+      }
+      if (!rel.self && (profile.accountType === 'only' || (profile.accountType === 'close' && !rel.close))) msg = 'This account is private.';
       if (!rel.self && profile.accountType === 'friends' && !rel.friends) msg = 'Friends only';
       return body.replaceChildren(h('div', { class: 'empty' }, msg));
     }
@@ -826,8 +858,8 @@ async function viewProfile(username) {
   }
 
   // 함께 10분 넘게 있었거나 이미 친구면: 친구공개 글을 보게 할지 내가 정한다
-  const addFriend = me && !rel.self && !rel.blocked && !rel.mutual && (rel.added || (together?.secs || 0) >= data.KNOWN)
-    ? friendBtn(rel.added, (on) => data.setFriend(profile.id, on)) : null;
+  const addFriend = me && !rel.self && !rel.blocked && (rel.mutual || rel.added || (together?.secs || 0) >= data.KNOWN)
+    ? friendBtn(rel.added, (lv) => data.setFriend(profile.id, lv), rel.mutual) : null;
   const chatBtn = !rel.self && h('button', { class: 'btn p-chat', type: 'button', onClick: () => {
     if (me) location.hash = `#/chat/${profile.username}`; else loginPrompt('Sign in to chat');
   } }, icon('chat'), 'Chat');
@@ -850,6 +882,9 @@ async function viewProfile(username) {
 async function viewEntry(id) {
   let entry;
   try { entry = await data.getEntry(id); } catch (e) {
+    if (e.code === 'permission-denied' && !me) {
+      return app.replaceChildren(h('div', { class: 'error-box' }, h('p', {}, 'Sign in to see this post'), h('button', { class: 'btn', type: 'button', onClick: startLogin }, 'Sign in')));
+    }
     return status('error-box', e.code === 'permission-denied' ? 'You can’t see this post.' : errText(e));
   }
   if (!entry) return status('error-box', 'Post not found');

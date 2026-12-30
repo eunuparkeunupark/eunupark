@@ -7,6 +7,7 @@ import { readItem, KIND_ICON } from './attach.js';
 import { studioBtn } from './studio.js';
 import { reorder } from './reorder.js';
 import { articleFields } from './article.js';
+import { visPicker } from './vis.js';
 
 
 class UserError extends Error {}
@@ -18,6 +19,10 @@ export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
   let busy = false;
   let adding = 0; // 아직 읽고 있는 파일 묶음(다 읽기 전에는 올리지 않는다)
   let typed = false;
+
+  // 누가 볼 수 있나: null = 프로필 설정대로, 고르면 이 글만 따로
+  const own0 = entry?.own ? entry.visibility : null;
+  const vis = visPicker({ value: own0, profile: me.accountType });
 
   const err = h('p', { class: 'form-error' });
   const bar = h('i');
@@ -95,7 +100,7 @@ export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
   const now = editing ? entry : next;
   const fields = article ? article.els : [title, box, caps ? null : body].filter(Boolean);
   const form = h('form', { class: `composer${article ? ' is-article' : ''}`, onSubmit: submit, onInput: () => { typed = true; } },
-    h('div', { class: 'c-head' }, h('div', { class: 'c-day e-day' }, h('b', {}, seqLabel(now)), h('span', { class: 'e-date' }, fmtDate(now.date)))),
+    h('div', { class: 'c-head' }, h('div', { class: 'c-day e-day' }, h('b', {}, seqLabel(now)), h('span', { class: 'e-date' }, fmtDate(now.date))), vis.el),
     h('div', { class: 'c-fields' }, fields), err, progress,
     h('div', { class: 'row' }, h('button', { class: 'btn secondary', type: 'button', onClick: () => history.back() }, 'Cancel'), save));
 
@@ -119,6 +124,7 @@ export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
     err.textContent = '';
     try {
       const out = { ...collect(), onProgress };
+      if (!editing || vis.value !== own0) out.own = vis.value;
       busy = true; save.disabled = true; save.textContent = 'Saving…';
       if (out.items?.some((it) => it.file)) { progress.hidden = false; onProgress(0); }
       if (editing) {
@@ -145,5 +151,5 @@ export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
 
   const warn = (e) => { if (!busy && (typed || changed)) { e.preventDefault(); e.returnValue = ''; } };
   window.addEventListener('beforeunload', warn);
-  return () => { window.removeEventListener('beforeunload', warn); sort.cancel(); article?.destroy(); };
+  return () => { window.removeEventListener('beforeunload', warn); sort.cancel(); vis.destroy(); article?.destroy(); };
 }

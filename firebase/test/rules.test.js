@@ -647,6 +647,48 @@ test('connect: Lists 는 본인 또는 공개했을 때만, 공유(share)는 서
   await assertFails(updateDoc(doc(user('author'), 'diary_users/author'), { listPublic: 'yes' }))
 })
 
+test('connect: 공개범위 다섯 단계(글마다 own, 친한 친구 close)', async () => {
+  await seed(async (db) => {
+    await setDoc(doc(db, 'diary_users/author'), connectProfile())
+    for (const v of ['anyone', 'members', 'friends', 'close', 'only']) {
+      await setDoc(doc(db, `diary_entries/v_${v}`), diaryEntry({ visibility: v }))
+      await setDoc(doc(db, `diary_entries/v_${v}/photos/0`), { data: 'x' })
+    }
+  })
+  await assertSucceeds(setDoc(doc(user('author'), 'connect_friends/author/u/pal'), { at: serverTimestamp() }))
+  await assertSucceeds(setDoc(doc(user('author'), 'connect_friends/author/u/best'), { at: serverTimestamp(), close: true }))
+  const guest = env.authenticatedContext('g1', { guest: true }).firestore()
+  const see = { 로그인안함: [anon(), 1], 손님: [guest, 1], 회원: [user('nobody'), 2], 친구: [user('pal'), 3], 친한친구: [user('best'), 4], 나: [user('author'), 5] }
+  for (const [who, [db, n]] of Object.entries(see)) {
+    for (const [i, v] of ['anyone', 'members', 'friends', 'close', 'only'].entries()) {
+      const ok = i < n ? assertSucceeds : assertFails
+      await ok(getDoc(doc(db, `diary_entries/v_${v}`)), `${who} ${v}`)
+      await ok(getDoc(doc(db, `diary_entries/v_${v}/photos/0`)), `${who} ${v} 사진`)
+      await ok(getDocs(collection(db, `diary_entries/v_${v}/comments`)), `${who} ${v} 댓글`)
+      await ok(getDocs(query(collection(db, 'diary_entries'), where('uid', '==', 'author'), where('visibility', '==', v))), `${who} ${v} 프로필 목록`)
+    }
+    await (n > 1 ? assertSucceeds : assertFails)(getDocs(query(collection(db, 'diary_entries'), where('visibility', '==', 'members'))), `${who} 홈 피드`)
+    if (n < 5) await assertFails(getDocs(query(collection(db, 'diary_entries'), where('visibility', '==', 'close'))), `${who} 모두의 친한 친구 글`)
+  }
+  // 친한 친구: 주인만 올리고 내린다
+  await assertFails(setDoc(doc(user('pal'), 'connect_friends/author/u/pal'), { at: serverTimestamp(), close: true }), '스스로 친한 친구 되기')
+  await assertFails(setDoc(doc(user('author'), 'connect_friends/author/u/pal'), { at: serverTimestamp(), close: 'yes' }))
+  await assertSucceeds(setDoc(doc(user('author'), 'connect_friends/author/u/best'), { at: serverTimestamp() }), '친구로 내리기')
+  await assertFails(getDoc(doc(user('best'), 'diary_entries/v_close')))
+  await assertSucceeds(setDoc(doc(user('author'), 'connect_friends/author/u/best'), { at: serverTimestamp(), close: true }))
+  await assertSucceeds(setDoc(doc(user('author'), 'connect_blocks/author/u/best'), { at: serverTimestamp() }))
+  await assertFails(getDoc(doc(user('best'), 'diary_entries/v_close')), '차단')
+  // 프로필·글에 새 단계 저장, 글만 따로(own)
+  await assertSucceeds(updateDoc(doc(user('author'), 'diary_users/author'), { accountType: 'members' }))
+  await assertSucceeds(updateDoc(doc(user('author'), 'diary_users/author'), { accountType: 'close' }))
+  await assertFails(updateDoc(doc(user('author'), 'diary_users/author'), { accountType: 'all' }))
+  await assertSucceeds(newPost(user('author'), 'n1', { type: 'post', visibility: 'close', own: true }))
+  await assertSucceeds(updateDoc(doc(user('author'), 'diary_entries/n1'), { visibility: 'members', own: deleteField() }))
+  await assertFails(updateDoc(doc(user('author'), 'diary_entries/n1'), { visibility: 'world' }))
+  await assertFails(updateDoc(doc(user('author'), 'diary_entries/n1'), { own: 'yes' }))
+  await assertFails(updateDoc(doc(user('nobody'), 'diary_entries/v_members'), { visibility: 'anyone' }), '남의 글')
+})
+
 test('connect: Friends 공개 글은 주인이 친구로 넣은 사람(또는 옛 맞팔)에게만, 함께 보낸 시간만으로는 안 열림', async () => {
   await seed(async (db) => {
     await setDoc(doc(db, 'diary_users/author'), connectProfile())

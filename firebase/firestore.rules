@@ -251,18 +251,27 @@ service cloud.firestore {
     function diaryFriends(viewer, owner) {
       return ((diaryFollows(viewer, owner) && diaryFollows(owner, viewer)) || connectFriend(owner, viewer)) && !blockedBy(owner, viewer);
     }
-    // 공개범위: anyone(모두) / friends(주인이 정한 친구) / only(나만)
+    // 친한 친구 = connect_friends 문서에 close: true
+    function closeFriend(viewer, owner) {
+      return connectFriend(owner, viewer)
+        && get(/databases/$(database)/documents/connect_friends/$(owner)/u/$(viewer)).data.get('close', false) == true
+        && !blockedBy(owner, viewer);
+    }
+    // 공개범위 다섯: anyone(로그인 안 해도) / members(로그인한 회원) / friends(주인이 정한 친구) / close(그중 친한 친구) / only(나만)
+    // members 는 anyone 처럼 모두의 글을 한 번에 목록으로 읽으므로 글 주인에 따라 달라지는 조건(차단 등)을 붙이면 안 된다
+    function diaryLevel(v) { return v in ['anyone', 'members', 'friends', 'close', 'only']; }
     function diaryCanSee(owner, vis) {
       return vis == 'anyone'
-        || (member() && (request.auth.uid == owner
-          || (vis == 'friends' && diaryFriends(request.auth.uid, owner))));
+        || (member() && (vis == 'members' || request.auth.uid == owner
+          || (vis == 'friends' && diaryFriends(request.auth.uid, owner))
+          || (vis == 'close' && closeFriend(request.auth.uid, owner))));
     }
     function diaryEntry(entryId) { return get(/databases/$(database)/documents/diary_entries/$(entryId)).data; }
     function diaryValidProfile(d) {
       return d.name is string && d.name.size() >= 1 && d.name.size() <= 40
         && d.bio is string && d.bio.size() <= 200
         && (d.avatar == null || (d.avatar is string && d.avatar.size() <= 150000))
-        && d.accountType in ['anyone', 'friends', 'only']
+        && diaryLevel(d.accountType)
         && d.commentPolicy in ['allowed', 'friends', 'banned'];
     }
     // 새 글은 post(글만)·mixed(파일 있음) 둘뿐이다. 나머지는 옛 글. mixed 의 items 는 k: p 사진·v 영상·a 음악·f 그 밖의 파일
@@ -286,7 +295,8 @@ service cloud.firestore {
         && d.body is string && d.body.size() <= 5000
         && d.mood is int
         && d.thumbs is list
-        && d.visibility in ['anyone', 'friends', 'only']
+        && diaryLevel(d.visibility)
+        && (!d.keys().hasAny(['own']) || d.own == true) // 이 글만 따로 정한 공개범위(없으면 프로필 설정을 따라간다)
         && (!d.keys().hasAny(['w']) || (d.w is int && d.w > 0 && d.w <= 20000))
         && (!d.keys().hasAny(['h']) || (d.h is int && d.h > 0 && d.h <= 20000))
         && (
@@ -362,7 +372,7 @@ service cloud.firestore {
     match /diary_entries/{entryId} {
       allow read: if diaryCanSee(resource.data.uid, resource.data.visibility);
       allow create: if isUser(request.resource.data.uid)
-        && request.resource.data.keys().hasOnly(['uid', 'type', 'seq', 'date', 'title', 'mood', 'thumbs', 'body', 'visibility', 'likes', 'views', 'comments', 'createdAt', 'w', 'h', 'blocks', 'media', 'items', 'caps'])
+        && request.resource.data.keys().hasOnly(['uid', 'type', 'seq', 'date', 'title', 'mood', 'thumbs', 'body', 'visibility', 'likes', 'views', 'comments', 'createdAt', 'w', 'h', 'blocks', 'media', 'items', 'caps', 'own'])
         && (!request.resource.data.keys().hasAny(['type']) || request.resource.data.type in ['post', 'photo', 'video', 'music', 'article', 'mixed'])
         && diaryValidEntry(request.resource.data)
         && request.resource.data.likes == 0 && request.resource.data.views == 0 && request.resource.data.comments == 0
@@ -376,7 +386,7 @@ service cloud.firestore {
       allow update: if
         // 작성자 수정. 고치면서 파일을 더하거나 빼면 옛 종류가 지금 모양(mixed = 파일 있음, post = 글만)으로 바뀔 수 있다
         (isUser(resource.data.uid)
-          && changed().hasOnly(['type', 'title', 'mood', 'thumbs', 'body', 'visibility', 'seq', 'w', 'h', 'blocks', 'media', 'items', 'caps'])
+          && changed().hasOnly(['type', 'title', 'mood', 'thumbs', 'body', 'visibility', 'seq', 'w', 'h', 'blocks', 'media', 'items', 'caps', 'own'])
           && (!changed().hasAny(['type']) || request.resource.data.type in ['post', 'mixed'])
           && (!changed().hasAny(['seq']) || (request.resource.data.seq is int && request.resource.data.seq >= 1))
           && diaryValidEntry(request.resource.data))
@@ -692,9 +702,9 @@ service cloud.firestore {
     match /connect_friends/{uid}/u/{other} {
       allow get: if isUser(uid) || isUser(other);
       allow list, delete: if isUser(uid);
-      allow create: if isUser(uid) && other != uid
-        && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
-      allow update: if false;
+      allow create, update: if isUser(uid) && other != uid
+        && request.resource.data.keys().hasOnly(['at', 'close']) && request.resource.data.at == request.time
+        && (!('close' in request.resource.data) || request.resource.data.close == true); // 친한 친구
     }
     // 신고(모든 앱 공용, packages/wae-ui/wae-report.js): 자기 이름으로 넣고, 관리자만 읽고 지움
     match /wae_reports/{id} {

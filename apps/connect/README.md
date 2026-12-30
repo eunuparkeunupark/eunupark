@@ -44,7 +44,8 @@ Firestore 는 배열 안 배열을 못 넣어서 `pts` 는 평평한 배열, 부
 - **쓰기** `#/new`, `#/e/:id/edit` – 오른쪽 아래 `+`. 종류를 고르지 않는다. `Add file` 칸 하나(여러 개, 끌어 놓기, 칸을 꾹 눌러(마우스는 바로) 끌거나 ‹ › 로 순서 바꾸기 `reorder.js`) + 글 칸 하나.
   - 글만 쓰면 짧은 글, 사진만 올리면 사진 글, 사진·영상·음악·아무 파일을 섞어 20개까지(사진을 뺀 파일 합계 ≤30MB). 브라우저가 못 여는 사진·영상은 받기 버튼이 있는 파일로 올라간다.
   - 옛 글(Photo·Video·Music·Post)도 같은 칸으로 고친다. 옛 글에 제목·사진마다 캡션이 있었으면 그 칸도 보인다. 옛 Article 은 옛 편집기(`article.js`)로.
-- **Edit profile** – 프로필 사진, 이름/소개, Account Type(Anyone / Friends / Only Me), Comment(Allowed / Friends / Banned), Delete my location history(`/api/forget`). Friends = 서로 팔로우했던 사이 **또는** 함께 10분 이상(규칙 `diaryFriends`).
+- **Edit profile** – 프로필 사진, 이름/소개, Who can see my posts(글의 기본 공개범위), Comment(Allowed / Friends / Banned), Delete my location history(`/api/forget`). Friends = 서로 팔로우했던 사이 **또는** 내가 친구로 넣은 사람(규칙 `diaryFriends`, 넣기 버튼은 함께 10분 이상인 사람에게만 보임).
+- **공개범위 다섯 단계**(`vis.js`, 막는 것은 규칙 `diaryCanSee`): `anyone` 로그인 안 해도 · `members` 로그인한 회원 · `friends` 친구 · `close` 친한 친구(Lists·프로필의 별, `connect_friends/{나}/u/{상대}.close`) · `only` 나만. 프로필 값이 기본이고, 글쓰기·고치기의 버튼이나 내 글 카드의 작은 아이콘으로 글마다 따로 정하면 `own: true` 가 붙는다. 프로필 값을 바꾸면 `own` 이 아닌 글만 따라 바뀐다. 홈 피드는 `anyone`·`members` 두 줄기를 시간순으로 합친다.
 - **알림** – 좋아요·댓글 + 가족 연결 요청(오른쪽 위 종).
 
 ```
@@ -63,7 +64,7 @@ diary_follows/{a_b}          follower, followee, createdAt
 diary_entries/{id}           uid, seq, date, type(새 글: 파일이 있으면 mixed, 글만이면 post. 옛 글: photo|video|music|article, 없으면 post), title(새 글은 빈 값), mood(옛 일기만 1~5, 새 글 0),
                              thumbs[], w, h, body, items(mixed: [{k:'p'}|{k:'v'|'a'|'f',mime,size,p0,parts,dur,w,h,name}], thumbs 와 같은 길이),
                              옛 글만: caps(항목별 캡션), blocks(article), media(파일 하나: mime,size,parts,dur,name),
-                             visibility, likes, views, comments, createdAt      ← 화면은 늘 data.filesOf(entry) 로 읽는다
+                             visibility(anyone|members|friends|close|only), own(true = 이 글만 따로 정함), likes, views, comments, createdAt      ← 화면은 늘 data.filesOf(entry) 로 읽는다
   /photos/{0..9}             { data }   원본(압축) 사진
   /media/{0..99}             { data }   영상·음원·파일 base64 조각(조각당 원본 700KB, mixed 는 항목마다 p0 부터 이어서)
   /likes/{uid}  /comments/{id}  /views/{uid}
