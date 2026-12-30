@@ -109,8 +109,7 @@ const homeMenu = (page) => page.evaluate(async () => {
 const menuOk = (m) => m.shown.every(Boolean) && !m.hidden.some(Boolean) && [m.snap, m.snapKey, m.dance].every((v) => v.join() === 'true,false') && m.pose === 'emo:dance' && m.set.join() === 'true,false,true,false' && m.mic.join() === 'true,live,false,ended' && m.dist > 4;
 const writes = (page) => page.evaluate(() => window.__fb.writes);
 (async () => {
-  // WebRtcHideLocalIpsWithMdns 끔: 마이크 허락이 없으면 크롬이 내 주소를 xxxx.local 로 가리는데 CI 기계에서는 그 이름을 못 찾아 두 탭이 이어졌다 말았다 한다(Playwright 기본 끄기 목록을 덮으므로 두 탭 시험에만)
-  const browser = await chromium.launch({ args: [...(process.env.WORLD_PART === 'meet' ? ['--disable-features=WebRtcHideLocalIpsWithMdns'] : []), '--host-resolver-rules=MAP world.eunupark.com 127.0.0.1', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP world.eunupark.com 127.0.0.1', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const out = []; const rec = (n, ok, d) => out.push([n, ok, d]);
   // 집(W18~W22)은 worldhome.cjs 가, 두 탭이 만나는 W23 은 worldmeet.cjs 가 따로 돌린다(한 번에 다 하면 CI 러너에서 너무 오래 걸린다)
   if (process.env.WORLD_PART === 'home') {
@@ -180,9 +179,9 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     await page.evaluate(() => document.querySelector('[data-h=back]').click()); await page.waitForFunction(() => !document.getElementById('home') && window.__fdb.docs['world_players/u1'], null, { timeout: 60000, polling: 200 }); await page.waitForTimeout(1500); const p2 = { ...await at('돌아옴'), set: await page.evaluate(async () => { document.getElementById('setBtn').click(); const s = document.getElementById('settings'), on = !s.hidden; s.querySelector('[data-b=back]').click(); return [on, s.hidden]; }) };
     rec('W20 공원의 초록 원(집 가기): 올라서면 고르는 창, 집에 있는 동안은 공원 접속에서 빠지고 돌아오면 원 옆에서 다시 이어짐', p0.open && p0.me && p1.off && !p1.me && !p1.seen && /home/.test(p1.cls) && p2.me && p2.seen === 1 && !p2.off && !p2.open && !/lobby|home|away/.test(p2.cls) && p2.P[1] > -7 && menuOk(m2) && p2.set.join() === 'true,true' && !errors.length, { p0, p1, m2, p2, errors }); await ctx.close(); }
   } else if (process.env.WORLD_PART === 'meet') {
-  // 두 사람이 실제로 P2P 로 만난다(데모 저장소 = 같은 브라우저의 탭끼리). 3D 는 그리지 않아 빠르다
+  // 두 사람이 실제로 P2P 로 만난다(데모 저장소 = 같은 브라우저의 탭끼리). 3D 는 그리지도, 무늬를 올리지도 않는다: GPU 없는 CI 기계는 창밖 공원을 찍을 때 무늬를 올리느라 한 번에 15~90초씩 멈춰(재 봄) 그동안 연결 신호를 못 받았다
   { const ctx = await browser.newContext({ viewport: { width: 640, height: 400 } }), errors = [];
-    await ctx.addInitScript(() => { localStorage.setItem('epw.gfx', 'low'); localStorage.setItem('epw.mic', '0'); for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) WebGL2RenderingContext.prototype[k] = () => {}; });
+    await ctx.addInitScript(() => { localStorage.setItem('epw.gfx', 'low'); localStorage.setItem('epw.mic', '0'); for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'texImage2D', 'texSubImage2D', 'generateMipmap']) WebGL2RenderingContext.prototype[k] = () => {}; });
     await ctx.route((u) => u.hostname !== '127.0.0.1', (r) => r.abort());
     const until = (p, f, a, ms = 60000) => p.waitForFunction(f, a, { timeout: ms, polling: 200 }).then(() => true, () => false);
     // 여기까지 못 오면 나머지는 뜻이 없으니 그때 화면 상태를 남기고 멈춘다(느린 CI 기계에서는 로비·집을 짓는 데 1분 넘게 걸리기도 한다)
