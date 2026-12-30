@@ -37,6 +37,7 @@ const PEEK = (() => {
     P = normalize(p);
     await loadProjectMedia(); if (!alive()) return;
     await Promise.race([loadFonts(), sleep(4000)]); if (!alive()) return;
+    await needFilms(P.clips); if (!alive()) return;
     if (P.clips.some((c) => needsMask(c.fx))) { await AIX.load().catch(() => {}); if (!alive()) return; }
     const len = Math.min(duration(), MAX);
     const W = Math.max(16, Math.round(P.w * LONG / Math.max(P.w, P.h) / 2) * 2), s = W / P.w, H = Math.max(16, Math.floor(P.h * s / 2) * 2);

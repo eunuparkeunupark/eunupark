@@ -187,6 +187,7 @@ async function loadFonts() {
 // AI(사람 인식) 효과가 있으면 모델을 먼저 받고, 내보내기 동안은 매 프레임 정확히 인식한다. 잔상 효과는 처음부터.
 async function exportMP4(ui, o) {
   if (REC.on) REC.off();
+  try { await needFilms(P.clips); } catch (e) { throw new Error('프리셋 색을 불러오지 못했어. 인터넷을 확인하고 다시 해 줘'); }
   if (P.clips.some((c) => needsMask(c.fx))) {
     ui.status('사람 인식 모델 준비 중…');
     try { await AIX.load(); } catch (e) { throw new Error('사람 인식 모델을 불러오지 못했어'); }

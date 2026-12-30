@@ -1,6 +1,8 @@
 // Video Edit 색보정 + 효과(VST) 엔진. WebGL 우버 셰이더 하나로 클립(또는 조정 레이어 아래 화면 전체)을 처리한다.
 // 미리보기와 MP4 내보내기가 같은 render() 를 쓴다. 크기 값은 프로젝트 픽셀 기준(ppu = 출력 픽셀 / 프로젝트 픽셀).
 
+import { FILM_N, isFilm, wantFilm } from './looks.js';
+
 /* ---------------- 기본값 · 항목 ---------------- */
 export const DEFAULT_GRADE = {
   exposure: 0, contrast: 0, highlights: 0, shadows: 0, whites: 0, blacks: 0, bright: 0,
@@ -8,6 +10,7 @@ export const DEFAULT_GRADE = {
   shC: '#2a7a8c', shA: 0, midC: '#c0a080', midA: 0, hiC: '#ffb060', hiA: 0, balance: 0,
   rGain: 100, gGain: 100, bGain: 100, curves: null,
   sharpen: 0, blur: 0, fade: 0, vignette: 0, vigSoft: 50,
+  film: '', // 색 표 이름 (looks.js 의 FILMS)
   mix: 100,
 };
 // 기본 탭 섹션. [키, 이름, 최소, 최대] / {color:키, amt:키, label}
@@ -20,44 +23,8 @@ export const GRADE_SECTIONS = [
 ];
 export const SECTION_KEYS = Object.fromEntries(GRADE_SECTIONS.map((s) => [s.id, s.rows.flatMap((r) => typeof r === 'string' ? [r] : Array.isArray(r) ? [r[0]] : [r.color, r.amt])]));
 
-/* ---------------- 프리셋 (색보정) ---------------- */
-export const LOOKS = [
-  { id: 'original', label: '원본', g: {} },
-  { id: 'bw', label: '흑백', g: { sat: 0, contrast: 15, blacks: -5 } },
-  { id: 'cinematic', label: 'Cinematic', g: { contrast: 22, temp: 6, sat: 92, shC: '#008a8a', shA: 40, hiC: '#ff9a3c', hiA: 32, fade: 6, vignette: 25, highlights: -10 } },
-  { id: 'streetsun', label: 'Street Sun', g: { exposure: 10, temp: 22, tint: -14, contrast: 6, highlights: 12, shadows: 22, fade: 32, sat: 84, vibrance: -10, hiC: '#e6d46a', hiA: 38, shC: '#2f5b4a', shA: 24, midC: '#d9b97a', midA: 10 } },
-  { id: 'kodak', label: 'Kodak 2383', g: { contrast: 26, sat: 108, temp: 6, shC: '#0b6d77', shA: 28, hiC: '#ffbf7a', hiA: 26, fade: 8, blacks: -8 } },
-  { id: 'eterna', label: 'Fuji Eterna', g: { contrast: -12, sat: 78, shC: '#1f6b5a', shA: 22, midC: '#7aa29a', midA: 12, fade: 16, highlights: -12 } },
-  { id: 'bleach', label: 'Bleach Bypass', g: { sat: 38, contrast: 48, highlights: -12, sharpen: 25, blacks: -10 } },
-  { id: 'drill', label: 'Drill Moody', g: { temp: -28, sat: 58, contrast: 32, exposure: -22, shC: '#1a2a55', shA: 45, hiC: '#cfdcff', hiA: 12, vignette: 45, fade: 10 } },
-  { id: 'golden', label: 'Golden Hour', g: { temp: 42, tint: 6, hiC: '#ffb347', hiA: 38, sat: 115, highlights: 8, shadows: 8, vignette: 18 } },
-  { id: 'vintage', label: 'Vintage 90s', g: { fade: 36, sat: 80, temp: 16, tint: 8, contrast: -14, hiC: '#ffe0a0', hiA: 22, shC: '#5a3a6a', shA: 22 } },
-  { id: 'matte', label: 'Faded Matte', g: { fade: 55, contrast: -20, sat: 85, highlights: -10 } },
-  { id: 'noir', label: 'Noir', g: { sat: 0, contrast: 58, blacks: -30, highlights: 10, vignette: 52 } },
-  { id: 'sepia', label: 'Sepia', g: { sat: 22, temp: 55, midC: '#a0703c', midA: 55, hiC: '#ffe2b0', hiA: 25, fade: 16, contrast: 8 } },
-  { id: 'cross', label: 'Cross Process', g: { contrast: 26, sat: 128, shC: '#2050a0', shA: 38, hiC: '#f0f060', hiA: 36, tint: -8 } },
-  { id: 'neon', label: 'Neon Night', g: { tint: 30, temp: -22, sat: 135, shC: '#3a00a0', shA: 42, hiC: '#00e0ff', hiA: 26, contrast: 22, vignette: 20 } },
-  { id: 'ice', label: 'Ice Cold', g: { temp: -52, sat: 74, highlights: 10, hiC: '#cfe8ff', hiA: 30, contrast: 10 } },
-  { id: 'pastel', label: 'Pastel', g: { fade: 42, contrast: -26, sat: 72, exposure: 16, highlights: -16 } },
-  { id: 'vivid', label: 'Vivid Pop', g: { vibrance: 50, sat: 125, contrast: 22, sharpen: 22 } },
-  // 영화 · 뮤직비디오
-  { id: 'tealorange', label: 'Teal & Orange', g: { contrast: 28, sat: 112, vibrance: 12, shC: '#00a0b4', shA: 55, midC: '#d89a6a', midA: 10, hiC: '#ff8c32', hiA: 42, highlights: -14, shadows: -6, blacks: -6, vignette: 22 } },
-  { id: 'matrix', label: 'Matrix Green', g: { temp: -18, tint: -46, sat: 62, contrast: 34, exposure: -8, shC: '#0b3d1a', shA: 48, midC: '#3c8c4a', midA: 30, hiC: '#c8ffb0', hiA: 22, blacks: -14, vignette: 30 }, fx: [['grain', { amount: 22, a: 2 }]] },
-  { id: 'bladerunner', label: 'Blade Runner', g: { temp: 30, tint: 18, sat: 92, contrast: 30, exposure: -14, shC: '#00507a', shA: 58, midC: '#c85a28', midA: 22, hiC: '#ffb050', hiA: 46, highlights: -20, fade: 10, vignette: 40 }, fx: [['bloom', { amount: 45, a: 60, b: 30 }]] },
-  { id: 'moonlight', label: 'Moonlight', g: { temp: -16, tint: 22, sat: 118, vibrance: 22, contrast: 18, shC: '#1a2c8c', shA: 50, midC: '#3a8a7a', midA: 18, hiC: '#ffcfa0', hiA: 24, blacks: -10, fade: 6 } },
-  { id: 'euphoria', label: 'Euphoria', g: { temp: -10, tint: 48, sat: 132, contrast: 20, shC: '#3a0a8c', shA: 55, midC: '#c040c0', midA: 22, hiC: '#ff8ad8', hiA: 34, highlights: -8, vignette: 26 }, fx: [['bloom', { amount: 40, a: 55, b: 26 }]] },
-  { id: 'y2k', label: 'Y2K Digicam', g: { exposure: 14, contrast: 18, sat: 120, temp: -12, tint: 6, highlights: 22, whites: 18, sharpen: 35, hiC: '#d8f0ff', hiA: 20 }, fx: [['grain', { amount: 18, a: 1 }], ['chromab', { amount: 60, a: 4 }]] },
-  { id: 'camcorder', label: 'Camcorder', g: { contrast: 6, sat: 104, temp: 4, highlights: 8, whites: 6 }, fx: [['camcorder', { amount: 100, a: 1, b: 35, c: 45, d: 2 }]] },
-  { id: 'super8', label: 'Super 8', g: { temp: 30, tint: 8, sat: 88, contrast: 16, fade: 26, highlights: -14, hiC: '#ffc070', hiA: 30, shC: '#5a3a2a', shA: 22, vignette: 45, vigSoft: 70 }, fx: [['film', { amount: 90, a: 60, b: 70, c: 55 }]] },
-  { id: 'madmax', label: 'Mad Max Desert', g: { temp: 55, tint: 10, sat: 125, contrast: 38, exposure: 4, shC: '#0a5a6a', shA: 46, hiC: '#ff8a1a', hiA: 52, midC: '#e08a3a', midA: 24, blacks: -12, highlights: -10, sharpen: 25 } },
-  { id: 'wongkarwai', label: 'Wong Kar-wai', g: { temp: 18, tint: -26, sat: 128, contrast: 26, exposure: -10, shC: '#0a5a3a', shA: 46, midC: '#c8a020', midA: 18, hiC: '#ff6040', hiA: 30, fade: 12, vignette: 30 }, fx: [['dirblur', { amount: 30, a: 14, b: 0 }]] },
-  { id: 'rage', label: 'Rage Red', g: { temp: 30, tint: 30, sat: 140, contrast: 52, exposure: -16, shC: '#3a0000', shA: 60, midC: '#e00020', midA: 40, hiC: '#ff6a6a', hiA: 30, blacks: -28, vignette: 55 }, fx: [['grain', { amount: 30, a: 2 }]] },
-  { id: 'coldwar', label: 'Cold War B&W', g: { sat: 0, contrast: 46, blacks: -18, whites: 12, highlights: -8, sharpen: 20, vignette: 30 }, fx: [['grain', { amount: 35, a: 2 }]] },
-  { id: 'sincity', label: 'Sin City', g: { sat: 115, contrast: 70, blacks: -35, whites: 25, sharpen: 30, vignette: 35 }, fx: [['selcolor', { amount: 100, a: 0, b: 24 }]] },
-  { id: 'dayfornight', label: 'Day for Night', g: { exposure: -38, temp: -55, tint: 6, sat: 55, contrast: 20, shC: '#0a1a5a', shA: 60, hiC: '#9ab8ff', hiA: 30, highlights: -30, vignette: 40 } },
-  { id: 'trapnoir', label: 'Trap Noir', g: { sat: 0, contrast: 62, exposure: -10, blacks: -32, highlights: 14, sharpen: 25, vignette: 50 }, fx: [['bloom', { amount: 35, a: 70, b: 20 }], ['grain', { amount: 30, a: 2 }]] },
-  { id: 'vaporwave', label: 'Vaporwave', g: { temp: -20, tint: 40, sat: 125, contrast: 10, fade: 20, shC: '#5a20c0', shA: 50, hiC: '#30f0ff', hiA: 36, midC: '#ff60c0', midA: 18 }, fx: [['chromab', { amount: 70, a: 6 }]] },
-];
+/* ---------------- 프리셋 (룩) ---------------- */
+export * from './looks.js';
 
 /* ---------------- 효과 (VST) ---------------- */
 // p: [키, 이름, 최소, 최대, 기본, 셰이더로 넘길 때 나누는 값]
@@ -123,6 +90,10 @@ export const EFFECTS = [
   // 옛 캠코더 (u_fx 번호가 셰이더에 박혀 있어서 새 효과는 늘 맨 끝에 붙인다. 보이는 순서는 EFFECTS_UI)
   { id: 'camcorder', label: 'Camcorder', amount: 100, p: [['a', '포맷', 0, 2, 1, 1], ['b', '테이프 마모', 0, 100, 35, 100], ['c', '손떨림 · 자동', 0, 100, 45, 100],
     ['d', '화면 표시', 0, 3, 2, 1], ['e', '연도', 1985, 2009, 1998, 1], ['f', '월', 1, 12, 12, 1], ['g', '일', 1, 31, 24, 1], ['h', '시', 0, 23, 16, 1], ['i', '화면비', 0, 1, 0, 1]] },
+  // 룩에 딸린 필름 효과. 크기는 화면 긴 변에 비례해서 해상도가 달라도 같아 보인다
+  { id: 'halation', label: 'Halation', amount: 40, sp: 'halo', p: [['a', '기준 밝기', 0, 95, 62, 100], ['b', '크기', 1, 100, 30, 100]], colors: [['halo', '색', '#ff4a18']] },
+  { id: 'mist', label: 'Black Mist', amount: 35, sp: 'mist', p: [['a', '크기', 1, 100, 60, 100]], colors: [['halo', '색', '#fff1e0']] },
+  { id: 'filmgrain', label: '35mm Grain', amount: 30, p: [['a', '입자 크기', 0, 100, 30, 100], ['b', '색 입자', 0, 100, 25, 100]] },
 ];
 // 모드 슬라이더의 이름 (값 → 표시)
 // 배열이면 첫 값(a), 객체면 키마다
@@ -222,7 +193,7 @@ bool inb(vec2 uv){ return uv.x>=0.0 && uv.x<=1.0 && uv.y>=0.0 && uv.y<=1.0; }
 vec4 unpm(vec4 c){ return c.a>0.0001 ? vec4(c.rgb/c.a, c.a) : vec4(0.0); }
 `;
 const FS = HEAD + `
-uniform sampler2D u_tex; uniform sampler2D u_lut; uniform sampler2D u_pmask;
+uniform sampler2D u_tex; uniform sampler2D u_lut; uniform sampler2D u_pmask; uniform sampler2D u_film;
 uniform vec2 u_res; uniform float u_ppu; uniform float u_time;
 uniform vec4 u_g0, u_g1, u_g2, u_g3, u_g4, u_g5;
 uniform vec3 u_shC, u_midC, u_hiC, u_c1, u_c2;
@@ -323,6 +294,14 @@ vec3 thermalC(float x){ x=clamp(x,0.0,1.0);
   vec3 c = mix(vec3(0.0,0.0,0.12), vec3(0.15,0.0,0.6), smoothstep(0.0,0.2,x));
   c = mix(c, vec3(0.75,0.0,0.6), smoothstep(0.2,0.4,x)); c = mix(c, vec3(1.0,0.2,0.0), smoothstep(0.4,0.6,x));
   c = mix(c, vec3(1.0,0.85,0.0), smoothstep(0.6,0.8,x)); return mix(c, vec3(1.0), smoothstep(0.8,1.0,x)); }
+// 필름 색 표 (33×33×33, 파랑 단면을 옆으로 이은 그림): 사면체 보간이라 회색이 물들지 않는다
+vec3 fAt(vec3 i){ return texture2D(u_film, vec2((i.b*33.0+i.r+0.5)/1089.0, (i.g+0.5)/33.0)).rgb; }
+vec3 filmMap(vec3 c){
+  vec3 q = clamp(c,0.0,1.0)*32.0, i = min(floor(q), 31.0), f = q-i;
+  vec3 g = step(f.yzx, f.xyz), l = 1.0-g, a = min(g.xyz, l.zxy), b = max(g.xyz, l.zxy);
+  float hi = max(f.x,max(f.y,f.z)), lo = min(f.x,min(f.y,f.z)), md = f.x+f.y+f.z-hi-lo;
+  return fAt(i)*(1.0-hi) + fAt(i+a)*(hi-md) + fAt(i+b)*(md-lo) + fAt(i+1.0)*lo;
+}
 vec3 hueRot(vec3 c, float an){ float cs=cos(an), sn=sin(an);
   vec3 q = vec3(dot(c,vec3(0.299,0.587,0.114)), dot(c,vec3(0.596,-0.274,-0.322)), dot(c,vec3(0.211,-0.523,0.312)));
   q.yz = vec2(q.y*cs-q.z*sn, q.y*sn+q.z*cs);
@@ -518,6 +497,7 @@ void main(){
   L = luma(c); float sat = max(c.r,max(c.g,c.b)) - min(c.r,min(c.g,c.b));
   c = mix(vec3(L), c, u_g2.z*(1.0+u_g2.w*(1.0-clamp(sat,0.0,1.0))));
   c = c*(1.0-u_g4.z*0.3)+u_g4.z*0.12;
+  if(u_g5.w > 0.5) c = filmMap(c) + (hash(gl_FragCoord.xy+0.37)-0.5)/255.0; // 디더: 하늘 같은 넓은 그라데이션이 띠지지 않게
   c = mix(orig, clamp(c,0.0,1.0), u_g3.w);
   // ---- 스타일 ----
   vec2 p = v_uv*u_res;
@@ -559,6 +539,12 @@ void main(){
     float n = vnoise(q + vec2(fr*17.31, fr*9.73))*0.65 + vnoise(q*2.13 + vec2(fr*3.1, fr*27.9))*0.35 - 0.5;
     float w = 0.35 + 2.2*L*(1.0-L); c += n*0.42*f.x*w;
     c += (vec3(vnoise(q*1.3+fr*5.1+11.0), vnoise(q*1.3+fr*4.3+23.0), vnoise(q*1.3+fr*6.7+37.0))-0.5)*0.12*f.x*f.z*w; }
+  // 35mm 입자: 초당 24번 바뀌고 중간~어두운 톤에 많다. 입자가 화소보다 작아지면(작은 미리보기) 그만큼 옅어진다
+  f = u_fx[${FX('filmgrain')}]; if(f.x>0.0){ L=clamp(luma(c),0.0,1.0); float raw=(0.7+f.y*3.2)*max(u_res.x,u_res.y)/1920.0, k24=floor(t*24.0);
+    vec2 q=p/max(1.0,raw), o=vec2(hash(vec2(k24,3.0)),hash(vec2(k24,7.0)))*97.0; vec2 q1=mat2(0.8,0.6,-0.6,0.8)*q+o, q2=mat2(0.28,0.96,-0.96,0.28)*q*1.37+o.yx+31.0, q3=mat2(-0.6,0.8,-0.8,-0.6)*q*0.61-o+71.0;
+    float n = vnoise(q1)*0.45+vnoise(q2)*0.4+vnoise(q3)*0.15-0.5, w = (0.16+3.0*L*(1.0-L))*(1.15-0.45*L)*pow(min(1.0,raw),0.7);
+    vec3 nc = vec3(vnoise(q1.yx+13.0), vnoise(q2.yx+29.0), vnoise(q1+vec2(47.0,5.0)))-0.5;
+    c += (n*0.62 + nc*0.34*f.z)*f.x*w; }
   f = u_fx[${FX('film')}]; if(f.x>0.0){ L=luma(c);
     float n = (vnoise(p/max(1.0,1.6*u_ppu) + vec2(fr*13.1, fr*7.7)) - 0.5)*0.7 + (hash(p+fr)-0.5)*0.3;
     vec3 q = c + hal + n*0.3*f.z*(0.3+2.4*L*(1.0-L));
@@ -683,6 +669,8 @@ void main(){
     for(int i=-12;i<=12;i++){ float x=float(i); float w = u_p1>0.5 ? exp(-abs(x)/4.0) : exp(-x*x/72.0); s += bright(T1(uv+st*x*k))*w; tw += w; } gl_FragColor = s/tw*(u_p1>0.5 ? 2.5 : 1.0); return; }
   if(u_mode<2.5){ vec4 b=T1(uv); vec4 g=T2(uv); vec4 g2=vec4(0.0);
     for(int i=0;i<8;i++){ float a=float(i)*0.7853982; g2 += T2(uv+vec2(cos(a),sin(a))*u_rad*2.0/u_res); } g = g + g2/8.0*0.6;
+    if(u_p1>1.5){ gl_FragColor = vec4(min(b.rgb + max(g.rgb/1.6-b.rgb, 0.0)*u_col*u_amt, vec3(b.a)), b.a); return; } // 미스트 필터: 흐린 상을 겹쳐 어두운 곳만 들어 올린다
+    if(u_p1>0.5) g *= clamp(1.15 - luma(bright(b).rgb)/max(luma(g.rgb)/1.6, 0.001), 0.0, 1.0); // 할레이션: 밝은 면 안쪽이 아니라 그 둘레의 어두운 곳으로만 번진다
     vec3 gc = g.rgb*u_col*u_amt*1.6; vec3 o = b.rgb + gc*(1.0-b.rgb*0.4); float a = max(b.a, clamp(max(o.r,max(o.g,o.b)),0.0,1.0));
     gl_FragColor = vec4(min(o, vec3(a)), a); return; }
   if(u_mode<3.5){ vec4 cu=T1(uv); vec4 h=T2(uv); float m=PMr(uv);
@@ -719,17 +707,29 @@ export function createGrader() {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   const uni = (pr, names) => Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(pr, n)]));
-  const U = uni(prog, ['u_tex', 'u_lut', 'u_pmask', 'u_res', 'u_ppu', 'u_time', 'u_g0', 'u_g1', 'u_g2', 'u_g3', 'u_g4', 'u_g5', 'u_shC', 'u_midC', 'u_hiC', 'u_c1', 'u_c2', 'u_pm', 'u_flip', 'u_hasMask', 'u_fx', 'u_cam', 'u_cam2']);
+  const U = uni(prog, ['u_tex', 'u_lut', 'u_pmask', 'u_film', 'u_res', 'u_ppu', 'u_time', 'u_g0', 'u_g1', 'u_g2', 'u_g3', 'u_g4', 'u_g5', 'u_shC', 'u_midC', 'u_hiC', 'u_c1', 'u_c2', 'u_pm', 'u_flip', 'u_hasMask', 'u_fx', 'u_cam', 'u_cam2']);
   const V = uni(sprog, ['u_tex', 'u_tex2', 'u_pmask', 'u_res', 'u_dir', 'u_mode', 'u_rad', 'u_amt', 'u_th', 'u_time', 'u_hasMask', 'u_p1', 'u_col']);
   const mkTex = (unit) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
   const tex = mkTex(0), lut = mkTex(1), mtex = mkTex(3), dummy = mkTex(4);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-  gl.useProgram(prog); gl.uniform1i(U.u_tex, 0); gl.uniform1i(U.u_lut, 1); gl.uniform1i(U.u_pmask, 3);
+  gl.useProgram(prog); gl.uniform1i(U.u_tex, 0); gl.uniform1i(U.u_lut, 1); gl.uniform1i(U.u_pmask, 3); gl.uniform1i(U.u_film, 5);
   gl.useProgram(sprog); gl.uniform1i(V.u_tex, 0); gl.uniform1i(V.u_tex2, 4); gl.uniform1i(V.u_pmask, 3);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   let lutKey = '';
+  // 필름 색 표: 받은 것만 텍스처로. 보간은 셰이더가 하므로 NEAREST
+  const filmTex = new Map();
+  function bindFilm(id) {
+    if (!isFilm(id)) return false;
+    let t = filmTex.get(id);
+    if (!t) {
+      const d = wantFilm(id); if (!d) return false;
+      t = mkTex(5); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, FILM_N * FILM_N, FILM_N, 0, gl.RGBA, gl.UNSIGNED_BYTE, d); filmTex.set(id, t);
+    }
+    gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, t); return true;
+  }
   const fxArr = new Float32Array(EFFECTS.length * 4);
   const mkFb = () => ({ t: mkTex(2), f: gl.createFramebuffer(), w: 0, h: 0 });
   const ensureFb = (o, w, h) => {
@@ -757,7 +757,7 @@ export function createGrader() {
     gl.uniform4f(U.u_g2, g.tint / 100, g.hue * Math.PI / 180, g.sat / 100, g.vibrance / 100);
     gl.uniform4f(U.u_g3, g.rGain / 100, g.gGain / 100, g.bGain / 100, g.mix / 100);
     gl.uniform4f(U.u_g4, g.sharpen / 100, g.blur / 100, g.fade / 100, g.vignette / 100);
-    gl.uniform4f(U.u_g5, g.vigSoft / 100, g.balance / 100, useLut ? 1 : 0, 0);
+    gl.uniform4f(U.u_g5, g.vigSoft / 100, g.balance / 100, useLut ? 1 : 0, bindFilm(g.film) ? 1 : 0);
     gl.uniform3fv(U.u_shC, chroma(g.shC, g.shA)); gl.uniform3fv(U.u_midC, chroma(g.midC, g.midA)); gl.uniform3fv(U.u_hiC, chroma(g.hiC, g.hiA));
   }
   const pv = (f) => { const d = EFFECTS[EFFECT_INDEX[f.type]]; return d.p.map(([k, , , , def, div]) => (f[k] ?? def) / div); };
@@ -791,14 +791,14 @@ export function createGrader() {
       bindIn(0, A.t); target(outFb, w, h); spDraw(0, () => { gl.uniform1f(V.u_rad, rad); gl.uniform2f(V.u_dir, 0, 1); });
       return;
     }
-    if (d.sp === 'glow' || d.sp === 'streak') {
-      const streak = d.sp === 'streak', th = v[0];
-      const rad = streak ? v[1] * w * 0.5 : Math.max(2, v[1] * ppu);
-      bindIn(0, inFb.t); target(A, w, h); spDraw(1, () => { gl.uniform1f(V.u_th, th); gl.uniform1f(V.u_rad, rad); gl.uniform2f(V.u_dir, 1, 0); gl.uniform1f(V.u_p1, streak ? 1 : 0); });
+    if (d.sp === 'glow' || d.sp === 'streak' || d.sp === 'halo' || d.sp === 'mist') {
+      const streak = d.sp === 'streak', mist = d.sp === 'mist', th = mist ? 0 : v[0];
+      const rad = streak ? v[1] * w * 0.5 : mist || d.sp === 'halo' ? Math.max(1, (mist ? v[0] : v[1]) * Math.max(w, h) * 0.03) : Math.max(2, v[1] * ppu);
+      bindIn(0, inFb.t); target(A, w, h); spDraw(mist ? 0 : 1, () => { gl.uniform1f(V.u_th, th); gl.uniform1f(V.u_rad, rad); gl.uniform2f(V.u_dir, 1, 0); gl.uniform1f(V.u_p1, streak ? 1 : 0); });
       bindIn(0, A.t); target(B, w, h); spDraw(0, () => { gl.uniform1f(V.u_rad, streak ? Math.max(2, 3 * ppu) : rad); gl.uniform2f(V.u_dir, streak ? 1 : 0, streak ? 0 : 1); });
       bindIn(0, inFb.t); bindIn(4, B.t); target(outFb, w, h);
-      const col = streak ? cols(f)[0] : [1, 1, 1];
-      spDraw(2, () => { gl.uniform1f(V.u_rad, streak ? 0 : rad); gl.uniform3fv(V.u_col, col); });
+      const col = streak || mist || d.sp === 'halo' ? cols(f)[0] : [1, 1, 1];
+      spDraw(2, () => { gl.uniform1f(V.u_rad, streak ? 0 : rad); gl.uniform1f(V.u_th, th); gl.uniform1f(V.u_p1, mist ? 2 : d.sp === 'halo' ? 1 : 0); gl.uniform3fv(V.u_col, col); });
       return;
     }
     if (d.sp === 'echo' || d.sp === 'mosh') {
@@ -827,7 +827,8 @@ export function createGrader() {
     try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); } catch (e) { return null; }
     if (o.mask) { bindIn(3, mtex); try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, o.mask); ro.hasMask = true; } catch (e) { /* 마스크 없이 */ } }
     const g = { ...DEFAULT_GRADE, ...(grade || {}) };
-    const act = (fx || []).filter((f) => f && f.on !== false && EFFECT_INDEX[f.type] !== undefined && f.amount > 0);
+    const act = (fx || []).filter((f) => f && f.on !== false && EFFECT_INDEX[f.type] !== undefined && f.amount > 0)
+      .map((f) => (g.film && f._look && g.mix < 100 ? { ...f, amount: f.amount * g.mix / 100 } : f)).filter((f) => f.amount > 0); // 룩의 강도를 줄이면 딸린 입자·번짐도 준다
     // 단계: 효과가 하나고 따로 그릴 필요가 없으면 색보정과 한 번에. 아니면 효과마다 한 단계(첫 단계에 색보정).
     const steps = [];
     if (act.length === 1 && !EFFECTS[EFFECT_INDEX[act[0].type]].sp) steps.push({ fx: act });

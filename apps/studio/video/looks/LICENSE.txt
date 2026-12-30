@@ -1,0 +1,15 @@
+Movie look colour tables of EP Studio Video (the .bin files in this folder)
+Licence: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Videos made with them are yours; nothing here applies to them.
+
+Derived from spektrafilm by Andrea Volpato, CC BY-SA 4.0
+https://github.com/andreavolpato/spektrafilm
+Changed by EP Studio: a Kodak Vision3 negative printed on Kodak 2383 / 2393 cinema print film, computed from the film and paper
+profiles with our own model (../../photo/tools/spectral.py), then graded with our own recipes (../tools/make-looks.py,
+../tools/look_recipes.py). No spektrafilm code is used. noir is made by the recipe alone.
+
+The names of films and series only say which mood a look is meant to give. No frame, LUT or other file of a film or series was used,
+the looks are not the official grades, and EP Studio is not affiliated with or endorsed by their owners.
+The film stocks in the 필름 group are the tables of Photo: see ../../photo/films/LICENSE.txt.

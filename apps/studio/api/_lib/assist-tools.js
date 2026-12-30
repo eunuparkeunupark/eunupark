@@ -132,7 +132,7 @@ Text and picture
     }, ['texts']),
     T('place_media', 'Put files of the project ("media") on the timeline. Returns the clip ids.', { items: A(O({ media: S('Media id.'), start: N('Seconds. Default: after the last clip.'), in: N('Start in the file.'), len: N('Seconds. Default: the whole file, pictures 5.') }, ['media'])) }, ['items']),
     T('set_color', 'Color and effects for video, picture and adjust clips. Leave clips out to do every one.', {
-      clips: A(S('Clip id.')), look: S('Look id. original takes the look off.'), look_amount: N('0 to 100.'),
+      clips: A(S('Clip id.')), look: S('Look id from the catalog: movie and film looks. original takes the look off.'), look_amount: N('0 to 100.'),
       grade: O({ exposure: N('-100 to 100'), contrast: N('-100 to 100'), highlights: N('-100 to 100'), shadows: N('-100 to 100'), whites: N('-100 to 100'), blacks: N('-100 to 100'), bright: N('-100 to 100'), temp: N('-100 cool to 100 warm'), tint: N('-100 green to 100 magenta'), hue: N('-180 to 180'), sat: N('0 to 200, normal 100'), vibrance: N('-100 to 100'), sharpen: N('0 to 100'), blur: N('0 to 100'), fade: N('0 to 100'), vignette: N('-100 to 100') }),
       add_effects: A(O({ id: S('Effect id.'), amount: N('0 to 100.') }, ['id'])), remove_effects: A(S('Effect id, or all.')),
     }),

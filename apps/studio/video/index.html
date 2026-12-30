@@ -233,6 +233,15 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .pp-ctabs button.on.c-m{background:#222;color:#fff}.pp-ctabs button.on.c-r{background:#e5484d;color:#fff}.pp-ctabs button.on.c-g{background:#30a46c;color:#fff}.pp-ctabs button.on.c-b{background:#3e63dd;color:#fff}
 #ppCurve{display:block;width:100%;max-width:260px;aspect-ratio:1;border-radius:10px;touch-action:none;cursor:crosshair}
 .pp-looks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px;margin-top:6px}
+.lk-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:2px -2px 8px;padding:2px}
+.lk-tabs::-webkit-scrollbar{display:none}
+.lk-tabs button{flex:none;height:26px;padding:0 11px;border-radius:99px;border:1px solid var(--w-border);background:#fff;font-size:11.5px;font-weight:700;color:#444}
+.lk-tabs button:hover{background:#f4f4f2}
+.lk-tabs button.on{background:#16181d;border-color:#16181d;color:#fff}
+body.phone .lk-tabs button{height:32px;padding:0 14px;font-size:13px}
+.credit{margin:10px 0 0;font-size:11px;line-height:1.5;color:#888}.credit a{color:inherit;text-decoration:underline}
+.lk-now{margin:0 0 10px;display:flex;flex-direction:column;gap:2px;font-size:11px;line-height:1.4;color:#777}
+.lk-now b{font-size:13px;color:#16181d}
 .pp-look{display:flex;flex-direction:column;gap:5px;font-size:10.5px;font-weight:600;color:#333;text-align:center;min-width:0;border-radius:10px;padding:2px}
 .pp-look canvas{display:block;width:100%;aspect-ratio:16/9;border-radius:8px;background:#ddd;box-shadow:0 1px 3px rgba(0,0,0,.22)}
 .pp-look:hover canvas{box-shadow:0 0 0 2px #cfcfcf,0 1px 3px rgba(0,0,0,.22)}
@@ -489,6 +498,7 @@ body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
   <div class="dl-row"><label for="sH">Height</label><input id="sH" type="number" min="16" max="4096" step="2"></div>
   <div class="dl-row"><label for="sFps">FPS</label><select id="sFps"><option>24</option><option>25</option><option>30</option><option>50</option><option>60</option></select></div>
   <div class="dl-row"><label for="sBg">Background</label><input id="sBg" type="color"></div>
+  <p class="credit">프리셋 색: 데이터시트(spektrafilm, Andrea Volpato)로 계산한 영화 필름과 RawTherapee Film Simulation Collection(Pat David, Pavlov Dmitry, Michael Ezra)의 표. 작품 이름은 분위기를 뜻하며 공식 색이 아닙니다. <a href="looks/LICENSE.txt" target="_blank" rel="noopener">CC BY-SA 4.0</a></p>
   <div class="dl-btns"><button class="w-btn w-in left" id="sHome">Home</button><button class="w-btn w-in" data-close>Cancel</button><button class="w-btn w-primary" id="sOk">Save</button></div>
 </dialog>
 

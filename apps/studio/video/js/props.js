@@ -180,10 +180,32 @@ function favWrap(kind, items, gridCls) {
   if (!fav.length) return `<div class="${gridCls}">${all}</div>`;
   return `<div class="fav-box"><p class="fav-h">즐겨찾기</p><div class="${gridCls}">${fav.map((id) => map.get(id)).join('')}</div></div><p class="fav-h fav-all">전체</p><div class="${gridCls}">${all}</div>`;
 }
-const thumbBtn = (attr, th, label, on) => `<button class="pp-look${on ? ' on' : ''}" ${attr} aria-pressed="${on}" title="${esc(label)}"><canvas width="${TW}" height="${TH}" data-th="${th}"></canvas>${favStar(th)}<span>${esc(label)}</span></button>`;
+const thumbBtn = (attr, th, label, on, d) => `<button class="pp-look${on ? ' on' : ''}" ${attr} aria-pressed="${on}" title="${esc(d ? `${label} · ${d}` : label)}"><canvas width="${TW}" height="${TH}" data-th="${th}"></canvas>${favStar(th)}<span>${esc(label)}</span></button>`;
+// 프리셋 종류 칩. 고른 종류는 속성 패널과 왼쪽 필터 목록이 같이 쓴다
+const lookGroup = () => LOOK_GROUPS.find((g) => g.id === UI.lookG) || LOOK_GROUPS[0];
+const lookTabs = () => `<div class="lk-tabs" role="tablist" aria-label="프리셋 종류">${LOOK_GROUPS.map((g) => `<button role="tab" data-lookg="${g.id}" class="${g === lookGroup() ? 'on' : ''}" aria-selected="${g === lookGroup()}">${g.label}</button>`).join('')}</div>`;
+const lookList = () => { const g = lookGroup(); return [LOOKS[0], ...g.items.map((id) => LOOKS.find((l) => l.id === id))]; };
+// 즐겨찾기는 고른 종류와 상관없이 모두 보인다
+function lookGrid(card, cls) {
+  const fav = favList('look').map((id) => LOOKS.find((l) => l.id === id)).filter(Boolean), grid = (l) => `<div class="${cls}">${l.map(card).join('')}</div>`;
+  return (fav.length ? `<div class="fav-box"><p class="fav-h">즐겨찾기</p>${grid(fav)}</div>` : '') + lookTabs() + grid(lookList());
+}
+function setLookGroup(id) {
+  UI.lookG = id; saveUI(); if (UI.rail === 'filter') renderAssets(); if (P && LAY.props && ppTab === 'preset') renderProps();
+  for (const b of $$('.lk-tabs .on')) b.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+// 프리셋에 마우스를 대고 있는 동안 큰 화면에 입혀 본다 (저장 안 함)
+let TRY = null;
+const tryLook = (id) => { const l = id && LOOKS.find((x) => x.id === id) || null; if (l !== TRY) { TRY = l; requestRender(); } };
+function withTry(draw) {
+  const cs = TRY && !playing ? selClips().filter((c) => VISUAL(c) && c.kind !== 'text') : []; if (!cs.length) return draw();
+  const was = cs.map((c) => [c.grade, c.fx]);
+  try { for (const c of cs) putLook(c, TRY); draw(); } finally { cs.forEach((c, i) => { [c.grade, c.fx] = was[i]; }); }
+}
+document.addEventListener('pointerover', (e) => { if (e.pointerType !== 'mouse') return; const b = e.target.closest && e.target.closest('[data-look], .ac[data-asset="look"]'); tryLook(b && !e.buttons ? b.dataset.look || b.dataset.id : null); });
 function presetHTML(c) {
-  const cur = c.grade && c.grade._p;
-  return slider('g.mix', '강도', gv(c, 'mix'), 0, 100, 100) + favWrap('look', LOOKS.map((l) => [l.id, thumbBtn(`data-look="${l.id}"`, 'look:' + l.id, l.label, cur ? cur === l.id : (l.id === 'original' && gradeIsDefault(c.grade)))]), 'pp-looks');
+  const cur = c.grade && c.grade._p, l = LOOKS.find((x) => x.id === cur) || (gradeIsDefault(c.grade) ? LOOKS[0] : null);
+  return (l ? `<p class="lk-now"><b>${esc(l.label)}</b><span>${esc(l.d)}</span></p>` : '') + slider('g.mix', '강도', gv(c, 'mix'), 0, 100, 100) + lookGrid((x) => thumbBtn(`data-look="${x.id}"`, 'look:' + x.id, x.label, x === l, x.d), 'pp-looks');
 }
 function vstHTML(c) {
   let h = '';
@@ -328,13 +350,22 @@ $('#props').addEventListener('pointerdown', (e) => {
 
 // 프리셋·VST 썸네일: 선택한 클립의 지금 프레임에 각 룩/효과를 입혀서
 let thumbBase = null, thumbScene = null, sampleCv = null;
-function sampleImage() {
+function sampleImage() { // 영상이 아직 없을 때 보여 줄 장면: 해 질 녘 언덕과 사람
   if (sampleCv) return sampleCv;
-  sampleCv = document.createElement('canvas'); sampleCv.width = TW; sampleCv.height = TH; const x = sampleCv.getContext('2d');
-  const g = x.createLinearGradient(0, 0, 0, TH); g.addColorStop(0, '#6fa8dc'); g.addColorStop(0.55, '#f6c27a'); g.addColorStop(0.56, '#5b6b3a'); g.addColorStop(1, '#2a2a22');
-  x.fillStyle = g; x.fillRect(0, 0, TW, TH);
-  x.fillStyle = '#e8b48a'; x.beginPath(); x.arc(TW * 0.62, TH * 0.48, TH * 0.2, 0, Math.PI * 2); x.fill();
-  x.fillStyle = '#c0392b'; x.fillRect(TW * 0.18, TH * 0.4, TW * 0.16, TH * 0.4);
+  sampleCv = document.createElement('canvas'); sampleCv.width = TW; sampleCv.height = TH; const x = sampleCv.getContext('2d'), W = TW, H = TH;
+  const lin = (y0, y1, ...s) => { const g = x.createLinearGradient(0, H * y0, 0, H * y1); s.forEach((c, i) => g.addColorStop(i / (s.length - 1), c)); return g; };
+  const rad = (cx, cy, r, ...s) => { const g = x.createRadialGradient(W * cx, H * cy, 0, W * cx, H * cy, H * r); s.forEach((c, i) => g.addColorStop(i / (s.length - 1), c)); return g; };
+  const hill = (y, a, f, o, fill) => { x.fillStyle = fill; x.beginPath(); x.moveTo(0, H); for (let i = 0; i <= W; i += 2) x.lineTo(i, H * (y + a * Math.sin(i / W * f + o) + a * 0.4 * Math.sin(i / W * f * 2.7 + o))); x.lineTo(W, H); x.fill(); };
+  x.fillStyle = lin(0, 0.66, '#5f93c4', '#a9c3d6', '#f2cf9f', '#f3b06f'); x.fillRect(0, 0, W, H);
+  x.fillStyle = rad(0.24, 0.5, 0.75, 'rgba(255,240,205,.95)', 'rgba(255,214,150,.4)', 'rgba(255,200,130,0)'); x.fillRect(0, 0, W, H);
+  hill(0.56, 0.05, 6, 0.4, lin(0.5, 0.75, '#8e9bb0', '#a08d86')); hill(0.66, 0.035, 8, 2.1, lin(0.6, 0.85, '#8a7f5a', '#6d6a44')); hill(0.78, 0.03, 5, 4.4, lin(0.74, 1, '#6f7d43', '#33401f'));
+  const cx = W * 0.66; // 사람: 청재킷, 갈색 머리
+  x.fillStyle = lin(0.62, 1, '#41597a', '#1d2a3f'); x.beginPath(); x.moveTo(cx - 32, H); x.quadraticCurveTo(cx - 28, H * 0.74, cx - 8, H * 0.69); x.lineTo(cx + 8, H * 0.69); x.quadraticCurveTo(cx + 28, H * 0.74, cx + 32, H); x.fill();
+  x.fillStyle = '#b3785a'; x.fillRect(cx - 6, H * 0.56, 12, H * 0.16);
+  x.fillStyle = '#3a2419'; x.beginPath(); x.ellipse(cx + 1.5, H * 0.38, 17, 21, 0, 0, 7); x.fill();
+  const fg = x.createLinearGradient(cx - 13, 0, cx + 14, 0); fg.addColorStop(0, '#f3c6a2'); fg.addColorStop(0.55, '#d89c78'); fg.addColorStop(1, '#94603f');
+  x.fillStyle = fg; x.beginPath(); x.ellipse(cx, H * 0.43, 12.5, 16.5, 0, 0, 7); x.fill();
+  x.fillStyle = '#3a2419'; x.beginPath(); x.ellipse(cx + 2, H * 0.27, 14, 8, 0.12, 0, 7); x.fill();
   return sampleCv;
 }
 function cover(x, src, sw, sh) { const k = Math.max(TW / sw, TH / sh); x.drawImage(src, (TW - sw * k) / 2, (TH - sh * k) / 2, sw * k, sh * k); }
@@ -375,7 +406,7 @@ function resetSec(c, id) {
     c.grade = c.grade || {};
     for (const k of SECTION_KEYS[id]) { if (k === 'curves') c.grade.curves = null; else delete c.grade[k]; if (c.kf) delete c.kf['g.' + k]; }
     if (c.kf && !Object.keys(c.kf).length) delete c.kf;
-    delete c.grade._p;
+    if (!c.grade.film) delete c.grade._p;
   });
 }
 // 프리셋에 딸린 효과(그레인·블룸 …). 프리셋을 바꾸면 이전 프리셋의 효과는 빠진다.
@@ -383,9 +414,17 @@ const lookFx = (l) => (l.fx || []).map(([type, o]) => ({ ...newEffect(type), ...
 // 썸네일: AI 효과는 가짜 사람 마스크로 보여 준다
 let demoMaskCv = null;
 const thumbOpt = (opt, id) => { const d = EFFECTS[EFFECT_INDEX[id]]; const o = { ...opt, key: 'th:' + id }; if (d && d.ai) o.mask = demoMaskCv || (demoMaskCv = AIX.demoMask(TW, TH)); return o; };
+// 룩을 입힌다. 앞 룩의 값·효과는 빠지고, 내가 따로 만진 값(노출 등)은 남는다. 원본은 모두 지운다
+function putLook(c, l, mix = gv(c, 'mix')) {
+  const g = c.grade || {}, was = g._p && LOOKS.find((x) => x.id === g._p), own = {};
+  const known = g._p ? was && (was.g.film || '') === (g.film || '') && !!g.film : !g.film; // 옛 프로젝트의 같은 이름 룩은 값이 달라서 통째로 바꾼다
+  if (l.id !== 'original' && known) for (const k in DEFAULT_GRADE) if (k !== 'film' && k !== 'mix' && g[k] !== undefined && JSON.stringify(g[k]) !== JSON.stringify(was && was.g[k] !== undefined ? was.g[k] : DEFAULT_GRADE[k])) own[k] = clone(g[k]);
+  c.grade = { ...clone(l.g), ...own, mix }; if (l.id !== 'original') c.grade._p = l.id;
+  c.fx = (c.fx || []).filter((f) => !f._look).concat(lookFx(l));
+}
 function applyLook(id) {
   const l = LOOKS.find((x) => x.id === id); const cs = selClips().filter(VISUAL); if (!l || !cs.length) return;
-  edit(() => { for (const c of cs) { const mix = gv(c, 'mix'); c.grade = { ...clone(l.g), mix }; if (id !== 'original') c.grade._p = id; c.fx = (c.fx || []).filter((f) => !f._look).concat(lookFx(l)); } });
+  TRY = null; edit(() => { for (const c of cs) putLook(c, l); });
 }
 function toggleFx(id) {
   const c = selClip(); const cs = selClips().filter(VISUAL); if (!cs.length || !EFFECTS[EFFECT_INDEX[id]]) return;
@@ -445,6 +484,7 @@ $('#props').addEventListener('click', (e) => {
   const c = selClip(); if (!c) return;
   if (t.dataset.reset) return resetSec(c, t.dataset.reset);
   if (t.dataset.curve) { curveCh = t.dataset.curve; $$('#props [data-curve]').forEach((b) => b.classList.toggle('on', b === t)); drawCurve(); return; }
+  if (t.dataset.lookg) return setLookGroup(t.dataset.lookg);
   if (t.dataset.look) return applyLook(t.dataset.look);
   if (t.dataset.fxadd) return toggleFx(t.dataset.fxadd);
   if (t.dataset.fxdel) { const i = +t.dataset.fxdel; edit(() => { const f = c.fx[i]; c.fx.splice(i, 1); if (f && c.kf) { for (const k of Object.keys(c.kf)) if (k.startsWith(`fx.${f.id}.`)) delete c.kf[k]; if (!Object.keys(c.kf).length) delete c.kf; } }); return; }

@@ -157,12 +157,12 @@ function renderAssets() {
   $('#rail').innerHTML = RAIL.map(([k, ic, l]) => `<button data-rail="${k}" class="${UI.rail === k ? 'on' : ''}" title="${l}" aria-label="${l}" aria-pressed="${UI.rail === k}">${ic}<span>${l}</span></button>`).join('');
   const box = $('#fpBody');
   if (UI.rail === 'media' || UI.rail === 'audio') { renderFiles(); return; }
-  const card = (asset, id, label, th) => `<button class="ac" draggable="true" data-asset="${asset}" data-id="${esc(id)}" title="${esc(label)}"><canvas width="${TW}" height="${TH}" data-th="${th}"></canvas>${favStar(th)}<span>${esc(label)}</span></button>`;
+  const card = (asset, id, label, th, d) => `<button class="ac" draggable="true" data-asset="${asset}" data-id="${esc(id)}" title="${esc(d ? `${label} · ${d}` : label)}"><canvas width="${TW}" height="${TH}" data-th="${th}"></canvas>${favStar(th)}<span>${esc(label)}</span></button>`;
   let h = '', hint = '';
   if (UI.rail === 'text') { h = favWrap('tx', TEXT_PRESETS.map((p) => [p.id, card('text', p.id, p.label, 'tx:' + p.id)]), 'ac-grid'); hint = '클릭하면 재생 위치에 추가 · 트랙으로 끌어 놓기'; }
   else if (UI.rail === 'fx') { h = favWrap('fx', EFFECTS_UI.map((d) => [d.id, card('fx', d.id, d.label, 'fx:' + d.id)]), 'ac-grid'); hint = '선택한 클립에 적용 · 없으면 조정 레이어'; }
   else if (UI.rail === 'trans') { h = favWrap('tr', TRANSITIONS.map(([id, l]) => [id, card('trans', id, l, 'tr:' + id)]), 'ac-grid'); hint = '재생 위치에 가까운 컷에 적용 · 컷으로 끌어 놓기'; }
-  else { h = favWrap('look', LOOKS.map((l) => [l.id, card('look', l.id, l.label, 'look:' + l.id)]), 'ac-grid'); hint = '선택한 클립에 적용 · 없으면 조정 레이어'; }
+  else { h = lookGrid((l) => card('look', l.id, l.label, 'look:' + l.id, l.d), 'ac-grid'); hint = '선택한 클립에 적용 · 없으면 조정 레이어'; }
   box.innerHTML = (UI.rail === 'text' ? '<button class="fp-auto" data-autosub>자동 자막 (음성 인식)</button>' : '') + `<p class="fp-hint">${hint}</p><div class="ac-scroll">${h}</div>`;
   requestAnimationFrame(() => $$('#fpBody canvas[data-th]').forEach(paintAssetThumb));
 }
@@ -176,14 +176,20 @@ function sampleImage2() {
   x.fillStyle = '#16181d'; x.fillRect(0, TH * 0.72, TW, TH * 0.28);
   return sample2;
 }
+// 필터 카드의 바탕: 재생 위치에 보이는 영상이나 사진, 없으면 샘플 장면
+function lookBase() {
+  const s = selClip(), has = (c) => c && (c.kind === 'video' || c.kind === 'image') && activeAt(c, T) && srcOf(c);
+  const c = has(s) ? s : P && P.clips.find(has); if (!c) return sampleImage();
+  makeThumbBase(c); return thumbBase;
+}
 function paintAssetThumb(cv) {
   const [kind, id] = cv.dataset.th.split(':'); const x = cv.getContext('2d'); const W = cv.width, H = cv.height;
   x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.clearRect(0, 0, W, H);
   const opt = { time: 0.5, ppu: TW / 480 };
   if (kind === 'look' || kind === 'fx') {
     let out = null;
-    if (GR.ok) { if (kind === 'look') { const l = LOOKS.find((q) => q.id === id); if (l) out = GR.render(sampleImage(), TW, TH, l.g, lookFx(l), { ...opt, key: 'th:' + id }); } else out = GR.render(sampleImage(), TW, TH, {}, [newEffect(id)], thumbOpt(opt, id)); }
-    x.drawImage(out || sampleImage(), 0, 0, W, H);
+    if (GR.ok) { if (kind === 'look') { const l = LOOKS.find((q) => q.id === id); if (l) out = GR.render(lookBase(), TW, TH, l.g, lookFx(l), { ...opt, key: 'th:' + id }); } else out = GR.render(sampleImage(), TW, TH, {}, [newEffect(id)], thumbOpt(opt, id)); }
+    x.drawImage(out || (kind === 'look' ? lookBase() : sampleImage()), 0, 0, W, H);
   } else if (kind === 'tr') {
     composeTrans(x, id, sampleImage(), sampleImage2(), 0.5, W, H, 3);
   } else if (kind === 'tx') {
@@ -200,6 +206,7 @@ function paintAssetThumb(cv) {
 $('#fp').addEventListener('click', (e) => {
   const r = e.target.closest('[data-rail]');
   if (r) { UI.rail = r.dataset.rail; saveUI(); renderAssets(); if ((UI.rail === 'media' || UI.rail === 'audio') && FP.mode === 'folder' && FP.root && !FP.entries.length) loadDir(); return; }
+  const lg = e.target.closest('[data-lookg]'); if (lg) return setLookGroup(lg.dataset.lookg);
   const fv = e.target.closest('[data-fav]'); if (fv) { e.preventDefault(); const [k, id] = fv.dataset.fav.split(':'); toggleFav(k, id); return; }
   if (e.target.closest('[data-autosub]')) { SUBS.open(); return; }
   const ac = e.target.closest('.ac'); if (!ac || !P) return;
@@ -216,7 +223,7 @@ function useAsset(asset, id) {
   }
   if (asset === 'look') {
     if (vis.length) { const sv = SELS; applyLook(id); SELS = sv; if (ppTab === 'basic' || ppTab === 'vst') ppTab = 'preset'; renderProps(); }
-    else { const l = LOOKS.find((q) => q.id === id); if (l) addAdjust(0, T, (c) => { c.grade = { ...clone(l.g), mix: 100 }; if (id !== 'original') c.grade._p = id; c.fx = lookFx(l); }); }
+    else { const l = LOOKS.find((q) => q.id === id); if (l) addAdjust(0, T, (c) => putLook(c, l, 100)); }
   }
 }
 // 별(즐겨찾기)은 span 이라 Enter/Space 를 직접 받는다. 카드 버튼까지 눌리지 않게 막는다.
