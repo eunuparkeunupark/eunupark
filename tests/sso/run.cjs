@@ -32,6 +32,7 @@ const APPS = {
   home: { port: 8780, dir: 'apps/home' },
   world: { port: 8782, dir: 'apps/world' },
   worldhome: { port: 8782, dir: 'apps/world' }, // EP World 의 집
+  worldmeet: { port: 8782, dir: 'apps/world' }, // 집에서 두 사람이 만나기
   lightworld: { port: 8783, dir: 'apps/world' }, // EP World 2D(/light/)
   chill: { port: 8784, dir: 'apps/chill' },
   tbh: { port: 8785, dir: 'apps/tbh' },
@@ -60,7 +61,7 @@ function serve(dir, port) {
 }
 
 // world(3D 장면)·studio(House 3D)는 무겁고 chill 은 시나리오가 많아 CI 러너에서 3분을 넘긴다
-const LIMIT = { world: 420000, worldhome: 420000, studio: 420000, chill: 300000 };
+const LIMIT = { world: 420000, worldhome: 420000, worldmeet: 420000, studio: 420000, chill: 300000 };
 
 function run(file) {
   return new Promise((ok) => {

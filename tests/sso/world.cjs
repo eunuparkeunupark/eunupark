@@ -111,7 +111,7 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
 (async () => {
   const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP world.eunupark.com 127.0.0.1', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const out = []; const rec = (n, ok, d) => out.push([n, ok, d]);
-  // 집(W18~W20)은 worldhome.cjs 가 따로 돌린다(한 번에 다 하면 CI 러너에서 너무 오래 걸린다)
+  // 집(W18~W22)은 worldhome.cjs 가, 두 탭이 만나는 W23 은 worldmeet.cjs 가 따로 돌린다(한 번에 다 하면 CI 러너에서 너무 오래 걸린다)
   if (process.env.WORLD_PART === 'home') {
   { const ctx = await browser.newContext({ viewport: { width: 1000, height: 600 } });
     const { page, errors } = await setup(ctx, { session: { value: U }, seed: SEED });
@@ -178,6 +178,7 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     await page.evaluate(() => document.querySelector('[data-go=mine]').click()); await page.waitForFunction(() => window.__home && document.querySelector('#home.ready'), null, { timeout: 120000, polling: 200 }); const p1 = await at('집'), m2 = await homeMenu(page);
     await page.evaluate(() => document.querySelector('[data-h=back]').click()); await page.waitForFunction(() => !document.getElementById('home') && window.__fdb.docs['world_players/u1'], null, { timeout: 60000, polling: 200 }); await page.waitForTimeout(1500); const p2 = { ...await at('돌아옴'), set: await page.evaluate(async () => { document.getElementById('setBtn').click(); const s = document.getElementById('settings'), on = !s.hidden; s.querySelector('[data-b=back]').click(); return [on, s.hidden]; }) };
     rec('W20 공원의 초록 원(집 가기): 올라서면 고르는 창, 집에 있는 동안은 공원 접속에서 빠지고 돌아오면 원 옆에서 다시 이어짐', p0.open && p0.me && p1.off && !p1.me && !p1.seen && /home/.test(p1.cls) && p2.me && p2.seen === 1 && !p2.off && !p2.open && !/lobby|home|away/.test(p2.cls) && p2.P[1] > -7 && menuOk(m2) && p2.set.join() === 'true,true' && !errors.length, { p0, p1, m2, p2, errors }); await ctx.close(); }
+  } else if (process.env.WORLD_PART === 'meet') {
   // 두 사람이 실제로 P2P 로 만난다(데모 저장소 = 같은 브라우저의 탭끼리). 3D 는 그리지 않아 빠르다
   { const ctx = await browser.newContext({ viewport: { width: 640, height: 400 } }), errors = [];
     await ctx.addInitScript(() => { localStorage.setItem('epw.gfx', 'low'); localStorage.setItem('epw.mic', '0'); for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) WebGL2RenderingContext.prototype[k] = () => {}; });
@@ -190,7 +191,7 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     const A = await open('mina');
     await tap(A, '#lbHome'); await tap(A, '[data-go=mine]'); await inHome(A); await A.evaluate(() => __home.setEdit(false)); await tap(A, '[data-h=set]'); await tap(A, '[data-v=all]'); await tap(A, '.hd-go'); await until(A, () => !document.querySelector('.hd-over'));
     const B = await open('jun'); await tap(B, '#lbHome'); await tap(B, '[data-go=visit]'); await until(B, () => document.querySelector('[name=visit]')); await B.evaluate(() => { const f = document.querySelector('[name=visit]'); f.value = 'mina'; f.form.requestSubmit(); }); await inHome(B);
-    const p2p = () => [...__home.meet.net.remote.keys()].filter((u) => __home.meet.net.via(u) === 'p2p').length === 1, r = { p2p: [await until(A, p2p), await until(B, p2p)] };
+    const p2p = () => [...__home.meet.net.remote.keys()].filter((u) => __home.meet.net.via(u) === 'p2p').length === 1, r = { p2p: await Promise.all([A, B].map((p) => until(p, p2p, null, 120000))) };
     await B.evaluate(() => { __home.P.x = 3; __home.P.z = 3; const f = document.querySelector('.hm-chat form'); f.firstElementChild.value = '왔어!'; f.requestSubmit(); });
     r.moved = await until(A, () => [...__home.meet.others.values()].some((o) => Math.hypot(o.x - 3, o.z - 3) < 0.5)); r.said = await until(A, () => /jun: 왔어!/.test(document.querySelector('.hm-chat .chat-log').textContent) && document.querySelectorAll('.hm-bubs .bub').length === 1);
     await tap(A, '[data-h=set]'); await tap(A, '[data-v=only]'); await tap(A, '.hd-go'); r.out = await until(B, () => !document.getElementById('home')); r.alone = await until(A, () => __home.meet.others.size === 0);
