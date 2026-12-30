@@ -16,7 +16,7 @@ const WAV = path.join(require('os').tmpdir(), `assist-${process.pid}.wav`);
   for (let i = 0; i < n; i++) b.writeInt16LE(i >= R && i < 2 * R ? 0 : Math.round(12000 * Math.sin(i * 0.2)), 44 + i * 2); fs.writeFileSync(WAV, b); }
 
 async function open(browser, url, { status = 200, view = { width: 1360, height: 820 } } = {}) {
-  const ctx = await browser.newContext({ viewport: view }), page = await ctx.newPage(); page.setDefaultTimeout(8000);
+  const ctx = await browser.newContext({ viewport: view }), page = await ctx.newPage(); page.setDefaultTimeout(20000);
   const s = { ctx, page, errors: [], asks: [], gets: [], plan: [] }; page.on('pageerror', (e) => s.errors.push(e.message));
   await page.route('**/*', async (r) => {
     const q = r.request(), u = new URL(q.url());
@@ -105,7 +105,7 @@ async function who(browser) {
 }
 (async () => {
   const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP studio.eunupark.com 127.0.0.1'] });
-  await Promise.all([music, video, photo, design, house, who].map((f) => f(browser).catch((e) => rec(`${f.name} 도중에 멈춤`, false, e.message.slice(0, 600)))));
+  for (const f of [music, video, photo, design, house, who]) await f(browser).catch((e) => rec(`${f.name} 도중에 멈춤`, false, e.message.slice(0, 600))); // 하나씩: 한꺼번에 돌리면 느린 러너에서 House 가 시간을 넘긴다
   await browser.close(); fs.rmSync(WAV, { force: true });
   out.sort((a, b) => a[0].localeCompare(b[0], 'en', { numeric: true })); for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d).slice(0, 1500));
 })();
