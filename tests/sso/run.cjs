@@ -17,6 +17,8 @@ const APPS = {
   invest: { port: 8769, dir: 'apps/invest/public' },
   pin: { port: 8770, dir: 'apps/pin/dist', build: true },
   connect: { port: 8771, dir: 'apps/connect/public' },
+  connectcall: { port: 8791, dir: 'apps/connect/public' }, // 채팅의 전화·영상 통화
+  studiolink: { port: 8792, dir: 'apps/connect/public' }, // Connect 의 사진·영상·음악을 EP Studio 에서 고쳐 오기
   games: { port: 8772, dir: 'apps/games' },
   studio: { port: 8773, dir: 'apps/studio' },
   design: { port: 8774, dir: 'apps/studio' },

@@ -25,7 +25,7 @@ TARGETS=(
   "apps/chill/wae:wae.css wae-shell.js wae-lang.js wae-fullscreen.js wae-peer.js wae-report.js"
   "apps/world/wae:wae.css wae-shell.js wae-lang.js wae-fullscreen.js wae-peer.js wae-report.js"
   "apps/games/wae:wae.css wae-shell.js wae-lang.js wae-fullscreen.js"
-  "apps/connect/public/wae:wae.css wae-shell.js wae-lang.js wae-fullscreen.js wae-report.js"
+  "apps/connect/public/wae:wae.css wae-shell.js wae-lang.js wae-fullscreen.js wae-peer.js wae-report.js"
   "apps/invest/public/wae:wae.css wae-shell.js wae-lang.js wae-fullscreen.js"
   "apps/hot/src/wae:wae.css wae-lang.js wae-fullscreen.js"
   "apps/study/src/wae:wae.css wae-lang.js wae-lang.d.ts"

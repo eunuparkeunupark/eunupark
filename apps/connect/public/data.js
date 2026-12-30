@@ -848,11 +848,13 @@ function cleanFile(f) {
     m: { mime: String(f.mime || ''), size: int(f.size, MAX_FILE), parts, p0: 0, dur: int(f.dur, 1e6), w: int(f.w, 20000), h: int(f.h, 20000), name: String(f.name || '').slice(0, 200) },
   };
 }
+export const callLabel = (c) => (c.s ? (c.k === 'v' ? 'Video call' : 'Voice call') : (c.k === 'v' ? 'Missed video call' : 'Missed call'));
+const cleanCall = (c) => (c && typeof c === 'object' ? { k: c.k === 'v' ? 'v' : 'a', s: int(c.s, 864000) } : null);
 /** 한 사람과의 마지막 n 마디를 실시간으로(오래된 것부터). file = 첨부(filesOf 의 항목과 같은 모양), base = 그 조각이 있는 문서 */
 export function watchMessages(other, n, cb, onError) {
   const me = currentUid();
   return onSnapshot(query(collection(db, chatRef(other).path, 'messages'), orderBy('at', 'desc'), limit(n)), (snap) => {
-    cb(snap.docs.map((d) => { const m = d.data(est); return { id: d.id, base: d.ref.path, mine: m.from === me, text: String(m.text || ''), file: cleanFile(m.file), at: ms(m.at) }; }).reverse());
+    cb(snap.docs.map((d) => { const m = d.data(est); return { id: d.id, base: d.ref.path, mine: m.from === me, text: String(m.text || ''), file: cleanFile(m.file), call: cleanCall(m.call), at: ms(m.at) }; }).reverse());
   }, onError);
 }
 /** 말 하나, 또는 첨부 하나(item = attach.js 의 readItem). 첨부는 조각을 먼저 다 올린 뒤 메시지를 쓴다(받는 쪽이 덜 온 파일을 보지 않게). */
@@ -879,11 +881,12 @@ async function dropParts(msgRef, parts) {
   for (let i = 0; i < parts; i++) batch.delete(doc(msgRef, 'media', String(i)));
   await batch.commit();
 }
-async function writeMessage(ref, msgRef, me, other, text, file) {
+async function writeMessage(ref, msgRef, me, other, text, file, call) {
   const now = serverTimestamp();
   const batch = writeBatch(db);
-  batch.set(ref, { uids: [me, other].sort(), last: { text: file ? LABEL[file.k] : text.slice(0, 100), from: me }, at: now, reads: { [me]: now } }, { merge: true });
-  batch.set(msgRef, file ? { from: me, text, at: now, file } : { from: me, text, at: now });
+  const label = call ? callLabel(call) : file ? LABEL[file.k] : text;
+  batch.set(ref, { uids: [me, other].sort(), last: { text: label.slice(0, 100), from: me }, at: now, reads: { [me]: now } }, { merge: true });
+  batch.set(msgRef, { from: me, text, at: now, ...(file && { file }), ...(call && { call }) });
   await batch.commit();
 }
 /** 내 말 지우기. 마지막 말이면 목록에 남은 글자도 지운다. */
@@ -900,6 +903,59 @@ export async function markChatRead(other) {
   batch.update(chatRef(other), { [`reads.${currentUid()}`]: serverTimestamp() });
   await batch.commit();
 }
+
+/* ---------- 채팅 통화 connect_calls/{a_b} (화면은 call.js, WebRTC 는 call/engine.js = EP Chill 과 같은 엔진) ---------- */
+const callRef = (id, ...p) => doc(db, 'connect_calls', id, ...p);
+export const callId = (other) => [currentUid(), other].sort().join('_');
+const one = async (op, ref, v) => { const b = writeBatch(db); if (op === 'set') b.set(ref, v); else if (op === 'update') b.update(ref, v); else b.delete(ref); await b.commit(); };
+/** 나와 이어진 통화 문서들을 실시간으로 */
+export function watchCalls(cb, onError) {
+  const me = currentUid();
+  return onSnapshot(query(collection(db, 'connect_calls'), where('uids', 'array-contains', me), limit(20)), (snap) => {
+    cb(snap.docs.map((d) => {
+      const c = d.data(est);
+      return { id: d.id, other: c.uids.find((u) => u !== me), mine: c.by === me, kind: c.kind === 'v' ? 'v' : 'a', sid: String(c.sid || ''), st: c.st, room: typeof c.room === 'string' ? c.room : '', at: ms(c.at) };
+    }));
+  }, onError);
+}
+export const ringCall = (other, kind, sid) => one('set', callRef(callId(other)), { uids: [currentUid(), other].sort(), by: currentUid(), to: other, kind, sid, st: 'ring', at: serverTimestamp() });
+export const answerCall = (id) => one('update', callRef(id), { st: 'on', at: serverTimestamp() });
+export const dropCall = (id) => one('delete', callRef(id));
+/** 통화가 끝나면 건 사람이 채팅에 한 줄 남긴다(s = 통화한 초, 0 이면 안 받음) */
+export function logCall(other, k, s) {
+  const ref = chatRef(other);
+  return writeMessage(ref, doc(db, ref.path, 'messages', timeId()), currentUid(), other, '', null, { k, s: Math.round(s) });
+}
+/** EP Chill 에 방을 만들고(방장 = 나) 이 통화를 그 방으로 옮긴다. 상대도 통화 문서를 보고 따라온다. */
+export async function moveCallToChill(id, room) {
+  await one('set', doc(db, 'chill_rooms', room), { owner: currentUid(), created: Date.now(), name: '', locked: false });
+  await one('update', callRef(id), { st: 'chill', room, at: serverTimestamp() });
+}
+export const watchCallMembers = (id, cb, onError) => onSnapshot(collection(db, 'connect_calls', id, 'p'), (s) => cb(s.docs.map((d) => ({ ...d.data(), id: d.id }))), onError);
+/** 통화 엔진이 쓰는 저장소(chill 의 store-fire.js 와 같은 모양) */
+export const callStore = () => {
+  const me = currentUid();
+  return {
+    me: { uid: me },
+    // TURN 인증 정보는 EP Chill 의 API 를 같이 쓴다. 못 받으면 null(엔진이 나중에 다시)
+    async ice() {
+      const r = await fetch('https://chill.eunupark.com/api/turn', { headers: { Authorization: `Bearer ${await auth.currentUser.getIdToken()}` } });
+      if (!r.ok) return null;
+      const j = await r.json();
+      return Array.isArray(j.iceServers) ? j.iceServers : [];
+    },
+    setCall: (id, state) => (state ? one('set', callRef(id, 'p', me), { ...state, ts: Date.now() }) : one('delete', callRef(id, 'p', me)).catch(() => {})),
+    signals(id, cb) {
+      const got = new Set();
+      return onSnapshot(query(collection(db, 'connect_calls', id, 's'), where('to', '==', me)), (s) => {
+        const add = s.docs.filter((d) => !got.has(d.id)).map((d) => ({ ...d.data(), id: d.id })).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+        for (const x of add) { got.add(x.id); cb(x); }
+      }, (e) => console.warn('call signals', e));
+    },
+    sendSignal: (id, to, d) => one('set', callRef(id, 's', timeId()), { from: me, to, data: JSON.stringify(d), ts: Date.now() }),
+    dropSignal: (id, sig) => one('delete', callRef(id, 's', sig)).catch(() => {}),
+  };
+};
 const blockRef = (other) => doc(db, 'connect_blocks', currentUid(), 'u', other);
 export const isBlocked = async (other) => (await getDoc(blockRef(other))).exists();
 let blockCache = null;

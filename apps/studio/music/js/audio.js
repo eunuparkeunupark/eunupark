@@ -182,6 +182,26 @@ async function exportWav() {
     return blob;
   } finally { setTimeout(() => btnProg(btn, null), 250); }
 }
+/* AudioBuffer → .m4a with WebCodecs (the muxer is Video's). null = this browser can't encode that codec. */
+async function encodeAudio(buf, mux, codec, prog) {
+  if (!('AudioEncoder' in window)) return null;
+  if (mux === 'opus' && buf.sampleRate !== 48000) { const o = new OfflineAudioContext(2, Math.ceil(buf.duration * 48000), 48000), s = o.createBufferSource(); s.buffer = buf; s.connect(o.destination); s.start(); buf = await o.startRendering(); }
+  const sr = buf.sampleRate, cfg = { codec, sampleRate: sr, numberOfChannels: 2, bitrate: 192000 };
+  try { if (!(await AudioEncoder.isConfigSupported(cfg)).supported) return null; } catch { return null; }
+  const { Muxer, ArrayBufferTarget } = await import('../../video/vendor/mp4-muxer.js');
+  const m = new Muxer({ target: new ArrayBufferTarget(), audio: { codec: mux, numberOfChannels: 2, sampleRate: sr }, fastStart: 'in-memory', firstTimestampBehavior: 'offset' });
+  let err = null; const enc = new AudioEncoder({ output: (c, meta) => m.addAudioChunk(c, meta), error: (e) => { err = e; } }); enc.configure(cfg);
+  const L = buf.getChannelData(0), R = buf.getChannelData(1), N = 4800;
+  for (let i = 0; i < buf.length && !err; i += N) {
+    const fr = Math.min(N, buf.length - i), data = new Float32Array(fr * 2); data.set(L.subarray(i, i + fr), 0); data.set(R.subarray(i, i + fr), fr);
+    const ad = new AudioData({ format: 'f32-planar', sampleRate: sr, numberOfFrames: fr, numberOfChannels: 2, timestamp: Math.round((i / sr) * 1e6), data }); enc.encode(ad); ad.close();
+    if (enc.encodeQueueSize > 40) await new Promise((r) => setTimeout(r)); prog && prog(i / buf.length);
+  }
+  if (!err) await enc.flush().catch((e) => { err = e; });
+  try { enc.close(); } catch {}
+  if (err) { console.warn('encode', codec, err); return null; }
+  m.finalize(); return new Blob([m.target.buffer], { type: 'audio/mp4' });
+}
 /* Stems: one WAV per channel that sounds in the song, together in a .zip. */
 async function exportStems() {
   if (!songEnd()) { toast('Put a pattern in the playlist first.'); return; }

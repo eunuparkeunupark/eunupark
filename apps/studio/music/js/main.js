@@ -254,4 +254,29 @@ function route() {
 initTopBar(); initItemDialog(); initHome(); initPlaylist(); initPiano(); initNoteTools(); initFiles(); initPlugWin(); initMixer(); initTools(); initTutorial(); initGutters(); initPhone();
 addEventListener('hashchange', route);
 window.__epm = { get P() { return P; }, S, PB, AU, UI, store, play, stop, exportWav, exportStems, exportMidi, midiFile, parseMidi, importMidiFile, wavBlob, songEnd, splitClips, noteTool, fireStep, buildIndex };
-window.__musicAuth.then(async (auth) => { await store.init(auth); route(); });
+/* ---------- Connect (../studio-link.js) ---------- */
+async function openFromConnect(file) {
+  const smp = await saveSampleFile(file); if (!smp) return;
+  const p = newProject('nothing'), buf = AU.bufs.get(smp.key); p.name = baseName(file.name).slice(0, 80) || p.name;
+  await store.save(p); history.replaceState(null, '', location.pathname + location.search + '#/p/' + p.id); if (P) closeEditor(); openEditor(p);
+  edit(() => {
+    const ch = chan(baseName(file.name), PALETTE[0], { sample: smp }); P.channels.push(ch); S.ch = ch.id;
+    P.clips.push({ id: uid(), track: P.tracks[0].id, audio: ch.id, start: 0, len: Math.max(PL.snap, Math.ceil(buf.duration / stepSec() / PL.snap) * PL.snap) });
+  });
+  IDX = null; saveNow();
+}
+/* The song as one file: m4a, or a WAV when this browser can't make one and it still fits, or Opus in mp4. */
+async function renderForConnect(max, prog) {
+  if (!P || !songEnd()) throw new Error('Put something in the playlist first.');
+  await ensureSamples(); buildIndex(); if (!hasSound()) throw new Error(NO_SOUND);
+  const buf = await renderSong(null, (f) => prog(f * 0.8));
+  // the render adds a silent tail for reverbs: keep only what sounds
+  const L = buf.getChannelData(0), R = buf.getChannelData(1); let n = buf.length; while (n > 1 && Math.abs(L[n - 1]) < 1e-4 && Math.abs(R[n - 1]) < 1e-4) n--;
+  n = Math.min(buf.length, n + Math.round(buf.sampleRate * 0.05));
+  const cut = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: buf.sampleRate }); cut.copyToChannel(L.subarray(0, n), 0); cut.copyToChannel(R.subarray(0, n), 1);
+  const name = fileSafe(P.name), m4a = async (mux, codec) => { const b = await encodeAudio(cut, mux, codec, (f) => prog(0.8 + f * 0.2)); return b && new File([b], `${name}.m4a`, { type: 'audio/mp4' }); };
+  const aac = await m4a('aac', 'mp4a.40.2'); if (aac) return aac;
+  if (44 + n * 4 <= max) return new File([wavBlob(cut)], `${name}.wav`, { type: 'audio/wav' });
+  return (await m4a('opus', 'opus')) || new File([wavBlob(cut)], `${name}.wav`, { type: 'audio/wav' });
+}
+window.__musicAuth.then(async (auth) => { await store.init(auth); route(); stLink.init({ open: openFromConnect, render: renderForConnect }); });

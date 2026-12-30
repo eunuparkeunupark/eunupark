@@ -1,4 +1,4 @@
-// 고른 파일 하나 → 올릴 항목(글쓰기 composer.js 와 채팅 chat.js 가 같이 쓴다): { k:'p'|'v'|'a'|'f', photo, thumb, w, h, file, dur }
+// 고른 파일 하나 → 올릴 항목(글쓰기 composer.js 와 채팅 chat.js 가 같이 쓴다): { k:'p'|'v'|'a'|'f', photo, thumb, w, h, file, dur, src(사진 원본, 스튜디오에서 고칠 때) }
 import { compressPhoto, videoPoster, audioDuration } from './image.js';
 import { fmtSize } from './ui.js';
 
@@ -11,7 +11,7 @@ export const KIND_ICON = { p: 'photo', v: 'video', a: 'music', f: 'file' };
 export async function readItem(f, max, used = 0) {
   if (!f.size) throw new Error(`${f.name} is empty.`);
   if (f.type.startsWith('image/')) {
-    try { return { k: 'p', ...(await compressPhoto(f)) }; } catch { /* 못 여는 그림은 그냥 파일로 */ }
+    try { return { k: 'p', ...(await compressPhoto(f)), src: f }; } catch { /* 못 여는 그림은 그냥 파일로 */ }
   }
   if (used + f.size > max) throw new Error(f.size > max ? `${f.name} is too large (max ${fmtSize(max)}).` : `Files in one post can be up to ${fmtSize(max)} together.`);
   if (OK_VIDEO.test(f.type)) {

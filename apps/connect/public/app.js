@@ -9,6 +9,7 @@ import { h, icon, ICONS, avatarEl, timeAgo, toast, seqLabel, fmtDate, fmtDur, fm
 import { viewToday } from './today.js';
 import { friendBtn, listBody, ownLists } from './lists.js';
 import { viewChat, startChats, hasUnread, onChats } from './chat.js';
+import { startCalls } from './call.js';
 import * as tracker from './tracker.js';
 import { createGate, mountProfile, createFsButton } from './wae/wae-shell.js';
 import { openReport } from './wae/wae-report.js';
@@ -26,6 +27,7 @@ function setMe(m) {
   me = m;
   if (me?.share) tracker.start(data); else tracker.stop();
   startChats(data, me?.id || null);
+  startCalls(data, me);
 }
 
 /* ---------- 아래 툴바 ---------- */

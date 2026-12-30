@@ -845,3 +845,59 @@ body:has(.chat) main { padding-bottom: 0; }
 .loc-ask ul { margin: 12px 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; line-height: 1.5; }
 .loc-ask a { font-size: 13px; color: inherit; }
 .loc-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+/* ---------- 채팅 통화(call.js) ---------- */
+[hidden].cl-b, [hidden].chat-call { display: none; }
+.chat-call { flex: none; display: flex; gap: var(--s1); }
+.bubble-call { display: inline-flex; align-items: center; gap: var(--s2); border: 0; font-weight: 600; text-align: left; }
+.bubble-call .ico { font-size: 18px; }
+.on-call #toast { z-index: 960; }
+.call { position: fixed; inset: 0; z-index: 950; background: #16181d; color: #fff; display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; user-select: none; }
+.cl-far { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.cl-near { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: calc(132px + env(safe-area-inset-bottom)); width: clamp(104px, 20vw, 220px); max-height: 32vh; border-radius: 14px; object-fit: cover; transform: scaleX(-1); background: #000; box-shadow: 0 0 0 1px rgba(255,255,255,.25), 0 6px 20px rgba(0,0,0,.35); }
+.cl-near.back { transform: none; }
+.call.pre .cl-near { inset: 0; width: 100%; height: 100%; max-height: none; border-radius: 0; opacity: .45; box-shadow: none; }
+.cl-who { position: relative; align-self: center; justify-self: center; display: flex; flex-direction: column; align-items: center; gap: var(--s2); padding: var(--s5); max-width: 100%; text-align: center; }
+.cl-who b { max-width: min(80vw, 480px); font-size: var(--fs-xl); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-who .avatar { margin-bottom: var(--s3); border-radius: 50%; transition: box-shadow .15s; }
+.call.talk .cl-who .avatar { box-shadow: 0 0 0 4px rgba(255,255,255,.85); }
+.cl-status { font-size: var(--fs-md); opacity: .8; font-variant-numeric: tabular-nums; }
+.call.vid .cl-who { align-self: start; justify-self: start; flex-direction: row; gap: var(--s3); margin: calc(12px + env(safe-area-inset-top)) 0 0 16px; padding: 8px 14px; border-radius: var(--r-pill); background: rgba(0,0,0,.45); max-width: calc(100% - 90px); }
+.call.vid .cl-who .avatar { display: none; }
+.call.vid .cl-who b { font-size: var(--fs-md); }
+.call.vid .cl-status { font-size: var(--fs-sm); white-space: nowrap; }
+.cl-small { position: absolute; right: 16px; top: calc(14px + env(safe-area-inset-top)); width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(255,255,255,.16); color: #fff; font-size: 18px; display: grid; place-items: center; }
+.cl-small:hover { background: rgba(255,255,255,.28); }
+.cl-bar { position: relative; display: flex; justify-content: center; gap: clamp(10px, 4vw, 26px); padding: var(--s4) var(--s3) calc(28px + env(safe-area-inset-bottom)); }
+.call.vid .cl-bar { background: linear-gradient(transparent, rgba(0,0,0,.5)); }
+.cl-b { width: 60px; padding: 0; border: 0; background: none; color: #fff; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.cl-b i { width: 56px; height: 56px; border-radius: 50%; background: rgba(255,255,255,.18); font-size: 24px; display: grid; place-items: center; transition: background .15s; }
+.cl-b:hover:not(:disabled) i { background: rgba(255,255,255,.3); }
+.cl-b:disabled { opacity: .4; cursor: default; }
+.cl-b[aria-pressed=false] i, .cl-b.dark i { background: #fff; color: #16181d; }
+.cl-b.dark:hover:not(:disabled) i, .cl-b[aria-pressed=false]:hover:not(:disabled) i { background: #e7e7e4; }
+.cl-b.red i { background: var(--danger); }
+.cl-b.red:hover:not(:disabled) i { background: #c23434; }
+.call :focus-visible { box-shadow: 0 0 0 3px #fff; }
+/* 작게 접은 통화: 채팅하면서 */
+.call.mini { inset: 150px 16px auto auto; width: 210px; height: 250px; border-radius: 16px; box-shadow: 0 0 0 1px rgba(255,255,255,.2), 0 10px 30px rgba(0,0,0,.3); cursor: pointer; }
+.call.mini .cl-far { object-fit: cover; }
+.call.mini .cl-near, .call.mini .cl-b:not([data-k=end]):not([data-k=mic]) { display: none; }
+.call.mini .cl-who { padding: var(--s3); gap: 2px; }
+.call.mini .cl-who .avatar { width: 56px !important; height: 56px !important; font-size: 22px !important; margin-bottom: 4px; }
+.call.mini .cl-who b { max-width: 170px; font-size: var(--fs-md); }
+.call.mini.vid .cl-who { margin: 8px; padding: 4px 10px; max-width: 140px; }
+.call.mini.vid .cl-who b { display: none; }
+.call.mini .cl-status { font-size: var(--fs-xs); }
+.call.mini .cl-small { right: 8px; top: 8px; width: 28px; height: 28px; font-size: 14px; }
+.call.mini .cl-bar { padding: 6px 8px 12px; gap: 14px; }
+.call.mini .cl-b { width: 40px; }
+.call.mini .cl-b i { width: 40px; height: 40px; font-size: 18px; }
+.call.mini .cl-b span:not(.ico) { display: none; }
+@media (max-width: 760px) { .call.mini { inset: calc(70px + env(safe-area-inset-top)) 12px auto auto; width: 150px; height: 190px; } }
+@media (max-height: 460px) { .cl-who .avatar { width: 64px !important; height: 64px !important; margin: 0; } .cl-bar { padding: 6px 12px 12px; } .cl-near { bottom: 100px; } }
+
+/* ---------- EP Studio 에서 고치기(studio.js) ---------- */
+.st-edit { position: absolute; top: 8px; right: 42px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: rgba(17,17,17,.6); color: #fff; font-size: 15px; display: grid; place-items: center; }
+.st-edit:hover { background: rgba(17,17,17,.8); }
+.tray-item .st-edit { top: 3px; left: 3px; right: auto; width: 22px; height: 22px; font-size: 12px; }

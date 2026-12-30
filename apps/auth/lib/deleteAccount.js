@@ -15,7 +15,7 @@ export const BY_ID = [
 export const BY_FIELD = [
   ['connect_usernames', 'uid'], ['connect_posts', 'uid'], ['diary_usernames', 'uid'], ['diary_entries', 'uid'], ['daily_entries', 'uid'],
   ['diary_follows', 'follower'], ['diary_follows', 'followee'], ['diary_notifs', 'to'], ['diary_notifs', 'from'],
-  ['connect_famreq', 'from'], ['connect_famreq', 'to'], ['connect_chats', 'uids', 'array'],
+  ['connect_famreq', 'from'], ['connect_famreq', 'to'], ['connect_chats', 'uids', 'array'], ['connect_calls', 'uids', 'array'],
   ['chill_rooms', 'owner'], ['chill_pals', 'u', 'array'], ['chill_push', 'uid'], ['games_parties', 'hostUid'],
   ['world_chat', 'uid'], ['world_chat_log', 'uid'], ['world_visits', 'uid'], ['world_suggestions', 'uid'], ['world_boards', 'uid'], ['world_screens', 'uid'],
   ['world_ids', 'uid'] /* 옛 집 아이디(이제 EP 아이디로 합침) */, ['world_signals', 'from'], ['world_signals', 'to'],
