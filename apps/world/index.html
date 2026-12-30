@@ -901,7 +901,7 @@ async function startLocal() {
   if (!uid) { uid = 'g' + Math.random().toString(36).slice(2, 10); sessionStorage.setItem('epworld:uid', uid); }
   const name = q.get('name') || 'Guest ' + uid.slice(1, 5).toUpperCase();
   mountProfile(document.getElementById('account'), { user: { name }, fullscreen: false, onSignOut: () => location.reload() });
-  start(localStore({ uid, name, handle: handleOf(name), photo: '' }));
+  start(localStore({ uid, name, handle: handleOf(name), epId: handleOf(name), photo: '' }));
 }
 
 async function boot(cfg) {
@@ -926,7 +926,7 @@ async function boot(cfg) {
   if (!u) { gate.login(); return; }
   const p = profile && profile.uid === u.uid ? profile : {};
   const name = p.name || u.displayName || 'Me';
-  const me = { uid: u.uid, name, handle: p.handle || handleOf(name) /* EP 아이디 */, photo: u.photoURL || p.picture || '', email: u.email || p.email || '' };
+  const me = { uid: u.uid, name, handle: p.handle || handleOf(name) /* EP 아이디 */, epId: p.handle || '', photo: u.photoURL || p.picture || '', email: u.email || p.email || '' };
   const acct = document.getElementById('account');
   mountProfile(acct, {
     fullscreen: false, // 위 줄에 #fs 가 이미 있음
