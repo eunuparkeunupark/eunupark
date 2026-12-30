@@ -295,7 +295,12 @@ main { padding: var(--s4) var(--s4) 96px; }
 .google-btn:hover { background: var(--surface); }
 .google-btn:disabled { opacity: .6; }
 
-/* photo viewer */
+/* photo viewer: 사진만 보이게 뒤는 거의 검정 */
+.overlay.dark { background: rgba(0,0,0,.92); z-index: 920; } /* + 버튼(900) 위, 통화(950) 아래 */
+/* 캡처 막기(guard.js) */
+:is(.card, .e-stage, .e-video, .viewer, .block-media, .bubble-file) :is(img, video) { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+body.no-cap :is(.card, .e-stage, .e-video, .viewer, .block-media, .bubble-file) :is(img, video) { filter: brightness(0) !important; transition: none !important; }
+@media print { :is(.card, .e-stage, .e-video, .viewer, .block-media, .bubble-file) :is(img, video) { visibility: hidden; } }
 .modal.viewer-modal { width: auto; max-width: 94vw; padding: 0; background: none; box-shadow: none; overflow: visible; border-radius: 0; }
 .viewer { position: relative; }
 .viewer img { max-width: 94vw; max-height: 86vh; border-radius: var(--r-media); box-shadow: var(--shadow-lg); }

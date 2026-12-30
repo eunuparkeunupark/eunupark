@@ -82,6 +82,16 @@ const { base, setup, U, SEED, loggedOutView, profileLoggedOut } = require('./con
     await tap('p'); const photos = await page.locator('.grid button.card img').count(); await shot(page, 'connect-photos');
     await page.locator('.grid button.card').first().click(); await page.waitForTimeout(500);
     const count1 = await page.locator('.viewer-count').textContent(); await shot(page, 'connect-photo-view');
+    // 사진 뒤는 거의 검정, 캡처하려는 낌새(단축키·창이 초점을 잃음·앱을 벗어남)면 사진이 까맣게
+    const black = () => page.evaluate(() => /brightness\(0\)/.test(getComputedStyle(document.querySelector('.viewer img')).filter));
+    const fire = (type, init) => page.evaluate(([t, i]) => { window.dispatchEvent(i ? new KeyboardEvent(t, i) : new Event(t)); }, [type, init]);
+    const guard = { dim: await page.evaluate(() => getComputedStyle(document.querySelector('.overlay')).backgroundColor), plain: await black() };
+    await fire('blur'); guard.blur = await black(); await shot(page, 'connect-nocap'); await fire('focus'); guard.focus = await black();
+    await fire('keydown', { key: 'Shift', shiftKey: true, metaKey: true }); guard.keys = await black(); await fire('pointerdown'); guard.click = await black();
+    await fire('keyup', { key: 'PrintScreen' }); guard.prt = await black(); await fire('pointerdown');
+    guard.menu = await page.evaluate(() => !document.querySelector('.viewer img').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+    await page.emulateMedia({ media: 'print' }); guard.print = await page.evaluate(() => getComputedStyle(document.querySelector('.viewer img')).visibility); await page.emulateMedia({ media: null });
+    rec('C9h 사진을 크게 보면 뒤가 검고, 캡처하려 하면 사진이 까맣게(돌아오면 다시 보임), 우클릭 저장·인쇄 막음', guard.dim === 'rgba(0, 0, 0, 0.92)' && !guard.plain && guard.blur && !guard.focus && guard.keys && !guard.click && guard.prt && guard.menu && guard.print === 'hidden' && !errors.length, { guard, errors });
     await page.keyboard.press('ArrowRight'); const count2 = await page.locator('.viewer-count').textContent();
     await page.locator('.viewer .post-link').click(); await page.waitForTimeout(700); const toPost = page.url().endsWith('#/e/' + m.id) && !(await page.locator('.viewer').count());
     await page.goto(base + '/#/u/' + uname); await page.waitForTimeout(1000);

@@ -13,6 +13,7 @@ import { viewChat, startChats, hasUnread, onChats } from './chat.js';
 import { startCalls } from './call.js';
 import { startPush, pushSignOut, pushRow } from './push.js';
 import * as tracker from './tracker.js';
+import { startGuard } from './guard.js';
 import { createGate, mountProfile, createFsButton } from './wae/wae-shell.js';
 import { openReport } from './wae/wae-report.js';
 
@@ -22,6 +23,7 @@ const $ = (sel, root = document) => root.querySelector(sel);
 let me = null;
 let cleanup = () => {};
 const app = $('#app');
+startGuard();
 const status = (cls, msg) => app.replaceChildren(h('div', { class: cls }, msg));
 const pageOf = (user) => (me?.id === user.id ? 'your page' : `${user.name}'s page`);
 /** 내 프로필이 바뀌면(공유 켬/끔 포함) 위치 보내기도 맞춘다. */
@@ -151,7 +153,7 @@ let lastFocus = null;
 function openModal(content, { cls = '' } = {}) {
   closeModal();
   lastFocus = document.activeElement;
-  const overlay = h('div', { class: 'overlay', onMousedown: (e) => { if (e.target === overlay) closeModal(); } },
+  const overlay = h('div', { class: `overlay${cls === 'viewer-modal' ? ' dark' : ''}`, onMousedown: (e) => { if (e.target === overlay) closeModal(); } },
     h('div', { class: `modal ${cls}`, role: 'dialog', 'aria-modal': 'true' }, content));
   $('#modal-root').append(overlay);
   (overlay.querySelector('input, textarea') || overlay.querySelector('button'))?.focus();
@@ -390,7 +392,7 @@ function playerEl(entry, { k, thumb, m }, onPlay) {
     }
     prog.hidden = true;
     if (!box.isConnected) return; // 받는 동안 닫았다
-    const el = h(isVideo ? 'video' : 'audio', { src: url, controls: true, playsinline: true, autoplay: true, poster: isVideo ? cover : null });
+    const el = h(isVideo ? 'video' : 'audio', { src: url, controls: true, playsinline: true, autoplay: true, poster: isVideo ? cover : null, controlslist: isVideo ? 'nodownload' : null });
     if (isVideo) box.replaceChildren(el);
     else { play.remove(); box.querySelector('.e-audio').replaceChildren(el); box.classList.add('playing'); }
     el.play().catch(() => {});
