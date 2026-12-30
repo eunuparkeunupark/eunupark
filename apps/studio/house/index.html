@@ -80,8 +80,9 @@ body.looking #left{display:none}body.looking:not(.has-sel) .ed-body{grid-templat
 .pill select{appearance:none;-webkit-appearance:none;width:100%;height:100%;border:0;background:transparent;font:400 20px/1 Outfit,Inter,sans-serif;text-align:center;text-align-last:center;cursor:pointer;border-radius:99px;padding:0 30px}
 .pill::after{content:'';position:absolute;right:20px;top:50%;width:7px;height:7px;border-right:1.6px solid #999;border-bottom:1.6px solid #999;transform:translateY(-70%) rotate(45deg);pointer-events:none}
 .cards{display:grid;grid-template-columns:1fr 1fr;gap:21px;padding:0 4px}
-.card{aspect-ratio:1;border-radius:12.6px;background:#fff;box-shadow:var(--sh);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:12px 8px 10px;box-sizing:border-box;transition:transform .12s,box-shadow .12s;min-width:0}
-.card:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.16)}
+.card{aspect-ratio:1;border-radius:12.6px;background:#fff;box-shadow:var(--sh);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:12px 8px 10px;box-sizing:border-box;transition:var(--w-t-press);min-width:0}
+.card:active{scale:var(--w-press-s);transition:var(--w-t-down)}
+.card:hover{translate:0 var(--w-lift-y);box-shadow:0 6px 16px rgba(0,0,0,.16)}
 .card.on{box-shadow:0 0 0 3px var(--blue),var(--sh)}
 .card .ci{flex:1 1 0;width:100%;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .card .ci img{max-width:100%;max-height:100%;object-fit:contain;display:block;pointer-events:none}
@@ -174,8 +175,8 @@ dialog h3{margin:0 0 14px;font-size:18px}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:7px 16px;font-size:13px;color:#444}
 .keys kbd{font:600 11.5px Inter,sans-serif;background:#f1f1f1;border-radius:5px;padding:3px 7px;white-space:nowrap;justify-self:start;box-shadow:inset 0 -1px 0 rgba(0,0,0,.12)}
 .dl-btns{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
-#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:99px;font-size:13px;z-index:4000;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100vw - 40px);text-align:center}
-#toast.on{opacity:1}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:99px;font-size:13px;z-index:4000;opacity:0;translate:0 var(--w-rise-y);transition:var(--w-t-in);pointer-events:none;max-width:calc(100vw - 40px);text-align:center}
+#toast.on{opacity:1;translate:0 0}
 
 @media (max-width:1180px){#left{padding:20px 18px}.pill{margin:0 0 20px}.cards{gap:14px;padding:0}#right{padding:22px 20px}.grid2{gap:12px 8px}}
 /* 좁은 화면: 도면을 위에 크게, 목록은 아래 가로 줄, 속성은 고르면 아래에서 올라옴 */
@@ -193,6 +194,8 @@ dialog h3{margin:0 0 14px;font-size:18px}
   #hintBar{display:none}
   .topr{right:10px;top:10px}.vb,.tall{width:44px}.vb{height:44px}.tall input{height:min(70px,9vh)}
 }
+/* 모션(규격은 wae.css) */
+.pop{transform-origin:left top;animation:w-pop .22s var(--w-ease-out) backwards}
 </style>
 </head>
 <body>

@@ -14,7 +14,7 @@ body { margin: 0; background: #f5f5f5; color: #111; font-family: var(--w-font); 
   display: flex; align-items: center; box-sizing: border-box; height: var(--w-flag-h); padding: var(--w-flag-pad); color: #fff; text-decoration: none;
   font: 900 calc(96 * var(--u))/1 'Outfit', 'Inter', sans-serif; white-space: nowrap;
   background: var(--w-grad), #000; clip-path: var(--w-flag);
-  animation: inL .7s cubic-bezier(.2, .8, .2, 1) both;
+  animation: inL .8s var(--w-spring) both;
 }
 
 /* service tags: from the right edge, pointed on the left */
@@ -26,11 +26,12 @@ body { margin: 0; background: #f5f5f5; color: #111; font-family: var(--w-font); 
   font: 900 calc(66 * var(--t))/1 'Outfit', 'Inter', sans-serif; letter-spacing: 0.005em;
   clip-path: polygon(calc(33 * var(--t)) 0, 100% 0, 100% 100%, calc(33 * var(--t)) 100%, 0 50%);
   filter: drop-shadow(0 calc(4 * var(--t)) calc(4 * var(--t)) rgba(0, 0, 0, .14));
-  transition: transform .25s cubic-bezier(.2, .8, .2, 1);
-  animation: inR .6s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(.05s + var(--i) * .06s);
+  transform-origin: right center; transition: transform var(--w-snap-t) var(--w-snap), scale var(--w-snap-t) var(--w-snap);
+  animation: inR .75s var(--w-spring) both; animation-delay: calc(.05s + var(--i) * .06s);
 }
 .tag span { display: block; text-shadow: 0 calc(3 * var(--t)) calc(3 * var(--t)) rgba(0, 0, 0, .18); }
 .tag:hover, .tag:focus-visible { transform: translateX(calc(-18 * var(--t))); outline: none; }
+.tag:active { scale: var(--w-press-l); transition: var(--w-t-down); }
 
 @keyframes inL { from { transform: translateX(-100%); } to { transform: none; } }
 @keyframes inR { from { transform: translateX(105%); } to { transform: none; } }
@@ -45,3 +46,7 @@ body { margin: 0; background: #f5f5f5; color: #111; font-family: var(--w-font); 
 
 /* Private services (only the admin sees them): striped fill */
 .tag.priv { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,0) 0 calc(14 * var(--t)), rgba(0,0,0,.16) calc(14 * var(--t)) calc(28 * var(--t))), var(--w-grad); background-color: var(--c); }
+
+/* 쪽을 넘길 때 옛 화면이 흐려지며 새 화면이 이어서 나온다(시간은 wae.css) */
+@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }

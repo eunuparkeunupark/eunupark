@@ -332,8 +332,8 @@ dialog h3{margin:0 0 14px;font-size:18px}
 .menu button:hover{background:#f2f2f2}
 .menu button.del{color:var(--danger)}
 .menu button:disabled{opacity:.4;cursor:default;background:none}
-#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:99px;font-size:13px;z-index:4000;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100vw - 40px);text-align:center}
-#toast.on{opacity:1}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:99px;font-size:13px;z-index:4000;opacity:0;translate:0 var(--w-rise-y);transition:var(--w-t-in);pointer-events:none;max-width:calc(100vw - 40px);text-align:center}
+#toast.on{opacity:1;translate:0 0}
 #gutHint{position:fixed;z-index:60;pointer-events:none;border-radius:99px;background:#c4c4ca;transform:translate(-50%,-50%);transition:background .12s}
 #gutHint.x{width:4px;height:46px}
 #gutHint.y{width:46px;height:4px}
@@ -414,6 +414,8 @@ body.phone .clip.sel .lbl{left:28px;right:24px}
 body.phone .clip .kd{width:12px;height:12px;margin-left:-6px}
 body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* 모션(규격은 wae.css) */
+.menu{transform-origin:left top;animation:w-pop .22s var(--w-ease-out) backwards}
 </style>
 </head>
 <body>

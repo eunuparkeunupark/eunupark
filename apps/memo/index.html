@@ -44,8 +44,9 @@ button{cursor:pointer}
 
 /* home */
 .grid{max-width:1280px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:24px}
-.card{position:relative;aspect-ratio:3/4;border-radius:var(--r-lg);background:var(--surface);color:var(--text);box-shadow:var(--sh-1);border:0;overflow:hidden;cursor:pointer;text-align:left;padding:0;display:block;width:100%;min-width:0;transition:box-shadow .15s}
-.card:hover{box-shadow:var(--sh-2)}
+.card{position:relative;aspect-ratio:3/4;border-radius:var(--r-lg);background:var(--surface);color:var(--text);box-shadow:var(--sh-1);border:0;overflow:hidden;cursor:pointer;text-align:left;padding:0;display:block;width:100%;min-width:0;transition:var(--w-t-press)}
+.card:hover{box-shadow:var(--sh-2);translate:0 var(--w-lift-y)}
+.card:active{scale:var(--w-press-l);transition:var(--w-t-down)}
 .card h3{margin:0;padding:16px 16px 0;font-size:var(--fs-lg);font-weight:700;letter-spacing:-.02em;line-height:1.25;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .card .pv{position:absolute;left:16px;right:16px;top:56px;bottom:44px;overflow:hidden;pointer-events:none}
 .card .dt{position:absolute;left:16px;bottom:14px;font-size:var(--fs-xs);line-height:1.4;color:var(--text-2);pointer-events:none}
@@ -145,7 +146,15 @@ button{cursor:pointer}
 .bpop .go{align-self:flex-end;height:32px;background:var(--primary);color:var(--on-primary);border:0;border-radius:var(--r-pill);padding:0 16px;width:auto;font-size:var(--fs-xs);font-weight:600}
 .bpop .go:hover{background:var(--primary-hover)}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);transform:translateX(-50%);background:var(--primary);color:var(--on-primary);padding:8px 16px;border-radius:var(--r-pill);font-size:var(--fs-sm);z-index:60}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* ---------- 모션(규격은 wae.css): 문서 안은 그대로, 창·카드·버튼만 ---------- */
+.menu button{transition:background-color .15s var(--w-ease),color .15s var(--w-ease)}
+.pop{transform-origin:left top;transition:var(--w-t-in)}
+.pop[hidden]{opacity:0;scale:var(--w-pop-s);pointer-events:none;transition:var(--w-t-out)}
+.bpop,.toast{transition:var(--w-t-in)}
+.bpop[hidden],.toast[hidden]{opacity:0;translate:0 var(--w-rise-y);pointer-events:none;transition:var(--w-t-out)}
+@starting-style{.pop{opacity:0;scale:var(--w-pop-s)}.bpop,.toast{opacity:0;translate:0 var(--w-rise-y)}}
+#home:not([hidden]),#edit:not([hidden]){animation:var(--w-a-fade)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>

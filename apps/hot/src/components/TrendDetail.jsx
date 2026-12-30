@@ -137,7 +137,7 @@ function TrendDetail({ selectedKeyword, region }) {
         />
       )}
 
-      <div className="flex h-9 flex-wrap items-center justify-center gap-0.5 rounded-full bg-wh-surface px-1 shadow-wh-pill">
+      <div className="w-slide flex h-9 flex-wrap items-center justify-center gap-0.5 rounded-full bg-wh-surface px-1 shadow-wh-pill">
         {tabs.map((tab) => {
           const isActive = tab.id === activeTab
           return (
@@ -146,7 +146,7 @@ function TrendDetail({ selectedKeyword, region }) {
               type="button"
               onClick={() => setActiveTab(tab.id)}
               className={`flex h-7 items-center rounded-full px-3 text-[13px] font-medium transition-colors duration-150
-                ${isActive ? 'bg-wh-segment text-wh-text' : 'text-wh-muted'}`}
+                ${isActive ? 'on bg-wh-segment text-wh-text' : 'text-wh-muted'}`}
             >
               {tab.label}
             </button>

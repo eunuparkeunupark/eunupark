@@ -38,11 +38,11 @@ const CSS = `.w-report{position:fixed;inset:0;z-index:2147483000;background:rgba
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(Boolean)); return n; };
 /** 가운데 창 하나. 게임(포인터 락·단축키)에 클릭·키가 새지 않게 막는다. */
 function dialog(tag, onClose) {
-  document.querySelector('.w-report')?.remove();
+  document.querySelectorAll('.w-report').forEach((w) => w.remove());
   if (!document.getElementById('w-report-css')) document.head.appendChild(Object.assign(document.createElement('style'), { id: 'w-report-css', textContent: CSS }));
   const wrap = el('div', { className: 'w-report' }), box = el(tag);
   box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
-  const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey, true); onClose?.(); };
+  const close = () => { if (wrap.classList.contains('w-leave')) return; wrap.classList.add('w-leave'); wrap.inert = true; setTimeout(() => wrap.remove(), 150); document.removeEventListener('keydown', onKey, true); onClose?.(); };
   // 게임·채팅이 키를 가로채지 않게 창이 떠 있는 동안 키를 먼저 받는다
   const onKey = (e) => { if (!wrap.isConnected) { document.removeEventListener('keydown', onKey, true); return; } if (e.key === 'Escape') { e.preventDefault(); close(); } e.stopPropagation(); };
   document.addEventListener('keydown', onKey, true);

@@ -18,3 +18,7 @@ footer { margin-top: 20px; text-align: center; font-size: 13px; color: var(--w-t
   table, tbody, tr, td { display: block; width: auto; } tr:has(th) { display: none; }
   tr { border-top: 1px solid var(--w-border); padding: 10px 0; } td, td:first-child { border: 0; padding: 0; width: auto; } td:last-child { color: var(--w-text-2, #555); }
 }
+
+/* 쪽을 넘길 때 옛 화면이 흐려지며 새 화면이 이어서 나온다(시간은 wae.css) */
+@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }

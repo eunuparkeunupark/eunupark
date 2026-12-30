@@ -108,6 +108,9 @@
     #chat .chat-log { font-size: 14px; gap: 6px; }
     #top { top: 10px; max-width: 200px; flex-wrap: wrap; justify-content: flex-end; }
   }
+  /* 모션(규격은 wae.css) */
+  .rb { transition: var(--w-t-press); } .rb:active { scale: .9; transition: var(--w-t-down); }
+  @media (prefers-reduced-motion: reduce) { .rb:active { scale: 1; } }
 </style>
 </head>
 <body>

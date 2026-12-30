@@ -216,7 +216,7 @@ video.mirror{transform:scaleX(-1)}
 /* 모바일: 레일 + 메뉴는 서랍 */
 @media (max-width:820px){
   .body,.body.nogroup{grid-template-columns:1fr}
-  .rail,.side{position:fixed;top:calc(var(--w-header-h) + env(safe-area-inset-top,0px));bottom:0;z-index:30;transform:translateX(-110%);transition:transform .2s}
+  .rail,.side{position:fixed;top:calc(var(--w-header-h) + env(safe-area-inset-top,0px));bottom:0;z-index:30;transform:translateX(-110%);transition:transform var(--w-sheet-t) var(--w-sheet)}
   .rail{left:0;width:76px}
   .side{left:76px;width:250px;transform:translateX(calc(-100% - 90px))}
   body.drawer .rail,body.drawer .side{transform:none}
@@ -234,6 +234,15 @@ video.mirror{transform:scaleX(-1)}
   .plan-head .only-m{position:absolute;left:10px}
   .plan-head{position:relative}
 }
+/* ---------- 모션(규격은 wae.css) ---------- */
+.cb,.day,.send,.icon,.av-call{transition:var(--w-t-press)}
+.cb:active,.send:active,.icon:active{scale:.9;transition:var(--w-t-down)}
+.day:active{scale:var(--w-press-s);transition:var(--w-t-down)}
+.tabs{--w-on-bg:#fff;--w-on-sh:var(--sh);--w-on-r:9px}.tab{transition:color .2s var(--w-ease)}
+.modal{animation:var(--w-a-fade)}.modal>.sheet{animation:var(--w-a-pop)}
+.vpop{animation:var(--w-a-rise)}.toast{animation:var(--w-a-rise)}
+body.drawer .scrim{animation:var(--w-a-fade)}
+@media (prefers-reduced-motion:reduce){.cb:active,.send:active,.icon:active{scale:1}.rail,.side{transition:none!important}}
 </style>
 </head>
 <body>

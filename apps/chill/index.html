@@ -109,12 +109,12 @@ body:has(#pin:not([hidden])) .w-fab,body:has(#who:not([hidden])) .w-fab{display:
 /* 장르 줄: 고른 것만 검정 칸, 나머지는 글자만 */
 .gn-row{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;max-width:1040px;margin:0 auto 14px}.gn-row .gn-bar{width:auto;margin:0;flex:0 1 auto}
 /* 게임 카드(썸네일 + 흰 칸에 제목·인원수, js/thumbs.js) */
-.gc{container-type:inline-size;display:flex;flex-direction:column;min-width:0;width:100%;aspect-ratio:405/411;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;color:#16181d;box-shadow:var(--w-soft-1);transition:transform .15s}
+.gc{container-type:inline-size;display:flex;flex-direction:column;min-width:0;width:100%;aspect-ratio:405/411;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;color:#16181d;box-shadow:var(--w-soft-1);transition:var(--w-t-press)}
 .gc-t{display:block;width:100%;flex:1;min-height:0;font-family:Inter,"Asta Sans",sans-serif}.gc-t .th-s{filter:drop-shadow(0 2px 2px rgba(0,0,0,.14))}
 .gc-b{flex:none;height:27.4%;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 3cqw 1cqw;background:#fff}
 .gc-b b{font-size:min(10.4cqw,calc(92cqw / var(--n,8)));font-weight:700;line-height:1.2;white-space:nowrap}
 .gc-b small{display:flex;align-items:center;gap:1.4cqw;color:#999;font-size:7.4cqw;line-height:1.2}.gc-b .ic{width:1em;height:1em;opacity:.8}
-.gc:active{transform:scale(.97)}@media (hover:hover){.gc:hover{transform:translateY(-3px)}}
+.gc:active{scale:.97;transition:var(--w-t-down)}@media (hover:hover){.gc:hover:not(:active){translate:0 var(--w-lift-y);box-shadow:var(--w-soft-2)}}
 .gn-bar{display:flex;gap:2px;overflow-x:auto;width:min(100%,1040px);margin:0 auto 14px;padding:2px;scrollbar-width:none}.gn-bar::-webkit-scrollbar{display:none}
 .gn{flex:none;height:34px;padding:0 13px;border:0;border-radius:8px;background:none;color:#777;font-size:15px;font-weight:600}
 .gn:hover{color:#16181d}.gn.on{background:#16181d;color:#fff}
@@ -468,7 +468,7 @@ body.themed .top{border-radius:0 0 16px 16px;margin-bottom:8px}body.themed .tabs
 .lb-new{width:auto;align-self:center;padding:0 32px;margin-top:calc(16px - 22vh)}
 /* 들어오고 나가는 사람 알림 */
 .notes{position:fixed;left:50%;top:calc(66px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:55;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
-.note{display:flex;align-items:center;gap:8px;padding:5px 14px 5px 5px;border-radius:999px;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.12);font-size:14px;color:#555;white-space:nowrap;opacity:0;transform:translateY(-8px);transition:opacity .25s,transform .25s}
+.note{display:flex;align-items:center;gap:8px;padding:5px 14px 5px 5px;border-radius:999px;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.12);font-size:14px;color:#555;white-space:nowrap;opacity:0;transform:translateY(-14px) scale(.94);transition:opacity .2s var(--w-ease),transform var(--w-snap-t) var(--w-snap)}
 .note.on{opacity:1;transform:none}
 .note b{color:#222;font-weight:700}.note>svg{width:20px;height:20px;flex:none;margin-left:5px;color:#16181d}
 .note .av{width:26px;height:26px;font-size:12px;flex:0 0 auto}
@@ -499,8 +499,8 @@ body:not(.in-lobby) #account .w-fs{display:none} /* 방 안은 위 줄 #bFull �
 html[data-slide] .stage{view-transition-name:stage}
 html[data-slide]::view-transition-old(root){display:none}html[data-slide]::view-transition-new(root){animation:none}
 html[data-slide]::view-transition{pointer-events:none}
-::view-transition-group(stage){overflow:clip;animation-duration:.3s}
-::view-transition-old(stage),::view-transition-new(stage){mix-blend-mode:normal;animation:.3s cubic-bezier(.3,.8,.3,1) both}
+::view-transition-group(stage){overflow:clip;animation-duration:.35s}
+::view-transition-old(stage),::view-transition-new(stage){mix-blend-mode:normal;animation:.35s var(--w-ease-out) both}
 html[data-slide=r]::view-transition-old(stage),html[data-slide=l]::view-transition-new(stage){--sx:-100%}html[data-slide=l]::view-transition-old(stage),html[data-slide=r]::view-transition-new(stage){--sx:100%}
 html[data-slide]::view-transition-old(stage){animation-name:slide-out}html[data-slide]::view-transition-new(stage){animation-name:slide-in}
 @keyframes slide-out{to{transform:translateX(var(--sx))}}@keyframes slide-in{from{transform:translateX(var(--sx))}}
@@ -605,12 +605,12 @@ body.side #sharebox,body.side #ytbox{align-items:safe center}
 .g-btn.again{background:#16181d;border-color:#16181d;box-shadow:var(--w-soft-1)}
 .g-btn.other{background:#999;border-color:#999;box-shadow:var(--w-soft-1)}
 .g-btn.stop{background:#c00;border-color:#940000;box-shadow:0 0 0 2px #940000}
-.g-btn:active{transform:scale(.97)}
+
 .g-end:has(.g-btn:only-child) .g-btn{flex:0 1 230px}
 /* Stop 은 맨 아래에 작게 */
 .g-foot{display:flex;justify-content:center;align-items:center;gap:14px;margin-top:auto;padding-top:14px}
 .g-stop{height:30px;padding:0 18px;border:0;border-radius:12px;background:#c00;color:#fff;font:700 13px Inter,sans-serif}
-.g-stop:active{transform:scale(.96)}
+
 .g-bots{display:flex;justify-content:center;gap:10px}
 .g-bots button{border:0;background:none;color:#999;font-weight:700;font-size:14px;padding:4px 8px}
 /* 끝말잇기 카드(.gwc)는 게임과 아래 버튼 사이에 */
@@ -764,7 +764,7 @@ body.oxq #grid{display:none}
 .pt-h{font-size:clamp(24px,4vw,36px);font-weight:800;text-align:center}
 .pt-k{color:#777;font-size:clamp(16px,2.3vw,20px);font-weight:600;text-align:center}
 .pt-btn{align-self:center;min-width:min(260px,70%);height:58px;padding:0 26px;border:0;border-radius:12px;background:#16181d;color:#fff;font:800 21px Inter,"Asta Sans",sans-serif;box-shadow:var(--w-soft-1)}
-.pt-btn.gray{background:#fff;color:#16181d;box-shadow:var(--w-sh-1)}.pt-btn:active{transform:scale(.97)}
+.pt-btn.gray{background:#fff;color:#16181d;box-shadow:var(--w-sh-1)}
 .pt-w{display:inline-block;max-width:100%;padding:4px 12px;border-radius:12px;background:#16181d;color:#fff;font-size:clamp(13px,1.7vw,17px);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pt-w.q{background:#fff;border:1px solid var(--line);color:#999;padding:3px 11px;box-shadow:var(--w-soft-1)}.pt-w.ok{background:#2f9e44}
 .pt-got{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}.pt-got span{padding:4px 12px;border-radius:12px;background:#eee;color:#888;font-weight:600}.pt-got .ok{background:#e3f4e6;color:#2f9e44}
@@ -1159,6 +1159,17 @@ body.gpick #pview{flex:1 0 auto}
 .dn-t{font-size:clamp(30px,9.5vw,56px);font-weight:800;line-height:1.15;text-align:center;word-break:keep-all}.dn.frz .dn-t{color:#0b5394}
 .dn-g{min-height:1.3em;font-weight:800;font-size:22px;color:#999}.dn-g.perfect{color:#c00}.dn-g.good{color:#2f9e44}
 .dn-b{min-height:44px;display:flex;align-items:center;justify-content:center;color:#777;font-size:17px;width:100%}.dn-b .dr-rank{width:100%}.dn-n b{color:#111}
+/* ---------- 모션(규격은 wae.css) ----------
+   통화·게임 화면은 바쁘니 누름·창·알림에만. 창은 닫을 때 내용을 바로 비우므로 열 때만 움직인다 */
+.ib,.gn,.tabs button,.room,.fr,.en-go,.g-btn,.g-stop,.pt-btn,.sh-b{transition:var(--w-t-press)}
+.ib:active:not(:disabled),.tabs button:active{scale:.88;transition:var(--w-t-down)}
+.en-go:active:not(:disabled),.g-btn:active:not(:disabled),.g-stop:active,.pt-btn:active:not(:disabled),.sh-b:active:not(:disabled),.gn:active{scale:var(--w-press-s);transition:var(--w-t-down)}
+button.room:active,button.fr:active{scale:var(--w-press-l);transition:var(--w-t-down)}
+.sw{--w-on-bg:#16181d;--w-on-sh:none}.sw button{transition:color .2s var(--w-ease)}
+.enter,.fxbox{animation:var(--w-a-fade)}
+.sheet{transform-origin:left top;animation:var(--w-a-pop)}#chat{transform-origin:right top}
+.toast{animation:var(--w-a-rise)}
+@media (prefers-reduced-motion:reduce){.ib:active:not(:disabled),.tabs button:active{scale:1}.gc:active{scale:1}.note{transform:none}}
 </style>
 </head>
 <body>
@@ -1167,7 +1178,7 @@ body.gpick #pview{flex:1 0 auto}
     <div class="l">
       <button class="ib bk" id="bBack" title="Back" aria-label="Back" data-ko="뒤로" hidden></button>
       <button type="button" class="w-logo logo" title="EP Chill" aria-label="EP Chill"><span class="w-logo-name">Chill</span></button>
-      <div class="sw" id="sw" role="group"><button data-h="" aria-pressed="false" data-ko="온라인">Online</button><button data-h="offline" aria-pressed="false" data-ko="오프라인">Offline</button></div>
+      <div class="sw w-slide" id="sw" role="group"><button data-h="" aria-pressed="false" data-ko="온라인">Online</button><button data-h="offline" aria-pressed="false" data-ko="오프라인">Offline</button></div>
       <button class="ib rm-only" id="bLock" title="Lock room" aria-label="Lock room" data-ko="방 잠그기"></button>
       <button class="ib rm-only" id="bMem" title="Members" aria-label="Members" data-ko="멤버"></button>
       <button class="ib rm-only" id="bShare" title="Invite link" aria-label="Invite link" data-ko="초대 링크"></button>

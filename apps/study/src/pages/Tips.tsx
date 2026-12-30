@@ -80,7 +80,7 @@ export default function Tips() {
             <h1>Tip</h1>
             <p className="muted">파트별 팁. <b>문제은행 패턴</b>은 {BANK.source}와 SAT 규칙, <b>내 팁</b>은 내 메모와 틀린·찜찜한 문제로 AI가 만들어.</p>
           </div>
-          <div className="seg">
+          <div className="seg w-slide">
             {(['RW', 'MATH'] as Section[]).map(s => <button key={s} className={sec === s ? 'on' : ''} onClick={() => setSec(s)}>{s === 'RW' ? 'R&W' : 'Math'}</button>)}
           </div>
         </div>

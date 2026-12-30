@@ -16,12 +16,12 @@ export default function TopNav({ section, active, noFs }: { section: 'test' | 'w
     <header className="topnav">
       <div className="topnav-left">
         <Logo size="sm" onClick={() => nav('/')} />
-        <div className="seg area-seg">
+        <div className="seg area-seg w-slide">
           <button className={section === 'test' ? 'on' : ''} onClick={() => nav('/test/new')}>Test</button>
           <button className={section === 'words' ? 'on' : ''} onClick={() => nav('/words/new')}>Words</button>
         </div>
       </div>
-      <nav className="tabs">
+      <nav className="tabs w-slide">
         {TABS[section].map(([k, label]) => (
           <button key={k} className={`tab ${active === k ? 'on' : ''}`} onClick={() => nav(`/${section}/${k}`)}>{label}</button>
         ))}

@@ -181,7 +181,7 @@ export default function RecordDetail() {
     )
   }
   const tabSeg = (
-    <div className="seg">
+    <div className="seg w-slide">
         <button className={tab === 'q' ? 'on' : ''} onClick={() => setTab('q')}>Questions</button>
         <button className={tab === 'a' ? 'on' : ''} onClick={() => setTab('a')}>Analytics</button>
       </div>

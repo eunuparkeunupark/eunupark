@@ -69,8 +69,8 @@ function BookmarkTile({ bookmark, onDelete, onOpenSettings, isEditMode }) {
         onDragStart={(event) => event.preventDefault()}
         onMouseDown={handleMouseDown}
         onClick={handleClick}
-        className={`relative flex max-w-full flex-col items-center justify-center gap-[6px] px-1 py-1 text-[#16181d] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform [@media(hover:hover)]:hover:z-10 [@media(hover:hover)]:hover:scale-110 active:scale-105 ${
-          isEditMode ? 'cursor-move' : 'cursor-grab active:cursor-grabbing'
+        className={`relative flex max-w-full flex-col items-center justify-center gap-[6px] px-1 py-1 text-[#16181d] transition-transform duration-(--w-snap-t) ease-(--w-snap) will-change-transform [@media(hover:hover)]:hover:z-10 [@media(hover:hover)]:hover:scale-110 ${
+          isEditMode ? 'cursor-move active:scale-110' : 'cursor-grab active:scale-95! active:cursor-grabbing'
         }`}
       >
         {/* Icon only — no backing plate. */}

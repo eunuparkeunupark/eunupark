@@ -4,7 +4,10 @@ html, body { height: 100%; }
 body { margin: 0; background: var(--bg); color: var(--w-text); font: 14px/1.45 var(--w-font); -webkit-font-smoothing: antialiased; }
 [hidden] { display: none !important; }
 
-header.w-header { position: sticky; top: 0; z-index: 20; background: var(--bg); }
+/* 쪽을 넘길 때 옛 화면이 흐려지며 새 화면이 이어서 나온다(시간은 wae.css) */
+@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+header.w-header { position: sticky; top: 0; z-index: 20; }
 nav.tabs { display: flex; gap: 32px; }
 nav.tabs a { font-size: 16px; font-weight: 600; color: var(--w-text-3); text-decoration: none; padding: 6px 2px; transition: color .15s; }
 nav.tabs a:hover { color: var(--w-text-2); }
@@ -38,7 +41,8 @@ main { padding: 0 var(--w-gutter) 48px; }
 .badge.ban { background: #fdecec; color: #c22525; }
 .until { color: #8a8e96; font-size: 12px; margin-left: 6px; }
 .acts { display: flex; gap: 6px; justify-content: flex-end; }
-.acts button, .acts span { height: 28px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--w-border); background: #fff; font: 600 12px/26px var(--w-font); cursor: pointer; color: #333; }
+.acts button, .acts span { height: 28px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--w-border); background: #fff; font: 600 12px/26px var(--w-font); cursor: pointer; color: #333; transition: var(--w-t-press); }
+.acts button:active { scale: var(--w-press-s); transition: var(--w-t-down); }
 .acts button:hover { background: #f4f4f4; }
 .acts .danger { color: #c22525; border-color: #f0c4c4; }
 .acts .danger:hover { background: #fdecec; }

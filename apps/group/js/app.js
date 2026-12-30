@@ -386,7 +386,7 @@ export function start(store) {
     wrap.className = 'modal';
     wrap.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><button class="icon x" data-close title="Close">${I.close}</button>${html}</div>`;
     document.body.appendChild(wrap);
-    const close = () => { wrap.remove(); removeEventListener('keydown', onKey); };
+    const close = () => { wrap.classList.add('w-leave'); wrap.inert = true; setTimeout(() => wrap.remove(), 150); removeEventListener('keydown', onKey); };
     const onKey = (e) => { if (e.key === 'Escape') close(); };
     addEventListener('keydown', onKey);
     wrap.addEventListener('click', (e) => { if (e.target === wrap || e.target.closest('[data-close]')) close(); });
@@ -397,7 +397,7 @@ export function start(store) {
   const pickColor = (box) => { let c = box.querySelector('.sw.on')?.dataset.color; box.querySelector('.swatches').onclick = (e) => { const b = e.target.closest('[data-color]'); if (!b) return; box.querySelectorAll('.sw').forEach((x) => x.classList.toggle('on', x === b)); c = b.dataset.color; }; return () => c; };
 
   function newGroupModal(tab = 'create') {
-    modal(`<div class="tabs"><button class="tab${tab === 'create' ? ' on' : ''}" data-tab="create">Create</button><button class="tab${tab === 'join' ? ' on' : ''}" data-tab="join">Join</button></div>
+    modal(`<div class="tabs w-slide"><button class="tab${tab === 'create' ? ' on' : ''}" data-tab="create">Create</button><button class="tab${tab === 'join' ? ' on' : ''}" data-tab="join">Join</button></div>
       <form id="fCreate" class="form"${tab === 'create' ? '' : ' hidden'}>
         <input id="gName" maxlength="60" placeholder="Group name" required>
         ${swatches(COLORS[0])}

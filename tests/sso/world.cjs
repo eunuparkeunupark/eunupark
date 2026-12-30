@@ -92,7 +92,7 @@ const SEED = () => { const now = Date.now(); window.__seed = {
 const untilGate = async (page) => { for (const end = Date.now() + 40000; Date.now() < end;) { if (await gateShown(page).catch(() => false)) return; await page.waitForTimeout(300); } };
 // 집 안에서 오른쪽 위 메뉴를 눌러 보고 결과를 모은다(로비에서 간 집·공원에서 간 집 둘 다)
 const homeMenu = (page) => page.evaluate(async () => {
-  const $ = (i) => document.getElementById(i), vis = (i) => !!$(i)?.getClientRects().length, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const $ = (i) => document.getElementById(i), vis = (i) => !!$(i) && !$(i).hidden && !!$(i).getClientRects().length /* 닫히는 0.14초 동안은 흐려지며 남아 있다 */, wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const key = (code, k) => document.body.dispatchEvent(new KeyboardEvent('keydown', { code, key: k, bubbles: true, cancelable: true })), out = {};
   if (__home.editing) __home.setEdit(false);
   out.shown = ['snapBtn', 'emoBtn', 'danceBtn', 'mic', 'setBtn'].map(vis); out.hidden = ['chatBtn', 'mapBtn', 'partyBtn', 'people'].map(vis);

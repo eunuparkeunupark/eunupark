@@ -158,9 +158,9 @@ function openModal(content, { cls = '' } = {}) {
   return overlay;
 }
 function closeModal() {
-  const o = $('#modal-root .overlay');
+  const o = $('#modal-root .overlay:not(.w-leave)');
   if (!o) return;
-  o.remove();
+  o.classList.add('w-leave'); o.inert = true; setTimeout(() => o.remove(), 150);
   lastFocus?.focus?.();
 }
 
@@ -202,7 +202,7 @@ function safetyMenu(user, opts = {}) {
 /* ---------- settings (PDF p.4) ---------- */
 function segmented(options, value) {
   let current = value;
-  const wrap = h('div', { class: 'seg', role: 'radiogroup' });
+  const wrap = h('div', { class: 'seg w-slide', role: 'radiogroup' });
   const btns = options.map(([v, label]) => h('button', {
     type: 'button', role: 'radio', 'aria-checked': String(v === current),
     onClick: () => { current = v; btns.forEach((b, i) => b.setAttribute('aria-checked', String(options[i][0] === v))); },
