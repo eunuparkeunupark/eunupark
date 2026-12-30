@@ -1,4 +1,4 @@
-// 쓰기/수정 화면 (#/new, #/e/:id/edit). 종류를 고르지 않는다: 파일 칸 하나(사진·영상·음악·아무 파일, 섞어 최대 10개) + 글 칸 하나.
+// 쓰기/수정 화면 (#/new, #/e/:id/edit). 종류를 고르지 않는다: 파일 칸 하나(사진·영상·음악·아무 파일, 섞어 최대 20개) + 글 칸 하나.
 // 글만 쓰면 짧은 글, 사진만 올리면 사진 글이 된다. 프로필의 Photo·Video·Music·File 아이콘은 글 안의 파일을 골라 보여 준다(data.filesOf).
 // 옛 글(Photo·Video·Music·Post)도 같은 칸으로 고친다. 옛 글에 있던 제목·사진마다의 캡션 칸은 그 글을 고칠 때만 보인다. 옛 Article 은 article.js.
 import { h, icon, toast, seqLabel, fmtDate, fmtDur, fmtSize } from './ui.js';
@@ -7,7 +7,6 @@ import { readItem, KIND_ICON } from './attach.js';
 import { studioBtn } from './studio.js';
 import { articleFields } from './article.js';
 
-const MAX_ITEMS = 10;
 
 class UserError extends Error {}
 const fail = (msg) => { throw new UserError(msg); };
@@ -44,7 +43,7 @@ export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
   async function addItems(files) {
     adding += 1; save.disabled = true; box.classList.add('loading'); err.textContent = '';
     for (const f of files) {
-      if (items.length >= MAX_ITEMS) { toast(`Up to ${MAX_ITEMS} in one post`); break; }
+      if (items.length >= data.MAX_ITEMS) { toast(`Up to ${data.MAX_ITEMS} in one post`); break; }
       try { items.push(await readItem(f, data.MAX_FILE, total())); changed = true; } catch (ex) { toast(ex.message); }
       paint();
     }
@@ -80,7 +79,7 @@ export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
           h('button', { type: 'button', class: 'c-remove', 'aria-label': 'Remove', onClick: () => { items.splice(i, 1); changed = true; paint(); } }, '✕')),
         cap);
     });
-    if (items.length < MAX_ITEMS) {
+    if (items.length < data.MAX_ITEMS) {
       tiles.push(h('figure', { class: 'c-tile' }, h('div', { class: 'c-slot' },
         h('button', { type: 'button', class: 'c-add', 'aria-label': 'Add file', onClick: () => input.click() }, icon('plus'), h('span', {}, 'Add file')))));
     }

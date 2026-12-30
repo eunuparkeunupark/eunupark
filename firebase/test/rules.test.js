@@ -526,7 +526,10 @@ test('connect: 종류별 새 글 (post·photo·article·video·music) 과 잘못
     ['mixed 에 media', { type: 'mixed', thumbs: ['a'], items: [{ k: 'p' }], media: { mime: 'video/mp4', size: 10, parts: 1, dur: 0 } }, false],
     ['photo', { type: 'photo', thumbs: ['a', 'b', 'c', 'd'], w: 4000, h: 3000 }, true],
     ['photo 사진 없음', { type: 'photo', thumbs: [] }, false],
-    ['photo 11장', { type: 'photo', thumbs: Array(11).fill('a') }, false],
+    ['photo 20장', { type: 'photo', thumbs: Array(20).fill('a') }, true],
+    ['photo 21장', { type: 'photo', thumbs: Array(21).fill('a') }, false],
+    ['mixed 20개', { type: 'mixed', title: '', thumbs: Array(20).fill('a'), items: Array(20).fill({ k: 'p' }) }, true],
+    ['mixed 21개', { type: 'mixed', title: '', thumbs: Array(21).fill('a'), items: Array(21).fill({ k: 'p' }) }, false],
     ['article', { type: 'article', blocks: [{ side: 'left', html: '<b>hi</b>', photo: null }], body: 'hi' }, true],
     ['article 줄 없음', { type: 'article', blocks: [] }, false],
     ['video', { type: 'video', thumbs: ['poster'], media }, true],
@@ -544,7 +547,7 @@ test('connect: 종류별 새 글 (post·photo·article·video·music) 과 잘못
   }
 })
 
-test('connect: 사진 0…9, 영상·음악 조각은 작성자만 올리고 공개범위대로 읽힌다', async () => {
+test('connect: 사진 0…19, 영상·음악 조각은 작성자만 올리고 공개범위대로 읽힌다', async () => {
   await seedAuthor()
   await assertSucceeds(newPost(user('author'), 'v1', { type: 'video', thumbs: ['p'], media: { mime: 'video/mp4', size: 10, parts: 2, dur: 1 } }))
   await assertSucceeds(setDoc(doc(user('author'), 'diary_entries/v1/media/0'), { data: 'AAAA' }))
@@ -561,11 +564,11 @@ test('connect: 사진 0…9, 영상·음악 조각은 작성자만 올리고 공
   await assertFails(setDoc(doc(user('other'), 'diary_entries/p1/media/0'), { data: 'x' }))
   await seed((db) => setDoc(doc(db, 'diary_entries/a1'), diaryEntry({ type: 'article', mood: 0, thumbs: [], blocks: [{ side: 'left', html: 'x', photo: null }] })))
   await assertFails(setDoc(doc(user('author'), 'diary_entries/a1/media/0'), { data: 'x' }))
-  await assertSucceeds(setDoc(doc(user('author'), 'diary_entries/p1/photos/9'), { data: 'x' }))
+  await assertSucceeds(setDoc(doc(user('author'), 'diary_entries/p1/photos/19'), { data: 'x' }))
   // Post 의 파일·Mixed 의 영상/음악 조각
   await seed((db) => setDoc(doc(db, 'diary_entries/m1'), diaryEntry({ type: 'mixed', mood: 0, thumbs: [''], items: [{ k: 'a' }] })))
   await assertSucceeds(setDoc(doc(user('author'), 'diary_entries/m1/media/12'), { data: 'x' }))
-  await assertFails(setDoc(doc(user('author'), 'diary_entries/p1/photos/10'), { data: 'x' }))
+  await assertFails(setDoc(doc(user('author'), 'diary_entries/p1/photos/20'), { data: 'x' }))
   // 친구 공개 영상은 친구가 아니면 조각도 못 읽는다
   await seed(async (db) => {
     await setDoc(doc(db, 'diary_entries/v2'), diaryEntry({ type: 'video', mood: 0, thumbs: [], visibility: 'friends', media: { mime: 'video/mp4', size: 10, parts: 1, dur: 1 } }))
@@ -573,6 +576,27 @@ test('connect: 사진 0…9, 영상·음악 조각은 작성자만 올리고 공
   })
   await assertFails(getDoc(doc(user('stranger'), 'diary_entries/v2/media/0')))
   await assertSucceeds(getDoc(doc(user('author'), 'diary_entries/v2/media/0')))
+})
+
+// 화면(data.js)과 같은 순서: 글 + 사진 10장, 그다음 나머지 10장. 고치기는 뒤 10장 먼저, 지우기는 스무 자리를 한 번에
+test('connect: 사진 20장을 나눠 올리고 고치고 지운다', async () => {
+  await seedAuthor()
+  const db = user('author'); const ph = 'x'.repeat(600000)
+  const at = (i) => doc(db, `diary_entries/big/photos/${i}`)
+  const put = (b, from) => { for (let i = from; i < from + 10; i++) b.set(at(i), { data: ph }) }
+  const first = writeBatch(db)
+  first.set(doc(db, 'diary_entries/big'), {
+    uid: 'author', type: 'mixed', seq: 1, date: '2026-12-30', title: '', mood: 0, body: '가'.repeat(5000), visibility: 'anyone',
+    thumbs: Array(20).fill('t'.repeat(45000)), items: Array(20).fill({ k: 'p' }), likes: 0, views: 0, comments: 0, createdAt: serverTimestamp(),
+  })
+  first.update(doc(db, 'diary_users/author'), { postCount: increment(1) })
+  put(first, 0); await assertSucceeds(first.commit())
+  const rest = writeBatch(db); put(rest, 10); await assertSucceeds(rest.commit())
+  const edit = writeBatch(db); put(edit, 0); for (let i = 10; i < 20; i++) edit.delete(at(i))
+  edit.update(doc(db, 'diary_entries/big'), { title: '', body: '', thumbs: Array(10).fill('t'), items: Array(10).fill({ k: 'p' }) })
+  await assertSucceeds(edit.commit())
+  const gone = writeBatch(db); for (let i = 0; i < 20; i++) gone.delete(at(i)); gone.delete(doc(db, 'diary_entries/big'))
+  await assertSucceeds(gone.commit())
 })
 
 test('connect: 고치면서 파일을 더하거나 빼면 옛 종류 → mixed·post 로 바뀐다(다른 종류로는 안 됨)', async () => {

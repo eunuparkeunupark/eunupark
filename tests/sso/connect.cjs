@@ -111,6 +111,19 @@ const { base, setup, U, SEED, loggedOutView, profileLoggedOut } = require('./con
     await page.goto(base + '/#/e/9100000000004a/edit'); await page.waitForTimeout(700); const art = await page.locator('.is-article .rt').count(); await page.locator('.title-big').fill('Old article 2'); await post();
     const old = Object.fromEntries((await entries()).map((e) => [e.id, e]));
     rec('C9d 옛 Photo·Music·Video·Article 글도 뽑아 보기·고치기(제목·캡션 그대로)', JSON.stringify(n) === JSON.stringify({ p: 5, v: 1, a: 1, f: 2 }) && vbox.width > 500 && cap.join() === 'first' && oldForm === 'Old photos,2,0' && old['9100000000001a'].title === 'Old photos 2' && old['9100000000001a'].type === 'photo' && old['9100000000001a'].caps[0] === 'first' && art === 1 && old['9100000000004a'].title === 'Old article 2' && old['9100000000004a'].blocks[0].photo === 0 && !errors.length, { n, vbox, cap, oldForm, art, errors });
+
+    // 사진 20장까지. 큰 썸네일이 많아도 글 문서(1MiB)에 들어가게 줄인다
+    await page.goto(base + '/#/new'); await page.waitForTimeout(800);
+    await page.locator('.c-fields input[type=file]').setInputFiles(Array.from({ length: 21 }, (_, i) => ({ ...(i % 2 ? F.blue : F.red), name: `p${i}.png` })));
+    await page.locator('#toast', { hasText: 'Up to 20 in one post' }).waitFor({ timeout: 15000 }).catch(() => {}); const over = await page.locator('#toast', { hasText: 'Up to 20 in one post' }).count();
+    await page.waitForTimeout(300); const full = [await page.locator('.c-tile .c-remove').count(), await page.locator('.c-add').count()].join(); await shot(page, 'connect-new-20'); await post();
+    const big = (await entries()).find((e) => e.thumbs.length === 20); const bigPh = await page.evaluate((id) => Object.keys(JSON.parse(localStorage.getItem('__fakedb'))).filter((k) => k.startsWith(`diary_entries/${id}/photos/`)).length, big?.id);
+    const grid = await page.locator('.entry .e-photo').count(); await shot(page, 'connect-entry-20');
+    await page.goto(base + `/#/e/${big?.id}/edit`); await page.waitForTimeout(1200); await page.evaluate(() => { window.__fb.writes.length = 0; }); await page.locator('.c-tile .c-remove').nth(19).click(); await post();
+    const cut = await page.evaluate((id) => { const d = JSON.parse(localStorage.getItem('__fakedb')); return { n: d['diary_entries/' + id].thumbs.length, last: `diary_entries/${id}/photos/19` in d, eighteen: `diary_entries/${id}/photos/18` in d, wrote: window.__fb.writes.filter((w) => /^set:.*photos/.test(w)).length }; }, big?.id);
+    const slim = await page.evaluate(async () => { const { slimThumbs } = await import('/image.js'); const k = document.createElement('canvas'); k.width = 520; k.height = 390; const x = k.getContext('2d'); const im = x.createImageData(520, 390); for (let i = 0; i < im.data.length; i++) im.data[i] = i % 4 === 3 ? 255 : Math.random() * 130 + 60; x.putImageData(im, 0, 0);
+      const t = k.toDataURL('image/jpeg', 0.6); const out = await slimThumbs(Array(20).fill(t)); return { before: t.length * 20, after: out.reduce((n, y) => n + y.length, 0), jpeg: out.every((y) => y.startsWith('data:image/jpeg')), same: (await slimThumbs(['a', 'b'])).join('') === 'ab' }; });
+    rec('C9e 사진 20장까지(21번째는 안내), 고칠 때는 바뀐 사진만, 썸네일 합은 문서 한도 안', over >= 1 && full === '20,0' && bigPh === 20 && grid === 20 && cut.n === 19 && !cut.last && cut.eighteen && cut.wrote === 0 && slim.before > 900000 && slim.after <= 900000 && slim.jpeg && slim.same && !errors.length, { over, full, bigPh, grid, cut, slim, errors });
     await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, errors, api } = await setup(ctx, { session: { value: U }, seed: SEED });
     const shot = require('./ui.cjs').shot;

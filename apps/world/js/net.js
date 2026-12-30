@@ -200,10 +200,9 @@ export function createNet({ store, getState, onChange, onMessage }) {
       const p = peers.get(r.id);
       if (p && p.sess !== r.sess) closePeer(r.id);
       if (r.sess && !peers.get(r.id)) makePeer(r.id, r.sess);
-      // 협상이 멈춘 연결은 버리고 다시 만든다. 이미 이어지는 중이면 세 배 기다린다(느린 기기에서 거의 다 된 것을 버리고 처음부터 하느라 1분 넘게 걸렸다)
-      // (양쪽이 같은 순간에 다시 하지 않게 기다리는 시간은 제각각)
+      // 협상이 멈춘 연결은 버리고 다시 만든다(양쪽이 같은 순간에 다시 하지 않게 기다리는 시간은 제각각)
       const q = peers.get(r.id);
-      if (q && !(q.dc && q.dc.readyState === 'open') && now - q.born > q.patience * (q.pc.connectionState === 'connecting' ? 3 : 1)) { tries.set(r.id, (tries.get(r.id) || 0) + 1); closePeer(r.id); makePeer(r.id, r.sess); }
+      if (q && !(q.dc && q.dc.readyState === 'open') && now - q.born > q.patience) { tries.set(r.id, (tries.get(r.id) || 0) + 1); closePeer(r.id); makePeer(r.id, r.sess); }
     }
     for (const uid of [...remote.keys()]) if (!fresh.find((r) => r.id === uid)) { remote.delete(uid); closePeer(uid); }
     // P2P 가 6초 넘게 안 열린 사람이 있으면 릴레이를 켠다(한 번 켜면 계속)
