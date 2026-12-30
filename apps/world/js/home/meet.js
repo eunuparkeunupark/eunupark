@@ -15,7 +15,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), el = (cls, tag = 'div'
 
 // A: { store, me(look 포함), room(집주인 uid), open()(남이 올 수 있는 집인가: 아니면 접속 표시를 안 한다), state()(내 위치·동작), scene, camera, ui, mine, sound, say }
 export function createMeet(A) {
-  const { store, me, scene, camera, ui, sound } = A, room = store.home(A.room), others = new Map(), born = performance.now(), sm = { x: 0, y: 0, z: 0, ry: 0 }, v = new THREE.Vector3();
+  const { store, me, scene, camera, ui, sound } = A, room = store.home(A.room), others = new Map(), spoke = new Map(), born = performance.now(), sm = { x: 0, y: 0, z: 0, ry: 0 }, v = new THREE.Vector3();
   const tags = el('hm-tags'), bubs = el('hm-bubs'), side = el('hm-side'), list = el('hm-list2'), box = el('hm-chat'); list.setAttribute('aria-label', '같이 있는 사람');
   box.innerHTML = '<div class="chat-log"></div><form autocomplete="off"><input maxlength="300" placeholder="채팅" aria-label="채팅" enterkeyhint="send"></form>';
   side.append(list, box); tags.append(bubs); ui.prepend(tags); ui.append(side);
@@ -24,8 +24,8 @@ export function createMeet(A) {
     store: { me, players: room.players, setPlayer: (row) => (A.open() ? room.setPlayer(row) : Promise.resolve()), removePlayer: room.removePlayer, signals: store.signals, sendSignal: store.sendSignal, dropSignal: store.dropSignal, relay: store.relay },
     getState: A.state,
     onMessage: (uid, m) => {
-      const o = others.get(uid); if (!o || !m) return;
-      if (m.t === 'hc' && typeof m.v === 'string') { const now = Date.now(), t = m.v.trim().slice(0, 300); o.said = (o.said || []).filter((x) => now - x < 5000); if (!t || o.said.length >= 6) return; o.said.push(now); line(uid, net.remote.get(uid)?.name || '', t); }
+      const r = net.remote.get(uid); if (!r || !m) return; // others(그린 캐릭터)로 보면 안 된다: 다른 탭을 보는 동안에는 아직 안 그려져 있어 채팅을 버리게 된다
+      if (m.t === 'hc' && typeof m.v === 'string') { const now = Date.now(), t = m.v.trim().slice(0, 300), said = (spoke.get(uid) || []).filter((x) => now - x < 5000); if (!t || said.length >= 6) return; said.push(now); spoke.set(uid, said); line(uid, r.name || '', t); }
       else if (m.t === 'snap') try { sound?.shutter(0, 0, 0); } catch {}
     },
   });
