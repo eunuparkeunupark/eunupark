@@ -20,26 +20,55 @@ export function studioBtn(it, { load, max, done }) {
   const tool = TOOL[it.k];
   if (!tool) return null;
   const label = `Edit in EP Studio ${tool[1]}`;
-  return h('button', { type: 'button', class: 'st-edit', 'aria-label': label, title: label, onClick: () => open(it, tool, { load, max, done }) }, icon('edit'));
+  return h('button', { type: 'button', class: 'st-edit', 'aria-label': label, title: label, onClick: () => link(tool[0], {
+    pack: async () => ({ t: 'file', file: await fileOf(it, load), max: max() }),
+    take: async ({ file }) => {
+      if (!(file instanceof File)) return false;
+      const next = await readItem(file, max());
+      if (next.k !== it.k) throw new Error('Connect couldn’t read this file.');
+      if (done(next) === false) throw new Error('This item is no longer in Connect. Use Export to save it.');
+      toast('Updated from EP Studio');
+      return true;
+    },
+  }) }, icon('edit'));
 }
-function open(it, tool, { load, max, done }) {
-  const win = window.open(`${ORIGIN}/${tool[0]}/?connect`, '_blank');
+
+/** 한 글의 사진을 모두 EP Studio Photo 에서 한꺼번에. list = 사진 항목들, done([[항목, 새 항목], …]) = 바꾼 수(글을 이미 떠났으면 0). 고친 사진만 돌아온다 */
+export function studioAll(list, { max, done }) {
+  link('photo', {
+    pack: async () => ({ t: 'files', files: await Promise.all(list.map(async (it, i) => ({ id: String(i), file: await fileOf(it) }))), max }),
+    take: async ({ files }) => {
+      if (!Array.isArray(files) || !files.length || files.length > list.length) return false;
+      const pairs = new Map();
+      for (const f of files) {
+        const it = /^\d{1,2}$/.test(f?.id) && list[+f.id];
+        if (!it || pairs.has(it) || !(f.file instanceof File)) throw new Error('Connect couldn’t read these photos.');
+        const next = await readItem(f.file, max);
+        if (next.k !== 'p') throw new Error('Connect couldn’t read these photos.');
+        pairs.set(it, next);
+      }
+      const n = done([...pairs]);
+      if (!n) throw new Error('These photos are no longer in Connect. Use Export to save them.');
+      toast(n > 1 ? `${n} photos updated from EP Studio` : 'Photo updated from EP Studio');
+      return true;
+    },
+  });
+}
+
+/** 도구를 새 탭으로 열고 기다린다. pack() = 보낼 것, take(온 것) = 받았으면 true, 모르는 것이면 false, 못 받으면 화면에 보일 말로 throw */
+function link(tool, { pack, take }) {
+  const win = window.open(`${ORIGIN}/${tool}/?connect`, '_blank');
   if (!win) { toast('Allow pop-ups to edit in EP Studio.'); return; }
   const say = (m) => win.postMessage({ ep: 'connect', ...m }, ORIGIN);
-  const file = fileOf(it, load); file.catch(() => {});
+  const first = pack(); first.catch(() => {});
   const stop = () => { removeEventListener('message', on); clearInterval(t); };
   const t = setInterval(() => { if (win.closed) stop(); }, 3000);
   async function on(e) {
     if (e.source !== win || e.origin !== ORIGIN || e.data?.ep !== 'studio') return;
     if (e.data.t === 'ready') { // 로그인하고 돌아왔거나 새로고침하면 다시 온다
-      try { say({ t: 'file', file: await file, max: max() }); } catch (ex) { console.warn('studio', ex); toast('Couldn’t open this file.'); }
-    } else if (e.data.t === 'done' && e.data.file instanceof File) {
-      try {
-        const next = await readItem(e.data.file, max());
-        if (next.k !== it.k) throw new Error('Connect couldn’t read this file.');
-        if (done(next) === false) throw new Error('This item is no longer in Connect. Use Export to save it.');
-        stop(); say({ t: 'got' }); toast('Updated from EP Studio');
-      } catch (ex) { say({ t: 'no', msg: ex.message }); }
+      try { say(await first); } catch (ex) { console.warn('studio', ex); toast('Couldn’t open this in EP Studio.'); }
+    } else if (e.data.t === 'done') {
+      try { if (await take(e.data)) { stop(); say({ t: 'got' }); } } catch (ex) { say({ t: 'no', msg: ex.message }); }
     }
   }
   addEventListener('message', on);

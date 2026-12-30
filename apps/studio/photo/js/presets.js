@@ -92,7 +92,7 @@ function pickLook(id, step) {
   const c = curLook(); if ((c ? c.id : '') === id) return;
   const p = id && presetById(id); if (id && !p) return;
   V.peek = null; peekId = id;
-  const last = P.hist[P.hi]; if (step && last && last.step && P.hi > 0) { P.hist.splice(P.hi); P.hi--; } // 화살표로 훑은 것은 기록 한 줄로
+  const last = P.hist[P.hi]; if (step && last && last.step && P.hi > 0) { setTake(last); P.hist.splice(P.hi); P.hi--; } // 화살표로 훑은 것은 기록 한 줄로
   const base = lookBase();
   if (p) setLook({ id: p.id, label: p.label, ps: p.s, own: !!p.own, base, amount: 1 }); else { S = normalize(base); presetState = null; }
   commit(p ? `프리셋: ${p.label}` : '프리셋 빼기'); if (step && P.hi > 0) P.hist[P.hi].step = 1;
@@ -133,5 +133,5 @@ function copySettings() { localStorage.setItem('epimage-clip', JSON.stringify({ 
 function pasteSettings() {
   let s; try { s = JSON.parse(localStorage.getItem('epimage-clip') || 'null'); } catch {}
   if (!s) { toast('복사한 보정값이 없어요'); return; }
-  S = normalize({ ...s, masks: S.masks }); presetState = null; commit('보정 붙여넣기'); renderPanel();
+  S = normalize({ ...s, masks: S.masks }); presetState = null; commit('보정 붙여넣기', 'copy'); renderPanel();
 }

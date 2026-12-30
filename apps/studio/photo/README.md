@@ -24,6 +24,7 @@ Browser photo editor at studio.eunupark.com/photo/. Most people come to try look
 - **기록**: history (every change, click to go back; `Ctrl+Z` / `Ctrl+Shift+Z`, last 100 kept) and named snapshots.
 - **Export** (`Ctrl+E`): JPEG / PNG / WebP, quality, size (original or long edge), file name. Rendered at full resolution with the same shader (capped by the GPU texture limit, 8192 px).
 - **Storage**: project (settings, history, snapshots JSON + a small thumbnail) in Firestore `imageedit_users/{uid}/projects/{id}`. The original photo never leaves the device: it is kept in this browser's IndexedDB (`epimage`); on another device the editor asks to relink it. Outside `*.eunupark.com` (local dev) projects are saved in localStorage.
+- **A set of photos** (`js/set.js`): Connect's "Edit all N photos" opens every photo of a post (up to 20) in one tab. Each photo stays its own project, tied together by `set {id, i, key}`; a film strip `#setBar` switches between them (also `Shift+←/→`). 전체 (default) copies only what you changed to every photo (not masks; 자동 is worked out per photo), 이 사진만 changes one, 모두에 적용 copies that one to the rest. Undo and redo go together. Sending back returns only the changed photos. The home page shows a set as one card.
 - **Not yet** (planned): crop / straighten / transform, spot removal, `.EPIE` files.
 
 `js/assist.js` is what the AI chat at the bottom can do here (see `../README.md`, AI chat).

@@ -152,6 +152,7 @@ const photo = {
 - Look at the photo before you decide: what is too dark, too bright, too yellow, flat. Then set what this photo needs, not a standard recipe. Small numbers look natural; go beyond 40 only for a strong effect the person asked for.
 - After a larger change call look once and correct what is off, such as blown highlights, muddy shadows or skin that turned orange or green.
 - set_values changes the whole photo. set_mask changes one area only: the subject, the background, the sky, a gradient from one side (linear), an oval (radial), or everything in a range of brightness (luma). Use it when the person names a part of the photo, or when one part needs something the rest doesn't. "masks" in <project> lists the ones that are there; to change one, give its id.
+- When <project> has "set", the photo is one of several that belong together. "changes" says whether what you do goes to all of them or to this photo only; masks always stay on this photo. Use set_scope first when the person clearly means the other one.
 - You can't remove or add things in the photo, crop, or retouch.`,
   tools: [
     GET,
@@ -162,6 +163,7 @@ const photo = {
       id: S('A mask from the project.'), area: E(['subject', 'background', 'sky', 'linear', 'radial', 'luma'], 'What the new mask covers.'), values: { type: 'object', description: 'For example {"exposure": 0.5, "saturation": -20}.', additionalProperties: { type: 'number' } },
       x0: N('0 to 1 from the left. linear: where it is full. radial: the center.'), y0: N('0 to 1 from the top.'), x1: N('linear: where it fades out.'), y1: N('linear: where it fades out.'), width: N('radial: 0 to 1 of the long side.'), height: N('radial: 0 to 1 of the long side.'),
       low: N('luma: 0 to 100.'), high: N('luma: 0 to 100.'), invert: B('Everything except the area.'), on: B('Off keeps the mask but hides it.'), name: S('Name.'), remove: B('Remove the mask.') }),
+    T('set_scope', 'Only when the project has a "set": choose whether changes go to all photos of the set or to the open photo only.', { all: B('true for all photos, false for this one.') }, ['all']),
     T('auto', 'Let the editor set light and color automatically. A good start for a plain "fix this photo".'),
     T('reset', 'Put settings back to default.', { keys: A(S('Setting name.'), 'Only these. Default: everything, the preset too.') }),
   ],

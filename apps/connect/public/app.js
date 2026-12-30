@@ -428,26 +428,24 @@ function fileEl(entry, { m }, onPlay) {
 }
 const mediaEl = (entry, f, onPlay) => (f.k === 'f' ? fileEl : playerEl)(entry, f, onPlay);
 
-/** 글의 파일들을 올린 순서대로. 이어진 사진은 한 묶음으로, 옛 글의 사진마다 캡션이 있으면 하나씩 캡션과 함께. */
+/** 글의 파일들을 올린 순서대로. 이어진 사진은 한 묶음으로, 캡션이 있는 것은 하나씩 크게 캡션과 함께. */
 function entryMedia(entry, onPlay) {
   if (entry.type === 'article') return null; // 사진은 각 줄 안에
   const files = data.filesOf(entry).filter((f) => f.k !== 'p' || safeImg(f.thumb));
   const photos = files.filter((f) => f.k === 'p');
-  if (entry.caps?.some(Boolean)) {
-    return h('div', { class: 'e-items' }, files.map((f) => h('figure', { class: 'e-item' },
-      f.k === 'p' ? h('button', { type: 'button', class: 'e-photo e-item-photo', 'aria-label': `Photo ${f.i + 1}`, onClick: () => openViewer(photos.map((x) => ({ e: entry, f: x })), photos.indexOf(f)) },
-        h('img', { src: safeImg(f.thumb), alt: '', loading: 'lazy' })) : mediaEl(entry, f, onPlay),
-      entry.caps[f.i] && h('figcaption', {}, entry.caps[f.i]))));
-  }
+  const cap = (f) => entry.caps?.[f.i] || '';
+  const item = (f) => h('figure', { class: 'e-item' },
+    f.k === 'p' ? h('button', { type: 'button', class: 'e-photo e-item-photo', 'aria-label': `Photo ${f.i + 1}`, onClick: () => openViewer(photos.map((x) => ({ e: entry, f: x })), photos.indexOf(f)) },
+      h('img', { src: safeImg(f.thumb), alt: '', loading: 'lazy' })) : mediaEl(entry, f, onPlay),
+    cap(f) && h('figcaption', {}, cap(f)));
+  const any = files.some(cap);
   const out = [];
   for (let i = 0; i < files.length; i++) {
-    if (files[i].k !== 'p') { out.push(mediaEl(entry, files[i], onPlay)); continue; }
     const run = [];
-    while (files[i]?.k === 'p') run.push(files[i++]);
-    i -= 1;
-    out.push(photoGrid(entry, run, photos));
+    while (files[i]?.k === 'p' && !cap(files[i])) run.push(files[i++]);
+    if (run.length) { i -= 1; out.push(any && run.length === 1 ? item(run[0]) : photoGrid(entry, run, photos)); } else out.push(cap(files[i]) ? item(files[i]) : mediaEl(entry, files[i], onPlay));
   }
-  return out;
+  return any ? h('div', { class: 'e-items' }, out) : out;
 }
 
 /** Article 한 줄(옛 Connect): 사진(왼쪽/오른쪽) + 서식 있는 글. 저장된 HTML 은 늘 다시 거른다. */
@@ -496,7 +494,8 @@ function entryCard(entry) {
   const seen = async () => { if (await countView(entry)) { entry.views += 1; viewsN.textContent = entry.views; } };
   const bodyEl = entry.type === 'article'
     ? h('div', { class: 'blocks clamp' }, entry.blocks.map((b) => blockEl(entry, b)))
-    : entry.body && !entry.caps?.some(Boolean) ? h('p', { class: 'e-body clamp' }, entry.body) : null; // 사진마다 캡션이면 각 사진 아래에
+    : data.bodyOf(entry) ? h('p', { class: 'e-body clamp' }, data.bodyOf(entry)) : null;
+  const captioned = entry.type !== 'article' && !!entry.caps?.some(Boolean); // 캡션이 있으면 본문은 사진 위에(마지막 사진의 캡션과 섞여 보이지 않게)
   const readMore = h('button', { class: 'read-more', type: 'button', hidden: true }, 'Read more');
   readMore.addEventListener('click', async () => {
     if (!me) { loginPrompt('Sign in to keep reading'); return; }
@@ -619,9 +618,10 @@ function entryCard(entry) {
       h('div', { class: 'e-headtext' },
         h('div', { class: 'e-dayrow' }, h('a', { class: 'e-day', href: `#/e/${entry.id}` }, h('b', {}, seqLabel(entry)), h('span', { class: 'e-date' }, fmtDate(entry.date))), visBtn),
         entry.title && h('h2', { class: 'e-title' }, h('a', { href: `#/e/${entry.id}` }, entry.title)))),
-    entryMedia(entry, seen),
+    !captioned && entryMedia(entry, seen),
     bodyEl,
     bodyEl && readMore,
+    captioned && entryMedia(entry, seen),
     h('div', { class: 'e-stats' },
       likesStat,
       viewsStat,
@@ -631,7 +631,7 @@ function entryCard(entry) {
     more);
 }
 
-/* ---------- 그리드 카드: 모두 1:1 정사각. 그림이 있으면 그림, 음악은 레코드, 글·파일은 흰 카드. 마우스를 올리면 제목·숫자 ---------- */
+/* ---------- 그리드 카드: 모두 1:1 정사각. 그림이 있으면 그림, 음악은 레코드, 글·파일은 흰 카드. 그림·음악 카드에 마우스를 올리면 흐린 회색 위에 제목만(사용자가 정함) ---------- */
 /** 카드에 쓸 파일: 그림 있는 첫 사진·영상 */
 const coverFile = (e) => data.filesOf(e).find((f) => f.k !== 'a' && safeImg(f.thumb));
 const multi = (n) => n > 1 && h('span', { class: 'multi' }, icon('files'), n);
@@ -639,12 +639,7 @@ function postCard(e, { showAuthor } = {}) {
   const files = data.filesOf(e);
   const cover = coverFile(e);
   const track = files.find((f) => f.k === 'a');
-  const stats = h('div', { class: 'stats' },
-    h('span', { class: 'stat' }, icon('heart'), e.likes), h('span', { class: 'stat' }, icon('eye'), e.views), h('span', { class: 'stat' }, icon('chat'), e.comments));
-  const over = h('div', { class: 'over' },
-    h('div', { class: 'over-top' }, h('span', { class: 'over-seq' }, seqLabel(e)), h('span', { class: 'over-date' }, fmtDate(e.date))),
-    h('div', { class: 't' }, e.title || e.body),
-    h('div', { class: 'over-bottom' }, showAuthor && h('span', { class: 'over-author' }, avatarEl(e.author, 22), e.author.name), stats));
+  const over = e.title && h('div', { class: 'over' }, h('div', { class: 't' }, e.title)); // 제목이 없는 옛 글은 그림 그대로
   const attrs = { href: `#/e/${e.id}`, 'aria-label': e.title ? `${seqLabel(e)}: ${e.title}` : seqLabel(e) };
   if (cover) {
     return h('a', { class: 'card media-card', ...attrs },
@@ -667,10 +662,10 @@ function postCard(e, { showAuthor } = {}) {
   return h('a', { class: 'card text-card', ...attrs },
     h('div', { class: 'tc' },
       e.title && h('div', { class: 'tc-title' }, e.title),
-      e.body && h('div', { class: 'tc-text' }, e.body),
+      data.bodyOf(e) && h('div', { class: 'tc-text' }, data.bodyOf(e)),
       file && h('div', { class: 'tc-file' }, icon(file.k === 'a' ? 'music' : file.k === 'v' ? 'video' : 'file'), h('span', {}, file.m?.name || 'File')),
       showAuthor && h('div', { class: 'tc-author' }, avatarEl(e.author, 22), e.author.name)),
-    multi(files.length), over);
+    multi(files.length));
 }
 
 /** 정사각 카드 격자: 4·3·2칸(최신이 왼쪽 위부터) */
@@ -1027,15 +1022,12 @@ const onScroll = () => {
 window.addEventListener('scroll', onScroll, { passive: true });
 onScroll();
 
-/** 로그인한 뒤 한 번: 옛 글 가져오기 */
+/** 로그인한 뒤: 옛 글(Daily·통합 전 Connect)을 아직 안 가져온 사람만 한 번 */
 function afterLogin() {
-  // 임시: Daily 시절 일기와 통합 전 Connect 글 가져오기(한 번만 들어온다, 차례로)
-  (async () => {
-    let n = 0;
-    try { n += await data.importFromDaily(); } catch (e) { console.warn('import from Daily', e); }
-    try { n += await data.importFromConnect(); } catch (e) { console.warn('import from Connect', e); }
-    if (n) toast(`Brought over ${n} earlier ${n === 1 ? 'post' : 'posts'}`);
-  })();
+  data.importOld().then((r) => {
+    if (r?.n) toast(`Brought over ${r.n} earlier ${r.n === 1 ? 'post' : 'posts'}`);
+    if (r?.moved && /^#?\/?$/.test(location.hash)) { homeKept = null; route(); } // 홈에 옛 번호가 남지 않게
+  }).catch((e) => console.warn('import', e));
 }
 
 (async () => {

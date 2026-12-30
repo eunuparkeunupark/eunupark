@@ -1,13 +1,13 @@
 // Data layer: Firebase Auth (SSO) + Firestore. 서버 없음, Storage 없음(Blaze 요금제 없이 동작).
 // Connect = 옛 Diary + 옛 Connect 통합. 데이터는 Diary 가 쓰던 diary_* 컬렉션을 그대로 이어 쓴다(기존 일기·팔로우·알림 보존).
-//   diary_users/{uid}            username, name, bio, avatar, accountType(글의 기본 공개범위 anyone|members|friends|close|only), commentPolicy(allowed|friends|banned), postCount(올린 글 수), createdAt, notifSeenAt
+//   diary_users/{uid}            username, name, bio, avatar, accountType(글의 기본 공개범위 anyone|members|friends|close|only), commentPolicy(allowed|friends|banned), postCount(지금 있는 글 수), lastSub 99 = 옛 글 가져오기를 끝냄, createdAt, notifSeenAt
 //   diary_usernames/{username}   { uid }
 //   diary_follows/{a_b}          follower(a), followee(b), createdAt
 //   diary_entries/{id}           uid, type(새 글은 파일이 있으면 mixed, 글만 있으면 post. 옛 글: photo|video|music|article, 없으면 post. 화면에는 종류를 안 보여 준다),
 //                                seq(몇 번째 글), date(YYYY-MM-DD), title(새 글은 빈 문자열), mood(옛 일기만 1-5, 새 글 0),
 //                                thumbs[≤20], body(글, article 은 글 전체의 평문), visibility(accountType 과 같은 다섯), own(true = 이 글만 따로 정함), likes, views, comments, createdAt, w·h(첫 그림 크기)
 //                                items(mixed: [{k:'p'} | {k:'v'|'a'|'f'(영상·음악·그 밖의 파일), mime, size, p0(첫 조각 번호), parts, dur, w?, h?, name?}], thumbs[i] = 그 파일의 그림(없으면 ''))
-//                                옛 글만: caps(사진·항목마다 캡션), blocks(article: [{side, html, photo(사진 번호|null)}]), media(video|music|post 의 파일 하나: {mime, size, parts, dur, name?})
+//                                caps(파일마다 캡션, items 와 같은 순서) / 옛 글만: blocks(article: [{side, html, photo(사진 번호|null)}]), media(video|music|post 의 파일 하나: {mime, size, parts, dur, name?})
 //                                → 어떤 글이든 filesOf(entry) 로 같은 모양의 파일 목록을 얻는다
 //     /photos/{0..19}            { data }  원본(압축) 사진
 //     /media/{0..}               { data }  영상·음악·파일(base64 조각, 한 조각 ≤ 700KB 원본)
@@ -88,7 +88,7 @@ const userCache = new Map();
 const toUser = (id, d) => ({
   id, username: d.username, name: d.name, bio: d.bio || '', avatar: d.avatar || null,
   accountType: d.accountType || 'anyone', commentPolicy: d.commentPolicy || 'allowed',
-  postCount: typeof d.postCount === 'number' ? d.postCount : null, notifSeenAt: ms(d.notifSeenAt),
+  postCount: typeof d.postCount === 'number' ? d.postCount : null, oldDone: d.lastSub === OLD_DONE, notifSeenAt: ms(d.notifSeenAt),
   share: d.share === true, listPublic: d.listPublic === true, familyPublic: d.familyPublic === true,
   recHide: Array.isArray(d.recHide) ? d.recHide : [],
 });
@@ -290,25 +290,26 @@ const listLevel = (v, ...cs) => {
   return v === 'anyone' ? p : p.catch((e) => { console.warn('posts', v, e); return { docs: [] }; });
 };
 
+const MINE = 1000; // 내 글은 한꺼번에 이만큼. 다 못 받았으면 번호를 건드리지 않는다
 /** 한 사람의 일기 중 지금 사용자가 볼 수 있는 것만(규칙과 똑같은 조건으로 쿼리해야 한다). */
 export async function listUserEntries(owner, rel) {
   rel = rel || await relation(owner);
   const col = collection(db, 'diary_entries');
   const see = ['anyone', currentUid() && 'members', rel.friends && 'friends', rel.close && 'close'].filter(Boolean);
-  const snaps = await Promise.all(rel.self ? [getDocs(query(col, where('uid', '==', owner), limit(300)))]
+  const snaps = await Promise.all(rel.self ? [getDocs(query(col, where('uid', '==', owner), limit(MINE)))]
     : see.map((v) => listLevel(v, where('uid', '==', owner), where('visibility', '==', v), limit(300))));
   const entries = await Promise.all(snaps.flatMap((s) => s.docs).map((d) => toEntry(d.id, d.data())));
   entries.sort(byNewest);
-  if (rel.self && owner === currentUid()) {
+  if (rel.self && owner === currentUid() && entries.length < MINE) {
     const me = await getUserById(owner);
-    if (me.postCount === null || entries.some((e) => !e.hasSeq)) {
+    if (me.postCount !== entries.length || entries.some((e, i) => !e.hasSeq || e.seq !== entries.length - i)) {
       try { await renumber(owner, entries); } catch (e) { console.warn('renumber failed', e); }
     }
   }
   return entries;
 }
 
-/** 번호(seq)가 없던 예전 일기: 올린 순서대로 1, 2, 3… 을 매기고 프로필 postCount 를 맞춘다(본인만). */
+/** 번호(seq)는 지금 있는 글만 올린 순서대로 1, 2, 3…(사용자가 정함: 지운 글은 세지 않는다). 어긋나 있으면 다시 매기고 프로필 postCount 를 맞춘다(본인만). */
 async function renumber(uid, entries) {
   const oldest = entries.slice().sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? 1 : -1));
   const writes = [];
@@ -325,10 +326,29 @@ async function renumber(uid, entries) {
 }
 
 /**
+ * 임시: 옛 글 가져오기는 한 사람에게 딱 한 번. 끝나면 프로필에 표시하고 다시 하지 않는다(지운 글이 되살아나지 않게).
+ * 이미 새 Connect 에 글을 올렸거나 가져온 적이 있으면(postCount > 0) 번호만 바로잡고 표시한다. { n 가져온 개수, moved 번호가 바뀜 } 또는 null.
+ */
+const OLD_DONE = 99; // diary_users.lastSub: 예전 Day 번호용이라 지금은 안 쓰는 칸
+export async function importOld() {
+  const uid = currentUid();
+  if (!uid) return null;
+  const me = await getUserById(uid, true);
+  if (me.oldDone) return null;
+  const n = me.postCount ? 0 : await importFromDaily() + await importFromConnect();
+  const moved = (await listUserEntries(uid, { self: true })).length !== (me.postCount || 0);
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'diary_users', uid), { lastSub: OLD_DONE });
+  await batch.commit();
+  userCache.delete(uid);
+  return { n, moved };
+}
+
+/**
  * 임시: Daily(옛 이름) 시절 내 일기(daily_entries)를 Diary 로 가져온다. 같은 문서 ID 로 복사해서 두 번 들어오지 않는다.
  * 옛 글은 규칙상 본인만 읽을 수 있다. 가져온 개수를 돌려준다. (모두 옮기고 daily_* 를 지우면 이 함수와 규칙을 뺀다)
  */
-export async function importFromDaily() {
+async function importFromDaily() {
   const uid = currentUid();
   if (!uid) return 0;
   const old = (await getDocs(query(collection(db, 'daily_entries'), where('uid', '==', uid), limit(300)))).docs;
@@ -367,7 +387,7 @@ export async function importFromDaily() {
  * 임시: 통합 전 Connect(connect_posts) 에 쓴 내 글(Post = 지금의 Article)을 가져온다. 문서 ID 'cn_<옛 ID>' 로 두 번 들어오지 않는다.
  * 옛 Connect 는 Storage 가 꺼져 있어 글만 있었다(사진·영상 주소는 가져오지 않는다). 가져온 개수를 돌려준다.
  */
-export async function importFromConnect() {
+async function importFromConnect() {
   const uid = currentUid();
   if (!uid) return 0;
   const old = (await getDocs(query(collection(db, 'connect_posts'), where('uid', '==', uid), limit(300)))).docs
@@ -477,10 +497,10 @@ export async function getComments(id) {
   })));
 }
 
-/** 지금 쓰면 붙을 번호(#N). 예전 데이터라 postCount 가 없으면 먼저 번호를 매긴다. */
-export async function nextSeq(me) {
+/** 지금 쓰면 붙을 번호(#N). check 면 지운 글 때문에 어긋난 번호부터 바로잡는다. */
+export async function nextSeq(me, check = true) {
   let user = await getUserById(me.id, true);
-  if (user.postCount === null) {
+  if (check || user.postCount === null) {
     await listUserEntries(me.id, { self: true });
     user = await getUserById(me.id, true);
   }
@@ -594,10 +614,10 @@ export async function setVisibility(entry, own) {
 }
 
 /** 새 글. 파일(items, layoutFiles)이 있으면 mixed, 글만 있으면 post 로 저장한다. own = 이 글만의 공개범위(없으면 프로필대로) */
-export async function createEntry({ title = '', body, items = [], w, h, own = null, onProgress }) {
+export async function createEntry({ title = '', body, caps, items = [], w, h, own = null, onProgress }) {
   const uid = currentUid();
   const me = await getUserById(uid, true);
-  const { seq, date } = await nextSeq(me);
+  const { seq, date } = await nextSeq(me, false);
   const id = timeId();
   const entryRef = doc(db, 'diary_entries', id);
   const files = await layoutFiles(items);
@@ -605,7 +625,7 @@ export async function createEntry({ title = '', body, items = [], w, h, own = nu
     uid, type: items.length ? 'mixed' : 'post', seq, date, title, mood: 0, body, thumbs: files.thumbs, ...levelFields(me, own, true),
     likes: 0, views: 0, comments: 0, createdAt: serverTimestamp(),
   };
-  if (items.length) data.items = files.meta;
+  if (items.length) { data.items = files.meta; if (caps) data.caps = caps; }
   if (w && h) { data.w = Math.round(w); data.h = Math.round(h); }
   const batch = writeBatch(db);
   batch.set(entryRef, data);
@@ -623,16 +643,19 @@ export async function createEntry({ title = '', body, items = [], w, h, own = nu
   return { id, seq };
 }
 
+/** 본문. 캡션만 있던 옛 글은 본문에도 캡션을 이어 붙여 두었으므로 그때는 없는 것으로 본다 */
+export const bodyOf = (e) => (e.caps?.some(Boolean) && e.body === e.caps.filter(Boolean).join('\n').slice(0, 5000) ? '' : e.body || '');
+
 /** 고친 뒤에도 지금 종류로 저장할 수 있으면 그대로, 아니면 mixed(파일 있음)·post(글만). 옛 종류는 규칙이 받는 모양이 좁다. */
-function typeAfter(entry, title, items) {
+function typeAfter(entry, title, items, caps) {
   const photosOnly = items.every((it) => it.k === 'p');
   if (entry.type === 'photo' && title && items.length && photosOnly) return 'photo';
-  if (entry.type === 'post' && photosOnly && items.length <= 3) return 'post';
+  if (entry.type === 'post' && photosOnly && items.length <= 3 && !caps) return 'post';
   return items.length ? 'mixed' : 'post';
 }
 
 /**
- * 수정. items 는 지금 파일 전부(changed 가 아니면 글만 고친다). caps 가 null 이면 사진마다 캡션을 지움(undefined 면 그대로).
+ * 수정. items 는 지금 파일 전부(changed 가 아니면 글만 고친다). caps 가 null 이면 파일마다 캡션을 지움(undefined 면 그대로).
  * 옛 Article 은 blocks·photos 를 넘긴다(사진 전부 교체).
  */
 export async function updateEntry(entry, { title, body, caps, items, changed, blocks, photos, w, h, own, onProgress }) {
@@ -649,15 +672,15 @@ export async function updateEntry(entry, { title, body, caps, items, changed, bl
   if (blocks) {
     data.blocks = blocks; data.thumbs = photos.map((p) => p.thumb);
     shots = photos.map((p, i) => [i, p.photo]);
-  } else if (changed || (!title && ['photo', 'video', 'music'].includes(entry.type))) { // 옛 종류는 제목이 꼭 있어야 해서, 지우면 종류도 바꾼다
+  } else if (changed || (caps && !['photo', 'mixed'].includes(entry.type))) { // 캡션은 photo·mixed 에만 넣을 수 있다
     const files = await layoutFiles(items, filesOf(entry));
     await uploadAll(entryRef, files.uploads, onProgress);
-    const type = typeAfter(entry, title, items);
+    const type = typeAfter(entry, title, items, caps);
     if (type !== entry.type) data.type = type;
     data.thumbs = files.thumbs;
     if (type === 'mixed') data.items = files.meta; else if (entry.items.length) data.items = deleteField();
     if (entry.media) data.media = deleteField();
-    if (type === 'post' && entry.caps) data.caps = deleteField();
+    if (type === 'post' && entry.caps) data.caps = deleteField(); // 파일이 없어졌다
     shots = files.photos; drop = files.drop;
   }
   // 바뀐 사진만 쓴다. 한 번에 다 못 보내면 뒤 자리(새로 늘어난 자리)부터 먼저 올리고, 앞 10장은 글과 함께
@@ -690,6 +713,7 @@ export async function deleteEntry(entry) {
   for (let i = 0; i < MAX_ITEMS; i++) batch.delete(doc(entryRef, 'photos', String(i)));
   batch.delete(entryRef);
   await batch.commit();
+  await listUserEntries(currentUid(), { self: true }).catch((e) => console.warn('renumber', e)); // 뒤의 글 번호를 당긴다
 }
 
 /** Read more 를 눌러 끝까지 읽었을 때만 조회로 센다. 한 사람당 한 번, 작성자 본인은 세지 않는다. 셌으면 true. */

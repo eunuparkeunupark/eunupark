@@ -508,6 +508,21 @@ const newPost = (db, id, data) => {
 }
 const seedAuthor = () => seed((db) => setDoc(doc(db, 'diary_users/author'), connectProfile()))
 
+test('connect: 지운 뒤 번호 당기기(내 글의 seq·postCount), 옛 글 가져오기 끝 표시', async () => {
+  await seed(async (db) => {
+    await setDoc(doc(db, 'diary_users/author'), connectProfile({ postCount: 8 }))
+    await setDoc(doc(db, 'diary_entries/a1'), diaryEntry({ type: 'post', mood: 0 }))
+    await setDoc(doc(db, 'diary_entries/a8'), diaryEntry({ type: 'mixed', mood: 0, seq: 8, items: [{ k: 'p' }], thumbs: ['a'], caps: ['c'] }))
+  })
+  const db = user('author')
+  const move = (d) => { const b = writeBatch(d); b.update(doc(d, 'diary_entries/a8'), { seq: 2 }); b.update(doc(d, 'diary_users/author'), { postCount: 2 }); return b.commit() }
+  await assertFails(move(user('other')), '남의 번호')
+  await assertSucceeds(move(db))
+  await assertSucceeds(updateDoc(doc(db, 'diary_users/author'), { lastSub: 99 }))
+  await assertFails(newPost(db, 'n1', { type: 'post', seq: 9 }), '지운 글까지 센 번호')
+  await assertSucceeds(newPost(db, 'n2', { type: 'mixed', seq: 3, title: 't', body: 'b', items: [{ k: 'p' }, { k: 'p' }], thumbs: ['a', 'b'], caps: ['one', ''] }))
+})
+
 test('connect: 종류별 새 글 (post·photo·article·video·music) 과 잘못된 모양', async () => {
   const media = { mime: 'video/mp4', size: 1000, parts: 1, dur: 3 }
   const cases = [

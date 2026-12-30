@@ -54,7 +54,7 @@ const idb = (() => {
 /* ================= 저장소 (계정 Firestore 또는 이 브라우저) ================= */
 // 프로젝트 문서: name, w, h, thumb(작은 JPEG dataURL), updated, data(JSON 문자열: 보정값·기록·스냅샷·파일 정보)
 // mk = 붓 자국과 찾은 영역(id → 글자). 기록 여러 줄이 같은 것을 같이 쓴다
-const DATA_KEYS = ['s', 'hist', 'hi', 'snaps', 'file', 'mk'];
+const DATA_KEYS = ['s', 'hist', 'hi', 'snaps', 'file', 'mk', 'set']; // set = 묶음(js/set.js)
 const DATA_MAX = 780000; // 규칙(firestore.rules)의 한도 80만 글자보다 조금 작게
 const usedMk = (p, hist) => { const ids = new Set([p.s, ...(hist || []).map((h) => h.s), ...(p.snaps || []).map((x) => x.s)].flatMap((s) => maskIds(s && s.masks))); return Object.fromEntries(Object.entries(p.mk || {}).filter(([k]) => ids.has(k))); };
 function packData(p) {
@@ -124,20 +124,24 @@ let P = null;      // 열린 프로젝트
 let S = fresh();   // 현재 보정값
 let IMG = null;    // { blob, src, w, h }
 let off = new Set(); // 잠시 끈 섹션(눈 아이콘)
-// 기록: P.hist = [{l: 이름, s: 값}], P.hi = 현재 위치
+// 기록: P.hist = [{l: 이름, s: 값, b: 묶음에서 같이 바꾼 표시}], P.hi = 현재 위치
 const HIST_MAX = 100;
 function histInit() { if (!P.hist || !P.hist.length) { P.hist = [{ l: '가져오기', s: clone(S) }]; P.hi = 0; } }
-function commit(label) {
+function pushHist(p, label, s, b) {
+  p.hist = p.hist.slice(0, p.hi + 1); p.hist.push({ l: label, s: clone(s), ...(b && { b }) });
+  if (p.hist.length > HIST_MAX) p.hist.splice(1, p.hist.length - HIST_MAX);
+  p.hi = p.hist.length - 1;
+}
+// how: 묶음의 나머지 사진에 넣는 방법(js/set.js 의 setSync). 없으면 바뀐 값만
+function commit(label, how) {
   const last = P.hist[P.hi];
-  if (last && JSON.stringify(last.s) === JSON.stringify(S)) return;
-  P.hist = P.hist.slice(0, P.hi + 1); P.hist.push({ l: label, s: clone(S) });
-  if (P.hist.length > HIST_MAX) P.hist.splice(1, P.hist.length - HIST_MAX);
-  P.hi = P.hist.length - 1;
+  if (last && JSON.stringify(last.s) === JSON.stringify(S)) { setDrop(); return; }
+  pushHist(P, label, S); setSync(last ? last.s : fresh(), label, how);
   afterEdit();
 }
 function goHist(i) {
   if (!P || i < 0 || i >= P.hist.length) return;
-  P.hi = i; S = normalize(P.hist[i].s); presetState = null;
+  setHist(P.hi, i); P.hi = i; S = normalize(P.hist[i].s); presetState = null;
   afterEdit(true);
 }
 const undo = () => goHist(P.hi - 1);
@@ -154,7 +158,7 @@ function scheduleSave() { stBar.state('saving'); clearTimeout(saveT); saveT = se
 async function saveNow() {
   clearTimeout(saveT); saveT = null; if (!P) return;
   P.s = clone(S); P.updated = Date.now();
-  try { if (filmReady(S.film) && masksReady(S.masks)) P.thumb = makeThumb(); } catch {}
+  try { if (IMG && filmReady(S.film) && masksReady(S.masks)) P.thumb = makeThumb(); } catch {}
   const ok = await store.save(P);
   if (!saveT) stBar.state(!ok ? 'failed' : store.mode === 'db' ? 'saved' : 'local');
 }

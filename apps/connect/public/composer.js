@@ -1,10 +1,10 @@
-// 쓰기/수정 화면 (#/new, #/e/:id/edit). 종류를 고르지 않는다: 파일 칸 하나(사진·영상·음악·아무 파일, 섞어 최대 20개) + 글 칸 하나.
+// 쓰기/수정 화면 (#/new, #/e/:id/edit). 종류를 고르지 않는다: 제목(꼭 적음) + 파일 칸 하나(사진·영상·음악·아무 파일, 섞어 최대 20개, 파일마다 캡션) + 글 칸 하나.
 // 글만 쓰면 짧은 글, 사진만 올리면 사진 글이 된다. 프로필의 Photo·Video·Music·File 아이콘은 글 안의 파일을 골라 보여 준다(data.filesOf).
-// 옛 글(Photo·Video·Music·Post)도 같은 칸으로 고친다. 옛 글에 있던 제목·사진마다의 캡션 칸은 그 글을 고칠 때만 보인다. 옛 Article 은 article.js.
+// 옛 글(Photo·Video·Music·Post)도 같은 칸으로 고친다(제목이 없던 글은 고칠 때 적는다). 옛 Article 은 article.js.
 import { h, icon, toast, seqLabel, fmtDate, fmtDur, fmtSize } from './ui.js';
 import { safeImg } from './image.js';
 import { readItem, KIND_ICON } from './attach.js';
-import { studioBtn } from './studio.js';
+import { studioBtn, studioAll } from './studio.js';
 import { reorder } from './reorder.js';
 import { articleFields } from './article.js';
 import { visPicker } from './vis.js';
@@ -30,10 +30,11 @@ export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
   const onProgress = (f) => { bar.style.width = `${Math.round(f * 100)}%`; };
   const save = h('button', { class: 'btn', type: 'submit' }, editing ? 'Save' : 'Post');
 
-  const title = entry?.title ? h('input', { class: 'c-title', placeholder: 'Title', maxlength: 100, value: entry.title, 'aria-label': 'Title' }) : null;
-  const caps = !!entry?.caps?.some(Boolean); // 옛 글의 사진마다 캡션
+  const title = h('input', { class: 'c-title', placeholder: 'Title', maxlength: 100, value: entry?.title || '', 'aria-label': 'Title', 'aria-required': 'true', autocomplete: 'off' });
+  title.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); body.focus(); } }); // 제목에서 Enter 로 올라가지 않게
+  title.addEventListener('input', () => title.classList.remove('bad'));
   const body = h('textarea', { class: 'c-body', maxlength: 5000, placeholder: 'Write something', 'aria-label': 'Write something' });
-  body.value = entry?.body || '';
+  body.value = entry ? data.bodyOf(entry) : '';
 
   /* ----- 파일 칸 ----- */
   // 항목: { k:'p'|'v'|'a'|'f', photo, thumb, w, h, file, dur, meta(저장된 파일), cap }
@@ -61,6 +62,7 @@ export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
   box.addEventListener('drop', (e) => { if (e.dataTransfer.files.length && !adding) addItems([...e.dataTransfer.files]); });
 
   // 꾹 눌러(마우스는 바로) 끌면 순서가 바뀐다. ‹ › 버튼은 한 칸씩
+  const grow = (t) => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; }; // 캡션 칸은 글만큼 늘어난다
   const moveItem = (from, to) => { items.splice(to, 0, ...items.splice(from, 1)); changed = true; paint(); };
   const sort = reorder(box, { sel: '.c-tile.item', ready: () => !busy && !adding, onMove: moveItem });
 
@@ -74,7 +76,8 @@ export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
     const tiles = items.map((it, i) => {
       const src = safeImg(it.thumb);
       const m = it.file || it.meta;
-      const cap = caps && h('input', { type: 'text', class: 'c-itemcap', maxlength: 500, placeholder: 'Caption', value: it.cap || '', 'aria-label': `Caption ${i + 1}`, onInput: (e) => { it.cap = e.target.value; } });
+      const cap = h('textarea', { class: 'c-itemcap', rows: 1, maxlength: 500, placeholder: 'Caption', 'aria-label': `Caption ${i + 1}`, onInput: (e) => { it.cap = e.target.value; grow(e.target); } });
+      cap.value = it.cap || '';
       return h('figure', { class: 'c-tile item' },
         h('div', { class: `c-slot filled k-${it.k}` },
           src ? h('img', { src, alt: '' }) : h('div', { class: 'c-tile-name' }, icon(KIND_ICON[it.k]), h('small', {}, m?.name || 'File')),
@@ -93,12 +96,20 @@ export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
       tiles.push(h('figure', { class: 'c-tile' }, h('div', { class: 'c-slot' },
         h('button', { type: 'button', class: 'c-add', 'aria-label': 'Add file', onClick: () => input.click() }, icon('plus'), h('span', {}, 'Add file')))));
     }
-    box.replaceChildren(input, h('div', { class: 'c-tiles' }, tiles));
+    const shots = items.filter((it) => it.k === 'p');
+    box.replaceChildren(...[input, shots.length > 1 && h('button', { type: 'button', class: 'btn secondary sm c-all', onClick: () => studioAll(shots, { max: data.MAX_FILE, done: (pairs) => {
+      if (busy || !form.isConnected) return 0;
+      let n = 0;
+      for (const [it, next] of pairs) { const at = items.indexOf(it); if (at >= 0) { items[at] = { ...next, cap: it.cap }; n += 1; } }
+      if (n) { changed = true; paint(); }
+      return n;
+    } }) }, icon('edit'), `Edit all ${shots.length} photos in EP Studio`), h('div', { class: 'c-tiles' }, tiles)].filter(Boolean));
+    box.querySelectorAll('.c-itemcap').forEach((t) => { if (t.value) grow(t); });
   }
 
   /* ----- 화면 ----- */
   const now = editing ? entry : next;
-  const fields = article ? article.els : [title, box, caps ? null : body].filter(Boolean);
+  const fields = article ? article.els : [title, box, body];
   const form = h('form', { class: `composer${article ? ' is-article' : ''}`, onSubmit: submit, onInput: () => { typed = true; } },
     h('div', { class: 'c-head' }, h('div', { class: 'c-day e-day' }, h('b', {}, seqLabel(now)), h('span', { class: 'e-date' }, fmtDate(now.date))), vis.el),
     h('div', { class: 'c-fields' }, fields), err, progress,
@@ -106,12 +117,11 @@ export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
 
   function collect() {
     if (article) return article.collect();
-    const out = { title: title ? title.value.trim() : '', body: body.value.trim(), items, changed };
-    if (caps) {
-      out.caps = items.map((it) => String(it.cap || '').trim().slice(0, 500));
-      out.body = out.caps.filter(Boolean).join('\n').slice(0, 5000);
-    } else if (entry?.caps) out.caps = null;
-    if (!out.title && !out.body && !items.length) fail('Write something or add a file.');
+    const out = { title: title.value.trim(), body: body.value.trim(), items, changed };
+    const caps = items.map((it) => String(it.cap || '').trim().slice(0, 500));
+    if (caps.some(Boolean)) out.caps = caps; else if (entry?.caps) out.caps = null;
+    if (!out.title) { title.classList.add('bad'); title.focus(); fail('Add a title.'); }
+    if (!out.body && !items.length) fail('Write something or add a file.');
     const first = items.find((it) => it.w && it.h);
     if (first) { out.w = first.w; out.h = first.h; }
     return out;
@@ -146,7 +156,7 @@ export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
     h('a', { class: 'back', href: `#/u/${me.username}` }, icon('back'), `Go back to ${pageOf(me)}`),
     form));
   if (!article) paint();
-  if (!editing) body.focus();
+  if (!editing) title.focus();
   document.title = editing ? 'Edit · Connect' : 'New post · Connect';
 
   const warn = (e) => { if (!busy && (typed || changed)) { e.preventDefault(); e.returnValue = ''; } };

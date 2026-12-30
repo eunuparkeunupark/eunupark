@@ -218,7 +218,7 @@ function propsInit() {
     if (d.mix) { mixTab = d.mix; renderPanel(); return; }
     if (d.hist) { goHist(+d.hist); return; }
     if (e.target.dataset.snapdel) { P.snaps.splice(+e.target.dataset.snapdel, 1); scheduleSave(); renderPanel(); return; }
-    if (d.snap) { const s = P.snaps[+d.snap]; S = normalize(s.s); presetState = null; commit(`스냅숏: ${s.l}`); renderPanel(); return; }
+    if (d.snap) { const s = P.snaps[+d.snap]; S = normalize(s.s); presetState = null; commit(`스냅숏: ${s.l}`, 'copy'); renderPanel(); return; }
     if (e.target.dataset.updel) { presetDelete(e.target.dataset.updel); return; }
     if (d.look != null) { pickLook(d.look); return; }
     if (d.cat) { pickCat(d.cat); return; }
@@ -239,13 +239,13 @@ function applyWB(v) {
   if (v === 'shot') { S.temp = 0; S.tint = 0; }
   else if (v === 'auto') { const a = autoTone(IMG.src)._wb; S.temp = a.temp; S.tint = a.tint; }
   else if (p && p[2] != null) { S.temp = p[2]; S.tint = p[3]; }
-  commit(`화이트 밸런스: ${p ? p[1] : v}`); renderPanel();
+  commit(`화이트 밸런스: ${p ? p[1] : v}`, v === 'auto' ? 'wb' : ''); renderPanel();
 }
 // 자동 보정: 고른 프리셋은 그대로 두고 그 밑의 밝기만 맞춘다
 function applyAuto() {
   if (!IMG) return; const a = autoTone(IMG.src); delete a._wb;
   const c = curLook();
   if (c && !c.own) { Object.assign(c.base, a); setLook(c); } else { Object.assign(S, a); presetState = null; }
-  commit('자동 보정'); renderPanel();
+  commit('자동 보정', 'auto'); renderPanel();
 }
 function toggleClip() { V.clip = !V.clip; $('#bClip').classList.toggle('on', V.clip); draw(); }

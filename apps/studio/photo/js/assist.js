@@ -4,9 +4,9 @@
   const { bad, num, str, arr } = stAI;
   let mine = null; // 이번 메시지가 만든 기록 한 줄. 메시지 하나가 되돌리기 한 번이 되게 같은 줄을 갈아 끼운다
   const top = () => P && P.hist[P.hi];
-  function step(fn) {
-    if (mine && top() === mine && P.hi > 0) { P.hist.splice(P.hi); P.hi--; }
-    const base = top(); fn(); commit('AI'); mine = top() !== base ? top() : null;
+  function step(fn, how) {
+    if (mine && top() === mine && P.hi > 0) { setTake(mine); P.hist.splice(P.hi); P.hi--; }
+    const base = top(); fn(); commit('AI', how); mine = top() !== base ? top() : null;
     afterEdit(true); renderPanel();
   }
   const ready = () => { if (!P || !IMG) bad('The photo is not loaded.'); };
@@ -19,7 +19,7 @@
   R.mono = [0, 1, 0]; R.grainType = [0, GRAINS.length - 1, 0];
   const val = (k) => (k === 'mono' ? +(S.profile === 'mono') : k === 'grainType' ? GRAINS.findIndex(([g]) => g === S.grainType) : getK(k));
   const put = (k, n) => { if (k === 'mono') { S.profile = n >= 0.5 ? 'mono' : 'color'; presetState = null; } else if (k === 'grainType') { S.grainType = GRAINS[Math.round(n)][0]; presetState = null; } else setK(k, n); };
-  const state = () => ({ name: P.name, width: IMG ? IMG.w : 0, height: IMG ? IMG.h : 0, preset: curLook() ? { id: curLook().id, amount: Math.round(curLook().amount * 100) } : null, values: Object.fromEntries(Object.keys(R).filter((k) => val(k) !== R[k][2]).map((k) => [k, Math.round(val(k) * 100) / 100])), masks: S.masks.map((m) => ({ id: m.id, name: m.name, areas: m.parts.map((p) => p.t), on: m.on, inverted: m.inv, values: m.adj })) });
+  const state = () => ({ name: P.name, ...(SET && { set: { photo: SET.list.indexOf(P) + 1, of: SET.list.length, changes: SET.all ? 'all photos' : 'this photo' } }), width: IMG ? IMG.w : 0, height: IMG ? IMG.h : 0, preset: curLook() ? { id: curLook().id, amount: Math.round(curLook().amount * 100) } : null, values: Object.fromEntries(Object.keys(R).filter((k) => val(k) !== R[k][2]).map((k) => [k, Math.round(val(k) * 100) / 100])), masks: S.masks.map((m) => ({ id: m.id, name: m.name, areas: m.parts.map((p) => p.t), on: m.on, inverted: m.inv, values: m.adj })) });
 
   async function picture(px) {
     ready(); if (!ENG) bad('This browser can’t draw the photo.'); try { await loadFilm(S.film); await loadMasks(S.masks); } catch (e) { console.warn(e); }
@@ -46,12 +46,13 @@
       });
       return state();
     },
-    auto() { ready(); step(() => { const a = autoTone(IMG.src), c = curLook(); delete a._wb; if (c && !c.own) { Object.assign(c.base, a); setLook(c); } else { Object.assign(S, a); presetState = null; } }); return state(); },
+    auto() { ready(); step(() => { const a = autoTone(IMG.src), c = curLook(); delete a._wb; if (c && !c.own) { Object.assign(c.base, a); setLook(c); } else { Object.assign(S, a); presetState = null; } }, 'auto'); return state(); },
     reset(i) {
       ready(); const ks = arr(i.keys, 100).map((k) => str(k, 30)).filter((k) => Object.hasOwn(R, k));
-      step(() => { if (i.keys == null) S = normalize(clone(DEFAULT)); else for (const k of ks) put(k, R[k][2]); presetState = null; });
+      step(() => { if (i.keys == null) S = normalize(clone(DEFAULT)); else for (const k of ks) put(k, R[k][2]); presetState = null; }, i.keys == null ? 'copy' : '');
       return state();
     },
+    set_scope(i) { ready(); if (!SET) bad('This photo is not part of a set.'); setScope(i.all !== false); return state(); },
     // 부분 보정: 새 마스크(area)를 만들거나 있는 것(id)을 고친다
     async set_mask(i) {
       ready(); const id = str(i.id, 30), have = id && S.masks.find((m) => m.id === id); if (id && !have) bad('No mask with that id.');

@@ -3,17 +3,23 @@
 
 /* ================= 홈 ================= */
 function renderHome() {
-  const list = store.list.slice().sort((a, b) => b.updated - a.updated);
+  const sets = new Map(); for (const p of store.list) { const id = setIdOf(p); if (id) sets.set(id, [...(sets.get(id) || []), p]); } // 묶음(js/set.js)은 첫 사진 카드 하나로
+  const list = store.list.filter((p) => { const q = sets.get(setIdOf(p)); return !q || q.every((x) => x.set.i >= p.set.i); }).map((p) => { const q = sets.get(setIdOf(p)); return q && q.length > 1 ? { ...p, n: q.length, updated: Math.max(...q.map((x) => x.updated || 0)) } : p; }).sort((a, b) => b.updated - a.updated);
   // EP Studio 공용 홈 모양(studio.css 의 sh-*): Design 과 같은 카드
-  $('#recRow').innerHTML = list.length ? list.map((p) => `<div class="sh-old"><button class="sh-th" data-open="${esc(p.id)}" aria-label="Open ${esc(p.name)}">${p.thumb ? `<img class="cover" src="${esc(p.thumb)}" alt="">` : `<span class="sh-ph" style="--c:#1f9e8a"><b>${p.w && p.h ? `${p.w}×${p.h}` : 'Photo'}</b></span>`}</button><div class="sh-nm" title="${esc(p.name)}">${esc(p.name)}</div><div class="sh-dt">${ymd(p.updated)}</div><button class="sh-del" data-del="${esc(p.id)}" title="삭제" aria-label="삭제"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button></div>`).join('') : '<div class="sh-empty">아직 작업이 없어요.</div>';
+  $('#recRow').innerHTML = list.length ? list.map((p) => `<div class="sh-old"><button class="sh-th" data-open="${esc(p.id)}" aria-label="Open ${esc(p.name)}">${p.thumb ? `<img class="cover" src="${esc(p.thumb)}" alt="">` : `<span class="sh-ph" style="--c:#1f9e8a"><b>${p.w && p.h ? `${p.w}×${p.h}` : 'Photo'}</b></span>`}${p.n ? `<span class="sh-len">${p.n}장</span>` : ''}</button><div class="sh-nm" title="${esc(p.name)}">${esc(p.name)}</div><div class="sh-dt">${ymd(p.updated)}</div><button class="sh-del" data-del="${esc(p.id)}" title="삭제" aria-label="삭제"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button></div>`).join('') : '<div class="sh-empty">아직 작업이 없어요.</div>';
+}
+async function makeProject(file, set) {
+  const d = await decode(file);
+  const p = { id: uid(), name: (file.name || 'Image').replace(/\.[^.]+$/, '').slice(0, 80) || 'Image', w: d.w, h: d.h, updated: Date.now(), thumb: '', s: fresh(), hist: null, hi: 0, snaps: [], file: { name: file.name, size: file.size, type: file.type }, ...(set && { set }) };
+  try { await idb.put(p.id, file); } catch (e) { console.error(e); toast('이 브라우저에 사진을 저장하지 못했어요'); }
+  if (set) setSmall.set(p.id, scaled(d.src, d.w, d.h, 320));
+  p.thumb = scaled(d.src, d.w, d.h, 240).toDataURL('image/jpeg', 0.72); d.src.close?.();
+  if (set) store.save(p); else await store.save(p);
+  return p;
 }
 async function newFromFile(file) {
   if (!file || !/^image\//.test(file.type || '') && !/\.(png|jpe?g|webp|avif|bmp|gif)$/i.test(file.name)) { toast('PNG · JPG · WebP 이미지를 올려 주세요'); return; }
-  let d; try { d = await decode(file); } catch { toast('이미지를 열 수 없어요'); return; }
-  const p = { id: uid(), name: (file.name || 'Image').replace(/\.[^.]+$/, '').slice(0, 80) || 'Image', w: d.w, h: d.h, updated: Date.now(), thumb: '', s: fresh(), hist: null, hi: 0, snaps: [], file: { name: file.name, size: file.size, type: file.type } };
-  try { await idb.put(p.id, file); } catch (e) { console.error(e); toast('이 브라우저에 사진을 저장하지 못했어요'); }
-  p.thumb = scaled(d.src, d.w, d.h, 240).toDataURL('image/jpeg', 0.72);
-  await store.save(p);
+  let p; try { p = await makeProject(file); } catch { toast('이미지를 열 수 없어요'); return; }
   location.hash = '#/p/' + p.id;
 }
 
@@ -21,9 +27,11 @@ async function newFromFile(file) {
 async function openProject(id) {
   const p = store.list.find((x) => x.id === id);
   if (!p) { location.hash = ''; return; }
+  if (saveT && P && P !== p) saveNow(); // 묶음의 다른 사진으로 넘어갈 때
+  const same = SET && SET.id === setIdOf(p); setOpen(p);
   P = p; p.mk = p.mk && typeof p.mk === 'object' ? p.mk : {}; maskData(p.mk); maskReset(); S = normalize(p.s); off.clear(); presetState = null; V.peek = null; IMG = null; histInit();
   $('#home').hidden = true; $('#editor').hidden = false; document.title = `${p.name} · Photo · EP Studio`;
-  pCat = !S.look ? 'best' : S.look.id.startsWith('u:') ? 'mine' : (PRESET_GROUPS.find((g) => g.items.some((x) => x.id === S.look.id)) || PRESET_GROUPS[0]).id;
+  pCat = !S.look ? (same ? pCat : 'best') : S.look.id.startsWith('u:') ? 'mine' : (PRESET_GROUPS.find((g) => g.items.some((x) => x.id === S.look.id)) || PRESET_GROUPS[0]).id;
   stBar.name(p.name); stBar.state(''); updateButtons(); renderPanel(); histClear();
   const msg = $('#pvMsg'); msg.hidden = false; msg.textContent = '불러오는 중…';
   let blob = null; try { blob = await idb.get(id); } catch {}
@@ -35,17 +43,18 @@ async function openProject(id) {
   await loadBlob(blob);
 }
 async function loadBlob(blob) {
-  try { const d = await decode(blob); IMG = { blob, ...d }; }
+  const p = P;
+  try { const d = await decode(blob); if (P !== p) { d.src.close?.(); return; } IMG = { blob, ...d }; }
   catch { $('#pvMsg').textContent = '사진을 열 수 없어요.'; return; }
   pickSrc = null; $('#pvMsg').hidden = !!ENG;
   await viewSetImage(); renderPanel();
 }
 function closeEditor() {
-  if (saveT) saveNow();
+  if (saveT) saveNow(); setClose();
   P = null; IMG = null; $('#editor').hidden = true; $('#home').hidden = false; document.title = 'Photo · EP Studio'; renderHome();
 }
 function afterEdit(rebuild) {
-  V.peek = null; draw(); updateButtons(); scheduleSave();
+  V.peek = null; draw(); updateButtons(); scheduleSave(); setTouch(P);
   if (rebuild && pTab === 'presets') { lookUI(); presetThumbs(); return; }
   if (rebuild || pTab === 'history') renderPanel(); else markDots?.();
 }
@@ -111,9 +120,11 @@ async function saveSettings() {
   saveNow();
 }
 async function deleteProject(id) {
-  const p = store.list.find((x) => x.id === id); if (!p || !confirm(`"${p.name}" 을(를) 지울까요?`)) return;
-  await store.remove(id); idb.del(id).catch(() => {});
-  if (P && P.id === id) { P = null; location.hash = ''; } else renderHome();
+  const p = store.list.find((x) => x.id === id); if (!p) return; const all = setIdOf(p) ? setList(setIdOf(p)) : [p];
+  if (!confirm(all.length > 1 ? `같이 연 사진 ${all.length}장을 모두 지울까요?` : `"${p.name}" 을(를) 지울까요?`)) return;
+  const open = all.includes(P); if (open) { clearTimeout(saveT); saveT = null; } for (const x of all) setDirty.delete(x);
+  await Promise.all(all.map((x) => { idb.del(x.id).catch(() => {}); return store.remove(x.id); }));
+  if (open) { P = null; location.hash = ''; } else renderHome();
 }
 
 /* ================= 시작 ================= */
@@ -147,7 +158,7 @@ function applyLayout(save) {
   $('#bCompare').innerHTML = IC.compare; $('#bClip').innerHTML = IC.clip; for (const b of $$('#edBar [data-ui]')) b.innerHTML = IC[b.dataset.ui];
   stBar.init((name) => { P.name = name; document.title = `${name} · Photo · EP Studio`; scheduleSave(); });
   $('#bUndo').innerHTML = IC.undo; $('#bRedo').innerHTML = IC.redo; $('#bExport').innerHTML = IC.download; $('#bSettings').innerHTML = IC.gear;
-  maskInit(); viewInit(); propsInit();
+  maskInit(); viewInit(); propsInit(); setInit();
 
   // 홈
   $('#bUpload').addEventListener('click', () => $('#fileIn').click());
@@ -177,7 +188,7 @@ function applyLayout(save) {
   applyLayout(); initPhone();
   $('#bExport').addEventListener('click', openExport); $('#bSettings').addEventListener('click', openSettings);
   $('#pv').addEventListener('click', (e) => { if (e.target.id === 'bRelink') $('#relinkIn').click(); });
-  $('#relinkIn').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f || !P) return; await idb.put(P.id, f).catch(() => {}); P.file = { name: f.name, size: f.size, type: f.type }; await loadBlob(f); scheduleSave(); });
+  $('#relinkIn').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f || !P) return; await idb.put(P.id, f).catch(() => {}); setSmall.delete(P.id); P.file = { name: f.name, size: f.size, type: f.type }; await loadBlob(f); scheduleSave(); });
 
   // 창
   for (const d of $$('dialog')) d.addEventListener('click', (e) => { if (e.target.matches('[data-close]') || e.target === d) d.close(); });
@@ -202,6 +213,7 @@ function applyLayout(save) {
     if (e.key === '\\') { e.preventDefault(); if (!V.hold) { V.hold = true; draw(); } return; }
     if (k === 'y') { V.compare = !V.compare; updateButtons(); draw(); return; }
     if (k === 'j') { toggleClip(); return; }
+    if (SET && e.shiftKey && (k === 'arrowleft' || k === 'arrowright') && e.target.type !== 'range') { e.preventDefault(); setStep(k === 'arrowright' ? 1 : -1); return; }
     if (pTab === 'presets' && (k === 'arrowleft' || k === 'arrowright') && e.target.type !== 'range') { e.preventDefault(); stepPreset(k === 'arrowright' ? 1 : -1); return; }
     if (k === 'z') { toggleZoom(); return; }
     if (k === 'w') { const b = $('#pBody [data-act="pickwb"]'); if (b) b.click(); else if (V.pick) stopPick(); else startPick('wb', (wb) => { S.temp = wb.temp; S.tint = wb.tint; S.wb = 'custom'; presetState = null; commit('화이트 밸런스: 스포이드'); renderPanel(); }); return; }
@@ -214,7 +226,7 @@ function applyLayout(save) {
   const auth = await window.__imgAuth;
   await Promise.all([store.init(auth), presetStore.init(auth)]);
   $('#home').hidden = false; renderHome(); route();
-  stLink.init({ open: newFromFile, async render() {
+  stLink.init({ open: newFromFile, openAll: setImport, renderAll: setRender, async render() {
     if (!P || !IMG || !ENG) throw new Error('Open a photo first.');
     const k = Math.min(1, 3200 / Math.max(IMG.w, IMG.h), ENG.maxTex / Math.max(IMG.w, IMG.h));
     const blob = await renderBlob(Math.max(1, Math.round(IMG.w * k)), Math.max(1, Math.round(IMG.h * k)), 'image/jpeg', 0.93);

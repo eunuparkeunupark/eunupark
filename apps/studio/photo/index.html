@@ -40,6 +40,19 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 #editor.nopanel #panel{display:none}
 @media (max-width:860px){.ed-body{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 46%}}
 
+/* several photos of one post (js/set.js): a row of them under the photo, on a phone between the tools and the photo */
+.set-bar{flex:none;display:flex;align-items:center;gap:12px;padding:0 max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));min-width:0}
+.set-bar .seg{flex:none}
+.set-bar .seg button{height:30px;padding:0 12px;white-space:nowrap}
+.set-film{flex:1;min-width:0;display:flex;gap:8px;overflow:auto hidden;padding:4px;scrollbar-width:none}
+.set-film::-webkit-scrollbar{display:none}
+.set-film button{flex:none;width:58px;height:58px;border-radius:10px;overflow:hidden;background:#ddd;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
+.set-film button:first-child{margin-left:auto}.set-film button:last-child{margin-right:auto}
+.set-film button.on{box-shadow:0 0 0 2px #fff,0 0 0 4px #16181d}
+.set-film img{width:100%;height:100%;object-fit:cover;display:block}
+.set-copy{flex:none;height:34px;padding:0 14px;border-radius:99px;background:#fff;box-shadow:var(--w-sh-1);font-size:12.5px;font-weight:600;white-space:nowrap}
+.set-copy:hover{background:#f6f6f4}
+
 #pv{position:relative;min-width:0;min-height:0;overflow:hidden;border-radius:22px;background:#1b1b1d;box-shadow:0 2px 10px rgba(0,0,0,.2);touch-action:none;cursor:grab}
 #pv.pan{cursor:grabbing}
 #pv.pick{cursor:crosshair}
@@ -210,6 +223,13 @@ body.phone.land #edBody{flex-direction:row}
 body.phone #pv{border-radius:16px;box-shadow:none;cursor:default}
 body.phone #panel{border-radius:16px 16px 0 0;min-width:0}
 body.phone.land #panel{border-radius:16px 0 0 0}
+body.phone #edBar{order:-2}
+body.phone .set-bar{order:-1;gap:8px;padding:6px max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left))}
+body.phone .set-bar .seg button{height:32px;padding:0 9px;font-size:12px}
+body.phone .set-film{gap:7px}
+body.phone .set-film button{width:44px;height:44px;border-radius:8px}
+body.phone.land .set-film button{width:34px;height:34px}
+body.phone .set-copy{padding:0 11px;font-size:12px}
 body.phone .p-tabs{display:none}
 body.phone #pv .hist-box{top:auto;bottom:12px}
 body.phone .ph-row #bZoom{font-size:12px;line-height:24px}
@@ -314,6 +334,11 @@ body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
       <div class="p-body" id="pBody"></div>
     </aside>
   </div>
+  <div class="set-bar" id="setBar" hidden>
+    <div class="seg" role="group" aria-label="보정할 사진"><button type="button" data-scope="all" title="바꾼 값을 모든 사진에">전체</button><button type="button" data-scope="one" title="지금 사진에만">이 사진만</button></div>
+    <div class="set-film" id="setFilm"></div>
+    <button type="button" class="set-copy" id="setCopy" title="이 사진의 보정을 모든 사진에" hidden>모두에 적용</button>
+  </div>
 </section>
 
 <dialog id="dlgExport">
@@ -359,6 +384,7 @@ window.EPI_LIB = G;
 <script defer src="js/view.js"></script>
 <script defer src="js/props.js"></script>
 <script defer src="js/presets.js"></script>
+<script defer src="js/set.js"></script>
 <script defer src="js/maskui.js"></script>
 <script defer src="js/phone.js"></script>
 <script defer src="js/main.js"></script>
