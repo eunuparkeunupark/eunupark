@@ -306,12 +306,18 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     await page.locator('.w-avatar').click(); await page.getByRole('menuitem', { name: 'Edit profile' }).first().click(); await page.waitForTimeout(400);
     const settings = (await page.locator('.settings h2', { hasText: 'Edit profile' }).count()) === 1 && (await page.getByRole('button', { name: 'Change photo' }).count()) === 1 && (await page.getByRole('button', { name: 'Delete my location history' }).count()) === 1;
     rec('C16 프로필 수정(사진·이름·소개·공개범위·댓글 + 위치 기록 지우기)', settings, {}); await ctx.close(); }
-  { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U } });
+  { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U }, seed: SEED });
     await page.goto(base + '/#/'); await page.waitForTimeout(2500);
     const uname = await page.evaluate(() => JSON.parse(localStorage.getItem('__fakedb') || '{}')['diary_users/u1']?.username);
     await page.goto(base + '/#/u/' + uname); await page.waitForTimeout(1200);
     const view = await page.evaluate(() => [...document.querySelectorAll('.view-tabs .view-btn')].map((b) => ({ k: b.dataset.k, text: b.textContent.trim(), svg: !!b.querySelector('svg'), bg: getComputedStyle(b).backgroundColor })));
-    rec('C17 내 프로필 보기 전환 = 배경 없는 아이콘(글자 없음): 그리드·달력·Lists', view.map((v) => v.k).join(',') === 'grid,calendar,lists' && view.every((v) => !v.text && v.svg && v.bg === 'rgba(0, 0, 0, 0)') && !errors.length, { view, errors }); await ctx.close(); }
+    rec('C17 내 프로필 보기 전환 = 배경 없는 아이콘(글자 없음): 그리드·달력·Lists', view.map((v) => v.k).join(',') === 'grid,calendar,lists' && view.every((v) => !v.text && v.svg && v.bg === 'rgba(0, 0, 0, 0)') && !errors.length, { view, errors });
+    // 오늘 칸이 Today 탭의 .today 스타일을 물려받아 화면만큼 커진 적이 있다
+    await page.goto(base + '/#/u/jdavid'); await page.waitForTimeout(1200); // 글이 있어야 달력이 뜬다
+    await page.locator('.view-btn[data-k=calendar]').click({ timeout: 5000 }); await page.waitForTimeout(400);
+    const cal = await page.evaluate(() => { const r = (e) => { const b = e.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; }; const t = document.querySelector('.cal-cell.is-today'); const o = document.querySelector('.cal-cell:not(.blank):not(.is-today)'); return t && o && { today: r(t), other: r(o) }; });
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/connect-calendar.png' });
+    rec('C17b 달력의 오늘 칸은 다른 날과 같은 크기', !!cal && Math.abs(cal.today[0] - cal.other[0]) <= 1 && Math.abs(cal.today[1] - cal.other[1]) <= 1, cal); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, errors, reqs } = await setup(ctx, { session: { value: { ...U, user: { ...U.user, handle: 'eunu.k' } } } });
     await page.goto(base + '/#/'); await page.waitForTimeout(2500); await page.locator('.w-avatar').click(); await page.getByRole('menuitem', { name: 'Edit profile' }).first().click();
     const row = await page.locator('.set-id').textContent(), link = await page.getAttribute('.set-id a', 'href'); if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/connect-edit.png' });

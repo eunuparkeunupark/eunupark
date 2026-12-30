@@ -742,10 +742,10 @@ function calendar(entries) {
       const t = safeImg(list.map(coverFile).find(Boolean)?.thumb);
       const isToday = today.getFullYear() === y && today.getMonth() === m && today.getDate() === d;
       cells.push(list.length
-        ? h('div', { class: `cal-cell has${t ? '' : ' no-photo'}${isToday ? ' today' : ''}${list.length > 2 ? ' many' : ''}` },
+        ? h('div', { class: `cal-cell has${t ? '' : ' no-photo'}${isToday ? ' is-today' : ''}${list.length > 2 ? ' many' : ''}` },
           t && h('img', { src: t, alt: '' }), h('span', { class: 'cal-d' }, d),
           h('span', { class: 'cal-n' }, list.map((x) => h('a', { href: `#/e/${x.id}`, title: x.title ? `${seqLabel(x)}: ${x.title}` : seqLabel(x) }, x.seq))))
-        : h('div', { class: `cal-cell${isToday ? ' today' : ''}` }, h('span', { class: 'cal-d' }, d)));
+        : h('div', { class: `cal-cell${isToday ? ' is-today' : ''}` }, h('span', { class: 'cal-d' }, d)));
     }
     box.replaceChildren(
       h('div', { class: 'cal-head' },
