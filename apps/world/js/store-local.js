@@ -67,6 +67,7 @@ export function localStore(me) {
       stop: () => { rtOn = false; },
     },
     watch: (name, id, cb) => { const w = { name, id, cb }; KW.add(w); setTimeout(() => fireK(w), 0); return () => KW.delete(w); },
+    read: async (name, id) => kvGet(name)[String(id)] || null,
     put: async (name, id, data) => { const o = kvGet(name); o[id != null ? String(id) : 'k' + Date.now() + Math.random().toString(36).slice(2, 5)] = { ...data, ts: Date.now() }; kvSet(name, o); },
     drop: async (name, id) => { const o = kvGet(name); delete o[String(id)]; kvSet(name, o); },
   }, createSafety({ me, app: 'world' }));

@@ -388,7 +388,7 @@ export async function start(store) {
   if (/[?&]enter\b/.test(location.search)) { prep.wantAll = true; gate.open(); while (!prep.all) { window.__load?.(0.84 + prep.p * 0.1); await new Promise((r) => setTimeout(r, 100)); } }
   window.__load?.(0.94);
   requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => { window.__load?.(1); loadMark('lobby'); gate.open(); })));
-  await runLobby({ renderer, scene, camera, gfx: look, mine, map, water, get city() { return B.city; }, get street() { return B.street; }, me, resize, hands, store, drawPeople, sound, prep });
+  await runLobby({ renderer, scene, camera, gfx: look, mine, map, water, get city() { return B.city; }, get street() { return B.street; }, me, resize, hands, store, drawPeople, sound, prep, streamer });
   await coreP; prep.playing = true; prep.pos = P; prep.still = () => !P.moving; loadMark('enter'); if (prep.all) reportLoad(); else allP.then(reportLoad);
   ({ city, street, flood, bikes } = B);
   ({ bd: bdBuilt, bx: bxBuilt, cc: ccBuilt, pg: pgBuilt, gf: gfBuilt } = B);

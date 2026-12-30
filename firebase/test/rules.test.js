@@ -188,6 +188,23 @@ test('house: house_users/{uid}/projects 는 본인만, 필드·크기 제한, �
   await assertFails(setDoc(doc(user('u1'), 'house_users/u1'), { a: 1 }))
 })
 
+test('world: world_homes/{uid} 집은 본인만, 필드·크기 제한, 손님·비로그인은 거부', async () => {
+  const at = (db, id = 'u1') => doc(db, 'world_homes/' + id), P = { uid: 'u1', data: '{"v":1,"items":[]}', ts: 1 }
+  await assertSucceeds(getDoc(at(user('u1'))), '아직 없는 집도 읽힘')
+  await assertSucceeds(setDoc(at(user('u1')), P))
+  await assertSucceeds(setDoc(at(user('u1')), { ...P, ts: 2 }))
+  await assertSucceeds(getDoc(at(user('u1'))))
+  await assertFails(getDoc(at(user('u2'))))
+  await assertFails(getDoc(at(anon())))
+  await assertFails(setDoc(at(user('u2')), P))
+  await assertFails(setDoc(at(user('u2'), 'u2'), P), '남의 uid')
+  await assertFails(setDoc(at(user('u1')), { ...P, extra: 1 }))
+  await assertFails(setDoc(at(user('u1')), { ...P, data: { items: [] } }))
+  await assertFails(setDoc(at(user('u1')), { ...P, data: 'x'.repeat(60001) }))
+  await assertFails(deleteDoc(at(user('u2'))))
+  await assertSucceeds(deleteDoc(at(user('u1'))))
+})
+
 test('imageedit: imageedit_users/{uid}/projects·presets 는 본인만, 필드·크기 제한, 다른 하위 컬렉션은 거부', async () => {
   const P = { name: 'Photo', w: 4000, h: 3000, thumb: 'data:image/jpeg;base64,AAAA', updated: 1, data: '{"s":{}}' }
   await assertSucceeds(setDoc(doc(user('u1'), 'imageedit_users/u1/projects/p1'), P))

@@ -25,6 +25,7 @@ step "보안 단위 테스트 (P2P 값 정리·AI API 입구·Networth 비밀번
 if out=$(node --test tests/unit/*.test.mjs 2>&1); then ok "$(echo "$out" | grep -E '^(#|ℹ) pass' | head -1)"; else bad "tests/unit 실패"; echo "$out" | grep -E '^not ok|✖|(#|ℹ) (pass|fail)' | head -20; fi
 
 step "공통 디자인 복사본 (packages/wae-ui → apps)"
+if out=$(scripts/sync-furniture.sh --check 2>&1); then ok "World 집 가구(apps/world/js/house)가 Studio House 와 같음"; else bad "World 집 가구가 Studio House 와 다름: scripts/sync-furniture.sh 를 돌릴 것"; echo "$out" | head -20; fi
 if out=$(scripts/sync-ui.sh --check 2>&1); then ok "복사본이 정본과 같음"; else bad "복사본이 정본과 다름"; echo "$out" | head -20; fi
 
 step "정적 JS 문법 (빌드 없는 앱들)"

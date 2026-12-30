@@ -20,7 +20,7 @@ export const setMicPref = (on) => ls.set(KM, on ? '1' : '0');
 export const savedName = () => { const n = (ls.get(KN) || '').trim(); return n ? n.slice(0, 16) : null; };
 
 export function runLobby(A) {
-  const { renderer, scene, camera, gfx, mine, map, water, me, resize, hands, store, drawPeople, sound, prep } = A; // A.city·A.street 는 로비 동안 지어진다(main.js jobs): 그때그때 읽음
+  const { renderer, scene, camera, gfx, mine, map, water, me, resize, hands, store, drawPeople, sound, prep, streamer } = A; // A.city·A.street 는 로비 동안 지어진다(main.js jobs): 그때그때 읽음
   const root = document.getElementById('lobby');
   const de = document.documentElement;
   if (!root || /[?&]enter\b/.test(location.search)) return Promise.resolve();
@@ -66,7 +66,7 @@ export function runLobby(A) {
   root.querySelector('#lb2D').addEventListener('click', () => { const n = nameIn.value.trim().slice(0, 16); if (n) ls.set(KN, n); });
   let look = { ...mine.look };
   const ui = createLookUI({ root: root.querySelector('.lk-panel'), get: () => look, set: (l) => { look = l; mine.setLook(l); ls.set(KL, encode(l)); } });
-  let editing = false;
+  let editing = false, home = false; // home = 집에 가 있는 동안(js/home/home.js 가 같은 캔버스를 쓴다)
   const setEdit = (v) => { editing = v; editor.hidden = !v; root.classList.toggle('editing', v); if (v) ui.render(); };
   root.querySelector('#lbEdit').addEventListener('click', () => setEdit(true));
   root.querySelector('#lbBack').addEventListener('click', () => setEdit(false));
@@ -80,7 +80,7 @@ export function runLobby(A) {
   const FT = map.fountain, ax = FT.x, az = FT.z + 7.2;
   let spin = 0, drag = null;
   const canvas = renderer.domElement;
-  const onDown = (e) => { drag = { x: e.clientX, s: spin }; };
+  const onDown = (e) => { if (!home) drag = { x: e.clientX, s: spin }; };
   const onMove = (e) => { if (drag) spin = drag.s + (e.clientX - drag.x) * 0.012; };
   const onUp = () => { drag = null; };
   canvas.addEventListener('pointerdown', onDown); addEventListener('pointermove', onMove); addEventListener('pointerup', onUp);
@@ -101,14 +101,30 @@ export function runLobby(A) {
     nameIn.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); go(); } });
     root.addEventListener('pointerdown', (e) => e.stopPropagation());
     const onKey = (e) => {
-      if (document.activeElement === nameIn || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (home || document.activeElement === nameIn || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 'Enter' && !editing) go();
       else if ((e.key === 'm' || e.key === 'M') && !e.repeat) toggleMic();
     };
     addEventListener('keydown', onKey);
 
+    // 집으로 가기: 구글로 로그인한 회원만(손님·익명 uid 는 막고, 저장도 firestore.rules 의 world_homes 가 막는다). 코드는 처음 갈 때 받는다
+    const homeBtn = root.querySelector('#lbHome'), msg = root.querySelector('#lbMsg'); let msgT = 0;
+    const tell = (s) => { msg.textContent = s; msg.hidden = false; clearTimeout(msgT); msgT = setTimeout(() => { msg.hidden = true; }, 3200); };
+    const google = store.local ? !/[?&]guest\b/.test(location.search) : !!me.email && !/^guest_/.test(me.uid);
+    homeBtn.addEventListener('click', async () => {
+      if (home || done) return;
+      if (!google) return tell('집은 구글로 로그인한 사람만 갈 수 있어요');
+      homeBtn.disabled = true; homeBtn.textContent = '가는 중…'; nameIn.blur(); let to = '';
+      try { const { runHome } = await import('./home/home.js'); home = true; drag = null; to = await runHome({ renderer, scene, camera, gfx, mine, me, store, sound, prep, streamer, map }); }
+      catch (e) { console.warn('world: home', e); document.documentElement.classList.remove('home'); document.getElementById('home')?.remove(); tell('집을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.'); }
+      homeBtn.disabled = false; homeBtn.textContent = '집으로 가기';
+      if (home) { home = false; resize(); last = performance.now(); requestAnimationFrame(frame); }
+      if (to === 'park') go();
+    });
+
     let skip = 0;
     function frame(now) {
+      if (home) return; // 집에서 나오면 다시 시작
       const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
       // 입장을 눌렀는데 꼭 필요한 것을 아직 짓는 중(main.js coreP): 버튼에 진행률을 보이며 기다린다
       if (done && prep && !prep.done) {

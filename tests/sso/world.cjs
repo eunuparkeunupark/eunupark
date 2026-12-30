@@ -198,6 +198,23 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     let s = await setup(ctx, { session }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3000); await s.page.close();
     s = await setup(ctx, { authDown: true }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3500);
     rec('W9 인증 서버 장애 → 로그아웃으로 보지 않음(로그인 게이트 없음)', !(await gateShown(s.page)), {}); await ctx.close(); }
+  { const ctx = await browser.newContext({ viewport: { width: 1000, height: 600 } });
+    const { page, errors } = await setup(ctx, { session: { value: U }, seed: SEED });
+    await page.goto(base + '/?hometest'); await page.waitForSelector('#lbHome', { state: 'visible', timeout: 90000 });
+    const ready = () => page.waitForFunction(() => window.__home && document.querySelector('#home.ready'), null, { timeout: 120000, polling: 200 });
+    await page.click('#lbHome'); await ready();
+    const h0 = await page.evaluate(() => ({ n: __home.st.items.length, x: __home.P.x, read: window.__fb.reads.includes('world_homes/u1'), pre: !!window.__world }));
+    await page.click('[data-h=edit]'); await page.waitForSelector('.hm-card');
+    await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyA', key: 'a' })));
+    await page.waitForFunction((x) => Math.abs(__home.P.x - x) > 0.3, h0.x, { timeout: 20000, polling: 100 }).catch(() => {});
+    await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyA', key: 'a' })));
+    await page.click('.hm-card >> nth=5');
+    const h1 = await page.evaluate(() => ({ n: __home.st.items.length, x: __home.P.x, sel: __home.edit.sel?.type, sky: __home.camera.position.y }));
+    await page.click('[data-h=lobby]'); await page.waitForFunction(() => !document.getElementById('home'), null, { timeout: 30000, polling: 200 });
+    const h2 = await page.evaluate(() => ({ lobby: document.documentElement.classList.contains('lobby'), doc: window.__fdb.docs['world_homes/u1'] }));
+    await page.click('#lbHome'); await ready(); const again = await page.evaluate(() => __home.st.items.length);
+    rec('W18 로비 → 집으로 가기: 가구 있는 집, 꾸미기는 공중 뷰이고 그동안에도 WASD 로 걸음, 놓은 가구는 world_homes/u1 에 저장되어 다시 가도 그대로',
+      h0.n > 20 && h0.read && !h0.pre && h1.n === h0.n + 1 && h1.sel === 'armchair' && h1.sky > 6 && Math.abs(h1.x - h0.x) > 0.3 && h2.lobby && h2.doc?.uid === 'u1' && Object.keys(h2.doc).sort().join() === 'data,ts,uid' && again === h1.n && !errors.length, { h0, h1, h2: { ...h2, doc: h2.doc && Object.keys(h2.doc) }, again, errors }); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, reqs, errors } = await setup(ctx, { session: { value: U } });
     await page.goto('http://127.0.0.1:8782/?enter&name=Tester'); await page.waitForTimeout(3000);
     await page.waitForFunction(() => document.querySelector('#tags .tag.me'), null, { timeout: 20000 }).catch(() => {}); // 로딩 화면 단계 양보로 시작이 조금 늦다

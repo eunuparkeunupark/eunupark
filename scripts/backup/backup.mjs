@@ -21,7 +21,7 @@ export const COLLECTIONS = [
   'connect_users', 'connect_usernames', 'connect_posts', 'connect_lists', 'connect_family', 'connect_famreq', 'connect_friends', 'connect_blocks',
   'diary_users', 'diary_usernames', 'diary_follows', 'diary_entries', 'daily_entries', 'connect_chats',
   'group_groups', 'group_invites', 'chill_plus', 'chill_packs', 'chill_pals', 'tbh_users',
-  'wae_reports', 'world_reports', 'world_notices', 'world_suggestions', 'world_boards',
+  'wae_reports', 'world_reports', 'world_notices', 'world_suggestions', 'world_boards', 'world_homes',
 ]
 export const SKIP = {
   connect_here: '지금 위치', connect_seen: '지금 만남', connect_days: '위치 기록(31일 뒤 지움)', diary_notifs: '알림',
