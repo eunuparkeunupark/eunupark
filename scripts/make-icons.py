@@ -43,7 +43,7 @@ APPS = {
     'studio/house': ('apps/studio/house', 'H', '#007AE6'),
     'fitness': ('apps/fitness', 'F', '#f5921e'),
     'group': ('apps/group', 'G', '#cc0000'),
-    'chill': ('apps/chill', 'C', '#3D85C6'),
+    'chill': ('apps/chill', 'C', '#c5dc26'),
     'tbh': ('apps/tbh', 'T', '#7a4a1e'),
     'world': ('apps/world', 'W', '#6AA84F'),
     'pin': ('apps/pin/public', 'P', '#ef7b45'),
