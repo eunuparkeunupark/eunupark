@@ -41,7 +41,7 @@ Firestore 는 배열 안 배열을 못 넣어서 `pts` 는 평평한 배열, 부
 - **검색** `#/search?q=` – 오른쪽 위 검색창(좁으면 돋보기). 탭 `All · Users · Title · Content`. 서버 검색이 없어 사용자(최대 1000명)와 볼 수 있는 글(홈 피드 + 공개 글 400개)을 받아 브라우저에서 거른다.
 - **프로필** `#/u/:username` – 아바타, 이름, @아이디, 소개, posts, 나와 함께한 시간(있으면) + Chat 버튼 / Edit profile, 보기 아이콘(배경 없음) 그리드 · 달력 + 공개했으면 Lists. Follow·팔로워 숫자는 없앴다(옛 `diary_follows` 데이터·규칙은 남김). 칩 `All · Photo · Video · Music · File`: All 은 글 카드, 나머지는 모든 글에서 **그 파일만 뽑아** 보여 준다(사진·영상은 격자 → 누르면 크게, 사진은 글을 넘어 이어서 넘김 / 음악·파일은 목록에서 바로 재생·받기). `View post` 로 원래 글.
 - **글** `#/e/:id` – #N · 날짜 · (옛 글이면 제목) · 파일들(올린 순서, 이어진 사진은 한 묶음) · 글 · 좋아요 · 조회 · 댓글/답글. 아래 "More from <이름>".
-- **쓰기** `#/new`, `#/e/:id/edit` – 오른쪽 아래 `+`. 종류를 고르지 않는다. `Add file` 칸 하나(여러 개, 끌어 놓기, ‹ › 순서 바꾸기) + 글 칸 하나.
+- **쓰기** `#/new`, `#/e/:id/edit` – 오른쪽 아래 `+`. 종류를 고르지 않는다. `Add file` 칸 하나(여러 개, 끌어 놓기, 칸을 꾹 눌러(마우스는 바로) 끌거나 ‹ › 로 순서 바꾸기 `reorder.js`) + 글 칸 하나.
   - 글만 쓰면 짧은 글, 사진만 올리면 사진 글, 사진·영상·음악·아무 파일을 섞어 20개까지(사진을 뺀 파일 합계 ≤30MB). 브라우저가 못 여는 사진·영상은 받기 버튼이 있는 파일로 올라간다.
   - 옛 글(Photo·Video·Music·Post)도 같은 칸으로 고친다. 옛 글에 제목·사진마다 캡션이 있었으면 그 칸도 보인다. 옛 Article 은 옛 편집기(`article.js`)로.
 - **Edit profile** – 프로필 사진, 이름/소개, Account Type(Anyone / Friends / Only Me), Comment(Allowed / Friends / Banned), Delete my location history(`/api/forget`). Friends = 서로 팔로우했던 사이 **또는** 함께 10분 이상(규칙 `diaryFriends`).

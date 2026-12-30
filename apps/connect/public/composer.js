@@ -5,6 +5,7 @@ import { h, icon, toast, seqLabel, fmtDate, fmtDur, fmtSize } from './ui.js';
 import { safeImg } from './image.js';
 import { readItem, KIND_ICON } from './attach.js';
 import { studioBtn } from './studio.js';
+import { reorder } from './reorder.js';
 import { articleFields } from './article.js';
 
 
@@ -54,7 +55,12 @@ export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
   ['dragleave', 'drop'].forEach((t) => box.addEventListener(t, (e) => { e.preventDefault(); box.classList.remove('over'); }));
   box.addEventListener('drop', (e) => { if (e.dataTransfer.files.length && !adding) addItems([...e.dataTransfer.files]); });
 
+  // 꾹 눌러(마우스는 바로) 끌면 순서가 바뀐다. ‹ › 버튼은 한 칸씩
+  const moveItem = (from, to) => { items.splice(to, 0, ...items.splice(from, 1)); changed = true; paint(); };
+  const sort = reorder(box, { sel: '.c-tile.item', ready: () => !busy && !adding, onMove: moveItem });
+
   function paint() {
+    sort.cancel();
     if (!items.length) {
       box.replaceChildren(input, h('button', { type: 'button', class: 'c-addfile', onClick: () => input.click() },
         icon('files'), h('span', {}, 'Add file'), h('small', {}, 'Photos, videos, music, anything')));
@@ -64,14 +70,13 @@ export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
       const src = safeImg(it.thumb);
       const m = it.file || it.meta;
       const cap = caps && h('input', { type: 'text', class: 'c-itemcap', maxlength: 500, placeholder: 'Caption', value: it.cap || '', 'aria-label': `Caption ${i + 1}`, onInput: (e) => { it.cap = e.target.value; } });
-      const move = (d) => { const j = i + d; [items[i], items[j]] = [items[j], items[i]]; changed = true; paint(); };
-      return h('figure', { class: 'c-tile' },
+      return h('figure', { class: 'c-tile item' },
         h('div', { class: `c-slot filled k-${it.k}` },
           src ? h('img', { src, alt: '' }) : h('div', { class: 'c-tile-name' }, icon(KIND_ICON[it.k]), h('small', {}, m?.name || 'File')),
           it.k !== 'p' && h('span', { class: 'c-kind' }, icon(KIND_ICON[it.k]), fmtDur(it.dur || it.meta?.dur) || fmtSize(m?.size)),
           items.length > 1 && h('div', { class: 'c-order' },
-            i > 0 && h('button', { type: 'button', 'aria-label': 'Move earlier', onClick: () => move(-1) }, '‹'),
-            i < items.length - 1 && h('button', { type: 'button', 'aria-label': 'Move later', onClick: () => move(1) }, '›')),
+            i > 0 && h('button', { type: 'button', 'aria-label': 'Move earlier', onClick: () => moveItem(i, i - 1) }, '‹'),
+            i < items.length - 1 && h('button', { type: 'button', 'aria-label': 'Move later', onClick: () => moveItem(i, i + 1) }, '›')),
           studioBtn(it, { load: (x) => data.loadMedia(entry, x.meta), max: () => data.MAX_FILE - total() + (it.file?.size || it.meta?.size || 0), done: (next) => {
             const at = items.indexOf(it); if (at < 0 || busy || !form.isConnected) return false;
             items[at] = { ...next, cap: it.cap }; changed = true; paint(); return true;
@@ -110,6 +115,7 @@ export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
   async function submit(e) {
     e.preventDefault();
     if (busy || adding) return;
+    sort.cancel();
     err.textContent = '';
     try {
       const out = { ...collect(), onProgress };
@@ -139,5 +145,5 @@ export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
 
   const warn = (e) => { if (!busy && (typed || changed)) { e.preventDefault(); e.returnValue = ''; } };
   window.addEventListener('beforeunload', warn);
-  return () => { window.removeEventListener('beforeunload', warn); article?.destroy(); };
+  return () => { window.removeEventListener('beforeunload', warn); sort.cancel(); article?.destroy(); };
 }
