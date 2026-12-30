@@ -386,7 +386,9 @@ service cloud.firestore {
       allow update: if
         // 작성자 수정. 고치면서 파일을 더하거나 빼면 옛 종류가 지금 모양(mixed = 파일 있음, post = 글만)으로 바뀔 수 있다
         (isUser(resource.data.uid)
-          && changed().hasOnly(['type', 'title', 'mood', 'thumbs', 'body', 'visibility', 'seq', 'w', 'h', 'blocks', 'media', 'items', 'caps', 'own'])
+          && changed().hasOnly(['type', 'title', 'date', 'mood', 'thumbs', 'body', 'visibility', 'seq', 'w', 'h', 'blocks', 'media', 'items', 'caps', 'own'])
+          // 보이는 날짜는 글쓴이가 정한다. 진짜 올린 때(createdAt)는 못 바꾼다
+          && (!changed().hasAny(['date']) || (request.resource.data.date is string && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
           && (!changed().hasAny(['type']) || request.resource.data.type in ['post', 'mixed'])
           && (!changed().hasAny(['seq']) || (request.resource.data.seq is int && request.resource.data.seq >= 1))
           && diaryValidEntry(request.resource.data))

@@ -77,6 +77,8 @@ const { base, setup, U, SEED, loggedOutView, profileLoggedOut } = require('./con
     const cardEl = page.locator('.grid a.media-card').first(), overAt = () => cardEl.locator('.over').evaluate((e) => { const c = getComputedStyle(e), n = c.backgroundColor.match(/[\d.]+/g); return { op: +c.opacity, text: e.innerText, grey: n[0] === n[1] && n[1] === n[2], blur: /blur/.test(c.backdropFilter) }; });
     await page.mouse.move(2, 2); await page.waitForTimeout(300); const off = await overAt(); await cardEl.hover(); await page.waitForTimeout(400); const on = await overAt(); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/connect-hover.png` });
     rec('C9a 사진 카드에 마우스를 대면 흐린 회색 위에 제목만', off.op === 0 && on.op === 1 && on.text.trim() === '산책' && on.grey && on.blur, { off, on });
+    const film = await page.locator('.grid .card').evaluateAll((els) => els.map((c) => { const k = c.getBoundingClientRect(), p = c.querySelector('.film-pic').getBoundingClientRect(); return { t: c.querySelector('.film-title').textContent, d: c.querySelector('.film-date').textContent, n: [...c.querySelectorAll('.film-n')].map((x) => x.textContent).join(), side: Math.round(p.left - k.left), foot: Math.round(k.bottom - p.bottom), sq: Math.abs(p.width - p.height) < 1, bg: getComputedStyle(c).backgroundColor }; }));
+    rec('C9e 카드 = 필름 사진: 흰 테두리, 굵은 아래쪽에 제목·날짜·좋아요·댓글 수', film.length === 2 && film.every((f) => f.t && /^[A-Z][a-z]{2} \d+, \d{4}$/.test(f.d) && f.n === '0,0' && f.side >= 8 && f.foot >= f.side * 4 && f.sq && f.bg === 'rgb(255, 255, 255)') && film[0].t === '산책', film);
     const chips = await page.locator('.chips .chip').evaluateAll((els) => els.map((e) => (e.innerText.trim() || !e.querySelector('svg') ? '글자' : e.getAttribute('aria-label')))); const all = await page.locator('.grid .card').count();
     const tap = async (k) => { await page.locator(`.chip[data-k="${k}"]`).click(); await page.waitForTimeout(250); };
     await tap('p'); const photos = await page.locator('.grid button.card img').count(); await shot(page, 'connect-photos');
@@ -98,6 +100,20 @@ const { base, setup, U, SEED, loggedOutView, profileLoggedOut } = require('./con
     await page.locator('.c-tile .c-remove').nth(1).click(); await post();
     const after = await page.evaluate(([a, b]) => { const d = JSON.parse(localStorage.getItem('__fakedb')); return { t: d['diary_entries/' + a], m: d['diary_entries/' + b], song: `diary_entries/${b}/media/0` in d, pdf: `diary_entries/${b}/media/1` in d, ph: [0, 1, 2, 3].filter((i) => `diary_entries/${b}/photos/${i}` in d).join('') }; }, [t.id, m.id]);
     rec('C9c 고치기: 글에 파일 더하기 → mixed, 음악 빼기 → 그 조각만 지우고 사진 자리 맞춤', after.t.type === 'mixed' && after.t.items[0].k === 'f' && after.t.body === '짧은 글' && after.m.caps.length === 3 && !after.m.caps[1] && after.m.items.map((x) => x.k).join('') === 'pfp' && !after.song && after.pdf && after.ph === '02' && !errors.length, { after: { ...after, t: { ...after.t, thumbs: 0 }, m: { ...after.m, thumbs: 0 } }, errors });
+
+    // 날짜 따로 정하기: 보이는 날짜만 바뀌고 진짜 올린 때는 Original date 버튼으로
+    const today = await page.evaluate(() => new Date().toLocaleDateString('en-CA'));
+    await page.goto(base + '/#/e/' + t.id); await page.waitForTimeout(800); const plain = await page.locator('.orig-btn').count();
+    await page.goto(base + '/#/new'); await page.waitForTimeout(900); const d0 = await page.locator('.c-date').inputValue();
+    await page.locator('.c-title').fill('작년 여름'); await page.locator('textarea.c-body').fill('바다에 갔던 날'); await page.locator('.c-date').fill(''); await page.locator('.composer button[type=submit]').click(); await page.waitForTimeout(200); const noDate = await page.locator('.composer .form-error').textContent();
+    await page.locator('.c-date').fill('2025-07-15'); await shot(page, 'connect-date'); await post();
+    const dated = (await entries()).find((e) => e.title === '작년 여름');
+    const label = await page.locator('.entry .e-date').innerText(); const ob = page.locator('.orig-btn'); const closed = await ob.innerText(); await ob.click(); const open = await ob.innerText(); await shot(page, 'connect-date-original');
+    await page.goto(base + '/#/e/' + dated.id + '/edit'); await page.waitForTimeout(900); const kept = await page.locator('.c-date').inputValue(); await page.locator('.c-date').fill('2024-02-29'); await post();
+    const re = (await entries()).find((e) => e.id === dated.id);
+    const year = new Date().getFullYear();
+    rec('C9d 글 날짜 정하기(기본 오늘, 고칠 때도), 진짜 올린 때는 그대로 · Original date 버튼으로 보임', !plain && d0 === today && /Check the date/.test(noDate) && dated.date === '2025-07-15' && Date.now() - dated.createdAt < 60000 && label === 'Jul 15, 2025' && closed === 'Original date' && new RegExp('^Posted .*' + year + '.*[AP]M$').test(open) && kept === '2025-07-15' && re.date === '2024-02-29' && re.createdAt === dated.createdAt && !errors.length, { plain, d0, today, noDate, dated, label, closed, open, kept, re: re.date, errors });
+    await page.locator('.e-more .icon-btn').click(); page.once('dialog', (d) => d.accept()); await page.locator('.e-menu .danger').click(); await page.waitForTimeout(900);
 
     // 옛 종류 글도 같은 화면: 사진마다 캡션 있는 Photo, 제목 있는 Music, Video, Article
     await page.evaluate((ids) => { const d = JSON.parse(localStorage.getItem('__fakedb')); const th = d['diary_entries/' + ids].thumbs[0]; const u = 'u1'; const base = { uid: u, date: '2026-01-02', mood: 0, visibility: 'anyone', likes: 0, views: 0, comments: 0, body: '' };
@@ -275,9 +291,16 @@ const { base, setup, U, SEED, loggedOutView, profileLoggedOut } = require('./con
     await page.goto(base + '/#/recs'); await page.waitForTimeout(800);
     rec('C14b Lists 는 내 프로필 안(Public 토글), 옛 #/lists·#/recs 주소도 이어짐', listOk && pub && await cur() === 'home' && /#\/$/.test(page.url()), { listOk, pub, url: page.url() });
 
+    // 위 줄: 글자 로고 대신 C 하나, 검색창은 가운데(PC 는 화면 한가운데, 휴대폰은 C 와 오른쪽 버튼 사이를 채움)
+    const top = () => page.evaluate(() => { const b = (q) => document.querySelector(q).getBoundingClientRect(); const s = b('#search'), l = b('.topbar .w-logo'), r = b('.w-header-right');
+      const right = Math.min(...[...document.querySelectorAll('.w-header-right button')].map((e) => e.getBoundingClientRect()).filter((x) => x.width).map((x) => x.left));
+      return { off: Math.round(s.left + s.width / 2 - innerWidth / 2), w: Math.round(s.width), gapL: Math.round(s.left - l.right), gapR: Math.round(right - s.right), logo: Math.round(l.width), word: getComputedStyle(document.querySelector('.topbar .w-logo-name')).display, over: document.documentElement.scrollWidth > innerWidth, r: r.width > 0 }; });
+    const pc = await top(); await shot(page, 'connect-top'); await page.setViewportSize({ width: 360, height: 740 }); await page.waitForTimeout(300); const ph = await top(); await shot(page, 'connect-top-phone'); await page.setViewportSize({ width: 1280, height: 720 });
+    rec('C15a 위 줄: C 로고만, 검색창 가운데(PC·휴대폰)', pc.word === 'none' && pc.logo === 40 && Math.abs(pc.off) <= 1 && pc.w >= 400 && !pc.over && ph.logo === 36 && ph.w >= 120 && ph.gapL >= 8 && Math.abs(ph.gapL - ph.gapR) <= 1 && !ph.over, { pc, ph });
+
     await page.locator('#search-q').click(); await page.locator('#search-q').fill('park'); await page.locator('#search-q').press('Enter'); await page.waitForTimeout(800);
     const stabs = await page.locator('.chips .chip').evaluateAll((els) => els.map((e) => e.firstChild.textContent));
-    rec('C15 오른쪽 위 검색창 → #/search, 탭 All/Users/Title/Content', /#\/search\?q=park$/.test(page.url()) && stabs.join(',') === 'All,Users,Title,Content' && !(await gateShown(page)) && !/\bnull\b/.test(await page.locator('.search-body').innerText()), { url: page.url(), stabs });
+    rec('C15 위 가운데 검색창 → #/search, 탭 All/Users/Title/Content', /#\/search\?q=park$/.test(page.url()) && stabs.join(',') === 'All,Users,Title,Content' && !(await gateShown(page)) && !/\bnull\b/.test(await page.locator('.search-body').innerText()), { url: page.url(), stabs });
 
     await page.locator('.w-avatar').click(); await page.getByRole('menuitem', { name: 'Edit profile' }).first().click(); await page.waitForTimeout(400);
     const settings = (await page.locator('.settings h2', { hasText: 'Edit profile' }).count()) === 1 && (await page.getByRole('button', { name: 'Change photo' }).count()) === 1 && (await page.getByRole('button', { name: 'Delete my location history' }).count()) === 1;

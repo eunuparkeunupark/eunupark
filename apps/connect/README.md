@@ -38,7 +38,7 @@ Firestore 는 배열 안 배열을 못 넣어서 `pts` 는 평평한 배열, 부
 
 ## 프로필·글
 - 화면은 1:1 정사각 카드 그리드(그라데이션 없음, 흰 글 카드), 마우스를 올리면 사진이 회색으로 흐려지고 **제목만** 가운데(사용자가 정함. 제목 없는 옛 글은 덮개 없음).
-- **검색** `#/search?q=` – 오른쪽 위 검색창(좁으면 돋보기). 탭 `All · Users · Title · Content`. 서버 검색이 없어 사용자(최대 1000명)와 볼 수 있는 글(홈 피드 + 공개 글 400개)을 받아 브라우저에서 거른다.
+- **검색** `#/search?q=` – 위 가운데 검색창(휴대폰은 C 로고와 오른쪽 버튼 사이를 채움). 탭 `All · Users · Title · Content`. 서버 검색이 없어 사용자(최대 1000명)와 볼 수 있는 글(홈 피드 + 공개 글 400개)을 받아 브라우저에서 거른다.
 - **프로필** `#/u/:username` – 아바타, 이름, @아이디, 소개, posts, 나와 함께한 시간(있으면) + Chat 버튼 / Edit profile, 보기 아이콘(배경 없음) 그리드 · 달력 + 공개했으면 Lists. Follow·팔로워 숫자는 없앴다(옛 `diary_follows` 데이터·규칙은 남김). 칩 `All · Photo · Video · Music · File`: All 은 글 카드, 나머지는 모든 글에서 **그 파일만 뽑아** 보여 준다(사진·영상은 격자 → 누르면 크게, 사진은 글을 넘어 이어서 넘김 / 음악·파일은 목록에서 바로 재생·받기). `View post` 로 원래 글.
 - **글** `#/e/:id` – #N · 날짜 · 제목 · 파일들(올린 순서, 캡션 없는 이어진 사진은 한 묶음, 캡션이 있으면 파일마다 바로 밑에) · 글(캡션이 있는 글은 사진 위) · 좋아요 · 조회 · 댓글/답글. 아래 "More from <이름>".
 - **쓰기** `#/new`, `#/e/:id/edit` – 오른쪽 아래 `+`. 종류를 고르지 않는다. `Add file` 칸 하나(여러 개, 끌어 놓기, 칸을 꾹 눌러(마우스는 바로) 끌거나 ‹ › 로 순서 바꾸기 `reorder.js`) + 글 칸 하나.
@@ -61,7 +61,7 @@ test/     node --test (meet·family·today) — scripts/check.sh 가 돌린다
 diary_users/{uid}            username, name, bio, avatar, accountType, commentPolicy, postCount, createdAt, notifSeenAt
 diary_usernames/{username}   { uid }
 diary_follows/{a_b}          follower, followee, createdAt
-diary_entries/{id}           uid, seq, date, type(새 글: 파일이 있으면 mixed, 글만이면 post. 옛 글: photo|video|music|article, 없으면 post), title(새 글은 빈 값), mood(옛 일기만 1~5, 새 글 0),
+diary_entries/{id}           uid, seq, date(보이는 날짜, 글쓴이가 정함. 진짜 올린 때는 createdAt), type(새 글: 파일이 있으면 mixed, 글만이면 post. 옛 글: photo|video|music|article, 없으면 post), title(새 글은 빈 값), mood(옛 일기만 1~5, 새 글 0),
                              thumbs[], w, h, body, items(mixed: [{k:'p'}|{k:'v'|'a'|'f',mime,size,p0,parts,dur,w,h,name}], thumbs 와 같은 길이),
                              caps(항목별 캡션). 옛 글만: blocks(article), media(파일 하나: mime,size,parts,dur,name),
                              visibility(anyone|members|friends|close|only), own(true = 이 글만 따로 정함), likes, views, comments, createdAt      ← 화면은 늘 data.filesOf(entry) 로 읽는다

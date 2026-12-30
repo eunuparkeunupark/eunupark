@@ -614,6 +614,19 @@ test('connect: 사진 20장을 나눠 올리고 고치고 지운다', async () =
   await assertSucceeds(gone.commit())
 })
 
+test('connect: 글의 날짜는 글쓴이가 정하고(올릴 때·고칠 때), 진짜 올린 때(createdAt)는 못 바꾼다', async () => {
+  await seedAuthor()
+  const db = user('author'), at = (d) => doc(d, 'diary_entries/d1')
+  await assertFails(newPost(db, 'd1', { type: 'post', date: '2020-01-01', createdAt: new Date(2020, 0, 1) }), '올린 때를 속임')
+  await assertSucceeds(newPost(db, 'd1', { type: 'post', date: '2020-01-01' }))
+  await assertSucceeds(updateDoc(at(db), { date: '2019-05-06' }))
+  await assertFails(updateDoc(at(db), { date: 'yesterday' }), '날짜 모양')
+  await assertFails(updateDoc(at(db), { date: 20190506 }), '글자가 아님')
+  await assertFails(updateDoc(at(db), { date: deleteField() }), '날짜 지우기')
+  await assertFails(updateDoc(at(db), { date: '2019-05-06', createdAt: new Date(2019, 4, 6) }), '올린 때 고치기')
+  await assertFails(updateDoc(at(user('other')), { date: '2018-01-01' }), '남의 글')
+})
+
 test('connect: 고치면서 파일을 더하거나 빼면 옛 종류 → mixed·post 로 바뀐다(다른 종류로는 안 됨)', async () => {
   const edit = (who, id, d) => updateDoc(doc(user(who), `diary_entries/${id}`), d)
   const file = { k: 'f', mime: 'application/pdf', size: 10, p0: 0, parts: 1, dur: 0, name: 'a.pdf' }

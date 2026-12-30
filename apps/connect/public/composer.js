@@ -1,7 +1,7 @@
 // 쓰기/수정 화면 (#/new, #/e/:id/edit). 종류를 고르지 않는다: 제목(꼭 적음) + 파일 칸 하나(사진·영상·음악·아무 파일, 섞어 최대 20개, 파일마다 캡션) + 글 칸 하나.
 // 글만 쓰면 짧은 글, 사진만 올리면 사진 글이 된다. 프로필의 Photo·Video·Music·File 아이콘은 글 안의 파일을 골라 보여 준다(data.filesOf).
 // 옛 글(Photo·Video·Music·Post)도 같은 칸으로 고친다(제목이 없던 글은 고칠 때 적는다). 옛 Article 은 article.js.
-import { h, icon, toast, seqLabel, fmtDate, fmtDur, fmtSize } from './ui.js';
+import { h, icon, toast, seqLabel, fmtDur, fmtSize } from './ui.js';
 import { safeImg } from './image.js';
 import { readItem, KIND_ICON } from './attach.js';
 import { studioBtn, studioAll } from './studio.js';
@@ -109,9 +109,12 @@ export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
 
   /* ----- 화면 ----- */
   const now = editing ? entry : next;
+  // 글에 보일 날짜. 바꾸지 않으면 올리는 날. 진짜 올린 때(createdAt)는 서버가 적어서 바뀌지 않고, 글의 Original date 버튼으로 보인다(data.originalAt)
+  const day = h('input', { type: 'date', class: 'c-date', value: now.date, min: '1900-01-01', max: '2100-12-31', required: true, 'aria-label': 'Post date', title: 'Post date' });
+  day.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); }); // 날짜 칸에서 Enter 로 올라가지 않게
   const fields = article ? article.els : [title, box, body];
-  const form = h('form', { class: `composer${article ? ' is-article' : ''}`, onSubmit: submit, onInput: () => { typed = true; } },
-    h('div', { class: 'c-head' }, h('div', { class: 'c-day e-day' }, h('b', {}, seqLabel(now)), h('span', { class: 'e-date' }, fmtDate(now.date))), vis.el),
+  const form = h('form', { class: `composer${article ? ' is-article' : ''}`, novalidate: true, onSubmit: submit, onInput: () => { typed = true; } },
+    h('div', { class: 'c-head' }, h('div', { class: 'c-day e-day' }, h('b', {}, seqLabel(now)), day), vis.el),
     h('div', { class: 'c-fields' }, fields), err, progress,
     h('div', { class: 'row' }, h('button', { class: 'btn secondary', type: 'button', onClick: () => history.back() }, 'Cancel'), save));
 
@@ -134,6 +137,8 @@ export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
     err.textContent = '';
     try {
       const out = { ...collect(), onProgress };
+      if (!day.validity.valid) { day.focus(); fail('Check the date.'); }
+      if (day.value !== now.date) out.date = day.value;
       if (!editing || vis.value !== own0) out.own = vis.value;
       busy = true; save.disabled = true; save.textContent = 'Saving…';
       if (out.items?.some((it) => it.file)) { progress.hidden = false; onProgress(0); }

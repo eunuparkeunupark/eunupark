@@ -282,6 +282,13 @@ export function filesOf(e) {
   return e.thumbs.map((thumb, i) => ({ k: 'p', i, thumb, m: null }));
 }
 
+/** 보이는 날짜를 따로 정한 글이면 진짜 올린 때(ms), 아니면 0. 옛 서비스에서 가져온 글은 createdAt 이 가져온 때라 뺀다(문서 id 앞자리가 처음 쓴 때) */
+export function originalAt(e) {
+  if (e.date === localDate(e.createdAt) || e.id.startsWith('cn_')) return 0;
+  const made = 1e13 - Number(e.id.slice(0, 13));
+  return e.createdAt - made > 2 * 86400e3 ? 0 : e.createdAt;
+}
+
 const byNewest = (a, b) => b.createdAt - a.createdAt || (a.id < b.id ? -1 : 1);
 
 /** 공개범위 하나의 글 목록. 모두 공개가 아닌 단계는 못 읽어도(차단당함·규칙 게시 전) 나머지는 보이게 빈 목록으로 */
@@ -614,10 +621,11 @@ export async function setVisibility(entry, own) {
 }
 
 /** 새 글. 파일(items, layoutFiles)이 있으면 mixed, 글만 있으면 post 로 저장한다. own = 이 글만의 공개범위(없으면 프로필대로) */
-export async function createEntry({ title = '', body, caps, items = [], w, h, own = null, onProgress }) {
+export async function createEntry({ title = '', date: picked, body, caps, items = [], w, h, own = null, onProgress }) {
   const uid = currentUid();
   const me = await getUserById(uid, true);
-  const { seq, date } = await nextSeq(me, false);
+  const { seq, date: today } = await nextSeq(me, false);
+  const date = picked || today; // 글에 보일 날짜. 진짜 올린 때는 createdAt
   const id = timeId();
   const entryRef = doc(db, 'diary_entries', id);
   const files = await layoutFiles(items);
@@ -658,9 +666,9 @@ function typeAfter(entry, title, items, caps) {
  * 수정. items 는 지금 파일 전부(changed 가 아니면 글만 고친다). caps 가 null 이면 파일마다 캡션을 지움(undefined 면 그대로).
  * 옛 Article 은 blocks·photos 를 넘긴다(사진 전부 교체).
  */
-export async function updateEntry(entry, { title, body, caps, items, changed, blocks, photos, w, h, own, onProgress }) {
+export async function updateEntry(entry, { title, date, body, caps, items, changed, blocks, photos, w, h, own, onProgress }) {
   const entryRef = doc(db, 'diary_entries', entry.id);
-  const data = { title, body };
+  const data = { title, body, ...(date && { date }) };
   if (own !== undefined) { // 좁히는 것이면 먼저, 넓히는 것이면 고친 내용과 함께(고치기 전 내용이 새 사람에게 보이지 않게)
     const f = levelFields(await getUserById(currentUid(), true), own);
     if (WIDE.indexOf(f.visibility) > WIDE.indexOf(entry.visibility)) await setVisibility(entry, own); else Object.assign(data, f);

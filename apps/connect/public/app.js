@@ -5,7 +5,7 @@ import * as data from './data.js';
 import { renderComposer } from './composer.js';
 import { compressAvatar, safeImg } from './image.js';
 import { sanitizeToFragment } from './richtext.js';
-import { h, icon, ICONS, avatarEl, timeAgo, toast, seqLabel, fmtDate, fmtDur, fmtSize, localDate, fmtSpent, levelOf } from './ui.js';
+import { h, icon, ICONS, avatarEl, timeAgo, toast, seqLabel, fmtDate, fmtWhen, fmtDur, fmtSize, localDate, fmtSpent, levelOf } from './ui.js';
 import { viewToday } from './today.js';
 import { friendBtn, listBody, ownLists } from './lists.js';
 import { visList, visIcon, visLabel } from './vis.js';
@@ -589,6 +589,12 @@ function entryCard(entry) {
   const paintVis = () => { const l = `Who can see: ${visLabel(entry.visibility)}`; visBtn.replaceChildren(visIcon(entry.visibility)); visBtn.title = l; visBtn.setAttribute('aria-label', l); };
   if (owner) paintVis();
   const changeVis = () => openVis(entry, paintVis);
+  // 날짜를 따로 정한 글: 누르면 진짜 올린 때가 보인다(누구에게나)
+  const realAt = data.originalAt(entry);
+  const orig = realAt > 0 && h('button', { type: 'button', class: 'orig-btn', 'aria-pressed': 'false', onClick: () => {
+    const on = orig.getAttribute('aria-pressed') !== 'true';
+    orig.setAttribute('aria-pressed', String(on)); orig.textContent = on ? `Posted ${fmtWhen(realAt)}` : 'Original date';
+  } }, 'Original date');
   let ownerMenu = null;
   if (owner) {
     const menu = h('div', { class: 'menu e-menu', hidden: true },
@@ -616,7 +622,7 @@ function entryCard(entry) {
     h('a', { class: 'e-author', href: `#/u/${author.username}` }, avatarEl(author, 48), h('span', {}, author.name)),
     h('div', { class: 'e-head' },
       h('div', { class: 'e-headtext' },
-        h('div', { class: 'e-dayrow' }, h('a', { class: 'e-day', href: `#/e/${entry.id}` }, h('b', {}, seqLabel(entry)), h('span', { class: 'e-date' }, fmtDate(entry.date))), visBtn),
+        h('div', { class: 'e-dayrow' }, h('a', { class: 'e-day', href: `#/e/${entry.id}` }, h('b', {}, seqLabel(entry)), h('span', { class: 'e-date' }, fmtDate(entry.date))), orig, visBtn),
         entry.title && h('h2', { class: 'e-title' }, h('a', { href: `#/e/${entry.id}` }, entry.title)))),
     !captioned && entryMedia(entry, seen),
     bodyEl,
@@ -631,18 +637,29 @@ function entryCard(entry) {
     more);
 }
 
-/* ---------- 그리드 카드: 모두 1:1 정사각. 그림이 있으면 그림, 음악은 레코드, 글·파일은 흰 카드. 그림·음악 카드에 마우스를 올리면 흐린 회색 위에 제목만(사용자가 정함) ---------- */
+/* ---------- 그리드 카드 = 필름 사진(사용자가 정함): 얇은 흰 테두리 안에 1:1 정사각 그림, 굵은 아래쪽에 제목·날짜·좋아요·댓글 수.
+   그림이 없으면 음악은 레코드, 글·파일은 글 앞부분. 그림·음악 위에 마우스를 올리면 흐린 회색 위에 제목만(사용자가 정함) ---------- */
 /** 카드에 쓸 파일: 그림 있는 첫 사진·영상 */
 const coverFile = (e) => data.filesOf(e).find((f) => f.k !== 'a' && safeImg(f.thumb));
 const multi = (n) => n > 1 && h('span', { class: 'multi' }, icon('files'), n);
+/** 필름 테두리: 위 그림 칸 + 굵은 아래쪽 글자 */
+const film = (e, pic, { author } = {}) => [
+  h('span', { class: 'film-pic' }, pic),
+  h('span', { class: 'film-cap' },
+    h('span', { class: 'film-title' }, e.title || seqLabel(e)),
+    author && h('span', { class: 'film-by' }, avatarEl(e.author, 18), h('span', {}, e.author.name)),
+    h('span', { class: 'film-meta' }, h('span', { class: 'film-date' }, fmtDate(e.date)),
+      h('span', { class: 'film-n', title: 'Likes' }, icon('heart'), e.likes), h('span', { class: 'film-n', title: 'Comments' }, icon('chat'), e.comments))),
+];
 function postCard(e, { showAuthor } = {}) {
   const files = data.filesOf(e);
   const cover = coverFile(e);
   const track = files.find((f) => f.k === 'a');
-  const over = e.title && h('div', { class: 'over' }, h('div', { class: 't' }, e.title)); // 제목이 없는 옛 글은 그림 그대로
-  const attrs = { href: `#/e/${e.id}`, 'aria-label': e.title ? `${seqLabel(e)}: ${e.title}` : seqLabel(e) };
+  const over = e.title && h('span', { class: 'over' }, h('span', { class: 't' }, e.title)); // 제목이 없는 옛 글은 그림 그대로
+  const label = `${e.title ? `${seqLabel(e)}: ${e.title}` : seqLabel(e)}, ${fmtDate(e.date)}, ${e.likes} likes, ${e.comments} comments`;
+  const card = (cls, ...pic) => h('a', { class: `card ${cls}`, href: `#/e/${e.id}`, 'aria-label': label }, film(e, pic, { author: showAuthor }));
   if (cover) {
-    return h('a', { class: 'card media-card', ...attrs },
+    return card('media-card',
       h('img', { src: safeImg(cover.thumb), alt: '', loading: 'lazy', draggable: 'false' }),
       cover.k === 'v' && h('span', { class: 'play', html: ICONS.play }),
       cover.k === 'v' && cover.m.dur ? h('span', { class: 'dur' }, fmtDur(cover.m.dur)) : null,
@@ -650,21 +667,20 @@ function postCard(e, { showAuthor } = {}) {
   }
   if (track && !e.body) {
     const t = safeImg(track.thumb);
-    return h('a', { class: `card music-card${t ? ' has-cover' : ''}`, ...attrs },
+    return card(`music-card${t ? ' has-cover' : ''}`,
       t && h('img', { class: 'mc-bg', src: t, alt: '', loading: 'lazy', draggable: 'false' }),
-      h('div', { class: 'mc' },
-        h('div', { class: 'mc-disc' }, t ? h('img', { src: t, alt: '', loading: 'lazy', draggable: 'false' }) : h('span', { class: 'vinyl' })),
-        h('div', { class: 'mc-title' }, e.title || baseName(track.m.name)),
-        h('div', { class: 'mc-sub' }, [e.author.name, fmtDur(track.m.dur)].filter(Boolean).join(' · '))),
+      h('span', { class: 'mc' },
+        h('span', { class: 'mc-disc' }, t ? h('img', { src: t, alt: '', loading: 'lazy', draggable: 'false' }) : h('span', { class: 'vinyl' })),
+        h('span', { class: 'mc-sub' }, fmtDur(track.m.dur) || baseName(track.m.name))),
       multi(files.length), over);
   }
-  const file = files[0]; // 글 + 음악·파일: 흰 카드에 글 앞부분과 파일 이름
-  return h('a', { class: 'card text-card', ...attrs },
-    h('div', { class: 'tc' },
-      e.title && h('div', { class: 'tc-title' }, e.title),
-      data.bodyOf(e) && h('div', { class: 'tc-text' }, data.bodyOf(e)),
-      file && h('div', { class: 'tc-file' }, icon(file.k === 'a' ? 'music' : file.k === 'v' ? 'video' : 'file'), h('span', {}, file.m?.name || 'File')),
-      showAuthor && h('div', { class: 'tc-author' }, avatarEl(e.author, 22), e.author.name)),
+  const file = files[0]; // 글 + 음악·파일: 글 앞부분과 파일 이름. 제목만 있는 글은 제목을 크게
+  const text = data.bodyOf(e);
+  return card('text-card',
+    h('span', { class: 'tc' },
+      text && h('span', { class: 'tc-text' }, text),
+      file && h('span', { class: 'tc-file' }, icon(file.k === 'a' ? 'music' : file.k === 'v' ? 'video' : 'file'), h('span', {}, file.m?.name || 'File')),
+      !text && !file && h('span', { class: 'tc-title' }, e.title)),
     multi(files.length));
 }
 
@@ -678,10 +694,10 @@ function masonry(entries, opts) {
 const pick = (entries, k) => entries.flatMap((e) => data.filesOf(e).filter((f) => f.k === k && (k !== 'p' || safeImg(f.thumb))).map((f) => ({ e, f })));
 /** 사진만·영상만 격자: 누르면 그 자리에서 크게 */
 function thumbGrid(list, open) {
-  return h('div', { class: 'grid' }, list.map(({ e, f }, i) => h('button', { type: 'button', class: 'card media-card', 'aria-label': `${f.k === 'v' ? 'Video' : 'Photo'} from ${seqLabel(e)}`, onClick: () => open(i) },
+  return h('div', { class: 'grid' }, list.map(({ e, f }, i) => h('button', { type: 'button', class: 'card media-card', 'aria-label': `${f.k === 'v' ? 'Video' : 'Photo'} from ${seqLabel(e)}`, onClick: () => open(i) }, film(e, [
     safeImg(f.thumb) && h('img', { src: safeImg(f.thumb), alt: '', loading: 'lazy', draggable: 'false' }),
     f.k === 'v' && h('span', { class: 'play', html: ICONS.play }),
-    f.k === 'v' && f.m.dur ? h('span', { class: 'dur' }, fmtDur(f.m.dur)) : null)));
+    f.k === 'v' && f.m.dur ? h('span', { class: 'dur' }, fmtDur(f.m.dur)) : null]))));
 }
 /** 음악만·파일만 목록: 그 자리에서 재생·받기 */
 const mediaRows = (list) => h('div', { class: 'media-rows' }, list.map(({ e, f }) => h('div', { class: 'media-row' }, mediaEl(e, f, () => countView(e)), postLink(e))));
@@ -753,8 +769,7 @@ function viewHome() {
 /* ---------- profile: 함께한 시간 · Chat, 그리드 / 달력 / Lists ---------- */
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 function calendar(entries) {
-  const latest = entries[0] ? new Date(entries[0].createdAt) : new Date();
-  let y = latest.getFullYear(); let m = latest.getMonth();
+  let [y, m] = (entries[0]?.date || localDate()).split('-').map(Number); m -= 1; // 마지막 글의 날짜가 있는 달부터
   const byDay = new Map();
   for (const e of entries) { // 최신순이라 날짜별 첫 항목이 그날의 마지막 일기
     const [ey, em, ed] = e.date.split('-').map(Number);

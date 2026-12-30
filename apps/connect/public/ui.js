@@ -124,6 +124,9 @@ export const fmtDate = (s) => {
   return y ? new Date(y, m - 1, d).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '';
 };
 
+/** 시각까지: 'Dec 30, 2026, 3:12 PM' */
+export const fmtWhen = (t) => new Date(t).toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
 export function timeAgo(t) {
   const s = Math.max(1, Math.round((Date.now() - t) / 1000));
   if (s >= 604800) return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: s >= 31536000 ? 'numeric' : undefined });
