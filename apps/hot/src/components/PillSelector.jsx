@@ -5,7 +5,7 @@
 function PillSelector({ options, selectedCode, onChange, getLabel, ariaLabel }) {
   return (
     <div
-      className="flex min-h-9 flex-nowrap items-center justify-start gap-0.5 overflow-x-auto rounded-full bg-wh-surface px-[5px] py-0.5 shadow-wh-pill
+      className="w-slide flex min-h-9 flex-nowrap items-center justify-start gap-0.5 overflow-x-auto rounded-full bg-wh-surface px-[5px] py-0.5 shadow-wh-pill
         [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden
         sm:min-h-[42px] sm:flex-wrap sm:justify-center sm:overflow-visible sm:py-1"
       role={ariaLabel ? 'group' : undefined}
@@ -19,10 +19,10 @@ function PillSelector({ options, selectedCode, onChange, getLabel, ariaLabel }) 
             type="button"
             onClick={() => onChange(option.code)}
             className={`flex h-8 min-w-[37px] shrink-0 items-center justify-center rounded-full px-[13px] text-[15px] font-medium
-              whitespace-nowrap [font-variant-numeric:tabular-nums] transition-[background] duration-150
+              whitespace-nowrap [font-variant-numeric:tabular-nums] transition-colors duration-150
               ${
                 isSelected
-                  ? 'bg-wh-segment text-wh-text shadow-[inset_0_1px_3px_rgba(16,18,24,0.10)]'
+                  ? 'on bg-wh-segment text-wh-text shadow-[inset_0_1px_3px_rgba(16,18,24,0.10)]'
                   : 'text-wh-muted'
               }`}
           >

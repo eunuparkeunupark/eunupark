@@ -99,7 +99,7 @@ export default function Coach() {
             <p className="muted">틀린 문제·찜찜한 정답·느린 정답의 지문, 내 답, 시간, 메모를 스킬별로 분석해. 시험에 나오는 순서대로야. “우선” 표시는 점수를 가장 많이 올릴 수 있는 3개 유형.</p>
           </div>
           <div className="coach-top">
-            <div className="seg">
+            <div className="seg w-slide">
               {(['RW', 'MATH'] as Section[]).map(s => <button key={s} className={sec === s ? 'on' : ''} onClick={() => setSec(s)}>{s === 'RW' ? 'R&W' : 'Math'}</button>)}
             </div>
             {aiAvailable && (

@@ -58,7 +58,7 @@ export default function WrongAll() {
   const setM = (m: Mode) => { setMode(m); setPos({ mi: 0, idx: 0 }); try { localStorage.setItem('ws-wrong-mode', m) } catch { /* ignore */ } }
   const n = a ? a.modules.reduce((s, m) => s + m.qids.length, 0) : 0
   const tabs = (
-    <div className="seg">
+    <div className="seg w-slide">
       <button className={mode === 'latest' ? 'on' : ''} onClick={() => setM('latest')}>최근에 틀린 것</button>
       <button className={mode === 'ever' ? 'on' : ''} onClick={() => setM('ever')}>한 번이라도 틀린 것</button>
     </div>

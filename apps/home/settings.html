@@ -24,6 +24,9 @@ main h1 { font-size: var(--w-fs-xl); font-weight: 700; margin: 0 0 8px; letter-s
 #delForm { display: grid; gap: 12px; } #delForm p { margin: 0; font-size: var(--w-fs-sm); color: var(--w-text-2, #555); } #delForm input { width: 100%; box-sizing: border-box; }
 .del { color: #c22525; }
 .note { min-height: 18px; font-size: var(--w-fs-xs); color: var(--w-text-3); margin: 0; }
+/* 쪽을 넘길 때 옛 화면이 흐려지며 새 화면이 이어서 나온다(시간은 wae.css) */
+@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
 </style>
 </head>
 <body>

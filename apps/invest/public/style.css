@@ -138,16 +138,16 @@ body.empty-mode .search { margin-top: 0; }
   position: relative; flex: 1 1 0; min-height: 0; max-height: 120px; display: flex; flex-direction: column; justify-content: center;
   background: var(--surface); border: 0; border-radius: var(--r-md); box-shadow: var(--sh-1);
   padding: 12px 52px 12px 20px; cursor: default; outline: 0;
-  transition: flex-grow .25s ease, box-shadow .2s ease;
+  transition: flex-grow .35s var(--w-ease), box-shadow .2s ease;
 }
 .ev h3 { margin: 0; font-size: var(--fs-md); line-height: 1.3; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 .ev h3 a { color: inherit; text-decoration: none; } .ev h3 a:hover { text-decoration: underline; }
 .ev p {
   display: block; max-height: 0; opacity: 0; overflow: hidden; margin: 0;
   font-family: var(--serif); font-size: var(--fs-sm); font-weight: 400; line-height: 1.65; color: var(--text-2);
-  transition: max-height .25s ease, opacity .2s ease, margin .2s ease;
+  transition: max-height .35s var(--w-ease), opacity .2s ease, margin .35s var(--w-ease);
 }
-.ev .meta { display: block; max-height: 0; opacity: 0; overflow: hidden; font-size: var(--fs-xs); color: var(--text-3); transition: max-height .25s ease, opacity .2s ease, margin .2s ease; }
+.ev .meta { display: block; max-height: 0; opacity: 0; overflow: hidden; font-size: var(--fs-xs); color: var(--text-3); transition: max-height .35s var(--w-ease), opacity .2s ease, margin .35s var(--w-ease); }
 .ev .badge { top: 50%; transform: translateY(-50%); right: 12px; transition: top .2s ease; }
 .ev:hover, .ev:focus-visible, .ev.open { flex-grow: 3.2; max-height: 340px; box-shadow: var(--sh-2); z-index: 2; }
 .ev:hover h3, .ev:focus-visible h3, .ev.open h3 { -webkit-line-clamp: 3; }
@@ -405,9 +405,9 @@ body.fit .idetail { max-height: var(--app-h); overflow-y: auto; }
 
 /* ================= 모의투자 ================= */
 /* 스위치: 검정 트랙(켜짐) / 회색(꺼짐). 글자 + 손잡이 */
-.psw { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 76px; height: 32px; padding: 0 32px 0 12px; border-radius: var(--r-pill); background: var(--surface-3); color: var(--text-2); font-size: var(--fs-xs); font-weight: 700; transition: background .2s, color .2s, padding .2s; flex: none; }
+.psw { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 76px; height: 32px; padding: 0 32px 0 12px; border-radius: var(--r-pill); background: var(--surface-3); color: var(--text-2); font-size: var(--fs-xs); font-weight: 700; transition: background .2s, color .2s, padding var(--w-snap-t) var(--w-snap); flex: none; }
 .psw span { position: relative; z-index: 1; white-space: nowrap; }
-.psw .trk { position: absolute; top: 4px; left: calc(100% - 28px); width: 24px; height: 24px; border-radius: 50%; background: var(--surface); box-shadow: var(--sh-1); transition: left .2s; }
+.psw .trk { position: absolute; top: 4px; left: calc(100% - 28px); width: 24px; height: 24px; border-radius: 50%; background: var(--surface); box-shadow: var(--sh-1); transition: left var(--w-snap-t) var(--w-snap); }
 .psw.on { background: var(--primary); color: var(--on-primary); padding: 0 12px 0 32px; }
 .psw.on .trk { left: 4px; }
 .psw:hover:not(.on) { background: var(--border); }
@@ -483,3 +483,12 @@ body.fit .pf { flex: 1; min-height: 0; width: 100%; overflow-y: auto; padding: 4
   .pf-sum { padding: 16px; }
   .pf-total b { font-size: var(--fs-lg); }
 }
+
+/* ================= 모션(규격은 wae.css) ================= */
+.btn, .edit-btn, .evctl .sort, .error button, .add button, dialog .close, .evpager button, .icard { transition: var(--w-t-press); }
+:is(.btn, .edit-btn, .evctl .sort, .error button, .add button, dialog .close, .evpager button):active:not(:disabled) { scale: var(--w-press-s); transition: var(--w-t-down); }
+.icard:hover:not(.big) { translate: 0 var(--w-lift-y); }
+.icard:active:not(.big) { scale: var(--w-press-l); transition: var(--w-t-down); }
+.pillgroup button, .pager button { transition: background-color .2s var(--w-ease), color .2s var(--w-ease); }
+.sugg { animation: w-pop .3s var(--w-ease-out) backwards; transform-origin: top; }
+.toast { animation: var(--w-a-rise); }

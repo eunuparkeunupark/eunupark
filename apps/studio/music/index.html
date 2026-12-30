@@ -445,8 +445,8 @@ dialog h3{margin:0 0 14px;font-size:18px}
 .lib button.on{background:#ece8fb;font-weight:600}
 input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
 .lib .none{padding:8px 10px;font-size:12px;color:var(--muted)}
-#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:99px;font-size:13px;z-index:4000;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100vw - 40px);text-align:center}
-#toast.on{opacity:1}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:99px;font-size:13px;z-index:4000;opacity:0;translate:0 var(--w-rise-y);transition:var(--w-t-in);pointer-events:none;max-width:calc(100vw - 40px);text-align:center}
+#toast.on{opacity:1;translate:0 0}
 #gutHint{position:fixed;z-index:60;pointer-events:none;border-radius:99px;background:#c4c4ca;transform:translate(-50%,-50%);transition:background .12s}
 #gutHint.x{width:4px;height:46px}
 #gutHint.y{width:46px;height:4px}
@@ -513,6 +513,8 @@ body.phone #plugMenu{max-height:min(66vh,520px);overflow-y:auto;overscroll-behav
 body.phone #plugMenu small:empty,body.phone #keysMenu .pc,body.phone #keysMenu .km-hint{display:none}
 body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* 모션(규격은 wae.css) */
+#plugMenu,#keysMenu{transform-origin:left top;animation:w-pop .22s var(--w-ease-out) backwards}
 </style>
 </head>
 <body>
@@ -621,7 +623,7 @@ body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
   <div class="dl-btns"><button class="w-btn w-in left" id="iDel">Delete</button><button class="w-btn w-in" data-close>Cancel</button><button class="w-btn w-primary" id="iOk">Save</button></div>
 </dialog>
 
-<dialog id="dlgPlug" class="pw" tabindex="-1" aria-labelledby="pwLogo">
+<dialog id="dlgPlug" class="pw w-still" tabindex="-1" aria-labelledby="pwLogo">
   <div class="pw-head">
     <span class="pw-logo" id="pwLogo"></span><span class="pw-name" id="pwName"></span>
     <span class="pw-sp"></span>

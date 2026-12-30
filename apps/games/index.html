@@ -21,7 +21,7 @@ button{font:inherit;color:inherit}
 [hidden]{display:none!important}
 
 /* ---------- header (공통 .w-header) ---------- */
-header.w-header{position:sticky;top:0;z-index:20;background:var(--bg)}
+header.w-header{position:sticky;top:0;z-index:20}
 nav.tabs{display:flex;gap:32px}
 nav.tabs a{font-size:16px;font-weight:600;color:var(--w-text-3);text-decoration:none;padding:6px 2px;position:relative;transition:color .15s}
 nav.tabs a:hover{color:var(--w-text-2)}
@@ -39,15 +39,17 @@ main{padding:0 16px 48px}
 /* ---------- games ---------- */
 #v-games{padding-top:clamp(28px,8vh,110px)}
 .cats{display:flex;gap:8px;margin:0 0 24px}
-.pill{border:0;border-radius:999px;height:32px;padding:0 16px;font-size:12px;font-weight:600;background:#fff;color:var(--w-text-2);box-shadow:var(--w-sh-1);cursor:pointer;transition:box-shadow .15s,color .15s}
+.pill{border:0;border-radius:999px;height:32px;padding:0 16px;font-size:12px;font-weight:600;background:#fff;color:var(--w-text-2);box-shadow:var(--w-sh-1);cursor:pointer;transition:var(--w-t-press)}
+.pill:active,.btn:active:not(:disabled){scale:var(--w-press-s);transition:var(--w-t-down)}.btn{transition:var(--w-t-press)}
 .pill:hover{box-shadow:var(--w-sh-2);color:var(--w-text)}
 .pill.on{background:var(--w-primary);color:#fff}
 .rank svg{width:16px;height:16px;align-self:center}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,214px));gap:clamp(16px,2vw,24px)}
-a.card{position:relative;display:block;background:var(--card);border-radius:30px;padding:0 10px 14px;text-decoration:none;color:inherit;box-shadow:var(--sh);transition:transform .15s,box-shadow .15s}
-a.card:hover{transform:translateY(-4px);box-shadow:var(--w-sh-2)}
+a.card{position:relative;display:block;background:var(--card);border-radius:30px;padding:0 10px 14px;text-decoration:none;color:inherit;box-shadow:var(--sh);transition:var(--w-t-press)}
+a.card:active:not(.soon){scale:var(--w-press-l);transition:var(--w-t-down)}
+a.card:hover{translate:0 var(--w-lift-y);box-shadow:var(--w-sh-2)}
 a.card.soon{cursor:default}
-a.card.soon:hover{transform:none;box-shadow:var(--sh)}
+a.card.soon:hover{translate:none;box-shadow:var(--sh)}
 .tag{display:block;margin:0 -10px;border-radius:999px;padding:9px 0 10px;text-align:center;color:#fff;font-weight:600;font-size:18px}
 .rank{display:flex;justify-content:center;gap:5px;align-items:baseline;height:56px;padding-top:18px;font-size:18px;font-weight:700}
 .rank .t{font-weight:600}
@@ -124,7 +126,7 @@ a.card.soon:hover{transform:none;box-shadow:var(--sh)}
 </style>
 </head>
 <body>
-<header class="w-header">
+<header class="w-header w-glass">
   <div class="w-header-left"><a class="w-logo" href="#games" aria-label="Games"><span class="w-logo-name">Games</span></a></div>
   <nav class="tabs w-header-center" aria-label="메뉴">
     <a href="#games" data-v="games">Games</a>

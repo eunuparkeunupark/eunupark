@@ -93,7 +93,7 @@ export default function WordsAnalysis() {
             <h1>Analysis</h1>
             <p className="muted">끝낸 단어 시험 기준 · 첫 시도 결과로 계산해</p>
           </div>
-          <div className="seg">
+          <div className="seg w-slide">
             {(['rw', 'math', 'conv'] as Deck[]).map(d => <button key={d} className={deck === d ? 'on' : ''} onClick={() => { setDeck(d); setPg(1) }}>{DECK_LABEL[d]}</button>)}
           </div>
         </div>
@@ -141,7 +141,7 @@ export default function WordsAnalysis() {
         <div className="card an-book">
           <div className="card-head">
             <h2>단어 오답 모음</h2>
-            <div className="seg sm">
+            <div className="seg sm w-slide">
               <button className={book === 'open' ? 'on' : ''} onClick={() => { setBook('open'); setPg(1) }}>아직 틀림 {open.length}</button>
               <button className={book === 'fixed' ? 'on' : ''} onClick={() => { setBook('fixed'); setPg(1) }}>정복 {fixed.length}</button>
             </div>

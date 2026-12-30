@@ -250,14 +250,14 @@ function LookupView({ query, region }) {
       )}
 
       {status === 'success' && !notFound && (
-        <div className="flex h-9 flex-wrap items-center justify-center gap-0.5 rounded-full bg-wh-surface px-1 shadow-wh-pill">
+        <div className="w-slide flex h-9 flex-wrap items-center justify-center gap-0.5 rounded-full bg-wh-surface px-1 shadow-wh-pill">
           {tabs.map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
               className={`flex h-7 items-center rounded-full px-3 text-[13px] font-medium transition-colors duration-150
-                ${tab.id === currentTab ? 'bg-wh-segment text-wh-text' : 'text-wh-muted'}`}
+                ${tab.id === currentTab ? 'on bg-wh-segment text-wh-text' : 'text-wh-muted'}`}
             >
               {tab.label}
             </button>

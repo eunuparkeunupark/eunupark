@@ -84,7 +84,7 @@ export default function DrawLayer({ qid, store }: { qid: string; store: MutableR
       <canvas ref={cv} className={tool === 'eraser' ? 'erase' : ''} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
       {(
         <div className="draw-bar" onPointerDown={e => e.stopPropagation()}>
-          <div className="seg">
+          <div className="seg w-slide">
             <button className={tool === 'pen' ? 'on' : ''} onClick={() => setTool('pen')}>Pencil</button>
             <button className={tool === 'eraser' ? 'on' : ''} onClick={() => setTool('eraser')}>Eraser</button>
           </div>

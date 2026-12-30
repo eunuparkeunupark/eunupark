@@ -83,7 +83,7 @@ export default function Analysis() {
             <h1>Analysis</h1>
             <p className="muted">끝낸 시험 {atts.filter(a => a.status === 'done').length}개 기준 · 스킬별 정답률과 오답 모음</p>
           </div>
-          <div className="seg">
+          <div className="seg w-slide">
             {(['RW', 'MATH'] as Section[]).map(s => <button key={s} className={sec === s ? 'on' : ''} onClick={() => { setSec(s); setPg(1) }}>{s === 'RW' ? 'R&W' : 'Math'}</button>)}
           </div>
         </div>
@@ -137,7 +137,7 @@ export default function Analysis() {
         <div className="card an-book">
           <div className="card-head">
             <h2>오답 모음</h2>
-            <div className="seg sm">
+            <div className="seg sm w-slide">
               <button className={book === 'open' ? 'on' : ''} onClick={() => { setBook('open'); setPg(1) }}>아직 틀림 {wb.open.length}</button>
               <button className={book === 'slow' ? 'on' : ''} onClick={() => { setBook('slow'); setPg(1) }}>느린 정답 {slow.length}</button>
               <button className={book === 'fixed' ? 'on' : ''} onClick={() => { setBook('fixed'); setPg(1) }}>정복 {wb.fixed.length}</button>

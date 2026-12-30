@@ -13,7 +13,7 @@ function WidgetTile({ isEditMode, onOpenSettings, onHide, children }) {
     <div className="relative flex h-full w-full items-center justify-center">
       <div
         style={{ containerType: 'size' }}
-        className={`pin-widget group relative flex h-full w-full items-center justify-center transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`pin-widget group relative flex h-full w-full items-center justify-center transition-transform duration-(--w-snap-t) ease-(--w-snap) ${
           isEditMode ? '' : '[@media(hover:hover)]:hover:scale-[1.02]'
         }`}
       >

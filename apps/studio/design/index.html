@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>:root{padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0}.w-header{flex:none}
+/* 모션(규격은 wae.css) */
+.pop{transform-origin:left top;animation:w-pop .22s var(--w-ease-out) backwards}
+.scrim{animation:var(--w-a-fade)}.scrim>.modal{animation:var(--w-a-pop)}
+.toast{animation:var(--w-a-rise)}
+.btn{transition:var(--w-t-press)}.btn:active:not(:disabled){scale:var(--w-press-s);transition:var(--w-t-down)}
 </style>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">

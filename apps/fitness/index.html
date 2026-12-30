@@ -156,7 +156,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
 .opts{display:grid;gap:10px}
 .seg-l{font-size:11px;font-weight:600;color:var(--ink-3);margin-bottom:5px;letter-spacing:.04em;text-transform:uppercase}
 .seg{display:flex;background:var(--surface-2);border:1px solid var(--line-soft);border-radius:10px;padding:3px;gap:3px}
-.seg button{flex:1;border:0;background:transparent;border-radius:7px;padding:6px 4px;font-size:12.5px;font-weight:500;color:var(--ink-2)}
+.seg button{flex:1;border:0;background:transparent;border-radius:7px;padding:6px 4px;font-size:12.5px;font-weight:500;color:var(--ink-2);transition:color .2s var(--w-ease)}
 .seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow);font-weight:600}
 .primary{width:100%;border:0;box-shadow:var(--shadow);border-radius:999px;padding:13px 16px;background:var(--ink);color:var(--bg);font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px}
 .primary:disabled{opacity:.6;cursor:progress}
@@ -437,7 +437,23 @@ body.v-cal .startbar{display:none}
 .run-done .n{font-family:var(--f-display);font-weight:900;font-size:64px;line-height:1}
 .run-done p{margin:0;font-size:16px;font-weight:600;opacity:.9}
 .run-done button{margin-top:14px;min-width:200px;min-height:52px;border:0;border-radius:14px;background:#fff;color:#e4271b;font-weight:800;font-size:16px}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* ---------- 모션(규격은 wae.css) ---------- */
+.primary,.ghost,.btn,.round{transition:var(--w-t-press)}
+.primary:active:not(:disabled),.ghost:active:not(:disabled),.btn:active:not(:disabled){scale:var(--w-press-s);transition:var(--w-t-down)}
+.round:active:not(:disabled){scale:.88;transition:var(--w-t-down)}
+.seg{--w-on-r:7px;--w-on-sh:var(--shadow)}
+.overlay{transition:opacity .2s var(--w-ease-out)}
+.overlay>.sheet{transition:var(--w-t-in)}
+.overlay[hidden]{opacity:0;pointer-events:none;transition:opacity .14s var(--w-ease-in),display .14s allow-discrete}
+.overlay[hidden]>.sheet{scale:var(--w-pop-s);transition:var(--w-t-out)}
+@starting-style{.overlay{opacity:0}.overlay>.sheet{scale:var(--w-pop-s)}}
+@media (max-width:640px){ /* 아래 시트는 아래에서 밀려 올라왔다가 아래로 내려간다 */
+  .overlay>.sheet{scale:1!important;transition:translate var(--w-sheet-t) var(--w-sheet)}
+  .overlay[hidden]{transition:opacity .25s var(--w-ease),display .25s allow-discrete}
+  .overlay[hidden]>.sheet{translate:0 100%;transition:translate .25s var(--w-ease-in)}
+  @starting-style{.overlay>.sheet{translate:0 100%}}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.round:active:not(:disabled){scale:1}}
 </style>
 </head>
 <body>
@@ -481,7 +497,7 @@ body.v-cal .startbar{display:none}
       <div class="bfig"><div id="bodyFig"></div><div class="bflip" id="bodyView" role="group" aria-label="Body side"><button data-v="front">Front</button><button data-v="back">Back</button></div></div>
       <ol class="goals" id="goals" aria-label="Goals, most important first"></ol>
     </div>
-    <div class="card opts"><div><div class="seg-l">Level</div><div class="seg" id="segLevel"></div></div></div>
+    <div class="card opts"><div><div class="seg-l">Level</div><div class="seg w-slide" id="segLevel"></div></div></div>
     <button class="primary" id="genBtn"><span class="spark"></span><span id="genLbl">Build my plan</span></button>
     <div class="status" id="status"></div>
   </aside>
@@ -527,7 +543,7 @@ body.v-cal .startbar{display:none}
     <div class="sheet-h"><h2 id="pfTitle">About you</h2><button class="round" id="pfClose" aria-label="Close" style="box-shadow:none">×</button></div>
     <div class="sheet-b">
       <p class="pf-q" id="pfLead">A few questions so the coach can fit the plan and the weights to you.</p>
-      <div class="field"><label>Sex</label><div class="seg" id="pfSex"><button data-v="male">Male</button><button data-v="female">Female</button><button data-v="">Prefer not to say</button></div></div>
+      <div class="field"><label>Sex</label><div class="seg w-slide" id="pfSex"><button data-v="male">Male</button><button data-v="female">Female</button><button data-v="">Prefer not to say</button></div></div>
       <div class="row3">
         <div class="field"><label for="pfAge">Age</label><div class="unit-inp" data-u="y"><input class="inp" id="pfAge" inputmode="numeric" placeholder="25"></div></div>
         <div class="field"><label for="pfHeight">Height</label><div class="unit-inp" data-u="cm"><input class="inp" id="pfHeight" inputmode="decimal" placeholder="175"></div></div>
@@ -537,7 +553,7 @@ body.v-cal .startbar{display:none}
       <div class="field"><label for="pfOther">Sports or other training</label><input class="inp" id="pfOther" maxlength="160" placeholder="e.g. basketball 2× a week, 2 hours"></div>
       <div id="pfDb">
         <div class="pf-sec">Dumbbells</div>
-        <div class="field" style="margin-top:8px"><div class="seg" id="pfDbMode"><button data-v="fixed">Fixed weights</button><button data-v="adjustable">Adjustable</button></div></div>
+        <div class="field" style="margin-top:8px"><div class="seg w-slide" id="pfDbMode"><button data-v="fixed">Fixed weights</button><button data-v="adjustable">Adjustable</button></div></div>
         <div id="pfFixed" style="margin-top:8px">
           <div class="dbrows" id="pfRows"></div>
           <button class="ghost" id="pfAddRow" style="margin-top:8px">Add a weight</button>

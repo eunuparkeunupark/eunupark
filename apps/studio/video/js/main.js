@@ -11,7 +11,7 @@ function popMenu(x, y, items) {
     b.disabled = !!it.disabled; if (it.del) b.className = 'del'; b.onclick = () => { m.remove(); it.fn(); }; m.appendChild(b);
   }
   document.body.appendChild(m);
-  const r = m.getBoundingClientRect(); m.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px'; m.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
+  m.style.left = Math.max(8, Math.min(x, innerWidth - m.offsetWidth - 8)) + 'px'; m.style.top = Math.max(8, Math.min(y, innerHeight - m.offsetHeight - 8)) + 'px'; // 자라나는 중이라 getBoundingClientRect 는 작게 나온다
   setTimeout(() => { const off = (ev) => { if (!m.contains(ev.target)) { m.remove(); removeEventListener('pointerdown', off, true); } }; addEventListener('pointerdown', off, true); });
 }
 
