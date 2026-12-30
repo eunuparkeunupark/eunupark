@@ -587,15 +587,17 @@ function room(store, rid) {
         const el = document.createElement('div'); el.className = 'tile'; el.dataset.u = u;
         el.innerHTML = '<video autoplay playsinline muted></video><div class="t-mid"></div><div class="t-head"></div><div class="t-mute"></div><div class="t-badge"></div><div class="t-away" hidden></div>';
         el.querySelector('.t-away').textContent = L('다른 앱 보는 중', 'In another app');
-        t = { el, video: el.querySelector('video'), key: '', src: null };
+        t = { el, video: el.querySelector('video'), key: '', src: null, ar: 0, at: null };
         tiles.set(u, t);
+        const shape = () => { const { videoWidth: w, videoHeight: h } = t.video; if (!w || !h) return; const a = Math.min(2, Math.max(0.5, w / h)); if (Math.abs(a - t.ar) > 0.02) { t.ar = a; render(); } }; // 캠 비율을 알게 되거나 휴대폰을 돌리면 칸도 다시
+        t.video.addEventListener('loadedmetadata', shape); t.video.addEventListener('resize', shape);
       }
       if (t.el.parentNode !== grid || grid.children[list.indexOf(r)] !== t.el) grid.insertBefore(t.el, grid.children[list.indexOf(r)] || null);
       const mic = u === me.uid ? call.S.mic && !call.S.noMic : r.mic !== false;
       const key = [nameOf(u), photoOf(u), u === own, mic].join('|');
       if (t.key !== key) {
         t.key = key;
-        t.el.querySelector('.t-head').innerHTML = `${avatarHTML(u, 'sm')}<b>${esc(nameOf(u))}</b><i class="t-q"></i>${u === own ? icon('crown', 'crown') : ''}`;
+        t.el.querySelector('.t-head').innerHTML = `<b>${esc(nameOf(u))}</b><i class="t-q"></i>${u === own ? icon('crown', 'crown') : ''}`;
         t.el.querySelector('.t-mid').innerHTML = avatarHTML(u, 'lg');
         t.el.querySelector('.t-mute').innerHTML = mic ? '' : icon('micOff');
       }
@@ -623,8 +625,8 @@ function room(store, rid) {
     for (const [u, t] of tiles) if (!seen.has(u)) { t.video.srcObject = null; t.el.remove(); tiles.delete(u); }
     const rowMode = ig || (ui.tab !== 'call' && ui.joined) || sharing();
     grid.classList.toggle('row', rowMode);
-    if (!rowMode) grid.classList.remove('fl');
-    if (rowMode) place(list.length - (lvote() && seen.has(me.uid) ? 1 : 0)); else { document.body.classList.remove('side'); fitGrid(list.length); }
+    const us = list.map((r) => r.id).filter((u) => !(lvote() && u === me.uid));
+    if (rowMode) place(us); else { document.body.classList.remove('side'); fitGrid(us); }
     paintSpeaking();
   }
   // 칸(세로 2:3)을 화면에 가장 크게 들어가게: 열 수를 바꿔 보며 고른다
@@ -632,65 +634,70 @@ function room(store, rid) {
   // 게임·같이 보기에서 캠 자리. 캠에 나오는 반응이 핵심이라 되도록 크게(사용자가 정함, 다시 줄이지 말 것):
   //  · 넓은 화면(PC·가로로 든 휴대폰) = 정확히 반반, 왼쪽 반이 캠·오른쪽 반이 게임(body.side)
   //  · 세로 화면 = 위에, 아래 내용이 화면을 넘치지 않는 만큼 크게(settle 이 재서 정함)
-  const fitG = { k: '', f: 0, n: 0, auto: false }, F0 = 0.5, F1 = 0.18;
+  const fitG = { k: '', f: 0, us: [], auto: false }, F0 = 0.5, F1 = 0.18;
   const FIX = { race: 0.27, rope: 0.27, iron: 0.24, land: 0.22, mugung: 0.22, yum: 0.26, parts: 0.26, dodge: 0.28, dub: 0.24 }; // 화면 크기를 스스로 재서 그리는 게임(캔버스)은 정해 둔 만큼
-  // 칸 n 개를 W×H 안에 가장 크게(칸 모양은 가로 4:3 ~ 세로 2:3)
-  function tileBox(n, W, H, gap, rows) {
+  // 캠은 잘리지 않게(사용자가 정함): 칸 모양 = 그 사람 캠의 실제 비율(PC 16:9·휴대폰 3:4 …). 캠을 끈 사람은 남들 평균, 아무도 안 켰으면 정사각
+  const arOf = (u) => { const t = tiles.get(u); return t && t.src && t.ar ? t.ar : 0; };
+  function shapes(us, same) { const k = us.map(arOf).filter(Boolean), m = k.length ? k.reduce((a, b) => a + b, 0) / k.length : 1; return { on: !!k.length, ar: us.map((u) => (same ? m : arOf(u) || m)) }; }
+  // 칸들을 W×H 안에 가장 크게: 높이는 모두 같고 폭만 비율대로, 줄마다 가운데. 자리를 숫자로 정해 두므로 스크롤이 생기지 않는다
+  function pack(ar, W, H, gap, rows, cap = 1e4) {
+    const n = ar.length, sum = (a, b) => { let s = 0; for (let i = a; i < b; i++) s += ar[i]; return s; };
+    // 줄 수 r 로 나눌 때 가장 긴 줄이 가장 짧게(같으면 앞줄에 많이)
+    const memo = new Map(), cut = (i, r) => { const key = i * 100 + r; if (memo.has(key)) return memo.get(key); let b = null; if (r === 1) b = { h: (W - gap * (n - i - 1)) / sum(i, n), at: [n] }; else for (let j = n - r + 1; j > i; j--) { const q = cut(j, r - 1), h = Math.min((W - gap * (j - i - 1)) / sum(i, j), q.h); if (!b || h > b.h + 0.5) b = { h, at: [j, ...q.at] }; } memo.set(key, b); return b; };
     let best = null;
-    for (let r = 1; r <= Math.min(n, rows); r++) {
-      const c = Math.ceil(n / r), w0 = (W - gap * (c - 1)) / c, h0 = Math.max(48, (H - gap * (r - 1)) / r), w = Math.max(56, Math.min(w0, h0 / 0.75, 900)), h = Math.min(h0, w * 1.5), s = Math.min(w, h) + 0.15 * Math.sqrt(w * h);
-      if (!best || s > best.s + 0.5) best = { s, w: Math.floor(w), h: Math.floor(h), c, r };
-    }
-    return best;
+    for (let r = 1; r <= Math.min(n, rows); r++) { const c = cut(0, r), h = Math.min(c.h, (H - gap * (r - 1)) / r, cap); if (!best || h > best.h + 0.5) best = { h, at: c.at, r }; }
+    const h = Math.max(24, Math.floor(best.h)), box = []; let i = 0, wide = 0;
+    best.at.forEach((e, r) => { const ws = ar.slice(i, e).map((a) => Math.floor(h * a)), w = ws.reduce((a, b) => a + b, 0) + gap * (ws.length - 1); let x = (W - w) / 2; wide = Math.max(wide, w); for (const k of ws) { box.push({ x: Math.round(x), y: r * (h + gap), w: k, h }); x += k + gap; } i = e; });
+    return { box, h, ch: best.r * h + (best.r - 1) * gap, wide };
   }
-  function place(n) {
+  const put = (el, b) => { const s = el.style; s.setProperty('--x', `${b.x}px`); s.setProperty('--y', `${b.y}px`); s.setProperty('--w', `${b.w}px`); s.setProperty('--h', `${b.h}px`); s.setProperty('--tw', `${b.w}px`); };
+  // 칸을 정해진 자리에(dx·dy = 격자 안에서 밀 거리)
+  function lay(us, p, dx, dy) { us.forEach((u, i) => { const t = tiles.get(u), b = { ...p.box[i], x: p.box[i].x + dx, y: p.box[i].y + dy }; t.at = b; put(t.el, b); }); }
+  const unlay = () => { grid.classList.remove('fl'); for (const t of tiles.values()) if (t.at) { t.at = null; for (const k of ['--x', '--y', '--w', '--h', '--tw']) t.el.style.removeProperty(k); } };
+  function place(us) {
+    const n = us.length;
     const p = games.st.pub, ig = onStage(), lv = lvote(), side0 = document.body.classList; if (!n) { side0.remove('side'); return; }
     const cs = getComputedStyle(stageEl), wide = () => stageEl.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 4; let W = wide(); const H = stageEl.clientHeight, gap = W < 600 ? 10 : 16; if (W <= 0 || H <= 0) return;
-    fitG.n = n; fitG.auto = false;
-    if (side0.contains('oxq')) { side0.remove('side'); grid.classList.remove('fl'); setVars({ '--sh': `${H}px`, '--ch': '0px' }); return; } // 캠이 게임 화면 안에 크게 있는 게임
-    grid.classList.remove('fl');
+    fitG.us = us; fitG.auto = false;
+    if (side0.contains('oxq')) { side0.remove('side'); unlay(); setVars({ '--sh': `${H}px`, '--ch': '0px' }); return; } // 캠이 게임 화면 안에 크게 있는 게임
     if (lv || mp) { // 라이어 투표 패널·각자 폰(얼굴 없이 이름만)은 예전 그대로 한 줄
-      side0.remove('side'); const w1 = W - (lv ? 2 * PADX() + 6 : -2), c = Math.min(n, 5), ar = lv ? 1.5 : 1, w = Math.floor(Math.max(56, Math.min((w1 - gap * (c - 1)) / c, (H * (lv ? 0.42 : 0.17)) / ar, lv ? 360 : 320)));
+      side0.remove('side'); unlay(); const w1 = W - (lv ? 2 * PADX() + 6 : -2), c = Math.min(n, 5), ar = lv ? 1 / shapes(us).ar.reduce((a, b, i, k) => a + b / k.length, 0) : 1, w = Math.floor(Math.max(56, Math.min((w1 - gap * (c - 1)) / c, (H * (lv ? 0.42 : 0.17)) / ar, lv ? 360 : 320)));
       setVars({ '--sh': `${H}px`, '--ch': `${Math.round(w * ar)}px`, '--tw': `${w}px`, '--ts': (w / 500).toFixed(3), '--cols': n, '--gap': `${gap}px`, '--ar': ar }); return;
     }
     const sv = sharing(), yv = sv && ui.share.kind === 'yt', bell = ig && p.game === 'bell', side = W >= 640 && W > H * 1.15;
     side0.toggle('side', side); if (side) W = wide(); // 반반일 때는 무대가 더 넓어짐(CSS)
-    let b;
-    const half = Math.floor((W + 4 - Math.min(24, Math.max(12, innerWidth * 0.016))) / 2); // CSS 의 column-gap 과 같게
-    if (side) b = tileBox(n, half - 4, H - 22, gap, 10);
+    let b, dy = 2;
+    const sp = shapes(us, bell && !side), cap = sp.on ? 1e4 : 420, half = Math.floor((W + 4 - Math.min(24, Math.max(12, innerWidth * 0.016))) / 2); // CSS 의 column-gap 과 같게
+    if (side) { b = pack(sp.ar, half - 4, H - 22, gap, 10, cap); dy = Math.round((H - 18 - b.ch) / 2); }
     else {
       let f;
       if (sv) f = Math.min(0.56, Math.max(0.3, (H - 20 - (yv ? (W * 9) / 16 + 112 : Math.min(W / shareAR(), H * 0.6))) / H));
       else if (!ig) f = ui.tab === 'plan' ? 0.27 : 0.34;
       else if (FIX[p.game]) f = FIX[p.game];
       else { const k = [p.game, n, W, H].join(); if (fitG.k !== k) { fitG.k = k; fitG.f = F0; } f = fitG.f; fitG.auto = true; }
-      b = tileBox(n, W, H * f, gap, bell ? 1 : 3); // 동물 파이브는 칸 바로 아래에 카드를 펼치므로 한 줄
+      b = pack(sp.ar, W, H * f, gap, bell ? 1 : 3, cap); // 동물 파이브는 칸 바로 아래에 카드를 펼치므로 한 줄
     }
-    const ch = b.r * b.h + (b.r - 1) * gap, inn = b.c * b.w + (b.c - 1) * gap;
-    grid.classList.add('fl');
-    setVars({ '--sh': `${H}px`, '--ch': side ? '0px' : `${ch}px`, '--gp': `${Math.max(2, Math.floor(((side ? half : W + 4) - inn) / 2) - 1)}px`, '--tw': `${b.w}px`, '--ts': (b.w / 500).toFixed(3), '--cols': b.c, '--gap': `${gap}px`, '--ar': (b.h / b.w).toFixed(4) });
+    const tw = Math.round(b.box.reduce((a, x) => a + x.w, 0) / n);
+    grid.classList.add('fl'); lay(us, b, 2, dy);
+    setVars({ '--sh': `${H}px`, '--ch': side ? '0px' : `${b.ch}px`, '--gh0': `${side ? H - 18 : b.ch + 4}px`, '--tw': `${tw}px`, '--ts': (tw / 500).toFixed(3), '--cols': n, '--gap': `${gap}px`, '--ar': (b.h / tw).toFixed(4) });
   }
   // 세로 화면 게임: 아래가 넘치면 안 넘칠 때까지 캠을 조금씩 줄인다(한 판 동안은 다시 안 키워서 출렁이지 않게). 칸 위에 얹는 표시(.g-under.ov) 자리도 여기서
   function settle() {
     if (!onStage()) return;
-    if (fitG.auto) for (let i = 0; i < 20 && fitG.f > F1 && stageEl.scrollHeight - stageEl.clientHeight > 2; i++) { fitG.f = Math.max(F1, fitG.f - 0.02); place(fitG.n); }
+    if (fitG.auto) for (let i = 0; i < 20 && fitG.f > F1 && stageEl.scrollHeight - stageEl.clientHeight > 2; i++) { fitG.f = Math.max(F1, fitG.f - 0.02); place(fitG.us); }
     setVars({ '--gl': `${grid.offsetLeft}px`, '--gt': `${grid.offsetTop}px`, '--gw': `${grid.offsetWidth}px`, '--gh': `${grid.offsetHeight}px` });
+    for (const el of gBody.querySelectorAll('.g-under.ov>div')) { const at = tiles.get(el.dataset.u)?.at; if (at) put(el, at); }
   }
   stageEl.addEventListener('scroll', settle, { passive: true });
   const PADX = () => (innerWidth <= 560 ? 12 : 18); // 투표 패널 안쪽 여백(CSS 와 같게)
-  function fitGrid(n) {
-    if (!n) return;
-    const W = grid.clientWidth - 2, H = grid.clientHeight - 2, gap = W < 600 ? 14 : 18;
+  // 통화 탭: 화면 전체에
+  function fitGrid(us) {
+    if (!us.length) return;
+    const W = grid.clientWidth - 4, H = grid.clientHeight - 4, gap = W < 600 ? 10 : 16;
     if (W <= 0 || H <= 0) return;
-    let best = { w: 0, c: 1 };
-    for (let c = 1; c <= n; c++) {
-      const r = Math.ceil(n / c);
-      const w = Math.min((W - gap * (c - 1)) / c, ((H - gap * (r - 1)) / r) * (2 / 3));
-      if (w > best.w) best = { w, c };
-    }
-    if (best.w < 110) best = { w: (W - gap) / 2, c: Math.min(2, n) }; // 너무 많으면 2열로 두고 스크롤
-    setVars({ '--tw': `${Math.floor(best.w)}px`, '--ts': (best.w / 500).toFixed(3), '--cols': best.c, '--gap': `${gap}px`, '--ar': 1.5 });
-    grid.classList.toggle('scroll', best.w * 1.5 * Math.ceil(n / best.c) > H + 4);
+    const sp = shapes(us), b = pack(sp.ar, W, H, gap, 12, sp.on ? 1e4 : 420), tw = Math.round(b.box.reduce((a, x) => a + x.w, 0) / us.length);
+    grid.classList.add('fl'); lay(us, b, 2, Math.round((H + 4 - b.ch) / 2));
+    setVars({ '--tw': `${tw}px`, '--ts': (tw / 500).toFixed(3), '--gap': `${gap}px` });
   }
   addEventListener('resize', () => render());
   function paintSpeaking() {
@@ -733,7 +740,7 @@ function room(store, rid) {
     if (onStage()) html = stageHTML(p, priv, nm);
     else if (mp && (!p || p.phase === 'pick')) html = mpHTML();
     else if (!p || p.phase === 'pick') {
-      html = `${genreBar(ORDER, ui.gn)}${packs.bar()}<div class="gcards">${ORDER.filter((k) => inGenre(k, ui.gn)).map((k) => { const g = GAMES[k]; return gameCard(k, LABEL[k], countOf(g.min, g.max), `data-a="pick" data-v="${k}"`); }).join('')}</div>`;
+      html = `<div class="gn-row">${genreBar(ORDER, ui.gn)}${packs.bar()}</div><div class="gcards">${ORDER.filter((k) => inGenre(k, ui.gn)).map((k) => { const g = GAMES[k]; return gameCard(k, LABEL[k], countOf(g.min, g.max), `data-a="pick" data-v="${k}"`); }).join('')}</div>`;
     } else {
       const g = GAMES[p.game];
       if (p.phase === 'lobby') { // 게임을 눌렀고 준비(사전 받기) 중: 준비되면 호스트가 바로 시작
@@ -1107,7 +1114,7 @@ function room(store, rid) {
     let w = Math.min(W, (H - b) * ar + b); let h = (w - b) / ar + b;
     if (h > H) { h = H; w = (h - b) * ar + b; }
     sbIn.style.width = `${Math.floor(w)}px`; sbIn.style.height = `${Math.floor(h)}px`;
-    sbIn.style.borderRadius = `${Math.round(Math.min(62, Math.min(w, h) * 0.084))}px`;
+    sbIn.style.borderRadius = `${Math.round(Math.min(16, Math.min(w, h) * 0.05))}px`;
   }
   for (const [el, ev] of [[sbImg, 'load'], [sbVid, 'loadedmetadata'], [sbVid, 'resize']]) el.addEventListener(ev, () => { renderTiles(); fitShare(); }); // 비율을 알게 되면 캠 크기도 다시
   sbIn.querySelector('.sb-bk').innerHTML = icon('tools'); sbIn.querySelector('.sb-bk').onclick = () => { ui.big = false; plan.U.tool = null; render(); };

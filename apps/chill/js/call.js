@@ -613,9 +613,10 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     camRaw = proc = null;
     setVideo(null); S.cam = false;
   }
+  // 카메라 원래 비율로(PC 16:9·휴대폰 4:3). 정사각으로 달라고 하면 브라우저가 양옆을 잘라서 준다
   const camWish = () => (S.hq
     ? { width: { ideal: MOBILE ? 1280 : 1920 }, height: { ideal: MOBILE ? 720 : 1080 }, frameRate: { ideal: 30, max: 30 } }
-    : MOBILE ? { width: { ideal: 640 }, height: { ideal: 640 }, frameRate: { ideal: 24, max: 30 } } : { width: { ideal: 960 }, height: { ideal: 960 } });
+    : MOBILE ? { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } } : { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } });
   // Plus 화질 켬/끔(통화 중에도): 캠 해상도·보내는 단계·목소리 비트레이트가 바로 바뀐다
   function setHq(v) {
     if (S.hq === !!v) return; S.hq = !!v;
