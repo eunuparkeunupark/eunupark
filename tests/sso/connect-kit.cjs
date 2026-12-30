@@ -72,7 +72,7 @@ const HOSTS = { 'whyconnect.eunupark.com': '../../apps/connect/public', 'studio.
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
 module.exports = (port) => {
 const base = port ? `http://whyconnect.eunupark.com:${port}` : 'https://whyconnect.eunupark.com';
-async function setup(ctx, { session, authDown, seed, nav }) {
+async function setup(ctx, { session, authDown, seed, nav, push }) {
   // https 로 여는 시험은 새 탭(EP Studio)도 같은 가짜 응답을 받게 창 전체에 건다
   const page = await ctx.newPage(); const errors = [], reqs = [], api = [];
   if (seed) await page.addInitScript((d) => { if (!localStorage.getItem('__fakedb')) localStorage.setItem('__fakedb', JSON.stringify(d)); }, seed);
@@ -105,6 +105,7 @@ async function setup(ctx, { session, authDown, seed, nav }) {
       if (u.pathname === '/api/config') return J({ apiKey: 'fake', authDomain: 'wae.firebaseapp.com', projectId: 'wae-test', appId: '1:1:web:1' });
       if (u.pathname === '/api/session') return J(session.value);
       if (u.pathname === '/api/prefs') { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'Content-Type' } }); const b = JSON.parse(r.request().postData()); reqs.push(b); return J({ ok: true, profile: { id: 'eunu.k', name: b.profile?.name, picture: null } }); }
+      if (u.pathname === '/api/guest' && push) { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'Content-Type' } }); const b = JSON.parse(r.request().postData()); push.push({ ...b.push, idToken: b.idToken }); return J(b.push.a === 'key' ? { key: Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 7)]).toString('base64url') } : { ok: true, sent: 1 }); }
       if (u.pathname === '/api/logout') { session.value = { user: null }; return J({ ok: true }); }
       if (u.pathname === '/login') return r.fulfill({ status: 200, headers: { 'content-type': 'text/html' }, body: '<h1>login</h1>' });
     }

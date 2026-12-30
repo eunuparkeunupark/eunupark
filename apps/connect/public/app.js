@@ -10,6 +10,7 @@ import { viewToday } from './today.js';
 import { friendBtn, listBody, ownLists } from './lists.js';
 import { viewChat, startChats, hasUnread, onChats } from './chat.js';
 import { startCalls } from './call.js';
+import { startPush, pushSignOut, pushRow } from './push.js';
 import * as tracker from './tracker.js';
 import { createGate, mountProfile, createFsButton } from './wae/wae-shell.js';
 import { openReport } from './wae/wae-report.js';
@@ -28,6 +29,7 @@ function setMe(m) {
   if (me?.share) tracker.start(data); else tracker.stop();
   startChats(data, me?.id || null);
   startCalls(data, me);
+  startPush(data, me?.id);
 }
 
 /* ---------- 아래 툴바 ---------- */
@@ -124,6 +126,7 @@ $('#bell').addEventListener('click', async (e) => {
   const seen = me.notifSeenAt;
   panel.replaceChildren(
     h('div', { class: 'notif-title' }, 'Notifications'),
+    pushRow(),
     ...(list.length ? list.map((n) => h('a', {
       class: `notif${n.createdAt > seen ? ' new' : ''}`,
       href: n.entryId ? `#/e/${n.entryId}` : `#/u/${n.from.username}`,
@@ -135,6 +138,7 @@ $('#bell').addEventListener('click', async (e) => {
 });
 
 async function logout() {
+  await pushSignOut();
   await data.logout();
   setMe(null);
   renderAccount();

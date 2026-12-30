@@ -3,8 +3,9 @@
 // 'chill' 이 되면 두 사람 모두 EP Chill 의 그 방으로 옮겨 가 통화를 잇는다. 소리·영상은 P2P(call/engine.js).
 import { h, icon, avatarEl, toast } from './ui.js';
 import { createCall } from './call/engine.js';
+import { pushRing, pushMiss, clearNotice } from './push.js';
 
-const RING_MS = 40_000;    // 이만큼 안 받으면 끊음
+const RING_MS = 50_000;    // 이만큼 안 받으면 끊음
 const CONNECT_MS = 45_000; // 받은 뒤(또는 통화 중 끊긴 뒤) 이만큼 안 이어지면 끊음
 const CHILL = 'https://chill.eunupark.com';
 const newId = (n) => { const a = 'abcdefghjkmnpqrstuvwxyz23456789'; return [...crypto.getRandomValues(new Uint8Array(n))].map((x) => a[x % a.length]).join(''); };
@@ -76,6 +77,7 @@ export async function placeCall(user, kind) {
     return;
   }
   if (cur !== c) { data.dropCall(c.id).catch(() => {}); return; } // 그 사이에 끊음
+  c.push = pushRing(c.id);
   try { await c.eng.join({ mic: true, cam: kind === 'v' }); } catch (e) { console.warn('call join', e); if (cur === c) hangUp('Couldn’t place the call. Try again.'); return; }
   if (cur !== c) return;
   if (c.st === 'ring') { ring(outTone, 3000); c.timer = setTimeout(() => { if (cur === c && c.st === 'ring') hangUp('No answer.'); }, RING_MS); }
@@ -94,6 +96,7 @@ async function incoming(d) {
 async function answer(c, cam) {
   if (c.st !== 'ring' || c.busy) return;
   c.busy = true; wake(); stopRing(); clearTimeout(c.timer);
+  clearNotice(c.id);
   if (!connect(c)) return;
   try { await data.answerCall(c.id); c.st = 'on'; c.onAt = Date.now(); await c.eng.join({ mic: true, cam }); } catch (e) {
     console.warn('answer', e); if (cur === c) { finish(); toast('This call has ended.'); } return;
@@ -115,6 +118,7 @@ function connect(c) {
 function hangUp(msg) {
   const c = cur; if (!c) return;
   passed.add(c.sid);
+  if (c.st === 'ring' && c.mine) c.push?.then((n) => { if (n) pushMiss(c.id); });
   data.dropCall(c.id).catch((e) => console.warn('hang up', e));
   finish(); if (msg) toast(msg);
 }
@@ -124,6 +128,7 @@ function finish() {
   cur = null; stopRing(); clearTimeout(c.timer); clearInterval(c.tick); untitle(c); passed.add(c.sid);
   c.unMembers?.(); c.eng?.destroy(); c.root.remove(); document.body.classList.remove('on-call');
   c.wakeLock?.release?.().catch(() => {});
+  if (!c.mine && document.visibilityState === 'visible') clearNotice(c.id);
   if (!c.mine || !c.seen) return Promise.resolve();
   return data.logCall(c.user.id, c.kind, c.t0 ? Math.max(1, (Date.now() - c.t0) / 1000) : 0).catch((e) => console.warn('call log', e));
 }

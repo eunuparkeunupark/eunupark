@@ -164,6 +164,7 @@ export async function loginWithGoogle() {
   return ensureProfile(user);
 }
 
+export const idToken = () => auth.currentUser.getIdToken();
 export async function logout() {
   if (sso) { await sso.logout({ authOrigin: SSO_ORIGIN }); saveSsoProfile(null); ssoProfile = null; }
   await signOut(auth);

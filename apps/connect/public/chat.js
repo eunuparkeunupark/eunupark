@@ -2,6 +2,7 @@
 import { h, icon, avatarEl, fmtClock, localDate, toast, fmtDur, fmtSize } from './ui.js';
 import { readItem, KIND_ICON } from './attach.js';
 import { placeCall } from './call.js';
+import { pushRow } from './push.js';
 import { studioBtn } from './studio.js';
 
 const PAGE = 50;
@@ -36,7 +37,7 @@ export function viewChat({ app, me, data, errText, report, mediaEl, openViewer }
   const listBox = h('div', { class: 'chat-rows' });
   const room = h('section', { class: 'chat-room', 'aria-label': 'Conversation' });
   const root = h('div', { class: `chat${username ? ' open' : ''}` },
-    h('aside', { class: 'chat-list' }, h('h1', {}, 'Chat'), listBox), room);
+    h('aside', { class: 'chat-list' }, h('h1', {}, 'Chat'), pushRow({ hint: true }), listBox), room);
   app.replaceChildren(root);
   document.body.classList.toggle('in-room', !!username);
 

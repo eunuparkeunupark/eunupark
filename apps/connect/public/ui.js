@@ -125,12 +125,12 @@ export function timeAgo(t) {
   return 'just now';
 }
 
-export function toast(msg) {
+export function toast(msg, ms = 3200) {
   const t = document.querySelector('#toast');
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => t.classList.remove('show'), 3200);
+  toast.timer = setTimeout(() => t.classList.remove('show'), ms);
 }
 
 /** 함께 보낸 시간(초) → '2d 21h' · '3h 20m' · '12m' · '<1m' */
