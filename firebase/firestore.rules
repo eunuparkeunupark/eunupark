@@ -548,7 +548,7 @@ service cloud.firestore {
 
     // 채팅(1대1): 문서 ID = uid 둘을 정렬해 _ 로 이은 것. 두 사람만 읽는다. 로그인한 누구에게나 보낼 수 있고, 상대가 나를 차단했으면 못 보낸다.
     //   connect_chats/{a_b}               uids[2], last{text(앞 100자, 지웠으면 ''), from}, at, reads{uid: 읽은 시각}
-    //   connect_chats/{a_b}/messages/{id} from, text, at, file?(첨부 하나)   (채팅 문서 last·at 과 같은 배치로)
+    //   connect_chats/{a_b}/messages/{id} from, text, at, file?(첨부 하나)·call?{k 'a'|'v', s 통화한 초(0 = 안 받음)}   (채팅 문서 last·at 과 같은 배치로)
     //   connect_chats/{a_b}/messages/{id}/media/{n} from, data   첨부 원본 조각(base64). 메시지보다 먼저 올린다
     //   connect_blocks/{uid}/u/{other}    at
     function chatIn(chatId) { return member() && request.auth.uid in chatId.split('_'); }
@@ -571,6 +571,9 @@ service cloud.firestore {
         && f.get('dur', 0) is int && f.get('w', 0) is int && f.get('h', 0) is int
         && f.get('name', '') is string && f.get('name', '').size() <= 200
         && f.get('thumb', '') is string && f.get('thumb', '').size() <= 70000;
+    }
+    function callLog(c) {
+      return c is map && c.keys().hasAll(['k', 's']) && c.keys().hasOnly(['k', 's']) && c.k in ['a', 'v'] && c.s is int && c.s >= 0 && c.s <= 864000;
     }
     match /connect_chats/{chatId} {
       allow get: if chatIn(chatId);
@@ -604,10 +607,11 @@ service cloud.firestore {
       match /messages/{msgId} {
         allow read: if chatIn(chatId);
         allow create: if chatIn(chatId)
-          && request.resource.data.keys().hasOnly(['from', 'text', 'at', 'file'])
+          && request.resource.data.keys().hasOnly(['from', 'text', 'at', 'file', 'call'])
           && request.resource.data.from == request.auth.uid
           && request.resource.data.text is string && request.resource.data.text.size() <= 1000
-          && ('file' in request.resource.data ? chatFile(request.resource.data.file) : request.resource.data.text.size() >= 1)
+          && ('call' in request.resource.data ? !('file' in request.resource.data) && callLog(request.resource.data.call)
+            : 'file' in request.resource.data ? chatFile(request.resource.data.file) : request.resource.data.text.size() >= 1)
           && request.resource.data.at == request.time
           // 채팅 문서도 같은 배치에서 바뀌어야 한다(그쪽 규칙이 uids 와 차단을 본다)
           && getAfter(/databases/$(database)/documents/connect_chats/$(chatId)).data.at == request.time
@@ -629,6 +633,52 @@ service cloud.firestore {
           allow update: if false;
           allow delete: if chatIn(chatId) && (resource == null || resource.data.from == request.auth.uid);
         }
+      }
+    }
+    // 채팅 통화(1대1): 걸 때 만들고 끊으면 지운다. 문서 ID 는 채팅과 같다.
+    //   connect_calls/{a_b}         uids[2], by 건 사람, to 받을 사람, kind 'a'|'v', sid(통화마다 새 번호), at,
+    //                               st 'ring' → 'on'(받은 사람만) → 'chill'(EP Chill 방으로 옮김, room = 방 번호)
+    //   connect_calls/{a_b}/p/{uid}  참가 표시, /s/{id} WebRTC 신호(받는 사람만 읽고 지운다)
+    // 모르는 사람이 전화하지 못하게: 상대가 이 채팅을 한 번은 열어 봤어야(reads) 걸 수 있다.
+    // Chill 은 이 문서를 보고 입장 카드 없이 마이크를 켜고 들어가므로, 받지 않은 통화가 'chill' 이 되는 길을 만들지 말 것.
+    match /connect_calls/{callId} {
+      allow get: if chatIn(callId);
+      allow list: if member() && request.auth.uid in resource.data.uids;
+      allow delete: if chatIn(callId);
+      allow create, update: if chatIn(callId) && request.resource.data.at == request.time && (
+        // 걸기(앞 통화가 남아 있으면 덮어쓴다)
+        (request.resource.data.keys().hasOnly(['uids', 'by', 'to', 'kind', 'sid', 'st', 'at'])
+          && request.resource.data.st == 'ring' && request.resource.data.kind in ['a', 'v']
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.uids is list && request.resource.data.uids.size() == 2
+          && request.resource.data.uids[0] < request.resource.data.uids[1]
+          && callId == request.resource.data.uids[0] + '_' + request.resource.data.uids[1]
+          && request.resource.data.to == chatOther(request.resource.data.uids)
+          && request.resource.data.sid is string && request.resource.data.sid.size() >= 8 && request.resource.data.sid.size() <= 40
+          && request.resource.data.to in get(/databases/$(database)/documents/connect_chats/$(callId)).data.reads
+          && !chatBlocked(request.resource.data.uids))
+        // 받기
+        || (resource != null && resource.data.st == 'ring' && resource.data.to == request.auth.uid
+          && changed().hasOnly(['st', 'at']) && request.resource.data.st == 'on')
+        // EP Chill 로 옮기기
+        || (resource != null && resource.data.st == 'on' && changed().hasOnly(['st', 'at', 'room']) && request.resource.data.st == 'chill'
+          && request.resource.data.room is string && request.resource.data.room.matches('[a-z0-9]{8,24}')));
+      match /p/{uid} {
+        allow read: if chatIn(callId);
+        allow delete: if chatIn(callId) && request.auth.uid == uid;
+        allow create, update: if chatIn(callId) && request.auth.uid == uid
+          && exists(/databases/$(database)/documents/connect_calls/$(callId))
+          && request.resource.data.keys().hasOnly(['sess', 'mic', 'cam', 'at', 'ts'])
+          && request.resource.data.sess is string && request.resource.data.sess.size() <= 20;
+      }
+      match /s/{sigId} {
+        allow read: if member() && resource.data.to == request.auth.uid;
+        allow create: if chatIn(callId) && request.resource.data.from == request.auth.uid
+          && exists(/databases/$(database)/documents/connect_calls/$(callId))
+          && request.resource.data.keys().hasOnly(['from', 'to', 'data', 'ts'])
+          && request.resource.data.to in callId.split('_')
+          && request.resource.data.data is string && request.resource.data.data.size() < 60000;
+        allow delete: if member() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
       }
     }
     // 차단 목록: 모든 앱이 같이 쓴다(Chill 은 손님도 쓰므로 signedIn). 본인만 읽는다
@@ -1359,6 +1409,9 @@ service cloud.firestore {
     // Chill 푸시 알림: auth 서버만 읽고 쓴다(apps/auth/lib/push.js). 알림을 보낼 수 있는 기기 주소라 본인에게도 안 보여 준다
     match /chill_push/{id} { allow read, write: if false; }
     match /chill_rings/{uid} { allow read, write: if false; }
+    // Connect 전화 알림도 같다
+    match /connect_push/{id} { allow read, write: if false; }
+    match /connect_rings/{uid} { allow read, write: if false; }
 
     // 화면 오류(wae_errors): auth 서버만 쓴다(apps/auth/lib/errors.js). 관리자가 보고 지운다
     match /wae_errors/{id} {

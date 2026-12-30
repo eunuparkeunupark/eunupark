@@ -433,9 +433,20 @@ function room(store, rid) {
   addEventListener('pointerdown', () => call.resume(), { capture: true });
   // Multi-Phone: 게임을 눌러 방을 만든 사람(?g=)은 이름을 알면 바로 들어감
   ui.g = null; ui.gAt = 0; ui.mpList = false;
+  const Q0 = new URLSearchParams(location.search);
   if (mp) {
-    const g0 = new URLSearchParams(location.search).get('g');
+    const g0 = Q0.get('g');
     if (MP_ORDER.includes(g0)) { ui.g = g0; if (nameIn.value.trim()) ensured.then(() => { if (!ui.joined) enter.querySelector('form').requestSubmit(); }); }
+  }
+  // Connect 채팅 통화에서 넘어옴(&call=통화 번호&m=마이크·캠): 통화 문서로 확인되면 입장 카드 없이 쓰던 마이크·캠 그대로 이어 간다.
+  // 확인이 안 되면(남이 보낸 링크) 평소처럼 입장 카드에서 직접 누르게 한다
+  const from = Q0.get('call');
+  if (from && !mp && !me.guest) {
+    const m = Q0.get('m') || ''; history.replaceState(null, '', `?r=${rid}`);
+    Promise.all([store.movedHere?.(from, rid).catch(() => false), ensured]).then(([ok]) => {
+      if (!ok || ui.joined) return;
+      st0.mic = m[0] === '1'; st0.cam = m[1] === '1'; paintEnter(); enter.querySelector('form').requestSubmit();
+    });
   }
 
   // ── 탭 ──

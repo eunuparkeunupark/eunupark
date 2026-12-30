@@ -102,9 +102,9 @@ $('#sOk').addEventListener('click', () => {
 
 /* ================= export ================= */
 const AUDIO_CACHE = new Map();
-async function pickVideoCodec(w, h, fps, q = 0.11) {
+async function pickVideoCodec(w, h, fps, q = 0.11, floor = 1e6) {
   if (!('VideoEncoder' in window)) return null;
-  const bitrate = Math.round(clamp(w * h * fps * q, 1e6, 50e6));
+  const bitrate = Math.round(clamp(w * h * fps * q, floor, 50e6));
   const cands = [['avc', 'avc1.640034'], ['avc', 'avc1.640033'], ['avc', 'avc1.4d0034'], ['avc', 'avc1.42e034'], ['avc', 'avc1.42001f'], ['vp9', 'vp09.00.51.08'], ['vp9', 'vp09.00.41.08'], ['av1', 'av01.0.12M.08'], ['av1', 'av01.0.08M.08']];
   for (const [mux, codec] of cands) {
     const cfg = { codec, width: w, height: h, bitrate, framerate: fps };
@@ -177,8 +177,8 @@ function download(blob, name) {
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 const safeName = () => (P.name || 'video').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'video';
-// o: { w, h, fps, t0, t1, q } — 비우면 프로젝트 크기·fps, 전체 길이
-const exportOpts = (o = {}) => { const t0 = clamp(o.t0 ?? 0, 0, duration()), t1 = clamp(o.t1 ?? duration(), t0, duration()); return { w: (o.w || P.w) & ~1, h: (o.h || P.h) & ~1, fps: o.fps || P.fps, t0, t1, q: o.q || 0.11 }; };
+// o: { w, h, fps, t0, t1, q, floor, keep } — 비우면 프로젝트 크기·fps, 전체 길이. keep = 내려받지 않고 blob 만 돌려줌(Connect 로 보내기)
+const exportOpts = (o = {}) => { const t0 = clamp(o.t0 ?? 0, 0, duration()), t1 = clamp(o.t1 ?? duration(), t0, duration()); return { w: (o.w || P.w) & ~1, h: (o.h || P.h) & ~1, fps: o.fps || P.fps, t0, t1, q: o.q || 0.11, floor: o.floor || 1e6, keep: !!o.keep }; };
 async function loadFonts() {
   const fams = [...new Set(P.clips.filter((c) => c.kind === 'text').map((c) => c.props.font || 'Asta Sans'))];
   await Promise.all(fams.flatMap((f) => [`400 40px '${f}'`, `800 40px '${f}'`].map((s) => document.fonts.load(s).catch(() => {}))));
@@ -198,7 +198,7 @@ async function exportMP4(ui, o) {
 async function exportMP4Core(ui, o) {
   o = exportOpts(o); const { fps, t0, t1 } = o; const dur = t1 - t0, n = Math.max(1, Math.ceil(dur * fps));
   const W = o.w, H = o.h;
-  const vc = await pickVideoCodec(W, H, fps, o.q);
+  const vc = await pickVideoCodec(W, H, fps, o.q, o.floor);
   if (!vc) return exportRealtime(ui, o);
   ui.status('Mixing audio…');
   const mix = await renderMix(t0, t1);
@@ -237,8 +237,8 @@ async function exportMP4Core(ui, o) {
   muxer.finalize();
   try { venc.close(); aenc && aenc.close(); } catch {}
   const blob = new Blob([muxer.target.buffer], { type: 'video/mp4' });
-  download(blob, safeName() + '.mp4');
-  return { size: blob.size, codec: vc.cfg.codec, audio: ac ? ac.cfg.codec : null };
+  if (!o.keep) download(blob, safeName() + '.mp4');
+  return { blob, size: blob.size, codec: vc.cfg.codec, audio: ac ? ac.cfg.codec : null };
 }
 async function exportRealtime(ui, o) {
   if (!('MediaRecorder' in window) || !HTMLCanvasElement.prototype.captureStream) throw new Error('This browser can’t export video.');
@@ -251,7 +251,7 @@ async function exportRealtime(ui, o) {
   const stream = cv.captureStream(fps);
   let actx = null, src = null;
   if (mix) { actx = new AudioContext({ sampleRate: 48000 }); const dest = actx.createMediaStreamDestination(); src = actx.createBufferSource(); src.buffer = mix; src.connect(dest); dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t)); }
-  const chunks = []; const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: Math.round(clamp(o.w * o.h * fps * o.q, 1e6, 25e6)) });
+  const chunks = []; const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: Math.round(clamp(o.w * o.h * fps * o.q, o.floor, 25e6)) });
   rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
   const stopped = new Promise((r) => { rec.onstop = r; });
   await seekAll(t0);
@@ -271,8 +271,8 @@ async function exportRealtime(ui, o) {
   if (ui.cancelled) return;
   const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm';
   const blob = new Blob(chunks, { type: mime.split(';')[0] });
-  download(blob, safeName() + '.' + ext);
-  return { size: blob.size, codec: mime, audio: mix ? 'yes' : null };
+  if (!o.keep) download(blob, safeName() + '.' + ext);
+  return { blob, size: blob.size, codec: mime, audio: mix ? 'yes' : null };
 }
 let exporting = null;
 // 내보내기 대화상자
@@ -387,7 +387,30 @@ addEventListener('resize', () => { if (P && !$('#editor').hidden) applyLayout();
 window.__epv = { get P() { return P; }, get T() { return T; }, get SELS() { return SELS; }, get TRSEL() { return TRSEL; }, get LAY() { return LAY; }, get rate() { return rate; }, get playing() { return playing; }, UI, MEDIA, store, setT, select, setSel, probe, placeMedia, duration, exportMP4, renderMix, copySel, pasteClips, readClipboard, addAdjust, applyLook, toggleFx, GR, LOOKS, EFFECTS,
   setTool, toggleFullscreen, splitSel, bladeAt, rippleDelete, closeGap, addMarker, setRange, addTransition, detachAudio, toggleLink, jumpEdit, useAsset, play, stop, shuttle, edit, undo, redo, mediaTime, liveAt, drawScene, renderTimeline };
 
-window.__videoAuth.then(async (auth) => { await store.init(auth); route(); });
+/* ================= Connect (../studio-link.js) ================= */
+async function openFromConnect(file) {
+  const m = await probe(file); if (m.error || !m.w) throw new Error('unreadable');
+  SESSION.add(m.key);
+  const k = Math.min(1, 1920 / Math.max(m.w, m.h)); const p = newProject(m.w * k, m.h * k); p.name = file.name.replace(/\.[^.]+$/, '').slice(0, 80) || p.name;
+  await store.save(p); history.replaceState(null, '', `#/p/${p.id}`); closeEditor();
+  await openEditor(store.list.find((x) => x.id === p.id) || p);
+  placeMedia(m, prefTrack(m.kind), 0); saveNow();
+}
+// 한도(max) 안에 들어가게: 길이에 맞춰 비트레이트를 정하고, 너무 낮아지면 크기를 줄인다
+async function renderForConnect(max, prog) {
+  const dur = P ? duration() : 0; if (dur <= 0) throw new Error('Add something to the timeline first.');
+  if (exporting) throw new Error('An export is already running.');
+  const bits = (max * 0.85 * 8) / dur - 200e3; if (bits < 250e3) throw new Error(`This video is too long to send. Keep it under ${Math.floor((max * 0.85 * 8) / 450e3 / 60) || 1} min.`);
+  const k = Math.min(1, 1920 / Math.max(P.w, P.h), Math.sqrt(bits / (P.w * P.h * P.fps * 0.04)));
+  const w = even(P.w * k), h = even(P.h * k), q = Math.min(0.11, bits / (w * h * P.fps));
+  stop(); const ui = { cancelled: false, status() {}, progress: prog }; exporting = ui;
+  try {
+    await loadFonts();
+    const r = await exportMP4(ui, { w, h, q, floor: 250e3, keep: true });
+    return new File([r.blob], `${safeName()}.${r.blob.type === 'video/webm' ? 'webm' : 'mp4'}`, { type: r.blob.type });
+  } finally { exporting = null; if (P) { syncPaused(); requestRender(); } }
+}
+window.__videoAuth.then(async (auth) => { await store.init(auth); route(); stLink.init({ open: openFromConnect, render: renderForConnect }); });
 
 initPhone();
 stBar.init((name) => { P.name = name; document.title = name + ' · Video · EP Studio'; renderProps(); scheduleSave(); });

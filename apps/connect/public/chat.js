@@ -1,6 +1,9 @@
 // 채팅(1대1): 왼쪽 대화 목록 + 오른쪽 대화창(휴대폰은 한 화면씩). 데이터·규칙은 data.js 의 connect_chats / connect_blocks.
 import { h, icon, avatarEl, fmtClock, localDate, toast, fmtDur, fmtSize } from './ui.js';
 import { readItem, KIND_ICON } from './attach.js';
+import { placeCall } from './call.js';
+import { pushRow } from './push.js';
+import { studioBtn } from './studio.js';
 
 const PAGE = 50;
 const MAX_ATTACH = 10; // 한 번에 고를 수 있는 파일 수(메시지는 파일마다 하나)
@@ -34,7 +37,7 @@ export function viewChat({ app, me, data, errText, report, mediaEl, openViewer }
   const listBox = h('div', { class: 'chat-rows' });
   const room = h('section', { class: 'chat-room', 'aria-label': 'Conversation' });
   const root = h('div', { class: `chat${username ? ' open' : ''}` },
-    h('aside', { class: 'chat-list' }, h('h1', {}, 'Chat'), listBox), room);
+    h('aside', { class: 'chat-list' }, h('h1', {}, 'Chat'), pushRow({ hint: true }), listBox), room);
   app.replaceChildren(root);
   document.body.classList.toggle('in-room', !!username);
 
@@ -83,12 +86,15 @@ export function viewChat({ app, me, data, errText, report, mediaEl, openViewer }
       try { await data.setBlocked(user.id, !blocked); blocked = !blocked; paintBlock(); } catch (e) { toast(errText(e)); }
     } });
     // 신고에는 상대가 보낸 최근 말만 붙인다
-    const reportBtn = h('button', { type: 'button', onClick: () => { menu.hidden = true; report(user, { ref: `chat/${user.username}`, sample: list.filter((m) => !m.mine).slice(-15).map((m) => (m.file ? `[${KIND_ICON[m.file.k]}] ${m.file.m.name}`.trim() : m.text)).join('\n'), after: () => { blocked = true; paintBlock(); } }); } }, 'Report');
+    const reportBtn = h('button', { type: 'button', onClick: () => { menu.hidden = true; report(user, { ref: `chat/${user.username}`, sample: list.filter((m) => !m.mine).slice(-15).map((m) => (m.file ? `[${KIND_ICON[m.file.k]}] ${m.file.m.name}`.trim() : m.call ? `[${data.callLabel(m.call)}]` : m.text)).join('\n'), after: () => { blocked = true; paintBlock(); } }); } }, 'Report');
     const menu = h('div', { class: 'menu', hidden: true }, reportBtn, blockBtn);
     const foot = h('div', { class: 'chat-foot' }, form);
+    const callBtn = (kind, ic, label) => h('button', { class: 'icon-btn', type: 'button', 'aria-label': `${label} ${user.name}`, title: label, onClick: () => placeCall(user, kind) }, icon(ic));
+    const callBtns = h('div', { class: 'chat-call' }, callBtn('a', 'phone', 'Call'), callBtn('v', 'video', 'Video call'));
     function paintBlock() {
       blockBtn.textContent = blocked ? 'Unblock' : 'Block';
       blockBtn.classList.toggle('danger', !blocked);
+      callBtns.hidden = blocked;
       foot.replaceChildren(blocked ? h('p', { class: 'chat-note' }, `You blocked ${user.name}.`) : form);
     }
     paintBlock();
@@ -96,6 +102,7 @@ export function viewChat({ app, me, data, errText, report, mediaEl, openViewer }
       h('header', { class: 'chat-head' },
         h('a', { class: 'icon-btn chat-back', href: '#/chat', 'aria-label': 'Back to chats' }, icon('back')),
         h('a', { class: 'chat-who', href: `#/u/${user.username}` }, avatarEl(user, 36), h('b', {}, user.name)),
+        callBtns,
         h('div', { class: 'chat-more' },
           h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'More', 'aria-haspopup': 'menu', onClick: (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; } }, icon('more')), menu)),
       body, foot);
@@ -112,6 +119,9 @@ export function viewChat({ app, me, data, errText, report, mediaEl, openViewer }
         openViewer(photos.map((x) => ({ e: asEntry(x), f: x.file })), photos.findIndex((x) => x.id === m.id));
       } }, thumb && h('img', { src: thumb, alt: '', width: meta.w || null, height: meta.h || null }));
     }
+    // 통화 기록: 누르면 다시 건다
+    const callBubble = (m) => h('button', { type: 'button', class: 'bubble bubble-call', title: 'Call again', onClick: () => { if (!blocked) placeCall(user, m.call.k); } },
+      icon(m.call.k === 'v' ? 'video' : 'phone'), h('span', {}, m.call.s ? `${data.callLabel(m.call)} · ${fmtDur(m.call.s)}` : m.mine ? 'No answer' : data.callLabel(m.call)));
     // 줄은 한 번 만들어 계속 쓴다: 새 말이 와도 재생 중인 영상·음악이 끊기지 않게
     const made = new Map();
     const pick = (id) => { picked = picked === id ? null : id; paint(); };
@@ -120,9 +130,9 @@ export function viewChat({ app, me, data, errText, report, mediaEl, openViewer }
       if (!r) {
         const time = h('small');
         const el = h('div', {},
-          m.file ? fileBubble(m) : h('div', { class: 'bubble', onClick: m.mine ? () => pick(m.id) : null }, m.text),
+          m.file ? fileBubble(m) : m.call ? callBubble(m) : h('div', { class: 'bubble', onClick: m.mine ? () => pick(m.id) : null }, m.text),
           time,
-          m.mine && m.file && h('button', { class: 'msg-more', type: 'button', 'aria-label': 'Message options', onClick: () => pick(m.id) }, icon('more')),
+          m.mine && (m.file || m.call) && h('button', { class: 'msg-more', type: 'button', 'aria-label': 'Message options', onClick: () => pick(m.id) }, icon('more')),
           m.mine && h('button', { class: 'msg-del', type: 'button', onClick: async () => {
             if (!confirm('Delete this message?')) return;
             try { await data.deleteMessage(user.id, m.id, list[list.length - 1]?.id === m.id, m.file?.m.parts); } catch (e) { toast(errText(e)); }
@@ -180,6 +190,7 @@ export function viewChat({ app, me, data, errText, report, mediaEl, openViewer }
       tray.replaceChildren(...items.map((it) => h('div', { class: 'tray-item' },
         it.thumb ? h('img', { src: it.thumb, alt: '' }) : h('span', { class: 'tray-name' }, icon(KIND_ICON[it.k]), h('small', {}, it.file.name)),
         it.k !== 'p' && h('span', { class: 'tray-len' }, fmtDur(it.dur) || fmtSize(it.file.size)),
+        !sending && studioBtn(it, { max: () => data.MAX_FILE, done: (next) => { const at = items.indexOf(it); if (at < 0 || sending || !row.isConnected) return false; items[at] = next; paintTray(); return true; } }),
         !sending && h('button', { type: 'button', class: 'tray-x', 'aria-label': 'Remove', onClick: () => { items = items.filter((x) => x !== it); paintTray(); } }, '✕'))),
       ...(reading ? [h('div', { class: 'tray-item wait', 'aria-label': 'Loading' })] : []));
       ready();

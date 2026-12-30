@@ -56,6 +56,10 @@
 .st-bar .st-name:focus{border-color:var(--fg);outline:none}
 .st-bar .save-state{font-size:12px;color:#50545c;white-space:nowrap;margin-left:auto;padding-right:6px}
 .st-bar .st-panels{display:flex;align-items:center;gap:2px;flex:none}
+.st-bar .st-link{flex:none;height:32px;padding:0 14px;margin:0 6px;border-radius:999px;background:linear-gradient(to right,#50545c var(--p,0%),#16181d var(--p,0%));color:#fff;font-size:13px;font-weight:600;white-space:nowrap}
+.st-bar .st-link:disabled{cursor:progress}
+@media (max-width:560px){.st-bar .st-link{padding:0 12px;margin:0 2px}.st-bar .st-link span{display:none}}
+body.phone .st-bar .st-link span{display:none}
 .st-bar .toolbar{display:flex;align-items:center;gap:2px;height:44px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
 .st-bar .tb{height:32px;min-width:32px;padding:0 6px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;gap:4px;color:#50545c;flex:none;font-size:13px;white-space:nowrap;--ic-bg:#fff}
 .st-bar .tb:hover{background:#f2f2ef;--ic-bg:#f2f2ef}

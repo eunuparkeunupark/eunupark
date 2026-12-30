@@ -50,7 +50,7 @@ APPS = {
 }
 
 # 설치하는 앱(웹 매니페스트, Google Play): icons/icon-192·512.png 와 maskable-512.png(기기가 동그라미 등으로 자르므로 가운데 80% 안에)
-INSTALL = {'chill'}
+INSTALL = {'chill', 'connect'}
 
 font = TTFont(FONT)
 gs = font.getGlyphSet()

@@ -75,16 +75,20 @@ function updExportMeta() {
   $('#xQRow').hidden = f === 'image/png'; $('#xQv').textContent = $('#xQ').value;
   $('#xMeta').textContent = `${w} × ${h}px` + (w < IMG.w && !+$('#xSize').value ? ' (브라우저 한계로 줄임)' : '');
 }
+async function renderBlob(w, h, type, q) {
+  await loadFilm(S.film); await loadMasks(S.masks);
+  const c = document.createElement('canvas'); const eng = createEngine(c);
+  eng.setImage(scaled(IMG.src, IMG.w, IMG.h, Math.max(w, h)), w, h);
+  eng.render(S, {});
+  const blob = await new Promise((r) => c.toBlob(r, type, q)); eng.dispose();
+  if (!blob) throw new Error('blob');
+  return blob;
+}
 async function doExport() {
   const [w, h] = exportDims(); const type = $('#xFmt').value; const q = +$('#xQ').value / 100;
   const btn = $('#xGo'); btn.disabled = true; btn.textContent = '만드는 중…';
   try {
-    await loadFilm(S.film); await loadMasks(S.masks);
-    const c = document.createElement('canvas'); const eng = createEngine(c);
-    eng.setImage(scaled(IMG.src, IMG.w, IMG.h, Math.max(w, h)), w, h);
-    eng.render(S, {});
-    const blob = await new Promise((r) => c.toBlob(r, type, q)); eng.dispose();
-    if (!blob) throw new Error('blob');
+    const blob = await renderBlob(w, h, type, q);
     const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[type];
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${($('#xName').value.trim() || P.name).replace(/[\\/:*?"<>|]/g, '_')}.${ext}`;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -210,4 +214,10 @@ function applyLayout(save) {
   const auth = await window.__imgAuth;
   await Promise.all([store.init(auth), presetStore.init(auth)]);
   $('#home').hidden = false; renderHome(); route();
+  stLink.init({ open: newFromFile, async render() {
+    if (!P || !IMG || !ENG) throw new Error('Open a photo first.');
+    const k = Math.min(1, 3200 / Math.max(IMG.w, IMG.h), ENG.maxTex / Math.max(IMG.w, IMG.h));
+    const blob = await renderBlob(Math.max(1, Math.round(IMG.w * k)), Math.max(1, Math.round(IMG.h * k)), 'image/jpeg', 0.93);
+    return new File([blob], `${P.name}.jpg`, { type: 'image/jpeg' });
+  } });
 })();

@@ -624,6 +624,12 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
     await b.bringToFront(); const see2 = await b.waitForFunction(([u, x]) => (__rp()?.net.get(u)?.at(-1)?.x ?? -9) > x, [ua, x0 + 0.5], { timeout: 6000 }).then(() => true).catch(() => false); const tm = await a.evaluate(() => __rp().teams.length);
     rec('C36 한 줄 탈출 두 사람(휴대폰): 한 팀, 누르고 있으면 걷고 점프 버튼으로 뛰고, 내 자리가 상대에게', x1 > x0 + 0.8 && up && see2 && tm === 1 && !errors.length, { x0, x1, up, see2, tm, errors });
     await ctx.close(); }
+  // Connect 채팅 통화에서 넘어오기: 통화 문서가 맞으면 입장 카드 없이, 아니면(남이 보낸 링크·오래된 통화) 카드 그대로
+  { const go = async (d) => { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U }, seed: `const now = Date.now(); window.__seed = { 'chill_rooms/abcd2345efgh': { owner: 'u2', created: now, name: '', locked: false }, 'connect_calls/u1_u2': { uids: ['u1', 'u2'], by: 'u2', to: 'u1', kind: 'v', sid: 'x', st: 'chill', room: 'abcd2345efgh', at: now, ...(${JSON.stringify(d)}) } }; if (${!!d.old}) window.__seed['connect_calls/u1_u2'].at -= 600000;` });
+      await page.goto(`${base}/?r=${RID}&call=u1_u2&m=10`); await ready(page); const inn = await page.waitForFunction(() => window.__fdb.docs['chill_rooms/abcd2345efgh/call/u1'], null, { timeout: 2500 }).then(() => true, () => false);
+      const r = [inn, new URL(page.url()).search, await page.evaluate(() => !document.getElementById('enter').hidden), errors.length]; await ctx.close(); return r.join(); };
+    const [ok, st, old, who] = await Promise.all([go({}), go({ st: 'ring' }), go({ old: 1 }), go({ room: 'zzzz2345efgh' })]), no = `false,?r=${RID},true,0`;
+    rec('C45 Connect 통화에서 넘어옴(&call=): 이 방으로 옮긴 통화가 맞으면 바로 들어가고, 받지 않은·오래된·다른 방 통화면 입장 카드', ok === `true,?r=${RID},false,0` && st === no && old === no && who === no, { ok, st, old, who }); }
   // 휴대폰 통화: 화면 켜 두기, 앞뒤 카메라, 끊긴 캠 다시 열기, 권한 안내, 친구 부르기, 채팅
   { const ctx = await browser.newContext({ viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true, locale: 'ko-KR', permissions: ['microphone', 'camera'] }), errors = [];
     await ctx.addInitScript(() => { const T = window.__t = { wake: 0, gum: [], no: '' }, M = navigator.mediaDevices, g = M.getUserMedia.bind(M), e = M.enumerateDevices.bind(M);

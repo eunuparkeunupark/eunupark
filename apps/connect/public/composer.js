@@ -4,6 +4,7 @@
 import { h, icon, toast, seqLabel, fmtDate, fmtDur, fmtSize } from './ui.js';
 import { safeImg } from './image.js';
 import { readItem, KIND_ICON } from './attach.js';
+import { studioBtn } from './studio.js';
 import { articleFields } from './article.js';
 
 const MAX_ITEMS = 10;
@@ -72,6 +73,10 @@ export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
           items.length > 1 && h('div', { class: 'c-order' },
             i > 0 && h('button', { type: 'button', 'aria-label': 'Move earlier', onClick: () => move(-1) }, '‹'),
             i < items.length - 1 && h('button', { type: 'button', 'aria-label': 'Move later', onClick: () => move(1) }, '›')),
+          studioBtn(it, { load: (x) => data.loadMedia(entry, x.meta), max: () => data.MAX_FILE - total() + (it.file?.size || it.meta?.size || 0), done: (next) => {
+            const at = items.indexOf(it); if (at < 0 || busy || !form.isConnected) return false;
+            items[at] = { ...next, cap: it.cap }; changed = true; paint(); return true;
+          } }),
           h('button', { type: 'button', class: 'c-remove', 'aria-label': 'Remove', onClick: () => { items.splice(i, 1); changed = true; paint(); } }, '✕')),
         cap);
     });
