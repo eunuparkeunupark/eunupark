@@ -28,6 +28,33 @@ html.home #settings .row.g,html.home #settings .gfx-note{display:none}
 .hm-joy i{position:absolute;left:33px;top:33px;width:46px;height:46px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.22)}
 .hm-toast{position:absolute;left:50%;top:calc(var(--top) + 58px);transform:translateX(-50%);max-width:88vw;padding:11px 18px;border-radius:999px;background:#16181d;color:#fff;font-weight:600;font-size:14px;text-align:center;opacity:0;transition:opacity .2s}
 .hm-toast.on{opacity:1}
+/* 같은 집에 있는 사람(js/home/meet.js): 이름표·말풍선, 왼쪽 목록, 채팅 */
+.hm-tags{position:absolute;inset:0;overflow:hidden}
+.hm-bubs{position:absolute;left:0;top:0}
+#home .bub{font-size:18px;padding:10px 16px}
+.hm-side{position:absolute;left:calc(var(--w-gutter) + env(safe-area-inset-left,0px));top:calc(var(--top) + 52px);display:flex;flex-direction:column;align-items:flex-start;gap:8px;max-width:min(300px,calc(100vw - 2*var(--w-gutter)))}
+#home.visit .hm-side{top:calc(var(--top) + var(--who,86px) + 62px)}
+.hm-list2{display:flex;flex-direction:column;gap:6px;max-height:min(238px,30vh);overflow-y:auto;scrollbar-width:none;padding:2px;margin:-2px;pointer-events:auto}
+.hm-list2::-webkit-scrollbar{display:none}.hm-list2:empty{display:none}
+.hm-list2 button{flex:none;display:flex;align-items:center;gap:8px;max-width:210px;height:36px;padding:0 10px 0 5px;border:0;border-radius:999px;background:#fff;box-shadow:var(--w-sh-1);font-weight:700!important;font-size:14px!important}
+.hm-list2 canvas{flex:none;width:28px;height:28px}
+.hm-list2 span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hm-list2 .dots{flex:none;width:14px;height:3px;margin-left:2px;background:radial-gradient(circle,#8a8a84 1.5px,transparent 1.6px) 0 0/5px 3px}
+.hm-chat{position:fixed;left:calc(20px + env(safe-area-inset-left,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));box-sizing:border-box;width:min(340px,calc(100vw - 40px));padding:12px 16px;border-radius:22px;background:rgba(0,0,0,.5);color:#fff;opacity:0;pointer-events:none;transition:opacity .6s,background .2s;cursor:text}
+.hm-chat.lively,.hm-chat.open{opacity:1;pointer-events:auto}
+.hm-chat.open{background:rgba(0,0,0,.62)}
+.hm-chat:not(.open) .msg.old{display:none}.hm-chat:not(.open) .msg.fading{opacity:0}
+.hm-chat.open .chat-log{max-height:220px}
+.hm-chat .chat-log:empty::before{content:"같이 있는 사람에게 말해 보세요"}
+.hm-chat form{display:none;margin-top:8px}.hm-chat.open form{display:block}
+#home .hm-chat input{box-sizing:border-box;width:100%;padding:9px 12px;border:0;border-radius:12px;background:rgba(255,255,255,.16);color:#fff;font:inherit;font-size:16px;outline:0;-webkit-user-select:text;user-select:text}
+.hm-chat input::placeholder{color:rgba(255,255,255,.65)}
+#home.editing .hm-side,#home:not(.meet) .hm-chat{display:none}
+.touch #home .hm-chat{position:static;width:min(280px,calc(100vw - 2*var(--w-gutter)));padding:8px 12px;border-radius:14px;font-size:13px}
+.touch .hm-list2{max-height:122px}
+.touch .hm-chat .chat-log{max-height:80px;font-size:13px}.touch .hm-chat.open .chat-log{max-height:120px}
+.touch .hm-chat:not(.open):not(.lively){display:none}
+html.home.touch:has(#home.meet:not(.editing)) #chatBtn{display:grid!important}
 /* 꾸미기 */
 .hm-joy2{display:none;position:absolute;left:calc(16px + env(safe-area-inset-left,0px));bottom:calc(var(--ph,200px) + 14px);width:112px;height:112px;border-radius:50%;background:rgba(255,255,255,.7);box-shadow:var(--w-sh-2);touch-action:none;pointer-events:auto}
 .hm-joy2 i{position:absolute;left:33px;top:33px;width:46px;height:46px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.22);pointer-events:none}

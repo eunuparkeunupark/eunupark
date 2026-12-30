@@ -206,6 +206,42 @@ test('world: world_homes/{uid} 집은 본인만, 필드·크기 제한, 손님·
   await assertSucceeds(deleteDoc(at(user('u1'))))
 })
 
+test('world: 집에 같이 있는 사람(here) — 그 집에 들어올 수 있는 사람만 서로 보고 자기 줄만 쓴다, 차단·나만이면 막힘, 오래된 줄은 누구나 치움', async () => {
+  const L = (db, home = 'h1') => collection(db, `world_homes/${home}/here`), R = (db, who, home = 'h1') => doc(db, `world_homes/${home}/here/${who}`), row = { sess: 's1', name: 'N', handle: 'n', photo: '', x: 1, z: 2, ry: 0, ts: Date.now() }
+  // 집 문서가 없거나 나만이면 주인만
+  await assertFails(getDocs(L(user('v1'))))
+  await assertSucceeds(getDocs(L(user('h1'))))
+  await assertSucceeds(setDoc(doc(user('h1'), 'world_homes/h1'), { uid: 'h1', data: '', ts: 1, vis: 'only' }))
+  await assertFails(getDocs(L(user('v1'))))
+  await assertFails(setDoc(R(user('v1'), 'v1'), row))
+  // 모두: 회원이면 서로 보고 자기 줄만
+  await assertSucceeds(setDoc(doc(user('h1'), 'world_homes/h1'), { vis: 'all' }, { merge: true }))
+  await assertSucceeds(setDoc(R(user('h1'), 'h1'), row))
+  await assertSucceeds(setDoc(R(user('v1'), 'v1'), row))
+  await assertSucceeds(setDoc(R(user('v2'), 'v2'), { ...row, ts: Date.now() }))
+  assert.equal((await getDocs(L(user('v1')))).size, 3)
+  await assertFails(setDoc(R(user('v1'), 'v2'), row), '남의 줄')
+  await assertFails(setDoc(R(user('v1'), 'v1'), { ...row, extra: 1 }))
+  await assertFails(getDocs(L(anon())))
+  await assertFails(getDocs(L(user('guest_1', { guest: true }))))
+  await assertFails(setDoc(R(user('guest_1', { guest: true }), 'guest_1'), row))
+  await assertFails(deleteDoc(R(user('v1'), 'v2')), '지금 있는 사람 줄')
+  await assertSucceeds(setDoc(R(user('v2'), 'v2'), { ...row, ts: Date.now() - 600000 }))
+  await assertSucceeds(deleteDoc(R(user('v1'), 'v2')), '오래된 줄 치우기')
+  // 차단하면 그 사람은 못 보고 못 들어오지만 자기 줄은 지울 수 있다
+  await assertSucceeds(setDoc(doc(user('h1'), 'connect_blocks/h1/u/v1'), { at: serverTimestamp(), name: 'x' }))
+  await assertFails(getDocs(L(user('v1'))))
+  await assertFails(setDoc(R(user('v1'), 'v1'), row))
+  await assertSucceeds(deleteDoc(R(user('v1'), 'v1')))
+  // 친구만
+  await assertSucceeds(setDoc(doc(user('h1'), 'world_homes/h1'), { vis: 'friends' }, { merge: true }))
+  await assertFails(getDocs(L(user('v3'))))
+  await assertSucceeds(setDoc(doc(user('h1'), 'connect_friends/h1/u/v3'), { at: serverTimestamp() }))
+  await assertSucceeds(getDocs(L(user('v3'))))
+  await assertSucceeds(setDoc(R(user('v3'), 'v3'), row))
+  await assertSucceeds(deleteDoc(R(user('h1'), 'v3')), '집주인은 치울 수 있다')
+})
+
 test('world: 집 공개 범위 — 모두/친구만/나만, 차단하면 못 봄, 집 아이디는 따로 못 만든다(EP 아이디 하나)', async () => {
   const H = (db, id) => doc(db, 'world_homes/' + id), base = { uid: 'u1', data: '', ts: 1, vis: 'all', name: 'N', look: '1234', bio: '안녕' }
   await assertFails(setDoc(H(user('u1'), 'u1'), { ...base, id: 'momo' }), '집 아이디를 새로 적기')

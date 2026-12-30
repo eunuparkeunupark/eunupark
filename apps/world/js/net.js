@@ -138,8 +138,9 @@ export function createNet({ store, getState, onChange, onMessage }) {
     peers.delete(uid); changed();
   }
   function onSignal(sig) {
+    if (paused) return; // 집에 있는 동안은 집의 연결(js/home/meet.js)이 같은 우편함을 쓴다
     store.dropSignal(sig.id);
-    if (closed || paused) return;
+    if (closed) return;
     let d; try { d = JSON.parse(sig.data); } catch { return; }
     if (d.to !== sess) return; // 지난 접속의 신호
     let p = peers.get(sig.from);
@@ -228,7 +229,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
     if (rtOn || rtStarting || Date.now() < rtRetry) return; rtStarting = true;
     relay.start().then((ok) => {
       rtStarting = false; if (!ok) rtRetry = Date.now() + 120000; // DB 가 없거나 막히면 2분 뒤에 다시
-      if (!ok || closed) return;
+      if (!ok || closed || paused) return;
       rtOn = true;
       relay.states((uid, j) => { if (uid === me.uid) return; let m; try { m = parsePeer(j); } catch { return; } if (remote.has(uid)) onState(uid, m, true, 'relay'); });
       relay.inbox((uid, j) => { let m; try { m = parsePeer(j); } catch { return; } onMessage && onMessage(uid, m); });
@@ -338,6 +339,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
     changed();
   }
   async function setMic(on) {
+    if (closed) return false;
     if (on) { try { ctx(); } catch {} }
     if (on && !mic) {
       // 공연 중에는 노래가 뭉개지지 않게 잡음 억제·자동 크기를 끈다(울림 제거는 그대로)
@@ -351,6 +353,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
         if (!micId) { mic = null; return false; }
         try { mic = await navigator.mediaDevices.getUserMedia({ audio: base }); } catch { mic = null; return false; }
       }
+      if (closed) { for (const t of mic.getTracks()) t.stop(); mic = null; return false; } // 허락을 기다리는 사이 나갔다
       try {
         const c = ctx(); ensureDest(); micSrc = c.createMediaStreamSource(mic);
         micAn = c.createAnalyser(); micAn.fftSize = 512;
@@ -423,13 +426,14 @@ export function createNet({ store, getState, onChange, onMessage }) {
     if (rtOn) relay.stop();
     unsigs && unsigs(); unplayers && unplayers();
     for (const uid of [...peers.keys()]) closePeer(uid);
-    store.removePlayer();
+    store.removePlayer(); dropMic(); micOn = false;
+    removeEventListener('pointerdown', unlock); removeEventListener('pagehide', leave); actx?.close().catch(() => {}); // 집은 갈 때마다 새로 만들므로 남기지 않는다
   };
   addEventListener('pagehide', leave);
   // 잠깐 나갔다 오기: 접속 표시를 지우고 연결을 모두 닫는다(남에게는 나간 사람, 호스트 역할도 넘어감). 돌아오면 새 접속으로 다시 잇는다
   function pause(v) {
     if (closed || paused === !!v) return; paused = !!v;
-    if (paused) { for (const uid of [...peers.keys()]) closePeer(uid); remote.clear(); tries.clear(); store.removePlayer(); changed(); }
+    if (paused) { for (const uid of [...peers.keys()]) closePeer(uid); remote.clear(); tries.clear(); if (rtOn) { rtOn = false; relay.stop(); } store.removePlayer(); changed(); }
     else { sess = sid(); presence(); setRows(rows); }
   }
 

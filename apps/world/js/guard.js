@@ -12,6 +12,7 @@ export function guardStore(store, safety) {
   return {
     ...store, safety,
     players: rows(store.players, (r) => r.id),
+    home: store.home && ((uid) => { const h = store.home(uid); return { ...h, players: rows(h.players, (r) => r.id) }; }),
     chat: rows(store.chat, (m) => m.uid),
     signals: (cb) => store.signals((s) => { if (safety.has(s.from)) store.dropSignal(s.id); else cb(s); }),
     relay: R && { ...R, states: (cb) => R.states((u, j) => { if (!safety.has(u)) cb(u, j); }), inbox: (cb) => R.inbox((u, j) => { if (!safety.has(u)) cb(u, j); }) },

@@ -14,9 +14,13 @@ export function localStore(me) {
   const emitP = () => PL.forEach((cb) => cb(rows()));
   const fresh = () => (chat = chat.filter((m) => m.ts > Date.now() - 60000)).slice(-50); // 1분 지난 줄은 버린다(서버 쪽과 같게)
   const emitC = () => CL.forEach((cb) => cb(fresh()));
+  const homes = new Map(); // 집마다 와 있는 사람
+  const homeOf = (uid) => { let h = homes.get(uid); if (!h) homes.set(uid, h = { rows: new Map(), subs: new Set(), emit: () => h.subs.forEach((cb) => cb([...h.rows].map(([id, r]) => ({ id, ...r })))) }); return h; };
   let n = 0;
   bc.onmessage = ({ data: m }) => {
-    if (m.k === 'player') { m.row ? players.set(m.id, m.row) : players.delete(m.id); emitP(); }
+    if (m.k === 'home') { const h = homeOf(m.home); m.row ? h.rows.set(m.id, m.row) : h.rows.delete(m.id); h.emit(); }
+    else if (m.k === 'homeHi') { const row = homeOf(m.home).rows.get(me.uid); if (row) bc.postMessage({ k: 'home', home: m.home, id: me.uid, row }); }
+    else if (m.k === 'player') { m.row ? players.set(m.id, m.row) : players.delete(m.id); emitP(); }
     else if (m.k === 'hello') { const mine = players.get(me.uid); if (mine) bc.postMessage({ k: 'player', id: me.uid, row: mine }); }
     else if (m.k === 'signal') { if (m.to === me.uid) deliver({ id: 's' + ++n, from: m.from, to: m.to, data: m.data, ts: m.ts }); }
     else if (m.k === 'chat') { chat.push(m.msg); emitC(); }
@@ -49,6 +53,10 @@ export function localStore(me) {
     local: true,
     players: (cb) => { PL.add(cb); setTimeout(() => cb(rows()), 0); return () => PL.delete(cb); },
     setPlayer: async (row) => { const r = { ...row, ts: Date.now() }; players.set(me.uid, r); bc.postMessage({ k: 'player', id: me.uid, row: r }); emitP(); },
+    home: (uid) => {
+      const h = homeOf(uid), put = async (row) => { row ? h.rows.set(me.uid, row) : h.rows.delete(me.uid); bc.postMessage({ k: 'home', home: uid, id: me.uid, row }); h.emit(); };
+      return { players: (cb) => { h.subs.add(cb); setTimeout(h.emit, 0); bc.postMessage({ k: 'homeHi', home: uid }); return () => h.subs.delete(cb); }, setPlayer: (row) => put({ ...row, ts: Date.now() }), removePlayer: () => put(null) };
+    },
     visitStart: async () => {}, visitTouch: () => {}, // 방문 기록은 Firestore 에만
     removePlayer: async () => { players.delete(me.uid); bc.postMessage({ k: 'player', id: me.uid, row: null }); },
     signals: (cb) => { SL.add(cb); setTimeout(() => early.splice(0).forEach(deliver), 0); return () => SL.delete(cb); },

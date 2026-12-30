@@ -1333,6 +1333,17 @@ service cloud.firestore {
         && request.resource.data.get('look', '') is string && request.resource.data.get('look', '').matches('^[0-9]{0,48}$')
         && request.resource.data.get('bio', '') is string && request.resource.data.get('bio', '').size() <= 120
         && (!('id' in request.resource.data) || (resource != null && request.resource.data.id == resource.data.get('id', null)));
+      // 지금 이 집에 와 있는 사람(같은 집에 있는 사람끼리 P2P 로 만난다, js/home/meet.js): 이 집에 들어올 수 있는 사람만 서로 보고, 자기 줄만 쓴다.
+      // 나갈 때 지우지 못한 줄은 2분 뒤 집에 있는 누구나 치운다
+      match /here/{who} {
+        function inHome() {
+          return member() && (request.auth.uid == uid || homeOpen(uid, get(/databases/$(database)/documents/world_homes/$(uid)).data));
+        }
+        allow read: if inHome();
+        allow create, update: if request.auth.uid == who && inHome() && worldPlayerOk(request.resource.data);
+        allow delete: if member() && (request.auth.uid in [who, uid]
+          || (resource.data.ts < request.time.toMillis() - 120000 && inHome()));
+      }
     }
     match /world_boards/{id} {
       allow read: if member();

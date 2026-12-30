@@ -1,5 +1,5 @@
-// EP World 집(로비의 '집으로 가기', 공원의 초록 원): 같은 렌더러·캔버스에 아파트 장면을 띄운다. 네트워크(P2P)는 쓰지 않아 집에서는 혼자다.
-// A.visit = { uid, row } 이면 남의 집: 둘러보기만(꾸미기·저장 없음), 왼쪽 위에 집주인 얼굴·이름·소개. 찾기·아이디는 who.js, 창은 door.js.
+// EP World 집(로비의 '집으로 가기', 공원의 초록 원): 같은 렌더러·캔버스에 아파트 장면을 띄운다. 같은 집에 있는 사람끼리는 서로 보이고 목소리·채팅이 된다(meet.js).
+// A.visit = { uid, row } 이면 남의 집: 꾸미기·저장 없이 지내기만, 집주인이 가구를 바꾸면 따라 바뀐다. 왼쪽 위에 집주인 얼굴·이름·소개. 찾기·아이디는 who.js, 창은 door.js.
 // 걷기: WASD·방향키, 끌어서 둘러보기, Shift 앉기/눕기, Tab 시점. 꾸미기(B)는 EP House 처럼 공중에서 각도를 돌려 보는 3D(edit.js)이고, 그동안에도 WASD 로 캐릭터가 걷는다. 집 모양 plan.js·shell.js, 창밖 view.js, 가구는 EP Studio House 것(js/house, scripts/sync-furniture.sh).
 // 오른쪽 위 버튼(캡처·감정·댄스·마이크·설정·전체화면)은 menu.js 가 공원 것을 빌려 쓴다.
 // 저장: Firestore world_homes/{uid} { uid, data(글자), ts, + 프로필(who.js) } + 이 브라우저(localStorage epw.home.<uid>)
@@ -16,6 +16,7 @@ import { createView } from './view.js';
 import { seatsOf } from './seats.js';
 import { createEdit, onWall } from './edit.js';
 import { createMenu } from './menu.js';
+import { createMeet } from './meet.js';
 import { css, sheet, settingsForm } from './door.js';
 import { profileOf, saveProfile } from './who.js';
 import { encode } from '../look.js';
@@ -125,7 +126,7 @@ export async function runHome(A) {
 
   /* ---------- 걷기 ---------- */
   const P = { x: W / 100 - 1.9, z: ENTRY.y / 100 + 0.35, y: 0, vy: 0, ry: -1.0, yaw: Math.PI - 1.0, pitch: -0.24, seat: null, moving: false, dist: DIST[1] };
-  let first = false, editing = false, edit = null, menu = null, end = null, over = false, near = null, stepT = 0;
+  let first = false, editing = false, edit = null, menu = null, meet = null, end = null, over = false, near = null, stepT = 0;
   const keys = new Set(), joy = { on: null, x: 0, y: 0, cx: 0, cy: 0 }, look = { id: null, x: 0, y: 0 };
   const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
   const setView = (v) => { first = v; fit(); };
@@ -148,6 +149,7 @@ export async function runHome(A) {
     if (editing && edit.key(e)) return; if (e.ctrlKey || e.metaKey || e.altKey || menu.key(e, editing)) return;
     if (c === 'KeyB' && !visit && !e.repeat) return setEdit(!editing);
     if (editing) { if (c === 'Space') { if (!P.y) P.vy = 3.4; } else keys.add(KM[c] || c); return; }
+    if (c === 'Enter' && !e.repeat && meet.others.size) { e.preventDefault(); keys.clear(); return meet.chat.toggle(); }
     if (c === 'Tab' && !e.repeat) setView(!first);
     else if (/^Shift/.test(c) && !e.repeat) act();
     else if (c === 'Space') { if (P.seat) getUp(); else if (!P.y) P.vy = 3.4; } else keys.add(KM[c] || c);
@@ -155,7 +157,7 @@ export async function runHome(A) {
   const onUp = (e) => keys.delete(KM[e.code] || e.code), onBlur = () => keys.clear();
   const pDown = (e) => {
     if (editing || over) return; if (e.pointerType !== 'mouse') de.classList.add('touch');
-    document.activeElement?.blur?.();
+    document.activeElement?.blur?.(); if (meet.chat.open) meet.chat.toggle();
     if (e.pointerType === 'touch' && joy.on == null && e.clientX < innerWidth * 0.42 && e.clientY > innerHeight * 0.35) { Object.assign(joy, { on: e.pointerId, cx: e.clientX, cy: e.clientY, x: 0, y: 0 }); const j = $('.hm-joy'); j.hidden = false; j.style.left = e.clientX + 'px'; j.style.top = e.clientY + 'px'; joy.el = j.firstChild; joy.el.style.transform = ''; }
     else if (look.id == null) Object.assign(look, { id: e.pointerId, x: e.clientX, y: e.clientY });
     try { canvas.setPointerCapture(e.pointerId); } catch {}
@@ -171,7 +173,9 @@ export async function runHome(A) {
   const onWheel = (e) => { if (!editing) P.dist = clamp(P.dist + Math.sign(e.deltaY) * 0.4, DIST[0], DIST[2]); };
   // 오른쪽 위 메뉴는 키를 먼저 받게(이모트 창의 1~8 등) onKey 보다 앞에 만든다
   const leave = async () => { if (A.from !== 'park') return finish('lobby'); await Promise.race([flush(), new Promise((r) => setTimeout(r, 1500))]); const u = new URL(location.href); u.searchParams.delete('enter'); location.replace(u.href); };
-  menu = createMenu({ renderer: R, render: () => R.render(scene, camera), sound, store, say, onLobby: leave, canEmote: () => !editing && !over && !P.seat?.lie && !P.y, onEmote: () => { if (first) setView(false); } });
+  meet = createMeet({ store, me: { ...me, handle: me.epId || me.handle, look: encode(mine.look) }, room: visit?.uid || me.uid, open: () => !!visit || ['all', 'friends'].includes(row?.vis), scene, camera, ui, mine, sound, say,
+    state: () => { const s = P.seat; return { x: s ? s.x : P.x, z: s ? s.z : P.z, y: s ? (s.lie ? s.y : s.y - 0.5) : P.y, ry: s ? s.ry : P.ry, sit: s && !s.lie ? 'h' : null, moving: P.moving, pose: s?.lie ? 'lie' : menu?.emote.pose || null }; } });
+  menu = createMenu({ meet, renderer: R, render: () => R.render(scene, camera), sound, store, say, onLobby: leave, canEmote: () => !editing && !over && !P.seat?.lie && !P.y, onEmote: () => { if (first) setView(false); } });
   addEventListener('keydown', onKey, true); addEventListener('keyup', onUp); addEventListener('blur', onBlur); addEventListener('resize', fitLate);
   canvas.addEventListener('pointerdown', pDown); canvas.addEventListener('pointermove', pMove); canvas.addEventListener('pointerup', pUp); canvas.addEventListener('pointercancel', pUp); canvas.addEventListener('wheel', onWheel, { passive: true });
   function fitLate() { setTimeout(() => { if (!over) fit(); }, 0); }
@@ -187,11 +191,12 @@ export async function runHome(A) {
       if (!P.y && (stepT -= dt) <= 0) { stepT = 0.36; try { sound?.step(0, 0, 0, 'wood', 0.5); } catch {} }
     } else if (first && !P.seat && !editing) P.ry = P.yaw + Math.PI;
     if (P.vy || P.y) { P.vy -= 13 * dt; P.y += P.vy * dt; if (P.y <= 0) P.y = P.vy = 0; }
+    if (P.seat && meet.taken(P.seat, true)) getUp(); // 같은 자리에 동시에 앉았다
     // 할 수 있는 것: 가까운 자리, 현관문
     near = null;
     if (editing) return;
     if (!P.seat) {
-      let bd = 0.95; for (const s of seats) { const d = Math.hypot(s.x - P.x, s.z - P.z) - (s.lie ? 0.45 : 0); if (d < bd && !blocked(P.x, P.z, s.x, s.z)) { bd = d; near = { seat: s, t: s.lie ? '눕기' : '앉기' }; } }
+      let bd = 0.95; for (const s of seats) { const d = Math.hypot(s.x - P.x, s.z - P.z) - (s.lie ? 0.45 : 0); if (d < bd && !blocked(P.x, P.z, s.x, s.z) && !meet.taken(s)) { bd = d; near = { seat: s, t: s.lie ? '눕기' : '앉기' }; } }
       if (Math.hypot(ENTRY.x / 100 - P.x, ENTRY.y / 100 - P.z) < 0.7) near = { exit: 1, t: '공원으로 나가기' };
     } else near = { t: '일어나기' };
     const b = $('.hm-act'), t = near?.t || ''; if (b.dataset.t !== t) { b.dataset.t = t; b.hidden = !t; b.innerHTML = t && `<kbd>Shift</kbd>${t}`; }
@@ -270,6 +275,7 @@ export async function runHome(A) {
   const flo = new Set(), wal = new Set(); for (const f of Object.values(st.fin)) { flo.add(f.fl); wal.add(f.wf); } if (!Q.lambert) prefetch(flo, wal);
   await breathe(0.1); build(); await breathe(0.25);
   let t0 = performance.now(); for (let i = 0; i < st.items.length; i++) { draw(st.items[i]); if (performance.now() - t0 > 24) { await breathe(0.25 + 0.55 * (i + 1) / st.items.length); t0 = performance.now(); } }
+  if (visit) { const a = Math.random() * 6.283, q = 0.3 + Math.random() * 0.9; P.x += Math.cos(a) * q; P.z += Math.sin(a) * q; stand(P.x, P.z); } // 놀러 온 사람끼리 한자리에 겹쳐 서지 않게
   settle(); lookIn(); dayTick(); view.all(); await breathe(0.88);
   scene.add(mine.g); mine.label.style.display = 'none'; R.shadowMap.autoUpdate = true; sortFrontToBack(R, camera);
   if (!visit) edit = createEdit({ ui, canvas, camera, st, R, scene, world, items, draw, drop, poseItem, rebuild: build, pose: (it) => { const g = items.get(it.id); if (g) poseItem(g, it); }, settle, changed, say, sound, get shell() { return shell; }, get plan() { return plan; } });
@@ -286,14 +292,26 @@ export async function runHome(A) {
   ui.addEventListener('click', (e) => { const b = e.target.closest('[data-h],.hm-act'); if (!b) return; b.blur(); const h = b.dataset.h; if (h === 'back') finish(A.from === 'park' ? 'park' : 'lobby'); else if (h === 'set') openSet(); else if (h === 'view') setView(!first); else if (h === 'edit') setEdit(!editing); else act(); });
   // 남의 집: 집주인이 소개를 고치면 바로 바뀌고, 문을 닫거나(나만·차단) 내가 차단하면 나간다
   const base = Math.min(devicePixelRatio || 1, Q.dpr); let res = prefs.res;
-  const offs = [onPrefs(() => { menu.onPrefs(); fitLate(); if (A.from !== 'park' && res !== prefs.res) R.setPixelRatio(Math.max(0.5, base * (res = prefs.res))); })]; if (visit) {
-    let bye = false; const leave = (t) => { if (bye || over) return; bye = true; say(t); setTimeout(() => finish(A.from === 'park' ? 'park' : 'lobby'), 1800); };
-    offs.push(store.watch(NAME, visit.uid, (r) => { if (!r || (store.local && r.vis !== 'all')) return leave('집주인이 문을 닫았어요'); row = { ...r, id: row.id }; who.paint(profileOf(row)); }));
+  const offs = [onPrefs(() => { fitLate(); if (A.from !== 'park' && res !== prefs.res) R.setPixelRatio(Math.max(0.5, base * (res = prefs.res))); })]; if (visit) {
+    let bye = false, shown = visit.row.data; const leave = (t) => { if (bye || over) return; bye = true; say(t); setTimeout(() => finish(A.from === 'park' ? 'park' : 'lobby'), 1800); };
+    offs.push(store.watch(NAME, visit.uid, (r) => { if (!r || (store.local && r.vis !== 'all')) return leave('집주인이 문을 닫았어요'); row = { ...r, id: row.id }; who.paint(profileOf(row)); if (r.data !== shown) { shown = r.data; refurnish(unpack(r.data) || emptyHome()); } }));
     if (store.safety) offs.push(store.safety.on(() => { if (store.safety.has(visit.uid)) leave('차단했어요'); }));
+  }
+  // 내가 누구를 차단하면 집 문서를 한 번 다시 써서, 그 사람이 보고 있던 것도 규칙이 다시 보고 끊게 한다(집에서 나가게 된다)
+  if (!visit && store.safety && !got.local) { let had = store.safety.ids?.length ?? 0; offs.push(store.safety.on(() => { const k = store.safety.ids?.length ?? 0; if (k > had && row?.vis && row.vis !== 'only') store.patch(NAME, me.uid, { uid: me.uid, ts: Date.now() }).catch(() => {}); had = k; })); }
+  // 집주인이 바꾼 가구·벽을 그대로 따라 놓는다. 안 바뀐 가구는 그대로 두고 바뀐 것만 다시 만든다
+  function refurnish(next) {
+    const sig = (it) => JSON.stringify({ ...it, id: 0 }), shape = (o) => JSON.stringify([o.walls, o.doors, o.fin].map((l) => l.map((q) => ({ ...q, id: 0 })))), old = new Map(), re = shape(st) !== shape(next); setGhosts(new Set());
+    for (const it of st.items) { const k = sig(it); old.has(k) ? old.get(k).push(it) : old.set(k, [it]); }
+    const add = [], list = next.items.map((it) => { const o = old.get(sig(it))?.pop(); if (!o) add.push(it); return o || it; });
+    for (const l of old.values()) for (const it of l) drop(it.id);
+    st.items = list; if (re) { Object.assign(st, { walls: next.walls, doors: next.doors, fin: next.fin }); build(); }
+    for (const it of add) draw(it); settle();
+    if (P.seat) { const s = seats.find((q) => !!q.lie === !!P.seat.lie && Math.hypot(q.x - P.seat.x, q.z - P.seat.z) < 0.6); if (s) P.seat = s; else getUp(); } // 앉아 있던 가구가 옮겨지거나 사라졌으면
   }
   function openSet() {
     if (document.querySelector('.hd-over')) return; keys.clear(); if (got.local) return say('지금은 집 설정을 바꿀 수 없어요. 잠시 뒤 다시 해 주세요.');
-    const close = sheet(settingsForm({ store, me, look: () => encode(mine.look), row, back: () => close(), done: (r) => { row = r; close(); say(r.vis === 'only' ? '나만 들어올 수 있어요' : `@${me.epId || '내 아이디'} 로 놀러 올 수 있어요`); } }));
+    const close = sheet(settingsForm({ store, me, look: () => encode(mine.look), row, back: () => close(), done: (r) => { row = r; meet.refresh(); close(); say(r.vis === 'only' ? '나만 들어올 수 있어요' : `@${me.epId || '내 아이디'} 로 놀러 올 수 있어요`); } }));
   }
   let last = performance.now(), raf = 0;
   function frame(now) {
@@ -304,17 +322,18 @@ export async function runHome(A) {
     {
       const s = P.seat;
       if (s) { mine.g.position.set(s.x, s.lie ? s.y : s.y - 0.5, s.z); mine.g.rotation.y = s.ry; } else { mine.g.position.set(P.x, P.y, P.z); mine.g.rotation.y = P.ry; }
-      mine.update(dt, { moving: P.moving, sit: !!s && !s.lie, y: P.y, hit: 0, level: menu.level, pose: s?.lie ? 'lie' : menu.emote.pose, pitch: 0 });
-      for (const d of shell.doors) { if (d.entry) continue; const k = Math.hypot(d.x - P.x, d.z - P.z) < 1.25 ? 1 : 0; if (Math.abs(d.k - k) < 0.002) continue; d.k += (k - d.k) * Math.min(1, dt * 5); for (const [g, ax, v] of d.leaves) if (ax === 'x') g.position.x = v * d.k; else g.rotation.y = v * d.k; }
+      mine.update(dt, { moving: P.moving, sit: !!s && !s.lie, y: P.y, hit: 0, level: meet.net.level, pose: s?.lie ? 'lie' : menu.emote.pose, pitch: 0 });
+      for (const d of shell.doors) { if (d.entry) continue; const k = Math.hypot(d.x - P.x, d.z - P.z) < 1.25 || [...meet.others.values()].some((o) => Math.hypot(d.x - o.x, d.z - o.z) < 1.25) ? 1 : 0; if (Math.abs(d.k - k) < 0.002) continue; d.k += (k - d.k) * Math.min(1, dt * 5); for (const [g, ax, v] of d.leaves) if (ax === 'x') g.position.x = v * d.k; else g.rotation.y = v * d.k; }
     }
+    meet.frame(dt, { x: P.x, z: P.z, first: first && !editing });
     light(); R.render(scene, camera);
   }
   raf = requestAnimationFrame(frame);
-  if (/[?&]hometest\b/.test(location.search)) window.__home = { P, st, scene, camera, items, setEdit, setView, get edit() { return edit; }, get menu() { return menu; }, get near() { return near; }, act, flush, free, get editing() { return editing; } };
+  if (/[?&]hometest\b/.test(location.search)) window.__home = { P, st, scene, camera, items, setEdit, setView, get edit() { return edit; }, get menu() { return menu; }, get meet() { return meet; }, get near() { return near; }, act, flush, free, get editing() { return editing; } };
 
   /* ---------- 나가기 ---------- */
   const to = await loop;
-  if (edit) setEdit(false); over = true; offs.forEach((f) => f?.()); menu.dispose(); who?.dispose(); document.querySelector('.hd-over')?.remove(); cancelAnimationFrame(raf); ui.classList.remove('ready'); flush();
+  if (edit) setEdit(false); over = true; offs.forEach((f) => f?.()); menu.dispose(); meet.dispose(); who?.dispose(); document.querySelector('.hd-over')?.remove(); cancelAnimationFrame(raf); ui.classList.remove('ready'); flush();
   removeEventListener('keydown', onKey, true); removeEventListener('keyup', onUp); removeEventListener('blur', onBlur); removeEventListener('resize', fitLate); removeEventListener('pagehide', flush); document.removeEventListener('visibilitychange', onHide);
   canvas.removeEventListener('pointerdown', pDown); canvas.removeEventListener('pointermove', pMove); canvas.removeEventListener('pointerup', pUp); canvas.removeEventListener('pointercancel', pUp); canvas.removeEventListener('wheel', onWheel);
   setGhosts(new Set()); edit?.dispose(); saved.parent?.add(mine.g);
