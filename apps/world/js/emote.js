@@ -4,6 +4,7 @@
 //        hello(손 흔들기) 2.5초, laugh(배 잡고 웃기) 3초, throat(목긋기) 2초, middle(뻐큐) 2.5초
 //  댄스(움직이거나 Space·Shift 로 멈출 때까지, 약 110BPM): dumchit(둠칫둠칫)·dance(그루브 투스텝)·robot·shuffle(러닝맨)·floss·disco·wave(바디 웨이브)·hiproll(실룩샐룩)
 import { h } from './panel.js';
+import { shared } from './shared.js';
 
 export const EMOTES = [
   { k: 'up', n: '따봉', d: 2.5 },
@@ -46,25 +47,26 @@ function wheel(list, title, choose) {
   return h('div', { class: 'wp-wheel' }, svg);
 }
 
-export function createEmote({ panel, btn, danceBtn, canUse, onPick }) {
+export const createEmote = shared((A) => {
   let cur = null; // { k, t, d }
   let open = ''; // '', 'emote', 'dance'
   const listOf = (w) => (w === 'dance' ? DANCES : EMOTES);
-  function choose(i) { const e = listOf(open)[i]; if (!e) return; cur = { k: e.k, t: 0, d: e.d }; panel.close(); onPick && onPick(e.k); }
+  function choose(i) { const e = listOf(open)[i]; if (!e) return; cur = { k: e.k, t: 0, d: e.d }; A.panel.close(); A.onPick?.(e.k); }
   function show(w) {
-    if (!canUse()) return;
+    if (!A.canUse?.()) return;
     const node = wheel(listOf(w), w === 'dance' ? 'R' : 'E', choose);
-    panel.open(node, () => { open = ''; });
+    A.panel.open(node, () => { open = ''; });
     open = w;
   }
-  function toggle(w) { if (open === w) panel.close(); else show(w); }
+  function toggle(w) { if (open === w) A.panel.close(); else show(w); }
   // 창이 열려 있으면 1~8 로 고르고 E·R 로 닫거나 바꾼다(포인터가 풀려 키가 창 밖으로 가도)
   addEventListener('keydown', (e) => {
     if (!open || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) return;
     const k = e.key.toLowerCase();
     if (k >= '1' && k <= '8') { e.preventDefault(); e.stopPropagation(); choose(+k - 1); }
-    else if (k === 'e' || k === 'r') { e.preventDefault(); e.stopPropagation(); const w = k === 'e' ? 'emote' : 'dance'; if (open === w) panel.close(); else show(w); }
+    else if (k === 'e' || k === 'r') { e.preventDefault(); e.stopPropagation(); const w = k === 'e' ? 'emote' : 'dance'; if (open === w) A.panel.close(); else show(w); }
   }, true);
+  const { btn, danceBtn } = A;
   btn && btn.addEventListener('click', (e) => { e.preventDefault(); toggle('emote'); });
   danceBtn && danceBtn.addEventListener('click', (e) => { e.preventDefault(); toggle('dance'); });
   return {
@@ -75,4 +77,4 @@ export function createEmote({ panel, btn, danceBtn, canUse, onPick }) {
     stop() { cur = null; },
     update(dt) { if (cur) { cur.t += dt; if (cur.d && cur.t > cur.d) cur = null; } },
   };
-}
+});

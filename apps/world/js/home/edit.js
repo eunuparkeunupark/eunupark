@@ -16,7 +16,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), RAD = Math.PI / 180;
 export const nameOf = (type) => ITEM[type] || ITEMS[type].name;
 // 벽에 붙는 것: 끌면 가까운 벽을 따라 움직이고 저절로 벽을 등진다
 const WALLED = new Set(['whiteboard', 'wall_shelf', 'wall_cabinet', 'range_hood', 'mirror', 'towel_rail', 'paper_holder', 'sconce', 'string_lights', 'wall_art', 'ac_wall', 'mirror_round', 'gallery_wall', 'wall_clock', 'tv_wall', 'radiator']);
-const onWall = (t) => WALLED.has(t) || ITEMS[t].cat === 'Windows';
+export const onWall = (t) => WALLED.has(t) || ITEMS[t].cat === 'Windows';
 const flatItem = (it) => ITEMS[it.type].cat === 'Rugs' || it.h < 4;
 const ICON = { rot: '<path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V5a1 1 0 0 1 1-1h11"/>', del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', flip: '<path d="M12 3v18M8 7 3 17h5zM16 7l5 10h-5z"/>', up: '<path d="M12 19V5M6 11l6-6 6 6"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>', undo: '<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>', redo: '<path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/>' };
 Object.assign(ICON, { spin: '<path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/>', pen: '<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19zM14 7l3 3"/>', wh: '<path d="M3 9h18v6H3zM9 9v6M15 9v6"/>', wv: '<path d="M9 3h6v18H9zM9 9h6M9 15h6"/>', door: '<path d="M6 21V3h12v18M3 21h18M14.5 12v.5"/>' });
@@ -30,9 +30,9 @@ export function createEdit(A) {
   ui.append(box);
   const $ = (s) => box.querySelector(s), listEl = $('.hm-list'), selEl = $('.hm-sel');
   let on = false, cat = 'preset', query = '', room = 0, part = 'fl', sel = null, look = null; // look = 지금 입힌 추천 집
-  const D = { x: W / 200, z: H / 200 - 0.25, yaw: 0, pitch: 1.0, dist: 15 }, E = { ...D };
+  const D = { x: W / 200, z: H / 200 - 0.25, yaw: 0, pitch: 1.0, dist: 22 }, E = { ...D };
 
-  const FARV = 25; // 가장 멀리 본 거리
+  const FARV = 34; // 가장 멀리 본 거리
 
   /* ---------- 되돌리기 ---------- */
   const past = [], future = []; const snap = () => JSON.stringify({ walls: st.walls, doors: st.doors, fin: st.fin, items: st.items }), shape = (o) => JSON.stringify([o.walls, o.doors, o.fin]); let cur = snap();
@@ -169,11 +169,11 @@ export function createEdit(A) {
   }
   // 추천 집 그림: 위에서 본 도면
   function planShot(cv, q) {
-    const x = cv.getContext('2d'), k = 0.212, X = (v) => 7 + v * k, Y = (v) => 5 + v * k; x.fillStyle = '#efe6d6'; x.fillRect(X(0), Y(0), W * k, H * k);
-    const items = q ? q.items.map(([type, a, b, r, o]) => ({ ...ITEMS[type], ...o, type, x: a, y: b, r })).filter((i) => !onWall(i.type) && (i.z || 0) < 150 && !i.on) : []; items.sort((a, b) => a.h - b.h);
+    const s = q ? fromPreset(q, restZ) : emptyHome(), x = cv.getContext('2d'), k = 0.149, X = (v) => 7.6 + v * k, Y = (v) => 5 + v * k; x.fillStyle = '#efe6d6'; x.fillRect(X(0), Y(0), W * k, H * k);
+    const items = s.items.filter((i) => !onWall(i.type) && (i.z || 0) < 150 && !ITEMS[i.type].on).sort((a, b) => a.h - b.h);
     for (const i of items) { x.save(); x.translate(X(i.x), Y(i.y)); x.rotate(i.r * RAD); x.fillStyle = i.c; x.fillRect(-i.w * k / 2, -i.d * k / 2, i.w * k, i.d * k); x.strokeStyle = 'rgba(0,0,0,.28)'; x.lineWidth = 1; x.strokeRect(-i.w * k / 2, -i.d * k / 2, i.w * k, i.d * k); x.restore(); }
-    x.strokeStyle = '#16181d'; x.lineCap = 'square'; x.lineWidth = 5; x.strokeRect(X(0), Y(0), W * k, H * k); x.lineWidth = 4; for (const [a, b, c, d] of q?.walls || []) { x.beginPath(); x.moveTo(X(a), Y(b)); x.lineTo(X(c), Y(d)); x.stroke(); }
-    x.strokeStyle = '#efe6d6'; x.lineCap = 'butt'; for (const [t, a, b, o] of q?.doors || []) { const v = q.walls.some((w) => w[0] === w[2] && w[0] === a && b > Math.min(w[1], w[3]) && b < Math.max(w[1], w[3])), h = (o?.w || OPENINGS[t].w) / 2; x.beginPath(); x.moveTo(X(a - (v ? 0 : h)), Y(b - (v ? h : 0))); x.lineTo(X(a + (v ? 0 : h)), Y(b + (v ? h : 0))); x.stroke(); }
+    x.strokeStyle = '#16181d'; x.lineCap = 'square'; x.lineWidth = 5; x.strokeRect(X(0), Y(0), W * k, H * k); x.lineWidth = 3.5; for (const { a, b } of s.walls) { x.beginPath(); x.moveTo(X(a[0]), Y(a[1])); x.lineTo(X(b[0]), Y(b[1])); x.stroke(); }
+    x.strokeStyle = '#efe6d6'; x.lineCap = 'butt'; for (const { x: a, y: b, w: o } of s.doors) { const v = s.walls.some(({ a: p, b: q }) => p[0] === q[0] && Math.abs(p[0] - a) < 1 && b > Math.min(p[1], q[1]) && b < Math.max(p[1], q[1])), h = o / 2; x.beginPath(); x.moveTo(X(a - (v ? 0 : h)), Y(b - (v ? h : 0))); x.lineTo(X(a + (v ? 0 : h)), Y(b + (v ? h : 0))); x.stroke(); }
   }
   function wear(id) {
     const q = PRESETS.find((p) => p.id === id); sel = null; look = id; const s = q ? fromPreset(q, restZ) : emptyHome(); past.push(cur); if (past.length > 60) past.shift(); future.length = 0; restore(JSON.stringify(s));
@@ -272,14 +272,14 @@ export function createEdit(A) {
   }
   return {
     key, resize, add, commit, place, undo, wear, tool, get cat() { return cat; }, set cat(v) { cat = v; }, get sel() { return byId(sel); }, get D() { return D; },
-    open() { on = true; box.hidden = false; cur = snap(); const a = innerWidth / innerHeight; D.dist = a < 1 ? clamp(10.8 / a, 14, 24) : 15; if (a < 1) D.yaw = Math.PI / 2; Object.assign(E, D); paintCats(); paintList(); paintHist(); paintSel(); mark(); },
+    open() { on = true; box.hidden = false; cur = snap(); const a = innerWidth / innerHeight; D.dist = a < 1 ? clamp(15 / a, 19, 33) : 22; if (a < 1) D.yaw = Math.PI / 2; Object.assign(E, D); paintCats(); paintList(); paintHist(); paintSel(); mark(); },
     close() { if (drag && !drag.cam) commit(); on = false; tool.set(false); for (const w of A.shell.walls) w.g.scale.y = 1; box.hidden = true; for (const g of items.values()) g.visible = true; drag = pinch = card = null; pts.clear(); sel = null; mark(); queue = []; camera.clearViewOffset(); },
     frame(dt) {
       const k = Math.min(1, dt * 12); for (const q of ['x', 'z', 'yaw', 'pitch', 'dist']) E[q] += (D[q] - E[q]) * k;
       const cp = Math.cos(E.pitch); camera.position.set(E.x + Math.sin(E.yaw) * cp * E.dist, Math.sin(E.pitch) * E.dist, E.z + Math.cos(E.yaw) * cp * E.dist); camera.lookAt(E.x, 0.4, E.z); camera.updateMatrixWorld(); cutaway();
       if (queue.length && !drag) { const t = performance.now(); do { try { queue.shift()(); } catch (e) { console.warn('world home: card', e); } } while (queue.length && performance.now() - t < 6); }
     },
-    walked(dx, dz) { if (D.dist < 10) { D.x = clamp(D.x + dx, 0, W / 100); D.z = clamp(D.z + dz, 0, H / 100); } }, // 가까이 보고 있으면 걷는 캐릭터를 따라간다
+    walked(dx, dz) { if (D.dist < 13) { D.x = clamp(D.x + dx, 0, W / 100); D.z = clamp(D.z + dz, 0, H / 100); } }, // 가까이 보고 있으면 걷는 캐릭터를 따라간다
     dispose() { on = false; tool.dispose(); seen.disconnect(); canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('wheel', wheel); canvas.removeEventListener('contextmenu', menu); removeEventListener('pointermove', moveP); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); removeEventListener('pointermove', cardMove); edgeG.dispose(); edge.material.dispose(); edge.removeFromParent(); },
   };
 }

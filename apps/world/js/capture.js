@@ -1,7 +1,8 @@
 // 캡처(C·오른쪽 위 카메라 버튼): UI 없이 3D 화면만 한 장 찍어 흰 테두리 폴라로이드로 보여 주고,
 // 아래에서 비율(1:1·3:4·16:9, 가운데를 잘라냄)을 고른 뒤 다운로드(PNG, 흰 테두리 포함).
 // 찰칵 소리는 위치 소리라 주변 사람도 들린다(main.js 가 P2P 'snap' 을 보냄).
-export function createCapture({ renderer, render, controls, onShot }) {
+import { shared } from './shared.js';
+export const createCapture = shared((A) => {
   const RATIOS = [['1:1', 1], ['3:4', 3 / 4], ['16:9', 16 / 9]];
   const root = document.createElement('div'); root.id = 'snap'; root.hidden = true;
   root.innerHTML = '<div class="sn-flash"></div><div class="sn-photo"><canvas></canvas></div><div class="sn-bar"><div class="sn-rat"></div><button type="button" class="sn-dl">다운로드</button></div>';
@@ -28,7 +29,7 @@ export function createCapture({ renderer, render, controls, onShot }) {
     const a = document.createElement('a'); a.download = `eunupark-world-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}.png`;
     o.toBlob((b) => { if (!b) return; a.href = URL.createObjectURL(b); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png');
   }
-  function close() { if (!open) return; open = false; root.hidden = true; document.documentElement.classList.remove('snapping'); controls.relock(); }
+  function close() { if (!open) return; open = false; root.hidden = true; document.documentElement.classList.remove('snapping'); A.controls?.relock(); }
   root.querySelector('.sn-dl').onclick = (e) => { e.stopPropagation(); download(); };
   root.addEventListener('pointerdown', (e) => { if (e.target === root) { e.preventDefault(); close(); } });
   addEventListener('keydown', (e) => {
@@ -40,17 +41,17 @@ export function createCapture({ renderer, render, controls, onShot }) {
   }, true);
   addEventListener('resize', () => { if (open) draw(); });
   function shoot() {
-    if (open) { close(); return; }
+    if (open) { close(); return; } if (!A.render) return;
     // 같은 작업 안에서 그리고 바로 읽는다(그리기 버퍼를 보존하지 않아도 됨). UI 는 모두 DOM 이라 캔버스에 없다
-    render();
-    const src = renderer.domElement, c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
+    A.render();
+    const src = A.renderer.domElement, c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
     c.getContext('2d').drawImage(src, 0, 0); shot = c;
-    onShot && onShot();
-    open = true; controls.unlock(); document.documentElement.classList.add('snapping'); root.hidden = false;
+    A.onShot?.();
+    open = true; A.controls.unlock(); document.documentElement.classList.add('snapping'); root.hidden = false;
     flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
     photo.classList.remove('in'); void photo.offsetWidth; photo.classList.add('in');
     draw();
   }
   const btn = document.getElementById('snapBtn'); btn && btn.addEventListener('click', (e) => { e.preventDefault(); shoot(); });
   return { shoot, close, get isOpen() { return open; } };
-}
+});

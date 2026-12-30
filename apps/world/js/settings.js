@@ -1,6 +1,7 @@
 // 설정 창(I 로 열고 닫음, Esc 로도 닫음): 소리(전체·BGM·효과음·사람 목소리·내 마이크), 마이크 장치, 잡음 줄이기(끄기·보통·강하게), 마우스 감도·상하 반전, 시야각(FOV), 해상도, 이름표, 화면 흔들림, 로비로 나가기.
 // 값은 이 브라우저(localStorage epw.set)에 남는다.
 import { TIER, setTier, Q } from './quality.js';
+import { shared } from './shared.js';
 const KEY = 'epw.set';
 const DEF = { master: 1, bgm: 0.5, sfx: 1, voice: 1, micVol: 1, micId: '', nr: 1, sens: 1, invY: false, fov: 70, res: 1, tags: true, shake: true, perf: false, fps: 0 };
 export const prefs = (() => { try { return { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEF }; } })();
@@ -15,7 +16,8 @@ function save(patch) {
 const pct = (v) => Math.round(v * 100) + '%';
 const fovTxt = (v) => (v >= 110 ? 'Quake Pro' : v === 70 ? 'Normal' : String(v));
 
-export function createSettings({ root, controls, net, onLobby, canOpen, onBlocked }) {
+export const createSettings = shared((A) => {
+  const { root } = A;
   root.innerHTML = `<div class="sp" role="dialog" aria-label="설정">
     <h2><span class="hl k">설</span><span class="hl g">정</span></h2>
     <h4>소리</h4>
@@ -30,7 +32,7 @@ export function createSettings({ root, controls, net, onLobby, canOpen, onBlocke
     ${slider('sens', '마우스 감도', 0.2, 3, 0.05)}
     <label class="row"><span>상하 반전</span><input type="checkbox" data-k="invY"></label>
     <h4>화면</h4>
-    <div class="row"><span>그래픽</span><div class="gfx">${[['low', '하'], ['mid', '중'], ['high', '상']].map(([k, l]) => `<button type="button" data-g="${k}"${k === TIER ? ' class="on"' : ''}>${l}</button>`).join('')}</div></div>
+    <div class="row g"><span>그래픽</span><div class="gfx">${[['low', '하'], ['mid', '중'], ['high', '상']].map(([k, l]) => `<button type="button" data-g="${k}"${k === TIER ? ' class="on"' : ''}>${l}</button>`).join('')}</div></div>
     <div class="gfx-note">${{ low: '그림자 없음 · 가까운 곳만 그림', mid: Q.touch ? '휴대폰용: 발밑 그림자 · 75m 까지 그림' : '기본', high: Q.touch ? '실그림자 · 무거움' : '반사 · AO · 색 보정, 고사양 PC 권장' }[TIER]}</div>
     ${slider('fov', '시야각 (FOV)', 50, 110, 1)}
     ${slider('res', '해상도', 0.5, 1, 0.05)}
@@ -72,8 +74,8 @@ export function createSettings({ root, controls, net, onLobby, canOpen, onBlocke
     const b = e.target.closest('[data-b]'); if (e.target === root) return close();
     if (!b) return;
     if (b.dataset.b === 'back') close();
-    else if (b.dataset.b === 'lobby') onLobby();
-    else if (b.dataset.b === 'blocked') onBlocked?.();
+    else if (b.dataset.b === 'lobby') A.onLobby();
+    else if (b.dataset.b === 'blocked') A.onBlocked?.();
   });
 
   const sel = root.querySelector('select');
@@ -88,14 +90,14 @@ export function createSettings({ root, controls, net, onLobby, canOpen, onBlocke
 
   let open = false;
   function show() {
-    if (open || (canOpen && !canOpen())) return;
+    if (open || !A.canOpen?.()) return;
     open = true; root.hidden = false; paint(); listMics();
-    controls.unlock();
+    A.controls.unlock();
   }
   function close() {
     if (!open) return;
     open = false; root.hidden = true;
-    controls.relock && controls.relock(); // 닫는 클릭 안에서 바로 다시 잠근다(Esc 로 닫으면 브라우저가 막아서 다음 클릭에)
+    A.controls?.relock?.(); // 닫는 클릭 안에서 바로 다시 잠근다(Esc 로 닫으면 브라우저가 막아서 다음 클릭에)
   }
   // I 로 열고 닫는다(잠겨 있었으면 닫을 때 다시 잠금). Esc 는 열려 있을 때 닫기만
   addEventListener('keydown', (e) => {
@@ -107,4 +109,4 @@ export function createSettings({ root, controls, net, onLobby, canOpen, onBlocke
     open ? close() : show();
   });
   return { show, close, get open() { return open; } };
-}
+});
