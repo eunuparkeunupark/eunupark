@@ -194,7 +194,11 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     const p2p = () => [...__home.meet.net.remote.keys()].filter((u) => __home.meet.net.via(u) === 'p2p').length === 1, r = { p2p: await Promise.all([A, B].map((p) => until(p, p2p, null, 120000))) };
     await B.evaluate(() => { __home.P.x = 3; __home.P.z = 3; const f = document.querySelector('.hm-chat form'); f.firstElementChild.value = '왔어!'; f.requestSubmit(); });
     r.moved = await until(A, () => [...__home.meet.others.values()].some((o) => Math.hypot(o.x - 3, o.z - 3) < 0.5)); r.said = await until(A, () => /jun: 왔어!/.test(document.querySelector('.hm-chat .chat-log').textContent) && document.querySelectorAll('.hm-bubs .bub').length === 1);
-    await tap(A, '[data-h=set]'); await tap(A, '[data-v=only]'); await tap(A, '.hd-go'); r.out = await until(B, () => !document.getElementById('home')); r.alone = await until(A, () => __home.meet.others.size === 0);
+    // 손님 화면이 언제 무엇이었고 언제 멈췄는지(느린 CI 에서 실패하면 까닭을 보려고)
+    await B.evaluate(() => { const L = window.__log = [], t0 = performance.now(), sec = (t) => ((t - t0) / 1000).toFixed(1); let last = t0, was = ''; setInterval(() => { const n = performance.now(), q = [document.documentElement.className, document.querySelector('#home')?.className ?? '집 없음', document.hidden ? '가려짐' : ''].join('|'); if (n - last > 1500) L.push(`멈춤 ${sec(last)}~${sec(n)}`); if (q !== was) { was = q; L.push(sec(n) + ' ' + q); } last = n; }, 100); });
+    await tap(A, '[data-h=set]'); await tap(A, '[data-v=only]'); await tap(A, '.hd-go'); await until(A, () => !document.querySelector('.hd-over')); await B.bringToFront();
+    [r.out, r.alone] = await Promise.all([until(B, () => !document.getElementById('home'), null, 120000), until(A, () => __home.meet.others.size === 0, null, 120000)]);
+    if (!r.out || !r.alone) r.at = await Promise.all([A, B].map((p) => p.evaluate(() => ({ log: window.__log, toast: document.querySelector('.hm-toast')?.textContent, vis: Object.values(JSON.parse(localStorage['epworld:kv:world_homes'] || '{}')).map((h) => h.vis), here: window.__home?.meet.others.size })).catch((e) => e.message)));
     rec('W23 두 탭이 한 집에서 P2P 로 만남: 움직인 자리·채팅이 바로 보이고, 집주인이 "나만" 으로 바꾸면 손님은 나가고 혼자 남음', r.p2p.every(Boolean) && r.moved && r.said && r.out && r.alone && !errors.length, { r, errors }); await ctx.close(); }
   } else {
   { const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
