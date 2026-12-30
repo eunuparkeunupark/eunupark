@@ -75,6 +75,8 @@ export function fireStore(F, db, me, rt) {
         ? F.onSnapshot(F.doc(db, name, String(id)), (d) => cb(d.exists() ? { id: d.id, ...d.data() } : null), err)
         : F.onSnapshot(F.query(col(name), F.orderBy('ts'), F.limitToLast(50)), (q) => cb(list(q)), err);
     },
+    // 문서 하나를 한 번 읽는다(없으면 null, 못 읽으면 던짐: 집 home.js 는 '없음'과 '못 읽음'을 구별해야 저장된 집을 덮어쓰지 않는다)
+    read: (name, id) => F.getDoc(F.doc(db, name, String(id))).then((d) => (d.exists() ? { id: d.id, ...d.data() } : null)),
     // 릴레이(net.js): P2P 가 안 열린 사람과 위치·메시지를 Realtime Database(world_rt)로. 규칙: firebase/database.rules.json
     relay: rt ? rtRelay(rt, me) : null,
     put: (name, id, data) => F.setDoc(id != null ? F.doc(db, name, String(id)) : F.doc(col(name)), { ...data, ts: Date.now() }),

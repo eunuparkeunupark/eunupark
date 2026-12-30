@@ -1284,6 +1284,15 @@ service cloud.firestore {
     match /world_screens/{id} {
       allow read, delete: if waeAdmin();
     }
+    // 내 집(로비의 '집으로 가기', apps/world/js/home): 본인만. data = 가구·바닥·벽 JSON 글자. member() 라 손님·익명은 못 쓴다
+    match /world_homes/{uid} {
+      allow read, delete: if member() && request.auth.uid == uid;
+      allow create, update: if member() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid', 'data', 'ts'])
+        && request.resource.data.uid == uid
+        && request.resource.data.data is string && request.resource.data.data.size() <= 60000
+        && request.resource.data.ts is number;
+    }
     match /world_boards/{id} {
       allow read: if member();
       allow create, update: if member() && id in ['0', '1', '2']
