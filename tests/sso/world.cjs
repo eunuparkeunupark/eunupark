@@ -77,7 +77,7 @@ async function setup(ctx, { session, authDown, seed }) {
   });
   return { page, errors, reqs };
 }
-const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: null }, customToken: 'CT' };
+const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: null, handle: 'eunu.k' }, customToken: 'CT' };
 // 다른 접속자 한 명(방금 갱신)과 지난 채팅 하나
 const SEED = () => { const now = Date.now(); window.__seed = {
   'world_players/u0': { sess: 'zz', name: 'James', handle: 'james', photo: '', x: -6, z: 2, ry: 0, sit: null, ts: now + 120000 },
@@ -112,8 +112,8 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     rec('W1 세션 있음 → 커스텀 토큰 로그인, 게이트 닫힘, 아바타 이니셜 = 세션 이름, 탭 제목 World, 3D 공원 시작',
       fb.calls.includes('customToken:CT') && ini === '박' && !(await gateShown(page)) && title === 'World' && /World/.test(logo || '') && await page.evaluate(() => !!window.__world) && !errors.length, { calls: fb.calls, ini, title, logo, errors });
     const me = await page.evaluate(() => window.__fdb.docs['world_players/u1']);
-    rec('W2 접속 표시 → world_players/u1 에 이름(세션)·핸들(이메일 앞)·세션 id·위치·ts',
-      me && me.name === '박은우' && me.handle === 'me' && typeof me.sess === 'string' && typeof me.x === 'number' && typeof me.ts === 'number' && me.sit === null, { me });
+    rec('W2 접속 표시 → world_players/u1 에 이름(세션)·EP 아이디(목록에도 @아이디)·세션 id·위치·ts',
+      me && me.name === '박은우' && me.handle === 'eunu.k' && /@james/.test(await page.textContent('#people')) && typeof me.sess === 'string' && typeof me.x === 'number' && typeof me.ts === 'number' && me.sit === null, { me });
     await page.waitForFunction(() => [...document.querySelectorAll('#tags .tag')].some((t) => /James/.test(t.textContent)), null, { timeout: 30000, polling: 300 }).catch(() => {}); // 느린 CI 는 이름표가 늦게 붙는다
     const others = await page.evaluate(() => ({ remote: [...window.__world.net.remote.keys()], tags: [...document.querySelectorAll('#tags .tag')].map((t) => t.textContent) }));
     rec('W3 최근에 갱신한 접속자만 공원에 보임(이름표는 이름만 James, @아이디 없음), 35초 넘은 사람은 안 보임, uid 가 작은 상대에게 P2P 제안(신호 보냄)',

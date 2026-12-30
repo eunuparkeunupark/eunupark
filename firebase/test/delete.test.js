@@ -27,7 +27,7 @@ test('계정 삭제: 내 문서·글·댓글·좋아요·채팅·기록이 사�
     'keywordReactions/k/votes/u1': { type: 'hot' }, 'keywordReactions/k/votes/u2': { type: 'hot' },
     'world_visits/v1': { uid: 'u1' }, 'world_visits/v2': { uid: 'u2' }, 'world_chat_log/l1': { uid: 'u1' },
     'wae_records/u1_1': { uid: 'u1' }, 'wae_records/u10_1': { uid: 'u10' },
-    'wae_reports/r1': { from: 'u1', target: 'u2' }, 'wae_reports/r2': { from: 'u2', target: 'u1' }, 'wae_members/u1': { email: 'x' }, 'wae_prefs/u1': { lang: 'ko' },
+    'wae_reports/r1': { from: 'u1', target: 'u2' }, 'wae_reports/r2': { from: 'u2', target: 'u1' }, 'wae_members/u1': { email: 'x' }, 'wae_prefs/u1': { lang: 'ko' }, 'wae_avatars/u1': { data: 'x' },
   }
   const b = db.batch(); for (const [p, d] of Object.entries(seed)) b.set(db.doc(p), d); await b.commit()
   await deleteAccountData(db, 'u1')

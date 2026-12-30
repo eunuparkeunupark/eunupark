@@ -34,6 +34,7 @@ main h1 { font-size: var(--w-fs-xl); font-weight: 700; margin: 0 0 8px; letter-s
 </header>
 <main id="settings" hidden>
   <h1 data-t="title">Settings</h1>
+  <section class="w-card" id="profile" hidden></section>
   <section class="w-card row">
     <h2 data-t="language">Language</h2>
     <div class="w-seg" id="lang" role="group">
@@ -84,9 +85,16 @@ main h1 { font-size: var(--w-fs-xl); font-weight: 700; margin: 0 0 8px; letter-s
     const s = await sso.fetchSession(AUTH);
     if (!s.user) { if (!s.error && !s.blocked) sso.goLogin(location.href, AUTH); }
     else {
-      mountProfile(document.getElementById('me'), { user: s.user, onSignOut: async () => { try { await sso.logout({ authOrigin: AUTH }); } catch {} location.assign('https://eunupark.com/'); } });
+      const profileMenu = (user) => mountProfile(document.getElementById('me'), { user, onSignOut: async () => { try { await sso.logout({ authOrigin: AUTH }); } catch {} location.assign('https://eunupark.com/'); } });
+      profileMenu(s.user);
       paint();
       main.hidden = false;
+      // 프로필(아이디·이름·사진): 로그인 화면과 같은 폼(apps/auth/public/profile.js)
+      import(AUTH + '/profile.js').then(async ({ mountProfileForm }) => {
+        const box = document.getElementById('profile'); box.hidden = false;
+        const form = await mountProfileForm(box, { lang: waeLang(), authOrigin: AUTH, onSaved: (p) => profileMenu({ ...s.user, name: p.name, picture: p.picture }) });
+        window.addEventListener('wae:prefs', () => form.setLang(waeLang()));
+      }).catch((e) => console.warn('profile', e));
       // 계정 삭제: 확인 글자를 쳐야 눌린다 → auth 서버가 모든 서비스의 데이터와 계정을 지움(apps/auth/lib/deleteAccount.js)
       const $ = (id) => document.getElementById(id), form = $('delForm');
       const open = (v) => { form.hidden = !v; $('delOpen').hidden = v; $('delWord').value = ''; $('delMsg').textContent = ''; $('delOk').disabled = true; if (v) $('delWord').focus(); };

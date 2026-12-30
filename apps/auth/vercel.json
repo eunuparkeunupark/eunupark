@@ -39,7 +39,7 @@
       ]
     },
     {
-      "source": "/client.js",
+      "source": "/(client|profile).js",
       "headers": [
         {
           "key": "Access-Control-Allow-Origin",

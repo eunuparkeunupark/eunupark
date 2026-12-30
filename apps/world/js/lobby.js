@@ -36,7 +36,7 @@ export function runLobby(A) {
     const paint = (rows) => {
       last = rows;
       const alive = live(rows);
-      const list = rows.filter((r) => r.id !== me.uid && !r.iv && alive(r)).map((r) => ({ uid: r.id, name: r.name || 'Guest', look: r.look })).sort((a, b) => a.name.localeCompare(b.name));
+      const list = rows.filter((r) => r.id !== me.uid && !r.iv && alive(r)).map((r) => ({ uid: r.id, name: r.name || 'Guest', handle: r.handle, look: r.look })).sort((a, b) => a.name.localeCompare(b.name));
       pEl.dataset.n = String(list.length);
       drawPeople(list, false);
     };

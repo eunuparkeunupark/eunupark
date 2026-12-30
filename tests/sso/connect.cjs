@@ -90,6 +90,7 @@ async function setup(ctx, { session, authDown, seed }) {
       const J = b => r.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(b) });
       if (u.pathname === '/client.js') return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'text/javascript' }, body: CLIENT });
       if (u.pathname === '/api/session') return J(session.value);
+      if (u.pathname === '/api/prefs') { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'Content-Type' } }); const b = JSON.parse(r.request().postData()); reqs.push(b); return J({ ok: true, profile: { id: 'eunu.k', name: b.profile?.name, picture: null } }); }
       if (u.pathname === '/api/logout') { session.value = { user: null }; return J({ ok: true }); }
       if (u.pathname === '/login') return r.fulfill({ status: 200, headers: { 'content-type': 'text/html' }, body: '<h1>login</h1>' });
     }
@@ -311,6 +312,12 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     await page.goto(base + '/#/u/' + uname); await page.waitForTimeout(1200);
     const view = await page.evaluate(() => [...document.querySelectorAll('.view-tabs .view-btn')].map((b) => ({ k: b.dataset.k, text: b.textContent.trim(), svg: !!b.querySelector('svg'), bg: getComputedStyle(b).backgroundColor })));
     rec('C17 내 프로필 보기 전환 = 배경 없는 아이콘(글자 없음): 그리드·달력·Lists', view.map((v) => v.k).join(',') === 'grid,calendar,lists' && view.every((v) => !v.text && v.svg && v.bg === 'rgba(0, 0, 0, 0)') && !errors.length, { view, errors }); await ctx.close(); }
+  { const ctx = await browser.newContext(); const { page, errors, reqs } = await setup(ctx, { session: { value: { ...U, user: { ...U.user, handle: 'eunu.k' } } } });
+    await page.goto(base + '/#/'); await page.waitForTimeout(2500); await page.locator('.w-avatar').click(); await page.getByRole('menuitem', { name: 'Edit profile' }).first().click();
+    const row = await page.locator('.set-id').textContent(), link = await page.getAttribute('.set-id a', 'href'); if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/connect-edit.png' });
+    await page.locator('.settings .field input').first().fill('은우'); await page.locator('.settings .field textarea').fill('안녕'); await page.locator('.settings [type=submit]').click(); await page.waitForTimeout(800);
+    const db = await page.evaluate(() => JSON.parse(localStorage.getItem('__fakedb') || '{}')['diary_users/u1']), sent = reqs.filter((x) => x.profile);
+    rec('C18 프로필 수정: 이름은 EP 프로필(auth)로 보내고 소개는 Connect 에, 아이디는 보여 주고 바꾸기는 공통 설정으로', /^@.+Change$/.test(row) && link === 'https://eunupark.com/settings' && sent.length === 1 && sent[0].profile.name === '은우' && !('picture' in sent[0].profile) && db.bio === '안녕' && !errors.length, { row, link, sent, db, errors }); await ctx.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();

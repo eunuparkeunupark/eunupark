@@ -28,7 +28,7 @@ async function setup(browser, { docs = {}, user = ADMIN, rows = ROWS, size = {} 
     if (u.pathname === '/client.js') return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'text/javascript' }, body: CLIENT });
     if (u.pathname === '/api/session') return J({ user, customToken: 'CT' });
     if (u.pathname === '/api/config') return J({});
-    if (u.pathname === '/api/members') return J({ members: [{ ...P.d, services: ['memo.eunupark.com'] }, { uid: 'guest_9', name: null, email: null, providers: [] }, { uid: 'anon', name: null, email: null, providers: [] }, { uid: 'guest_2', name: null, email: null, providers: [], status: 'banned', reason: 'x' }], total: 4 });
+    if (u.pathname === '/api/members') return J({ members: [{ ...P.d, handle: 'dave', services: ['memo.eunupark.com'] }, { uid: 'guest_9', name: null, email: null, providers: [] }, { uid: 'anon', name: null, email: null, providers: [] }, { uid: 'guest_2', name: null, email: null, providers: [], status: 'banned', reason: 'x' }], total: 4 });
     if (u.pathname === '/api/record') {
       gets.push(r.request().method() + u.search);
       const uid = u.searchParams.get('uid'), svc = u.searchParams.get('svc'), before = Number(u.searchParams.get('before') || Infinity);

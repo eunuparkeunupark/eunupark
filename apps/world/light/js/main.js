@@ -211,7 +211,7 @@ export async function start(store) {
       const fresh = now - (r.at || 0) < 1500;
       const t = Math.max(fresh ? r.lvl || 0 : 0, r.heard || 0);
       o.talk += (t - o.talk) * (t > o.talk ? 0.35 : 0.12);
-      o.name = r.name || 'Guest';
+      o.name = r.name || 'Guest'; o.handle = r.handle;
       o.sit = r.sit || null;
       o.gp = r.gp || 0; o.ah = r.ah || 0; o.sa = r.sa || 0; o.bk = r.bk ?? null; o.sr = r.sr || 0;
       const wt = r.wt || 0; if (wt && wt !== o.wt) { const m = park.toM(o.x, o.z); fx.splash(m.x, m.z, wt === 1 ? 1 : 0.6); sound.splash(m, wt === 1 ? 1 : 0.6); } o.wt = wt;
@@ -510,12 +510,12 @@ export async function start(store) {
   });
   function paintPeople() {
     if (!entered) return;
-    const names = [...others].map(([uid, o]) => ({ uid, n: o.name || 'Guest' })).sort((a, b) => a.n.localeCompare(b.n));
-    const all = [{ n: me.name, me: true }, ...names], max = peopleOpen ? 200 : 6;
-    const key = all.map((p) => p.n + (p.uid || '')).join('|') + peopleOpen + store.safety.ids.length;
+    const names = [...others].map(([uid, o]) => ({ uid, n: o.name || 'Guest', h: o.handle })).sort((a, b) => a.n.localeCompare(b.n));
+    const all = [{ n: me.name, h: me.handle, me: true }, ...names], max = peopleOpen ? 200 : 6;
+    const key = all.map((p) => p.n + (p.h || '') + (p.uid || '')).join('|') + peopleOpen + store.safety.ids.length;
     if (key === peopleKey) return; peopleKey = key;
     const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    peopleEl.innerHTML = `<div class="pp-h"><i></i>Online ${all.length}</div>` + all.slice(0, max).map((p) => `<div class="pp-r${p.me ? ' me' : ''}"><span class="pp-f"></span>${esc(p.n)}${peopleOpen && p.uid ? `<button type="button" class="pp-rp" data-rp="${esc(p.uid)}" aria-label="신고 · 차단" title="신고 · 차단">⋯</button>` : ''}</div>`).join('')
+    peopleEl.innerHTML = `<div class="pp-h"><i></i>Online ${all.length}</div>` + all.slice(0, max).map((p) => `<div class="pp-r${p.me ? ' me' : ''}"><span class="pp-f"></span>${esc(p.n)}${p.h ? ` <small>@${esc(p.h)}</small>` : ''}${peopleOpen && p.uid ? `<button type="button" class="pp-rp" data-rp="${esc(p.uid)}" aria-label="신고 · 차단" title="신고 · 차단">⋯</button>` : ''}</div>`).join('')
       + (peopleOpen && store.safety.ids.length ? '<div class="pp-more" data-rp="">차단한 사람</div>' : '')
       + (all.length > max ? `<div class="pp-more">+${all.length - max} more…</div>` : '');
     peopleEl.hidden = false;

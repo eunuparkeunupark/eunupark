@@ -178,6 +178,11 @@ export async function updateProfile({ name, bio, avatar, accountType, commentPol
   const before = await getUserById(uid, true);
   const data = { name, bio, accountType, commentPolicy };
   if (avatar !== undefined) data.avatar = avatar;
+  // 이름·사진은 모든 서비스가 같이 쓰는 EP 프로필: auth 서버가 이 문서의 name·avatar 까지 바꾼다(apps/auth/lib/profile.js)
+  if (sso?.saveProfile && ssoProfile?.handle && (name !== before.name || avatar !== undefined)) {
+    await sso.saveProfile({ name, ...(avatar !== undefined && { picture: avatar }) }, SSO_ORIGIN);
+    delete data.name; delete data.avatar;
+  }
   const userRef = doc(db, 'diary_users', uid);
   if (accountType === before.accountType) {
     const batch = writeBatch(db);

@@ -375,9 +375,9 @@ export async function start(store) {
     const shown = open || pick ? all : all.slice(0, 5), extra = all.length - shown.length;
     people.el.classList.toggle('open', !!(open || pick)); people.el.classList.toggle('picking', !!pick);
     const st = shown.map((p) => (pick ? pick(p.uid) : null));
-    const key = (open ? 'o' : 'c') + shown.map((p, i) => p.uid + p.name + p.look + (p.party ? 'P' : '') + (st[i] || '')).join('|') + extra + 'v' + faceicon.version;
+    const key = (open ? 'o' : 'c') + shown.map((p, i) => p.uid + p.name + (p.handle || '') + p.look + (p.party ? 'P' : '') + (st[i] || '')).join('|') + extra + 'v' + faceicon.version;
     if (key === people.key) return; people.key = key;
-    people.list.innerHTML = shown.map((p, i) => `<div class="pp${p.me ? ' me' : ''}"><canvas class="face"></canvas><span>${escH(p.name)}</span>${st[i] ? `<button type="button" class="pp-add ${st[i]}" data-s="${st[i]}" data-uid="${escH(p.uid)}" title="${st[i] === 'add' ? 'Invite to party' : st[i] === 'mem' ? 'In your party' : 'Invited'}">${PICK_TXT[st[i]]}</button>` : open && !p.me && store.safety && !String(p.uid).startsWith('bot:') ? `<button type="button" class="pp-rp" data-uid="${escH(p.uid)}" title="신고 · 차단" aria-label="신고 · 차단">⋯</button>` : ''}</div>`).join('');
+    people.list.innerHTML = shown.map((p, i) => `<div class="pp${p.me ? ' me' : ''}"><canvas class="face"></canvas><span>${escH(p.name)}${p.handle ? `<small>@${escH(p.handle)}</small>` : ''}</span>${st[i] ? `<button type="button" class="pp-add ${st[i]}" data-s="${st[i]}" data-uid="${escH(p.uid)}" title="${st[i] === 'add' ? 'Invite to party' : st[i] === 'mem' ? 'In your party' : 'Invited'}">${PICK_TXT[st[i]]}</button>` : open && !p.me && store.safety && !String(p.uid).startsWith('bot:') ? `<button type="button" class="pp-rp" data-uid="${escH(p.uid)}" title="신고 · 차단" aria-label="신고 · 차단">⋯</button>` : ''}</div>`).join('');
     // 얼굴은 미니맵과 같은 아이콘(faceicon.js): 머리 모양·머리색, 테두리 = 겉옷 색(나는 흰색, 파티원 초록)
     people.list.querySelectorAll('canvas.face').forEach((cv, i) => { const p = shown[i]; paintHead(cv, p.look, p.uid, { css: 26, ring: p.party ? PARTY_RING : p.me ? '#ffffff' : undefined }); });
     people.more.hidden = extra <= 0; people.more.textContent = `+${extra} more...`;
@@ -876,7 +876,7 @@ export async function start(store) {
 
   // ── 접속한 사람(왼쪽 위): 얼굴 + 이름, 5명까지(나머지는 +N more...). 채팅을 열면 전부, 스크롤 ──
   function paintPeople() {
-    const all = [{ uid: me.uid, name: me.name || 'Me', me: true, look: me.look }, ...[...net.remote].filter(([, r]) => !r.iv).map(([uid, r]) => ({ uid, name: r.name || 'Guest', look: r.look, party: !!party?.isMember(uid) })).sort((a, b) => a.name.localeCompare(b.name))];
+    const all = [{ uid: me.uid, name: me.name || 'Me', handle: me.handle, me: true, look: me.look }, ...[...net.remote].filter(([, r]) => !r.iv).map(([uid, r]) => ({ uid, name: r.name || 'Guest', handle: r.handle, look: r.look, party: !!party?.isMember(uid) })).sort((a, b) => a.name.localeCompare(b.name))];
     drawPeople(all, chat.open, party?.picking ? party.state : null);
   }
   paintPeople(); setInterval(paintPeople, 400);

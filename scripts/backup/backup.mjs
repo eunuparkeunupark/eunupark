@@ -16,7 +16,7 @@ import { parseServiceAccount } from '../../apps/auth/lib/serviceAccount.js'
 // 중요한 것부터. 무료 한도(하루 읽기 5만 번, 모든 앱이 같이 씀)를 넘기지 않게 READ_MAX 에서 멈추고 실패로 알린다.
 // firestore.rules 에 새 컬렉션이 생기면 여기나 SKIP 에 넣어야 테스트가 통과한다(firebase/test/backup.test.js)
 export const COLLECTIONS = [
-  'wae_members', 'wae_prefs', 'wae_plan', 'users', 'pin_users', 'invest_users', 'fitness_users', 'games_users',
+  'wae_members', 'wae_prefs', 'wae_avatars', 'wae_plan', 'users', 'pin_users', 'invest_users', 'fitness_users', 'games_users',
   'design_users', 'house_users', 'music_users', 'video_users', 'imageedit_users',
   'connect_users', 'connect_usernames', 'connect_posts', 'connect_lists', 'connect_family', 'connect_famreq', 'connect_friends', 'connect_blocks',
   'diary_users', 'diary_usernames', 'diary_follows', 'diary_entries', 'daily_entries', 'connect_chats',

@@ -85,7 +85,7 @@ const listed = () => rows.filter((m) => m.status || !isGuest(m));
 function match(m) {
   if (!filter) return true;
   const q = filter.toLowerCase();
-  return [m.name, m.email, (m.services || []).join(' ')].some((v) => v && String(v).toLowerCase().includes(q));
+  return [m.name, m.handle && '@' + m.handle, m.email, (m.services || []).join(' ')].some((v) => v && String(v).toLowerCase().includes(q));
 }
 function statusCell(m) {
   if (m.status === 'banned') return `<span class="badge ban" title="${esc(m.reason)}">밴</span>`;
@@ -102,15 +102,15 @@ function renderRows() {
     const acts = self ? '<span class="me">나</span>' : (m.status
       ? `<button data-a="clear" data-u="${esc(m.uid)}">해제</button>`
       : `<button data-a="suspend" data-u="${esc(m.uid)}">정지</button><button class="danger" data-a="ban" data-u="${esc(m.uid)}">밴</button>`);
-    return `<tr><td class="num">${list.length - i}</td><td><button class="who" type="button" data-rec="${esc(m.uid)}" title="Record">${face(m)}${esc(m.name || (isGuest(m) ? '손님' : ''))}</button></td><td>${esc(m.email || '')}</td><td>${esc(fmt(m.createdAt))}</td><td>${esc(fmt(m.lastLoginAt, true))}</td><td class="num">${m.loginCount || ''}</td><td class="svc">${esc([...new Set((m.services || []).map(short))].join(', '))}</td><td>${statusCell(m)}</td><td><div class="acts">${acts}</div></td></tr>`;
+    return `<tr><td class="num">${list.length - i}</td><td><button class="who" type="button" data-rec="${esc(m.uid)}" title="Record">${face(m)}${esc(m.name || (isGuest(m) ? '손님' : ''))}</button></td><td>${m.handle ? '@' + esc(m.handle) : ''}</td><td>${esc(m.email || '')}</td><td>${esc(fmt(m.createdAt))}</td><td>${esc(fmt(m.lastLoginAt, true))}</td><td class="num">${m.loginCount || ''}</td><td class="svc">${esc([...new Set((m.services || []).map(short))].join(', '))}</td><td>${statusCell(m)}</td><td><div class="acts">${acts}</div></td></tr>`;
   }).join('');
 }
 $('q').addEventListener('input', (e) => { filter = e.target.value.trim(); renderRows(); });
 $('reload').addEventListener('click', loadMembers);
 $('csv').addEventListener('click', () => {
-  const head = ['이름', '이메일', '가입일', '마지막 로그인', '로그인 횟수', '서비스', '상태', '사유'];
+  const head = ['이름', '아이디', '이메일', '가입일', '마지막 로그인', '로그인 횟수', '서비스', '상태', '사유'];
   const q = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-  const lines = [head.map(q).join(',')].concat(listed().filter(match).map((m) => [m.name, m.email, fmt(m.createdAt), fmt(m.lastLoginAt, true), m.loginCount, (m.services || []).join(' '), m.status || '', m.reason || ''].map(q).join(',')));
+  const lines = [head.map(q).join(',')].concat(listed().filter(match).map((m) => [m.name, m.handle || '', m.email, fmt(m.createdAt), fmt(m.lastLoginAt, true), m.loginCount, (m.services || []).join(' '), m.status || '', m.reason || ''].map(q).join(',')));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv' }));
   a.download = 'wae-members-' + fmt(new Date().toISOString()) + '.csv';

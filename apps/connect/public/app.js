@@ -248,6 +248,7 @@ function openSettings() {
       h('button', { class: 'btn sm secondary', type: 'button', onClick: () => file.click() }, 'Change photo'),
       me.avatar && h('button', { class: 'btn sm text', type: 'button', onClick: () => { avatar = null; preview.replaceChildren(avatarEl({ name: me.name }, 72)); } }, 'Remove'))),
   h('label', { class: 'field' }, h('span', {}, 'Name'), name),
+  h('div', { class: 'field' }, h('span', {}, 'ID'), h('p', { class: 'set-id' }, `@${me.username}`, h('a', { href: 'https://eunupark.com/settings' }, 'Change'))),
   h('label', { class: 'field' }, h('span', {}, 'Bio'), bio),
   h('h3', {}, 'Account Type'),
   account.el,

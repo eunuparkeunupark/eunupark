@@ -256,6 +256,7 @@ main { padding: var(--s4) var(--s4) 96px; }
 .field { display: block; margin-bottom: var(--s3); }
 .field > span { display: block; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); margin-bottom: 6px; }
 .field input, .field textarea { width: 100%; border: 0; background: var(--surface); border-radius: var(--r-sm); padding: 10px 14px; font-size: var(--fs-md); outline: none; resize: vertical; }
+.set-id { display: flex; justify-content: space-between; gap: var(--s3); margin: 0; font-size: var(--fs-md); } .set-id a { font-size: var(--fs-sm); text-decoration: underline; }
 .field input:focus, .field textarea:focus { box-shadow: var(--ring); background: var(--card); }
 .row { display: flex; gap: var(--s2); justify-content: flex-end; margin-top: var(--s4); }
 .form-error { color: var(--danger); font-size: var(--fs-sm); min-height: 18px; margin: var(--s2) 0 0; }

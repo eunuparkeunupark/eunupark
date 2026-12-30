@@ -2,6 +2,8 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const CLIENT = fs.readFileSync(require('path').join(__dirname, '../../apps/auth/public/client.js'), 'utf8');
+const PROFILE = fs.readFileSync(require('path').join(__dirname, '../../apps/auth/public/profile.js'), 'utf8');
+const PROF = { set: true, id: 'kim', name: 'Kim', picture: null, nextIdAt: Date.now() + 864e5 };
 const base = 'http://127.0.0.1:8780/';
 const USER = { uid: 'u1', name: 'Kim', email: 'k@x.com', picture: null, admin: false };
 
@@ -16,9 +18,12 @@ async function setup(browser, { session, cookie }) {
     const cors = { 'access-control-allow-origin': base.slice(0, -1), 'access-control-allow-credentials': 'true', 'cache-control': 'no-store' };
     const J = (b) => r.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(b) });
     if (u.pathname === '/client.js') return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'text/javascript' }, body: CLIENT });
+    if (u.pathname === '/profile.js') return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'text/javascript' }, body: PROFILE });
+    if (u.pathname === '/login') return r.fulfill({ status: 200, contentType: 'text/html', body: 'login' });
+    if (u.pathname === '/api/prefs' && r.request().method() === 'GET') return J(u.searchParams.has('id') ? { ok: true } : { profile: PROF });
     if (u.pathname === '/api/session') return J(session);
     if (u.pathname === '/api/logout') { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'Content-Type' } }); posts.push(JSON.parse(r.request().postData() || '{}')); return J({ ok: true, deleted: true }); }
-    if (u.pathname === '/api/prefs') { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'Content-Type' } }); posts.push(JSON.parse(r.request().postData() || '{}')); return J({ ok: true }); }
+    if (u.pathname === '/api/prefs') { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'Content-Type' } }); const b = JSON.parse(r.request().postData() || '{}'); posts.push(b); return J({ ok: true, ...(b.profile && { profile: { id: PROF.id, name: b.profile.name, picture: null } }) }); }
     return r.abort();
   });
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
@@ -72,6 +77,13 @@ async function menu(page) {
     await page.fill('#delWord', '삭제'); await page.click('#delOk'); await page.locator('#delForm', { hasText: '계정을 지웠어요' }).waitFor({ timeout: 5000 }).catch(() => {});
     rec('P6 계정 삭제: 확인 글자를 다 쳐야 눌리고, 누르면 {delete, confirm} 을 보내고 지웠다고 알림', off && still && posts.length === 1 && posts[0].delete === true && posts[0].confirm === 'DELETE' && /계정을 지웠어요/.test(await page.textContent('#delForm')) && !errors.length, { off, still, posts, errors });
     await ctx.close(); }
+  { const { ctx, page, errors, posts } = await setup(browser, { session: { user: { ...USER, handle: 'kim', prefs: { lang: 'ko' } }, customToken: 'CT' }, cookie: 'ko' });
+    await page.setViewportSize({ width: 390, height: 800 }); await page.goto(base + 'settings.html'); await page.locator('#profile form').waitFor(); if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/home-profile.png' });
+    const lock = [await page.isDisabled('[name=id]'), await page.textContent('#profile label .epf-note')]; await page.fill('[name=name]', '박은우'); await page.click('#profile [type=submit]'); await page.locator('.epf-note', { hasText: '저장했어요' }).waitFor();
+    const av = await page.textContent('.w-avatar'); await page.click('[data-lang=en]'); await page.locator('#profile h2', { hasText: 'Profile' }).waitFor();
+    rec('P8 설정의 프로필: 이름을 바꾸면 아바타까지 바로, 아이디는 바꾼 지 14일 안이면 잠김, 언어를 바꾸면 같이 바뀜', lock[0] && /부터 다시 바꿀 수 있어요/.test(lock[1]) && av === '박' && posts[0].profile.name === '박은우' && !('id' in posts[0].profile) && !errors.length, { lock, av, posts, errors }); await ctx.close(); }
+  { const { ctx, page } = await setup(browser, { session: { user: { ...USER, setup: true, prefs: {} }, customToken: 'CT' }, cookie: 'ko' });
+    await page.goto(base); await page.waitForURL(/auth\.eunupark\.com\/login/); rec('P9 아이디를 아직 안 정한 사람이 서비스를 열면 프로필 화면으로, 돌아올 주소를 담아서', new URL(page.url()).searchParams.get('return') === base, page.url()); await ctx.close(); }
   { const { ctx, page, errors } = await setup(browser, { session: { user: null }, cookie: 'ko' }); const r = [];
     for (const f of ['privacy', 'terms', 'delete-account', 'child-safety']) for (const w of [1200, 375]) {
       await page.setViewportSize({ width: w, height: 800 }); await page.goto(base + f + '.html'); const ko = await page.locator('article:visible h1').textContent();

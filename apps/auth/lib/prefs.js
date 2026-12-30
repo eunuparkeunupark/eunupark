@@ -3,6 +3,7 @@
 // 로그인돼 있으면 /api/session 의 user.prefs 가 그 값을 맞춘다(계정 값이 이긴다).
 import { settings } from './config.js'
 import { applyCors, json, readCookie } from './http.js'
+import { handleProfile } from './profile.js'
 
 export const PREFS = 'wae_prefs'
 export const LANGS = ['en', 'ko']
@@ -29,10 +30,11 @@ export function langCookie(lang) {
 // POST /api/prefs { lang } — 로그인한 사람의 설정 저장(*.eunupark.com 에서만)
 export function prefsHandler(deps) {
   return async function handler(req, res) {
-    const allowed = applyCors(req, res, 'POST')
+    if (await handleProfile(req, res, deps)) return // 프로필(아이디·이름·사진)
+    const allowed = applyCors(req, res, 'GET, POST')
     if (req.method === 'OPTIONS') return res.status(allowed ? 204 : 403).end()
     if (req.method !== 'POST') {
-      res.setHeader('Allow', 'POST, OPTIONS')
+      res.setHeader('Allow', 'GET, POST, OPTIONS')
       return json(res, 405, { error: 'method_not_allowed' })
     }
     if (!allowed || !req.headers.origin) return json(res, 403, { error: 'bad_origin' })

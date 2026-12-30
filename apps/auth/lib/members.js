@@ -121,8 +121,9 @@ export function mergeMember(user, rec) {
   return {
     uid: user.uid,
     email: user.email ?? r.email ?? null,
-    name: user.displayName ?? r.name ?? null,
-    picture: user.photoURL ?? r.picture ?? null,
+    handle: r.profile?.id ?? null, // EP 아이디
+    name: r.profile?.name ?? user.displayName ?? r.name ?? null,
+    picture: r.profile?.id ? r.profile.pic ?? null : user.photoURL ?? r.picture ?? null,
     providers: (user.providerData ?? []).map((p) => p.providerId).filter(Boolean),
     createdAt: iso(user.metadata?.creationTime),
     lastLoginAt: iso(r.lastLoginAt) ?? iso(user.metadata?.lastSignInTime),

@@ -196,6 +196,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #people{position:fixed;left:20px;top:calc(var(--w-header-h) + env(safe-area-inset-top,0px) + 6px);width:200px;z-index:4;pointer-events:none;color:#fff;font-size:13px;font-weight:700;text-shadow:0 1px 4px rgba(0,0,0,.55)}
 #people .pp{display:flex;align-items:center;gap:7px;height:30px;white-space:nowrap}
 #people .pp span{overflow:hidden;text-overflow:ellipsis}
+#people .pp small{font-size:11px;font-weight:500;opacity:.8;margin-left:5px}
 #people .pp.me span::after{content:" (you)";font-weight:500;opacity:.8}
 #people .face{flex:none;width:26px;height:26px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
 #people .more{padding-left:30px;font-size:12px;font-weight:600;opacity:.85;height:22px;line-height:22px}
@@ -874,7 +875,7 @@ mainMod?.then((m) => setTimeout(() => m.prewarm?.(), 0)).catch(() => {});
 const PROFILE_KEY = 'wae_sso_profile';
 const loadP = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { return null; } };
 const saveP = (p) => { try { p ? localStorage.setItem(PROFILE_KEY, JSON.stringify(p)) : localStorage.removeItem(PROFILE_KEY); } catch {} };
-const handleOf = (email, name) => String((email && email.split('@')[0]) || name || 'guest').toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 30);
+const handleOf = (name) => String(name || 'guest').toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 30);
 let sso = null;
 // 예전에 손님으로 들어왔던 브라우저(guest_* 또는 익명): 이제 회원만 들어오므로 로그아웃시킨다
 const isGuest = (u) => !!u && (u.isAnonymous || /^guest_/.test(u.uid));
@@ -900,7 +901,7 @@ async function startLocal() {
   if (!uid) { uid = 'g' + Math.random().toString(36).slice(2, 10); sessionStorage.setItem('epworld:uid', uid); }
   const name = q.get('name') || 'Guest ' + uid.slice(1, 5).toUpperCase();
   mountProfile(document.getElementById('account'), { user: { name }, fullscreen: false, onSignOut: () => location.reload() });
-  start(localStore({ uid, name, handle: handleOf(null, name), photo: '' }));
+  start(localStore({ uid, name, handle: handleOf(name), photo: '' }));
 }
 
 async function boot(cfg) {
@@ -924,8 +925,8 @@ async function boot(cfg) {
   const u = auth.currentUser;
   if (!u) { gate.login(); return; }
   const p = profile && profile.uid === u.uid ? profile : {};
-  const name = u.displayName || p.name || (p.email ? p.email.split('@')[0] : '') || 'Me';
-  const me = { uid: u.uid, name, handle: handleOf(u.email || p.email, name), photo: u.photoURL || p.picture || '', email: u.email || p.email || '' };
+  const name = p.name || u.displayName || 'Me';
+  const me = { uid: u.uid, name, handle: p.handle || handleOf(name) /* EP 아이디 */, photo: u.photoURL || p.picture || '', email: u.email || p.email || '' };
   const acct = document.getElementById('account');
   mountProfile(acct, {
     fullscreen: false, // 위 줄에 #fs 가 이미 있음

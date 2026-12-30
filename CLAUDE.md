@@ -42,6 +42,7 @@
 - 세션 쿠키 `why_session`(`Domain=.eunupark.com`) → 각 앱이 `auth.eunupark.com/client.js`의 `fetchSession()`으로 확인 → `signInWithCustomToken`.
 - 세션은 14일짜리이고, 쓰는 동안 `/api/session` 이 저절로 새로 늘린다(`apps/auth/lib/renew.js`, 정지·폐기된 세션은 안 늘림). 14일 넘게 안 오면 다시 로그인.
 - 커스텀 토큰 사용자는 Firebase `User`에 이름/이메일이 **없다**. 세션 프로필(`user.name/email/picture`)을 합쳐서 쓴다. 이메일 기반 규칙은 `sso_email`/`sso_email_verified` 클레임을 쓴다.
+- **EP 프로필(아이디·이름·사진)은 하나**이고 모든 서비스가 같이 쓴다(`apps/auth/lib/profile.js`, 화면 `apps/auth/public/profile.js` = 로그인 화면 + `eunupark.com/settings`). 가입하면 로그인 화면에서 아이디를 꼭 정해야 넘어가고(`sessionLogin` 의 `setup`), 안 정한 사람은 어느 서비스든 **페이지를 열 때** `client.js` 가 그 화면으로 보냈다 돌려보낸다(`user.setup`, 보고 있는 도중에는 안 보냄). 앱은 `user.handle`(아이디, `^[a-z0-9_.]{3,24}$`, 겹치지 않음, 14일마다 변경)·`user.name`·`user.picture` 를 쓰고 이메일에서 아이디를 만들지 않는다. 주인 등록부는 Connect 의 `diary_usernames/{id}`, 공개 프로필은 `diary_users/{uid}`(같은 트랜잭션에서 맞춤), 정한 값은 `wae_members.profile`, 올린 사진은 `wae_avatars/{uid}` → `auth…/api/prefs?pic=<uid>&v=`. 이름·사진을 바꾸는 화면을 앱에 두면 `client.js` 의 `saveProfile()` 로 보낸다. 테스트 `firebase/test/profile.test.js`·`apps/auth/test/profile.test.js`·`tests/sso/auth.cjs`.
 - Firebase가 저장된 로그인을 복원하기 전에 비교하지 않는다: `await auth.authStateReady()` 후에 세션과 맞춘다.
 - `fetchSession()`의 `{error:true}`(서버 장애)는 **로그아웃이 아니다**. 이때 기존 로그인 상태를 건드리지 않는다.
 - return URL은 `*.eunupark.com`만(`apps/auth/lib/returnUrl.js`). 다른 도메인은 `EXTRA_ALLOWED_DOMAINS`에 정확한 호스트로 등록하고 코드 교환(`/api/authorize`, `/api/exchange`)으로만 연동한다. 토큰을 URL에 싣지 않는다.
