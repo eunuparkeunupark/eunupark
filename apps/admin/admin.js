@@ -79,6 +79,9 @@ async function loadMembers() {
 }
 
 const short = (h) => h.replace(/\.eunupark\.com$/, '').replace(/^eunupark\.com$/, 'main').replace(/^why(?!hot$)(?=[a-z0-9])/, '');   // 옛 why<앱> 기록도 현재 이름으로
+// 로그인 없이 들어온 손님(임시 계정)은 가입자가 아니라 목록·CSV 에서 뺀다. 정지·밴한 손님은 풀 수 있게 남긴다. rows 에는 그대로 있다(Reports 에서 정지·밴)
+const isGuest = (m) => /^guest_/.test(m.uid) || (!m.email && !m.name && !(m.providers || []).length);
+const listed = () => rows.filter((m) => m.status || !isGuest(m));
 function match(m) {
   if (!filter) return true;
   const q = filter.toLowerCase();
@@ -91,15 +94,15 @@ function statusCell(m) {
 }
 const face = (m) => m.picture ? `<img class="av" src="${esc(m.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av t">${esc((m.name || m.email || '?').trim().charAt(0).toUpperCase())}</span>`;
 function renderRows() {
-  const list = rows.filter(match);
-  $('count').textContent = filter ? `${list.length} / ${rows.length}명` : `${rows.length}명`;
+  const all = listed(), list = all.filter(match);
+  $('count').textContent = filter ? `${list.length} / ${all.length}명` : `${all.length}명`;
   const meUid = session && session.user.uid;
   $('rows').innerHTML = list.map((m, i) => {
     const self = m.uid === meUid;
     const acts = self ? '<span class="me">나</span>' : (m.status
       ? `<button data-a="clear" data-u="${esc(m.uid)}">해제</button>`
       : `<button data-a="suspend" data-u="${esc(m.uid)}">정지</button><button class="danger" data-a="ban" data-u="${esc(m.uid)}">밴</button>`);
-    return `<tr><td class="num">${list.length - i}</td><td><button class="who" type="button" data-rec="${esc(m.uid)}" title="Record">${face(m)}${esc(m.name || '')}</button></td><td>${esc(m.email || '')}</td><td>${esc(fmt(m.createdAt))}</td><td>${esc(fmt(m.lastLoginAt, true))}</td><td class="num">${m.loginCount || ''}</td><td class="svc">${esc([...new Set((m.services || []).map(short))].join(', '))}</td><td>${statusCell(m)}</td><td><div class="acts">${acts}</div></td></tr>`;
+    return `<tr><td class="num">${list.length - i}</td><td><button class="who" type="button" data-rec="${esc(m.uid)}" title="Record">${face(m)}${esc(m.name || (isGuest(m) ? '손님' : ''))}</button></td><td>${esc(m.email || '')}</td><td>${esc(fmt(m.createdAt))}</td><td>${esc(fmt(m.lastLoginAt, true))}</td><td class="num">${m.loginCount || ''}</td><td class="svc">${esc([...new Set((m.services || []).map(short))].join(', '))}</td><td>${statusCell(m)}</td><td><div class="acts">${acts}</div></td></tr>`;
   }).join('');
 }
 $('q').addEventListener('input', (e) => { filter = e.target.value.trim(); renderRows(); });
@@ -107,7 +110,7 @@ $('reload').addEventListener('click', loadMembers);
 $('csv').addEventListener('click', () => {
   const head = ['이름', '이메일', '가입일', '마지막 로그인', '로그인 횟수', '서비스', '상태', '사유'];
   const q = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-  const lines = [head.map(q).join(',')].concat(rows.filter(match).map((m) => [m.name, m.email, fmt(m.createdAt), fmt(m.lastLoginAt, true), m.loginCount, (m.services || []).join(' '), m.status || '', m.reason || ''].map(q).join(',')));
+  const lines = [head.map(q).join(',')].concat(listed().filter(match).map((m) => [m.name, m.email, fmt(m.createdAt), fmt(m.lastLoginAt, true), m.loginCount, (m.services || []).join(' '), m.status || '', m.reason || ''].map(q).join(',')));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv' }));
   a.download = 'wae-members-' + fmt(new Date().toISOString()) + '.csv';
