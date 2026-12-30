@@ -1,97 +1,111 @@
-// EP World 집: 미국식 아파트 한 채(안쪽 860 × 650cm = 약 56㎡, 602 sq ft). 방 둘 + 욕실 + 주방이 트인 큰 거실.
-// 벽·문·창은 정해져 있고(모두에게 같음) 가구(items)와 방마다 바닥·벽(fin)만 사람마다 다르다. 단위 cm, x 오른쪽 · y 아래(남쪽 = 공원이 보이는 큰 창).
+// EP World 집: 안쪽 860 × 650cm(약 56㎡, 602 sq ft)의 크게 트인 방 하나. 바깥벽·창·현관문은 모두에게 같고, 안쪽 벽(walls)·문(doors)·가구(items)·방마다 바닥과 벽지(fin)는 사람마다 다르다.
+// 단위 cm, x 오른쪽 · y 아래(남쪽 = 공원이 보이는 큰 창). 벽은 가로·세로로만. 다 꾸며진 집은 presets.js.
+//  st { v: 2, walls: [{ id, a, b }], doors: [{ id, type, x, y, w, flip, hinge, c }], fin: [{ x, y, fl, wf, wc }](방마다 하나, x·y 는 그 방 안의 점), items }
 import { emptyPlan, addWall, syncRooms, roomSides } from '../house/plan.js';
-import { ITEMS, FLOORS, WALLS } from '../house/catalog.js';
-import { inPoly, dist, uid } from '../house/util.js';
+import { ITEMS, FLOORS, WALLS, OPENINGS } from '../house/catalog.js';
+import { inPoly, dist, uid, interiorPoint, area } from '../house/util.js';
 
 export const W = 875, H = 665, T = 15, TI = 12, CEIL = 280; // 바깥벽 가운데 선, 벽 두께(바깥·안), 천장
 export const IN = { x0: T / 2, y0: T / 2, x1: W - T / 2, y1: H - T / 2 };
-export const MAX_ITEMS = 160, MAX_DATA = 60000; // firestore.rules 의 world_homes 와 같은 값
+export const MAX_ITEMS = 160, MAX_WALLS = 30, MAX_DOORS = 20, MAX_DATA = 60000; // MAX_DATA 는 firestore.rules 의 world_homes 와 같은 값
 export const SKIP = new Set(['car', 'stairs', 'railing']); // 아파트에 안 들어가는 것
-const BX = 312, BY = 335, TX = 522, TY = 214; // 침실 벽(세로)·두 침실 사이·욕실 오른쪽·욕실 아래
-
-export const ROOMS = {
-  living: { name: '거실', at: [600, 450] }, bed1: { name: '침실 1', at: [150, 170] }, bed2: { name: '침실 2', at: [150, 500] }, bath: { name: '욕실', at: [417, 110] },
-};
-const FIN = {
-  living: { fl: 'oak', wf: 'paint', wc: '#f3efe7' }, bed1: { fl: 'oak', wf: 'paint', wc: '#dfe5e8' }, bed2: { fl: 'oak', wf: 'paint', wc: '#f3efe7' }, bath: { fl: 'checker', wf: 'subway', wc: '#ffffff' },
-};
-// 문·창: [종류, 벽 위의 점, 폭, 높이, 바닥에서, 뒤집기, 경첩 반대, 색]
-export const ENTRY = { x: W, y: 266 }; // 현관문
+export const DOORS = ['door', 'door_six', 'door_glass', 'door_barn', 'door_double', 'door_french', 'door_slide', 'door_open']; // 안쪽 벽에 다는 문
+export const ENTRY = { x: W, y: 266, w: 98 }; // 현관문
+const FIN0 = { fl: 'oak', wf: 'paint', wc: '#f3efe7' };
+// 바깥벽의 창·현관문: [종류, 벽 위의 점, 폭, 높이, 바닥에서, 색]
 const OPENS = [
-  ['door_front', [W, 266], 98, 215, 0, 0, 0, '#2f3a40'],
-  ['door', [BX, 274], 92, 210, 0, 0, 0], ['door', [BX, 396], 92, 210, 0, 0, 1], ['door', [418, TY], 88, 210, 0, 1, 0],
+  ['door_front', [W, ENTRY.y], ENTRY.w, 215, 0, '#2f3a40'],
   ['window_picture', [672, H], 260, 175, 55], ['window_grid', [424, H], 130, 150, 80],
   ['window_grid', [0, 165], 150, 150, 80], ['window_grid', [0, 500], 150, 150, 80],
 ];
 
-// 저장된 값(st = { items, fin }) → 벽·문·창·방이 들어 있는 도면(house/plan.js 모양)
-export function buildPlan(st) {
+const on = (q, w) => Math.abs(dist(w.a, q) + dist(q, w.b) - dist(w.a, w.b)) < 0.5;
+// 상태 → 벽·문·창·방이 들어 있는 도면(house/plan.js 모양). prev = 바뀌기 전 도면: 방이 나뉘거나 합쳐지면 있던 방의 바닥·벽지를 이어받는다. st.fin 을 방 순서대로 다시 적는다
+export function buildPlan(st, prev) {
   const p = emptyPlan(); p.def = { t: T, h: CEIL, al: 50 };
-  const line = (a, b, o) => addWall(p, a, b, o);
-  line([0, 0], [W, 0]); line([W, 0], [W, H]); line([W, H], [0, H]); line([0, H], [0, 0]);
-  const i = { t: TI };
-  line([BX, 0], [BX, H], i); line([0, BY], [BX, BY], i); line([TX, 0], [TX, TY], i); line([BX, TY], [TX, TY], i);
-  syncRooms(p);
-  for (const r of p.rooms) {
-    r.key = Object.keys(ROOMS).find((k) => inPoly(ROOMS[k].at, r.pts)) || 'living';
-    r.floor = st.fin[r.key].fl; r.trim = { b: true, c: r.key !== 'bath' };
-  }
+  for (const [a, b] of [[[0, 0], [W, 0]], [[W, 0], [W, H]], [[W, H], [0, H]], [[0, H], [0, 0]]]) addWall(p, a, b);
+  for (const w of st.walls) addWall(p, w.a, w.b, { t: TI, src: w.id });
+  syncRooms(p); p.rooms.sort((a, b) => Math.abs(area(a.pts)) - Math.abs(area(b.pts))); // 방 안에 따로 선 칸이 있으면 작은 쪽이 먼저 잡히게
+  const old = prev?.rooms || [], used = new Set(), has = (f, r) => inPoly([f.x, f.y], r.pts), same = st.fin.length === p.rooms.length && p.rooms.every((r, i) => has(st.fin[i], r));
+  st.fin = p.rooms.map((r, i) => {
+    const c = interiorPoint(r.pts); r.at = c; let f;
+    if (prev) f = (old.find((o) => inPoly(c, o.pts)) || old.find((o) => inPoly(o.at, r.pts)))?.fin;
+    else { f = same ? st.fin[i] : st.fin.find((q) => !used.has(q) && has(q, r)); used.add(f); }
+    f = { ...FIN0, ...f, x: Math.round(c[0]), y: Math.round(c[1]) }; r.fin = f; r.floor = f.fl; r.trim = { b: true, c: f.wf !== 'subway' }; return f;
+  });
   for (const w of p.walls) w.c = '#e9e4da';
-  for (const r of p.rooms) { const f = st.fin[r.key]; for (const [w, k] of roomSides(p, r)) w[k] = { f: f.wf, c: f.wc }; }
-  for (const [type, q, w, h, s, flip, hinge, c] of OPENS) {
-    const wall = p.walls.find((v) => Math.abs(dist(v.a, q) + dist(q, v.b) - dist(v.a, v.b)) < 0.5); if (!wall) continue;
-    p.opens.push({ id: type + q.join(), wall: wall.id, kind: type.startsWith('window') ? 'window' : 'door', type, at: dist(wall.a, q) / dist(wall.a, wall.b), w, h, s, flip: !!flip, hinge: !!hinge, c: c || '#f4f1ea' });
+  for (const r of p.rooms) for (const [w, k] of roomSides(p, r)) w[k] = { f: r.fin.wf, c: r.fin.wc };
+  // 창·현관문: 벽이 창 가운데로 붙으면 창을 둘로 나눈다
+  for (const [type, q, w, h, s, c] of OPENS) {
+    const flat = q[1] === H, mid = flat ? q[0] : q[1];
+    for (const v of p.walls) {
+      if (v.src || !(flat ? v.a[1] === H && v.b[1] === H : v.a[0] === q[0] && v.b[0] === q[0])) continue;
+      const A = flat ? v.a[0] : v.a[1], B = flat ? v.b[0] : v.b[1], lo = Math.max(mid - w / 2, Math.min(A, B) + 12), hi = Math.min(mid + w / 2, Math.max(A, B) - 12); if (hi - lo < 45) continue;
+      p.opens.push({ id: type + q.join() + '.' + v.id, wall: v.id, kind: type.startsWith('window') ? 'window' : 'door', type, at: ((lo + hi) / 2 - A) / (B - A), w: hi - lo, h, s, flip: false, hinge: false, c: c || '#f4f1ea' });
+    }
+  }
+  // 안쪽 문: 그 점을 지나는 벽 조각에 단다(조각이 짧으면 문도 좁아지고, 너무 짧으면 안 단다)
+  const busy = [];
+  for (const d of st.doors) {
+    const v = p.walls.find((w) => w.src && on([d.x, d.y], w)); if (!v) continue;
+    const L = dist(v.a, v.b), w = Math.min(d.w, L - 20); if (w < 55) continue;
+    const u = Math.min(L - 10 - w / 2, Math.max(10 + w / 2, dist(v.a, [d.x, d.y]))); if (busy.some((b) => b.id === v.id && Math.abs(b.u - u) < (b.w + w) / 2 + 8)) continue; busy.push({ id: v.id, u, w });
+    p.opens.push({ id: d.id, wall: v.id, kind: 'door', type: d.type, at: u / L, w, h: OPENINGS[d.type].h, s: 0, flip: !!d.flip, hinge: !!d.hinge, c: d.c || OPENINGS[d.type].c });
   }
   p.items = st.items; return p;
 }
+export const roomAt = (p, x, y) => p.rooms.findIndex((r) => inPoly([x, y], r.pts));
+// 방 이름은 놓인 가구로 정한다
+export function roomNames(p) {
+  const T2 = p.rooms.map(() => new Set()); for (const it of p.items) { const i = roomAt(p, it.x, it.y); if (i >= 0) T2[i].add(ITEMS[it.type].cat === 'Bed' && !['nightstand', 'dressing_table', 'crib'].includes(it.type) ? 'bed' : ['toilet', 'bathtub', 'shower', 'tub_free'].includes(it.type) ? 'bath' : ITEMS[it.type].cat === 'Sofa' ? 'sofa' : ['stove', 'sink', 'fridge'].includes(it.type) ? 'kitchen' : ['desk', 'desk_curved', 'desk_corner', 'desk_standing', 'library_wall', 'bookcase_wide'].includes(it.type) ? 'study' : ''); }
+  const N = T2.map((s, i) => (p.rooms.length === 1 ? '큰 방' : s.has('bath') ? '욕실' : s.has('bed') && !s.has('kitchen') ? '침실' : s.has('kitchen') ? (s.has('sofa') || i === p.rooms.length - 1 ? '거실' : '주방') : s.has('study') ? '서재' : s.has('sofa') ? '거실' : '방')), n = {};
+  return N.reverse().map((t) => { const many = N.filter((q) => q === t).length > 1; n[t] = (n[t] || 0) + 1; return many ? `${t} ${n[t]}` : t; }).reverse(); // 큰 방부터 1번
+}
 
-// 처음 들어왔을 때 놓여 있는 것: [종류, x, y, 돌림(0 = 등이 북쪽), 바꿀 값]
-const START = [
-  // 침실 1
-  ['bed_queen', 157, 118, 0], ['nightstand', 38, 30, 0], ['nightstand', 276, 30, 0], ['table_lamp', 38, 30, 0], ['book_stack', 276, 30, 0],
-  ['dresser', 72, 304, 180], ['rug_moroccan', 157, 190, 0], ['curtain', 18, 165, 270, { w: 190, c: '#dfe3e2' }], ['ceiling_light', 157, 168, 0],
-  // 침실 2(비워 둔 방: 꾸미라고 상자와 책상만)
-  ['desk', 44, 500, 270, { c: '#c9a273' }], ['office_chair', 108, 500, 90], ['desk_lamp', 40, 548, 270], ['moving_boxes', 250, 615, 180], ['ceiling_light', 157, 500, 0],
-  // 욕실
-  ['bathtub', 417, 46, 0], ['toilet', 353, 132, 270], ['vanity', 491, 136, 90], ['mirror', 514, 136, 90], ['bath_mat', 418, 112, 0], ['downlight', 417, 110, 0],
-  // 주방
-  ['fridge', 566, 44, 0], ['dishwasher', 634, 38, 0], ['sink', 704, 38, 0], ['stove', 774, 38, 0], ['counter', 836, 38, 0, { w: 62 }],
-  ['wall_cabinet', 634, 26, 0, { w: 60 }], ['wall_cabinet', 704, 26, 0, { w: 80 }], ['range_hood', 774, 33, 0], ['wall_cabinet', 836, 26, 0, { w: 62 }], ['coffee_machine', 842, 34, 0],
-  ['island', 690, 176, 0, { w: 170, d: 76 }], ['stool', 646, 240, 180], ['stool', 734, 240, 180], ['fruit_bowl', 690, 176, 0], ['pendant_trio', 690, 176, 0],
-  // 거실
-  ['rug_persian', 672, 480, 90], ['sofa_gray', 542, 480, 270, { w: 210 }], ['coffee_table', 662, 480, 90], ['magazines', 662, 500, 20], ['tv_stand', 844, 480, 90], ['tv', 846, 480, 90],
-  ['floor_lamp', 542, 622, 0], ['plant', 832, 622, 0], ['ceiling_light', 600, 400, 0], ['curtain', 672, 648, 180, { w: 320 }],
-  ['round_table', 404, 560, 0], ['chair', 404, 486, 0], ['chair', 404, 634, 180], ['flowers', 404, 560, 0], ['wall_art', 320, 560, 270], ['doormat', 836, 266, 90],
-];
+/* ---------- 만들기·저장 ---------- */
 const num = (v, lo, hi, d) => (Number.isFinite(+v) && v !== null && v !== '' ? Math.min(hi, Math.max(lo, +v)) : d);
 const col = (c) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : undefined);
-const r1 = (v) => Math.round(v * 10) / 10;
+const r1 = (v) => Math.round(v * 10) / 10, arr = (v, n) => (Array.isArray(v) ? v.slice(0, n) : []);
 
 export function makeItem(type, x, y, r = 0, o = {}) {
   const d = ITEMS[type]; return { id: uid(), type, x, y, r, w: d.w, d: d.d, h: d.h, z: d.z, c: d.c, ...o };
 }
-export const freshHome = (rest) => {
-  const items = START.map(([t, x, y, r, o]) => makeItem(t, x, y, r, o));
-  for (const it of items) if (ITEMS[it.type].on) it.z = rest(it, items);
-  return { v: 1, items, fin: JSON.parse(JSON.stringify(FIN)) };
-};
+export const makeWall = (a, b) => ({ id: uid(), a: a.map(Math.round), b: b.map(Math.round) });
+export const makeDoor = (type, x, y, o = {}) => ({ id: uid(), type, x: Math.round(x), y: Math.round(y), w: Math.min(OPENINGS[type].w, 160), flip: 0, hinge: 0, c: '', ...o });
+export const emptyHome = () => ({ v: 2, walls: [], doors: [], fin: [{ x: W / 2, y: H / 2, ...FIN0 }], items: [] });
+// 추천 집(presets.js) → 상태. 물건 = [종류, x, y, 돌림(0 = 등이 북쪽), 바꿀 값]
+export function fromPreset(q, rest) {
+  const items = q.items.map(([t, x, y, r, o]) => makeItem(t, x, y, r, o)); for (const it of items) if (ITEMS[it.type].on) it.z = rest(it, items);
+  return { v: 2, walls: q.walls.map(([a, b, c, d]) => makeWall([a, b], [c, d])), doors: q.doors.map(([t, x, y, o]) => makeDoor(t, x, y, o)), fin: q.fin.map(([x, y, fl, wf, wc]) => ({ x, y, fl, wf, wc })), items };
+}
 // 저장하는 글자: 기본값과 같은 것은 뺀다
-export const pack = (st) => JSON.stringify({ v: 1, fin: st.fin, items: st.items.map((it) => {
+export const pack = (st) => JSON.stringify({ v: 2, walls: st.walls.map((w) => [...w.a, ...w.b]), doors: st.doors.map((d) => ({ t: d.type, x: d.x, y: d.y, w: d.w, ...(d.flip ? { f: 1 } : {}), ...(d.hinge ? { g: 1 } : {}), ...(d.c ? { c: d.c } : {}) })), fin: st.fin, items: st.items.map((it) => {
   const d = ITEMS[it.type], o = { t: it.type, x: r1(it.x), y: r1(it.y) };
   if (it.r) o.r = r1(it.r); if (it.z) o.z = r1(it.z);
   for (const k of ['w', 'd', 'h']) if (it[k] !== d[k]) o[k] = r1(it[k]);
   if (it.c && it.c !== d.c) o.c = it.c; if (it.mx) o.mx = 1; return o;
 }) });
-// 저장된 글자 → 상태. 모르는 종류·이상한 값은 버린다(없거나 깨졌으면 null)
+// 판 1(벽이 정해져 있던 방 둘짜리 아파트)로 저장된 집은 그 벽을 그대로 세워 준다
+const V1 = { walls: [[312, 0, 312, 665], [0, 335, 312, 335], [522, 0, 522, 214], [312, 214, 522, 214]], doors: [['door', 312, 274, { w: 92 }], ['door', 312, 396, { w: 92, hinge: 1 }], ['door', 418, 214, { w: 88, flip: 1 }]],
+  fin: { living: [600, 450, 'oak', 'paint', '#f3efe7'], bed1: [150, 170, 'oak', 'paint', '#dfe5e8'], bed2: [150, 500, 'oak', 'paint', '#f3efe7'], bath: [417, 110, 'checker', 'subway', '#ffffff'] } };
+// 저장된 글자 → 상태. 모르는 종류·이상한 값은 버린다(없거나 깨졌으면 null). 남의 집을 볼 때도 이 문을 지난다
 export function unpack(s) {
   let o; try { o = typeof s === 'string' && s.length <= MAX_DATA ? JSON.parse(s) : null; } catch { o = null; }
   if (!o || typeof o !== 'object' || !Array.isArray(o.items)) return null;
-  const fin = {}; for (const k in FIN) { const f = o.fin?.[k] || {}; fin[k] = { fl: Object.hasOwn(FLOORS, f.fl) ? f.fl : FIN[k].fl, wf: Object.hasOwn(WALLS, f.wf) ? f.wf : FIN[k].wf, wc: col(f.wc) || FIN[k].wc }; }
+  const old = !Array.isArray(o.walls), F = (f, d) => ({ fl: Object.hasOwn(FLOORS, f?.fl) ? f.fl : d.fl, wf: Object.hasOwn(WALLS, f?.wf) ? f.wf : d.wf, wc: col(f?.wc) || d.wc });
+  const walls = [], doors = [], fin = [];
+  if (old) {
+    for (const [a, b, c, d] of V1.walls) walls.push(makeWall([a, b], [c, d])); for (const [t, x, y, q] of V1.doors) doors.push(makeDoor(t, x, y, q));
+    for (const k in V1.fin) { const [x, y, fl, wf, wc] = V1.fin[k]; fin.push({ x, y, ...F(o.fin?.[k], { fl, wf, wc }) }); }
+  } else {
+    for (const q of arr(o.walls, MAX_WALLS)) { if (!Array.isArray(q)) continue; const a = [num(q[0], 0, W, 0), num(q[1], 0, H, 0)], b = [num(q[2], 0, W, 0), num(q[3], 0, H, 0)]; if ((a[0] === b[0] || a[1] === b[1]) && dist(a, b) >= 20) walls.push(makeWall(a, b)); }
+    for (const q of arr(o.doors, MAX_DOORS)) if (q && DOORS.includes(q.t)) doors.push(makeDoor(q.t, num(q.x, 0, W, 0), num(q.y, 0, H, 0), { w: num(q.w, 55, 200, 90), flip: q.f ? 1 : 0, hinge: q.g ? 1 : 0, c: col(q.c) || '' }));
+    for (const q of arr(o.fin, 60)) if (q) fin.push({ x: num(q.x, 0, W, 0), y: num(q.y, 0, H, 0), ...F(q, FIN0) });
+  }
   const items = [];
   for (const q of o.items.slice(0, MAX_ITEMS)) {
     if (!q || !Object.hasOwn(ITEMS, q.t) || SKIP.has(q.t)) continue; const d = ITEMS[q.t];
     items.push(makeItem(q.t, num(q.x, IN.x0, IN.x1, W / 2), num(q.y, IN.y0, IN.y1, H / 2), num(q.r, -360, 720, 0), { z: num(q.z, 0, CEIL, 0), w: num(q.w, 5, 400, d.w), d: num(q.d, 0.5, 400, d.d), h: num(q.h, 0.5, CEIL, d.h), c: col(q.c) || d.c, ...(q.mx ? { mx: 1 } : {}) }));
   }
-  return { v: 1, items, fin };
+  return { v: 2, walls, doors, fin, items };
 }

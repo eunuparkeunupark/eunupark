@@ -69,6 +69,11 @@ export function localStore(me) {
     watch: (name, id, cb) => { const w = { name, id, cb }; KW.add(w); setTimeout(() => fireK(w), 0); return () => KW.delete(w); },
     read: async (name, id) => kvGet(name)[String(id)] || null,
     put: async (name, id, data) => { const o = kvGet(name); o[id != null ? String(id) : 'k' + Date.now() + Math.random().toString(36).slice(2, 5)] = { ...data, ts: Date.now() }; kvSet(name, o); },
+    patch: async (name, id, data) => { const o = kvGet(name); o[id] = { ...o[id], ...data }; kvSet(name, o); },
+    claim: async (id, old, data) => {
+      const o = kvGet('world_ids'), hs = kvGet('world_homes'); if (o[id] && o[id].uid !== me.uid) throw Object.assign(new Error('taken'), { code: 'permission-denied' });
+      if (old && old !== id) delete o[old]; o[id] = { uid: me.uid, ts: Date.now() }; kvSet('world_ids', o); hs[me.uid] = { ...hs[me.uid], ...data, id }; kvSet('world_homes', hs);
+    },
     drop: async (name, id) => { const o = kvGet(name); delete o[String(id)]; kvSet(name, o); },
   }, createSafety({ me, app: 'world' }));
 }

@@ -1,23 +1,33 @@
-// EP World 집(로비의 '집으로 가기'): 로비와 같은 렌더러·캔버스에 아파트 장면을 띄운다. 혼자만 들어가는 내 집이고 네트워크(P2P)는 쓰지 않는다.
+// EP World 집(로비의 '집으로 가기', 공원의 초록 원): 같은 렌더러·캔버스에 아파트 장면을 띄운다. 네트워크(P2P)는 쓰지 않아 집에서는 혼자다.
+// A.visit = { uid, row } 이면 남의 집: 둘러보기만(꾸미기·저장 없음), 왼쪽 위에 집주인 얼굴·이름·소개. 찾기·아이디는 who.js, 창은 door.js.
 // 걷기: WASD·방향키, 끌어서 둘러보기, Shift 앉기/눕기, Tab 시점. 꾸미기(B)는 EP House 처럼 공중에서 각도를 돌려 보는 3D(edit.js)이고, 그동안에도 WASD 로 캐릭터가 걷는다. 집 모양 plan.js·shell.js, 창밖 view.js, 가구는 EP Studio House 것(js/house, scripts/sync-furniture.sh).
-// 저장: Firestore world_homes/{uid} { uid, data(글자), ts } + 이 브라우저(localStorage epw.home.<uid>)
+// 저장: Firestore world_homes/{uid} { uid, data(글자), ts, + 프로필(who.js) } + 이 브라우저(localStorage epw.home.<uid>)
 import * as THREE from 'three';
 import { Q } from '../quality.js';
 import { lambertize, sortFrontToBack } from '../gfx.js';
 import { tick as dayTick, skyAt } from '../daytime.js';
 import { prefs } from '../settings.js';
-import { ITEMS, OPENINGS, restZ, buildItem, prefetch, topOf } from '../house/catalog.js';
+import { ITEMS, buildItem, prefetch } from '../house/catalog.js';
 import { opensOf } from '../house/plan.js';
-import { buildPlan, freshHome, pack, unpack, ENTRY, W, H, CEIL } from './plan.js';
+import { buildPlan, emptyHome, pack, unpack, ENTRY, W, H, CEIL } from './plan.js';
 import { buildShell } from './shell.js';
 import { createView } from './view.js';
 import { seatsOf } from './seats.js';
 import { createEdit } from './edit.js';
+import { css, sheet, settingsForm } from './door.js';
+import { profileOf, saveProfile } from './who.js';
+import { encode } from '../look.js';
+import { paintHead, faceicon } from '../faceicon.js';
 
 const BODY = 0.27, SPEED = 2.9, HEAD = 1.3, NAME = 'world_homes';
 const ls = { get: (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const css = () => new Promise((ok) => { if (document.getElementById('homeCss')) return ok(); const l = document.createElement('link'); l.id = 'homeCss'; l.rel = 'stylesheet'; l.href = new URL('../../home.css', import.meta.url).href; l.onload = l.onerror = () => ok(); document.head.append(l); });
+
+// 셰이더를 미리 만든다(최대 4초). three 의 compileAsync 는 그사이 지운 재질(추천으로 바꾼 벽, 금방 나간 집)을 계속 들여다보다 에러가 나서 직접 기다린다
+async function warmShaders(R, scene, camera) {
+  const mats = R.compile(scene, camera), end = performance.now() + 4000;
+  while (performance.now() < end && [...mats].some((m) => { const p = R.properties.get(m).currentProgram; return p && !p.isReady(); })) await new Promise((r) => setTimeout(r, 20));
+}
 
 // 저장된 집. 서버를 못 읽었으면(인터넷 끊김) 던진다: 새 집을 보여 주고 덮어쓰면 안 되므로. 규칙이 막은 것(permission-denied)은 이 브라우저 것만 쓴다
 async function load(store, uid) {
@@ -25,21 +35,22 @@ async function load(store, uid) {
   try { row = await Promise.race([store.read(NAME, uid), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 12000))]); }
   catch (e) { if (e?.code !== 'permission-denied') throw e; console.warn('world home: rules', e); local = true; }
   const a = row && unpack(row.data), b = mine && unpack(mine.data), useB = b && (!a || mine.ts > row.ts);
-  return { st: useB ? b : a, push: !!useB && !local, local };
+  return { st: useB ? b : a, push: !!useB && !local, local, row };
 }
 
-// A: { renderer, scene(공원), camera(공원), gfx, mine, me, store, sound, prep, streamer, map, canPark }. 'lobby' | 'park' 로 끝난다
+// A: { renderer, scene(공원), camera(공원), gfx, mine, me, store, sound, prep, streamer, map, visit, from }. from 'park' = 공원에서 옴(로비로 안 감). 'lobby' | 'park' 로 끝난다
 export async function runHome(A) {
   const { renderer: R, mine, me, store, sound } = A, canvas = R.domElement, de = document.documentElement, key = 'epw.home.' + me.uid;
-  const got = await load(store, me.uid); await css();
-  const st = got.st || freshHome(restZ);
+  const visit = A.visit || null, got = visit ? { st: unpack(visit.row.data), row: visit.row } : await load(store, me.uid); await css();
+  const st = got.st || emptyHome(); let row = got.row;
   de.classList.add('home'); if (Q.touch) de.classList.add('touch');
   const ui = document.createElement('div'); ui.id = 'home';
-  ui.innerHTML = `<div class="hm-load"><b>집으로 가는 중</b><i><em></em></i></div>
-    <div class="hm-top"><button type="button" class="hm-b" data-h="lobby">← 로비</button><button type="button" class="hm-b" data-h="view">시점<kbd>Tab</kbd></button><button type="button" class="hm-b go" data-h="edit">꾸미기<kbd>B</kbd></button></div>
+  ui.innerHTML = `<div class="hm-load"><b></b><i><em></em></i></div>
+    <div class="hm-top"><button type="button" class="hm-b" data-h="back">← ${A.from === 'park' ? '공원' : '로비'}</button><button type="button" class="hm-b" data-h="view">시점<kbd>Tab</kbd></button>${visit ? '' : '<button type="button" class="hm-b go" data-h="edit">꾸미기<kbd>B</kbd></button><button type="button" class="hm-b" data-h="set">설정</button>'}</div>
     <button type="button" class="hm-act" hidden></button><div class="hm-joy" hidden><i></i></div><div class="hm-joy2"><i></i></div><div class="hm-toast" role="status"></div>`;
-  document.body.append(ui);
-  const $ = (s) => ui.querySelector(s), bar = $('.hm-load em');
+  ui.classList.toggle('visit', !!visit); document.body.append(ui);
+  const $ = (s) => ui.querySelector(s), who = visit && createWho(ui, visit.uid, profileOf(row), () => store.safety?.open({ target: visit.uid, name: profileOf(row).name || '집주인', ref: 'home', lang: 'ko', sample: profileOf(row).bio }));
+  $('.hm-load b').textContent = visit ? `${profileOf(row).name || '@' + profileOf(row).id} 님 집으로 가는 중` : '집으로 가는 중'; const bar = $('.hm-load em');
   let toastT = 0; const say = (t) => { const e = $('.hm-toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2600); };
   const breathe = (p) => { bar.style.width = Math.round(p * 100) + '%'; return new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); };
 
@@ -58,7 +69,7 @@ export async function runHome(A) {
   const poseItem = (g, it) => { g.position.set(it.x / 100, (it.z || 0) / 100 + (it.h < 4 && !ITEMS[it.type].on ? 0.002 : 0), it.y / 100); g.rotation.y = -it.r * Math.PI / 180; g.scale.x = it.mx ? -1 : 1; };
   function drop(id) { const g = items.get(id); if (!g) return; items.delete(id); g.removeFromParent(); g.traverse((o) => o.geometry?.dispose()); }
   function draw(it) { drop(it.id); const g = buildItem(it); if (Q.lambert) lambertize(g); g.userData.id = it.id; poseItem(g, it); world.add(g); items.set(it.id, g); }
-  function build() { shell?.dispose(); plan = buildPlan(st); shell = buildShell(plan); world.add(shell.g); }
+  function build(prev) { shell?.dispose(); plan = buildPlan(st, prev); shell = buildShell(plan); world.add(shell.g); }
   // 가구 목록이 바뀐 뒤: 부딪힘·앉을 자리·불빛을 다시
   function settle() { plan.items = st.items; solids = solidsOf(); if (free(P.x, P.z) < BODY - 0.02) stand(P.x, P.z); /* 캐릭터 자리에 가구를 놓으면 옆으로 비켜 선다 */ seats = st.items.flatMap(seatsOf); lights = st.items.filter((i) => ITEMS[i.type].cat === 'Light'); }
 
@@ -116,11 +127,13 @@ export async function runHome(A) {
     fit(); $('[data-h=edit]').innerHTML = v ? '완료<kbd>B</kbd>' : '꾸미기<kbd>B</kbd>';
   }
   const KM = { ArrowUp: 'KeyW', ArrowDown: 'KeyS', ArrowLeft: 'KeyA', ArrowRight: 'KeyD' };
-  const onKey = (e) => {
-    if (over || typing()) return; const c = e.code;
+  // 공원에서 왔으면 공원 단축키(controls.js 등)도 살아 있다: 먼저(capture) 받고 거기서 멈춘다
+  const onKey = (e) => { if (over || typing() || document.querySelector('.hd-over,.w-report')) return; e.stopPropagation(); press(e); };
+  const press = (e) => {
+    const c = e.code;
     if (c === 'Tab' || c === 'Space' || c.startsWith('Arrow')) e.preventDefault();
     if (editing && edit.key(e)) return; if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (c === 'KeyB' && !e.repeat) return setEdit(!editing);
+    if (c === 'KeyB' && !visit && !e.repeat) return setEdit(!editing);
     if (editing) { if (c === 'Space') { if (!P.y) P.vy = 3.4; } else keys.add(KM[c] || c); return; }
     if (c === 'Tab' && !e.repeat) setView(!first);
     else if (/^Shift/.test(c) && !e.repeat) act();
@@ -143,7 +156,7 @@ export async function runHome(A) {
   };
   const pUp = (e) => { if (e.pointerId === joy.on) { joy.on = null; joy.x = joy.y = 0; joy.el.style.transform = ''; $('.hm-joy').hidden = true; } else if (e.pointerId === look.id) look.id = null; };
   const onWheel = (e) => { if (!editing) P.dist = clamp(P.dist + Math.sign(e.deltaY) * 0.25, 1.4, 3.6); };
-  addEventListener('keydown', onKey); addEventListener('keyup', onUp); addEventListener('blur', onBlur); addEventListener('resize', fitLate);
+  addEventListener('keydown', onKey, true); addEventListener('keyup', onUp); addEventListener('blur', onBlur); addEventListener('resize', fitLate);
   canvas.addEventListener('pointerdown', pDown); canvas.addEventListener('pointermove', pMove); canvas.addEventListener('pointerup', pUp); canvas.addEventListener('pointercancel', pUp); canvas.addEventListener('wheel', onWheel, { passive: true });
   function fitLate() { setTimeout(() => { if (!over) fit(); }, 0); }
 
@@ -186,11 +199,11 @@ export async function runHome(A) {
   }
 
   /* ---------- 저장: 바뀌고 1.2초 뒤, 나갈 때 ---------- */
-  let dirty = got.push, saveT = 0, chain = Promise.resolve(), warned = false;
+  let dirty = !visit && got.push, saveT = 0, chain = Promise.resolve(), warned = false;
   function flush() {
-    clearTimeout(saveT); saveT = 0; if (!dirty) return chain; dirty = false; const data = pack(st); ls.set(key, { data, ts: Date.now() });
+    clearTimeout(saveT); saveT = 0; if (!dirty || visit) return chain; dirty = false; const data = pack(st); ls.set(key, { data, ts: Date.now() });
     if (got.local) return chain;
-    return (chain = chain.then(() => store.put(NAME, me.uid, { uid: me.uid, data })).catch((e) => { console.warn('world home: save', e?.code || e); if (!warned) { warned = true; say('서버에 저장하지 못했어요. 이 브라우저에는 남아 있어요.'); } }));
+    return (chain = chain.then(() => store.patch(NAME, me.uid, { uid: me.uid, data, ts: Date.now() })).catch((e) => { console.warn('world home: save', e?.code || e); if (!warned) { warned = true; say('서버에 저장하지 못했어요. 이 브라우저에는 남아 있어요.'); } }));
   }
   const changed = () => { dirty = true; clearTimeout(saveT); saveT = setTimeout(flush, 1200); };
   const onHide = () => { if (document.hidden) flush(); };
@@ -218,14 +231,27 @@ export async function runHome(A) {
   let t0 = performance.now(); for (let i = 0; i < st.items.length; i++) { draw(st.items[i]); if (performance.now() - t0 > 24) { await breathe(0.25 + 0.55 * (i + 1) / st.items.length); t0 = performance.now(); } }
   settle(); dayTick(); view.all(); await breathe(0.88);
   scene.add(mine.g); mine.label.style.display = 'none'; R.shadowMap.autoUpdate = true; sortFrontToBack(R, camera);
-  edit = createEdit({ ui, canvas, camera, st, R, scene, world, items, draw, drop, poseItem, rebuild: build, settle, changed, say, sound, get shell() { return shell; }, get plan() { return plan; } });
-  fit(); light(); if (R.compileAsync) await Promise.race([R.compileAsync(scene, camera).catch(() => {}), new Promise((r) => setTimeout(r, 4000))]);
-  A.prep.playing = true; // 집에 있는 동안에도 공원은 뒤에서 조금씩 짓는다
+  if (!visit) edit = createEdit({ ui, canvas, camera, st, R, scene, world, items, draw, drop, poseItem, rebuild: build, pose: (it) => { const g = items.get(it.id); if (g) poseItem(g, it); }, settle, changed, say, sound, get shell() { return shell; }, get plan() { return plan; } });
+  fit(); light(); await warmShaders(R, scene, camera);
+  const wasPlaying = A.prep.playing; A.prep.playing = true; // 집에 있는 동안에도 공원은 뒤에서 조금씩 짓는다
   await breathe(1); ui.classList.add('ready'); if (got.local) say('집을 이 브라우저에만 저장해요.'); if (dirty) flush();
+  if (!visit && !got.st) setEdit(true); // 처음 온 집은 빈 방 하나: 추천부터 보여 준다
+  // 이름·캐릭터가 바뀌었으면 놀러 온 사람에게도 새 얼굴로
+  if (!visit && row?.id && !got.local) { const p = profileOf(row), look = encode(mine.look); if (me.name && (p.name !== me.name || p.look !== look)) saveProfile(store, me, row, { ...p, look }).then((r) => { if (r.row) row = r.row; }); }
 
   function finish(to) { if (!end) return; const f = end; end = null; f(to); }
   const loop = new Promise((ok) => { end = ok; });
-  ui.addEventListener('click', (e) => { const b = e.target.closest('[data-h],.hm-act'); if (!b) return; b.blur(); const h = b.dataset.h; if (h === 'lobby') finish('lobby'); else if (h === 'view') setView(!first); else if (h === 'edit') setEdit(!editing); else act(); });
+  ui.addEventListener('click', (e) => { const b = e.target.closest('[data-h],.hm-act'); if (!b) return; b.blur(); const h = b.dataset.h; if (h === 'back') finish(A.from === 'park' ? 'park' : 'lobby'); else if (h === 'set') openSet(); else if (h === 'view') setView(!first); else if (h === 'edit') setEdit(!editing); else act(); });
+  // 남의 집: 집주인이 소개를 고치면 바로 바뀌고, 문을 닫거나(나만·차단) 내가 차단하면 나간다
+  const offs = []; if (visit) {
+    let bye = false; const leave = (t) => { if (bye || over) return; bye = true; say(t); setTimeout(() => finish(A.from === 'park' ? 'park' : 'lobby'), 1800); };
+    offs.push(store.watch(NAME, visit.uid, (r) => { if (!r || (store.local && r.vis !== 'all')) return leave('집주인이 문을 닫았어요'); row = r; who.paint(profileOf(r)); }));
+    if (store.safety) offs.push(store.safety.on(() => { if (store.safety.has(visit.uid)) leave('차단했어요'); }));
+  }
+  function openSet() {
+    if (document.querySelector('.hd-over')) return; keys.clear(); if (got.local) return say('지금은 집 설정을 바꿀 수 없어요. 잠시 뒤 다시 해 주세요.');
+    const close = sheet(settingsForm({ store, me, look: () => encode(mine.look), row, back: () => close(), done: (r) => { row = r; close(); say(r.vis === 'only' ? '나만 들어올 수 있어요' : `@${r.id} 로 놀러 올 수 있어요`); } }));
+  }
   let last = performance.now(), raf = 0;
   function frame(now) {
     if (over) return; raf = requestAnimationFrame(frame);
@@ -245,16 +271,28 @@ export async function runHome(A) {
 
   /* ---------- 나가기 ---------- */
   const to = await loop;
-  setEdit(false); over = true; cancelAnimationFrame(raf); ui.classList.remove('ready'); flush();
-  removeEventListener('keydown', onKey); removeEventListener('keyup', onUp); removeEventListener('blur', onBlur); removeEventListener('resize', fitLate); removeEventListener('pagehide', flush); document.removeEventListener('visibilitychange', onHide);
+  if (edit) setEdit(false); over = true; offs.forEach((f) => f?.()); who?.dispose(); document.querySelector('.hd-over')?.remove(); cancelAnimationFrame(raf); ui.classList.remove('ready'); flush();
+  removeEventListener('keydown', onKey, true); removeEventListener('keyup', onUp); removeEventListener('blur', onBlur); removeEventListener('resize', fitLate); removeEventListener('pagehide', flush); document.removeEventListener('visibilitychange', onHide);
   canvas.removeEventListener('pointerdown', pDown); canvas.removeEventListener('pointermove', pMove); canvas.removeEventListener('pointerup', pUp); canvas.removeEventListener('pointercancel', pUp); canvas.removeEventListener('wheel', onWheel);
-  edit.dispose(); saved.parent?.add(mine.g);
+  edit?.dispose(); saved.parent?.add(mine.g);
   const used = new Set(); scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) used.add(m); }); mine.g.position.copy(saved.pos); mine.g.rotation.y = saved.ry; mine.g.visible = true;
   for (const id of [...items.keys()]) drop(id); shell.dispose(); view.dispose(); sun.shadow.map?.dispose();
   // 이 장면에서만 쓴 재질·무늬를 GPU 에서 내린다(다시 들어오면 저절로 다시 올라간다)
   for (const m of used) { for (const k of ['map', 'bumpMap', 'emissiveMap']) m[k]?.dispose(); m.dispose(); }
-  R.toneMappingExposure = saved.exp; R.shadowMap.autoUpdate = saved.auto; R.shadowMap.needsUpdate = true; sortFrontToBack(R, A.camera); A.streamer.update(0, 0); A.prep.playing = false;
+  R.toneMappingExposure = saved.exp; R.shadowMap.autoUpdate = saved.auto; R.shadowMap.needsUpdate = true; sortFrontToBack(R, A.camera); A.streamer.update(0, 0); A.prep.playing = wasPlaying;
   de.classList.remove('home'); setTimeout(() => ui.remove(), 250);
   if (window.__home) delete window.__home;
   return to;
+}
+
+// 왼쪽 위 집주인: 캐릭터 얼굴·이름·아이디·소개, ⋯ = 신고·차단
+function createWho(ui, uid, p, report) {
+  const box = document.createElement('div'); box.className = 'hm-who';
+  box.innerHTML = '<canvas></canvas><div><b></b><small></small><p></p></div><button type="button" aria-label="신고·차단" title="신고·차단"><svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></svg></button>';
+  const cv = box.firstChild; cv.width = cv.height = Math.round(58 * Math.min(3, devicePixelRatio || 1)); ui.append(box);
+  const face = () => paintHead(cv, p.look, uid);
+  const paint = (q) => { p = q; box.querySelector('b').textContent = p.name || '@' + p.id; box.querySelector('small').textContent = '@' + p.id; box.querySelector('p').textContent = p.bio; face(); ui.style.setProperty('--who', box.offsetHeight + 'px'); };
+  box.querySelector('button').onclick = (e) => { e.currentTarget.blur(); report(); };
+  const off = faceicon.onReady(face); paint(p); requestAnimationFrame(() => paint(p));
+  return { paint, dispose: off };
 }

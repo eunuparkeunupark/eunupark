@@ -68,7 +68,7 @@ export function sample(r, now, out) {
 
 export function createNet({ store, getState, onChange, onMessage }) {
   const me = store.me;
-  const sess = sid();
+  let sess = sid(), paused = false; // paused: 집에 가 있는 동안(js/home) 공원에서 잠깐 나간다
   const peers = new Map(); // uid → peer
   const tries = new Map(); // uid → 다시 만든 횟수(실패가 이어지면 점점 늦게 다시 한다)
   const remote = new Map(); // uid → {name, handle, x, y, z, ry, sit, hit, lvl(보낸 쪽이 잰 목소리), heard(내가 받은 소리로 잰 목소리), at(받은 시각), p2p}
@@ -139,7 +139,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
   }
   function onSignal(sig) {
     store.dropSignal(sig.id);
-    if (closed) return;
+    if (closed || paused) return;
     let d; try { d = JSON.parse(sig.data); } catch { return; }
     if (d.to !== sess) return; // 지난 접속의 신호
     let p = peers.get(sig.from);
@@ -190,7 +190,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
   }
   const live = liveTracker();
   function setRows(list) {
-    rows = list;
+    rows = list; if (paused) return;
     const now = Date.now();
     const alive = live(list, now);
     const fresh = list.filter((r) => r.id !== me.uid && alive(r));
@@ -211,7 +211,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
 
   let noLook = false, noIv = false;
   const presence = (extra) => {
-    if (closed) return Promise.resolve();
+    if (closed || paused) return Promise.resolve();
     const s = getState();
     const row = { sess, name: me.name || '', handle: me.handle || '', photo: me.photo || '', ...(me.look && !noLook ? { look: me.look } : {}), ...(s.iv && !noIv ? { iv: true } : {}), x: round(s.x), z: round(s.z), ry: round(s.ry), sit: s.sit || null, ...(extra || {}) };
     // 게시된 규칙이 아직 look·iv 를 모르면 거부된다: 빼고 다시 쓰고(P2P 로만 알림), 이후로도 빼고 쓴다
@@ -426,6 +426,12 @@ export function createNet({ store, getState, onChange, onMessage }) {
     store.removePlayer();
   };
   addEventListener('pagehide', leave);
+  // 잠깐 나갔다 오기: 접속 표시를 지우고 연결을 모두 닫는다(남에게는 나간 사람, 호스트 역할도 넘어감). 돌아오면 새 접속으로 다시 잇는다
+  function pause(v) {
+    if (closed || paused === !!v) return; paused = !!v;
+    if (paused) { for (const uid of [...peers.keys()]) closePeer(uid); remote.clear(); tries.clear(); store.removePlayer(); changed(); }
+    else { sess = sid(); presence(); setRows(rows); }
+  }
 
   return {
     remote, peers, sample,
@@ -434,7 +440,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
     get rows() { return rows.length; },
     get level() { return level; },
     get micOn() { return micOn; },
-    setMic, stage, setStageEC, presence, mixAudio, leave, ctx,
+    setMic, stage, setStageEC, presence, mixAudio, leave, pause, ctx,
     get staging() { return stageOn; },
     // 설정: 사람들 목소리 크기, 내 목소리 크기, 마이크 장치(바뀌면 켜져 있던 마이크를 다시 연다)
     get voice() { return vc ? { gate: !!vc.gate, nr, st: vc.st } : null; }, // 테스트·성능 표시용

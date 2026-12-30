@@ -89,12 +89,10 @@ export function runLobby(A) {
   return new Promise((resolve) => {
     let done = false, last = performance.now(), t = 0, envK = null, camK = 0;
     const tgt = new THREE.Vector3();
+    const keepName = () => { const n = nameIn.value.trim().replace(/\s+/g, ' ').slice(0, 16); if (n) { me.name = n; ls.set(KN, n); mine.setName(n); } };
     function go() {
       if (done) return;
-      const n = nameIn.value.trim().replace(/\s+/g, ' ').slice(0, 16);
-      // 손님(로그인 안 함)은 이름을 써야 들어감
-      if (n) { me.name = n; ls.set(KN, n); mine.setName(n); }
-      ls.set(KL, encode(look));
+      keepName(); ls.set(KL, encode(look));
       done = true;
     }
     root.querySelector('#lbGo').addEventListener('click', go);
@@ -107,20 +105,26 @@ export function runLobby(A) {
     };
     addEventListener('keydown', onKey);
 
-    // 집으로 가기: 구글로 로그인한 회원만(손님·익명 uid 는 막고, 저장도 firestore.rules 의 world_homes 가 막는다). 코드는 처음 갈 때 받는다
-    const homeBtn = root.querySelector('#lbHome'), msg = root.querySelector('#lbMsg'); let msgT = 0;
+    // 집으로 가기: 내 집 / 남의 집 고르는 창(home/door.js). 구글로 로그인한 회원만(저장·보기도 firestore.rules 가 막는다). 코드는 처음 갈 때 받는다
+    const homeBtn = root.querySelector('#lbHome'), msg = root.querySelector('#lbMsg'); let msgT = 0, shut = null;
     const tell = (s) => { msg.textContent = s; msg.hidden = false; clearTimeout(msgT); msgT = setTimeout(() => { msg.hidden = true; }, 3200); };
-    const google = store.local ? !/[?&]guest\b/.test(location.search) : !!me.email && !/^guest_/.test(me.uid);
     homeBtn.addEventListener('click', async () => {
-      if (home || done) return;
-      if (!google) return tell('집은 구글로 로그인한 사람만 갈 수 있어요');
-      homeBtn.disabled = true; homeBtn.textContent = '가는 중…'; nameIn.blur(); let to = '';
-      try { const { runHome } = await import('./home/home.js'); home = true; drag = null; to = await runHome({ renderer, scene, camera, gfx, mine, me, store, sound, prep, streamer, map }); }
+      if (home || done || shut) return; homeBtn.disabled = true; nameIn.blur();
+      try {
+        const [D, W] = await Promise.all([import('./home/door.js'), import('./home/who.js')]);
+        if (!W.canHome(store, me)) tell(W.GUEST);
+        else { await D.css(); keepName(); shut = D.sheet(D.doorCard({ store, me, look: () => encode(look), go: goHome }), () => { shut = null; }); }
+      } catch (e) { console.warn('world: door', e); tell('집을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.'); }
+      homeBtn.disabled = false;
+    });
+    async function goHome(visit) {
+      if (home || done) return; shut?.(); homeBtn.disabled = true; homeBtn.textContent = '가는 중…'; let to = '';
+      try { const { runHome } = await import('./home/home.js'); home = true; drag = null; to = await runHome({ renderer, scene, camera, gfx, mine, me, store, sound, prep, streamer, map, visit }); }
       catch (e) { console.warn('world: home', e); document.documentElement.classList.remove('home'); document.getElementById('home')?.remove(); tell('집을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.'); }
       homeBtn.disabled = false; homeBtn.textContent = '집으로 가기';
       if (home) { home = false; resize(); last = performance.now(); requestAnimationFrame(frame); }
       if (to === 'park') go();
-    });
+    }
 
     let skip = 0;
     function frame(now) {

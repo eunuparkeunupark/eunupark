@@ -1284,14 +1284,45 @@ service cloud.firestore {
     match /world_screens/{id} {
       allow read, delete: if waeAdmin();
     }
-    // 내 집(로비의 '집으로 가기', apps/world/js/home): 본인만. data = 가구·바닥·벽 JSON 글자. member() 라 손님·익명은 못 쓴다
+    // 집(apps/world/js/home): 쓰기는 본인만. data = 벽·가구·바닥 JSON 글자. member() 라 손님·익명은 못 쓴다.
+    // 놀러 오기: vis 'all' 모두 / 'friends' Connect·Chill 친구 / 'only' 나만(없으면 나만). 문서 하나씩만 읽힌다(목록 없음), 차단한 사람은 못 봄
+    // id = 놀러 올 때 찾는 아이디. world_ids/{아이디} 가 그 사람 것일 때만 받고, 바꾸면 옛 아이디 문서를 같이 지워야 한다(한 사람 하나)
+    function homeOpen(uid, d) {
+      return ((d.get('vis', 'only') == 'all')
+          || (d.get('vis', 'only') == 'friends' && (connectFriend(uid, request.auth.uid) || chillPal(uid))))
+        && !blockedBy(uid, request.auth.uid);
+    }
+    function homeId(id) { return id is string && id.matches('^[a-z0-9][a-z0-9_.]{2,19}$'); }
     match /world_homes/{uid} {
-      allow read, delete: if member() && request.auth.uid == uid;
+      allow get: if member() && (request.auth.uid == uid || (resource != null && homeOpen(uid, resource.data)));
+      allow delete: if member() && request.auth.uid == uid
+        && (resource == null || !('id' in resource.data) || !existsAfter(/databases/$(database)/documents/world_ids/$(resource.data.id)));
       allow create, update: if member() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['uid', 'data', 'ts'])
+        && request.resource.data.keys().hasOnly(['uid', 'data', 'ts', 'id', 'vis', 'name', 'look', 'bio'])
         && request.resource.data.uid == uid
         && request.resource.data.data is string && request.resource.data.data.size() <= 60000
-        && request.resource.data.ts is number;
+        && request.resource.data.ts is number
+        && request.resource.data.get('vis', 'only') in ['all', 'friends', 'only']
+        && request.resource.data.get('name', '') is string && request.resource.data.get('name', '').size() <= 40
+        && request.resource.data.get('look', '') is string && request.resource.data.get('look', '').matches('^[0-9]{0,48}$')
+        && request.resource.data.get('bio', '') is string && request.resource.data.get('bio', '').size() <= 120
+        && ((resource != null && 'id' in resource.data)
+          ? (request.resource.data.get('id', '') == resource.data.id
+            || (homeMine(request.resource.data.get('id', ''), uid) && !existsAfter(/databases/$(database)/documents/world_ids/$(resource.data.id))))
+          : (!('id' in request.resource.data) || homeMine(request.resource.data.id, uid)));
+    }
+    function homeMine(id, uid) { return homeId(id) && getAfter(/databases/$(database)/documents/world_ids/$(id)).data.uid == uid; }
+    // 아이디 → 집 주인. 하나씩 찾기만 되고 목록은 못 본다. 남의 아이디는 덮어쓸 수 없다(update 없음)
+    match /world_ids/{id} {
+      allow get: if member();
+      allow create: if member() && homeId(id)
+        && request.resource.data.keys().hasOnly(['uid', 'ts'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.ts is number
+        && getAfter(/databases/$(database)/documents/world_homes/$(request.auth.uid)).data.id == id;
+      allow delete: if member() && resource.data.uid == request.auth.uid
+        && (!existsAfter(/databases/$(database)/documents/world_homes/$(request.auth.uid))
+          || getAfter(/databases/$(database)/documents/world_homes/$(request.auth.uid)).data.get('id', '') != id);
     }
     match /world_boards/{id} {
       allow read: if member();

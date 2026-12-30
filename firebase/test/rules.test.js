@@ -1,5 +1,6 @@
 // Firestore 보안 규칙 테스트 (에뮬레이터). 실행: cd firebase/test && npm test
 // 게시용 규칙 파일 하나(firebase/firestore.rules)를 앱별 시나리오로 검증한다.
+import assert from 'node:assert/strict'
 import test, { after, before, beforeEach } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing'
@@ -203,6 +204,58 @@ test('world: world_homes/{uid} 집은 본인만, 필드·크기 제한, 손님·
   await assertFails(setDoc(at(user('u1')), { ...P, data: 'x'.repeat(60001) }))
   await assertFails(deleteDoc(at(user('u2'))))
   await assertSucceeds(deleteDoc(at(user('u1'))))
+})
+
+test('world: 집 아이디·공개 범위 — 아이디는 한 사람 하나, 모두/친구만/나만, 차단하면 못 봄', async () => {
+  const H = (db, id) => doc(db, 'world_homes/' + id), I = (db, id) => doc(db, 'world_ids/' + id), base = { uid: 'u1', data: '', ts: 1 }
+  const claim = (db, uid, id, old, more = {}) => { const b = writeBatch(db); if (old) b.delete(I(db, old)); b.set(I(db, id), { uid, ts: 1 }); b.set(H(db, uid), { uid, id, data: '', ts: 1, vis: 'all', name: 'N', look: '1234', bio: '안녕', ...more }, { merge: true }); return b.commit() }
+  await assertFails(setDoc(I(user('u1'), 'momo'), { uid: 'u1', ts: 1 }), '집 없이 아이디만')
+  await assertFails(setDoc(H(user('u1'), 'u1'), { ...base, id: 'momo' }), '아이디 문서 없이')
+  await assertSucceeds(claim(user('u1'), 'u1', 'momo'))
+  await assertFails(claim(user('u2'), 'u2', 'momo'), '남이 쓰는 아이디')
+  for (const bad of ['ab', 'Momo', '_ab', 'a b c', 'x'.repeat(21), '한글집']) await assertFails(claim(user('u2'), 'u2', bad), bad)
+  await assertSucceeds(claim(user('u2'), 'u2', 'nana'))
+  // 찾기: 하나씩만
+  await assertSucceeds(getDoc(I(user('u2'), 'momo')))
+  await assertFails(getDocs(collection(user('u2'), 'world_ids')))
+  await assertFails(getDocs(collection(user('u2'), 'world_homes')))
+  await assertFails(getDoc(I(user('guest_1', { guest: true }), 'momo')))
+  await assertFails(getDoc(I(anon(), 'momo')))
+  // 모두
+  await assertSucceeds(getDoc(H(user('u2'), 'u1')))
+  await assertFails(getDoc(H(user('guest_1', { guest: true }), 'u1')))
+  await assertFails(getDoc(H(anon(), 'u1')))
+  await assertFails(setDoc(H(user('u2'), 'u1'), { data: 'x' }, { merge: true }), '남의 집 고치기')
+  // 저장은 가구만 바꿔도 아이디·공개 범위가 남는다
+  await assertSucceeds(setDoc(H(user('u1'), 'u1'), { uid: 'u1', data: '{"v":2}', ts: 5 }, { merge: true }))
+  assert.equal((await getDoc(H(user('u1'), 'u1'))).data().id, 'momo')
+  // 나만
+  await assertSucceeds(setDoc(H(user('u1'), 'u1'), { vis: 'only' }, { merge: true }))
+  await assertFails(getDoc(H(user('u2'), 'u1')))
+  // 친구만: Connect 친구 또는 Chill 친구(수락한 것만)
+  await assertSucceeds(setDoc(H(user('u1'), 'u1'), { vis: 'friends' }, { merge: true }))
+  await assertFails(getDoc(H(user('u2'), 'u1')))
+  await assertSucceeds(setDoc(doc(user('u1'), 'connect_friends/u1/u/u2'), { at: serverTimestamp() }))
+  await assertSucceeds(getDoc(H(user('u2'), 'u1')))
+  await assertFails(getDoc(H(user('u3'), 'u1')))
+  await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'chill_pals/u1_u3'), { u: ['u1', 'u3'], by: 'u1', ok: false, n: {}, at: 1 }))
+  await assertFails(getDoc(H(user('u3'), 'u1')), '아직 수락 안 함')
+  await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'chill_pals/u1_u3'), { u: ['u1', 'u3'], by: 'u1', ok: true, n: {}, at: 1 }))
+  await assertSucceeds(getDoc(H(user('u3'), 'u1')))
+  // 차단하면 친구여도, 모두에게 열려 있어도 못 봄
+  await assertSucceeds(setDoc(doc(user('u1'), 'connect_blocks/u1/u/u2'), { at: serverTimestamp(), name: 'x' }))
+  await assertFails(getDoc(H(user('u2'), 'u1')))
+  await assertSucceeds(setDoc(H(user('u1'), 'u1'), { vis: 'all' }, { merge: true }))
+  await assertFails(getDoc(H(user('u2'), 'u1')))
+  await assertSucceeds(getDoc(H(user('u4'), 'u1')))
+  // 아이디 바꾸기: 옛것을 같이 지워야 하고, 그러면 남이 쓸 수 있다
+  await assertFails(claim(user('u1'), 'u1', 'momo2'), '옛 아이디를 남겨 둠')
+  await assertFails(deleteDoc(I(user('u1'), 'momo')), '쓰는 중인 아이디만 지우기')
+  await assertSucceeds(claim(user('u1'), 'u1', 'momo2', 'momo'))
+  await assertSucceeds(claim(user('u2'), 'u2', 'momo', 'nana'))
+  await assertFails(deleteDoc(I(user('u1'), 'momo')), '남의 아이디')
+  // 이상한 값
+  for (const bad of [{ vis: 'x' }, { bio: 'x'.repeat(121) }, { name: 'x'.repeat(41) }, { look: '<b>' }, { extra: 1 }]) await assertFails(setDoc(H(user('u1'), 'u1'), bad, { merge: true }), JSON.stringify(bad))
 })
 
 test('imageedit: imageedit_users/{uid}/projects·presets 는 본인만, 필드·크기 제한, 다른 하위 컬렉션은 거부', async () => {

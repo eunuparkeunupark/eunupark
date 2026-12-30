@@ -1,5 +1,5 @@
 /* 집(js/home): 로비의 '집으로 가기' 를 눌렀을 때만 받는다 */
-html.home #lobby,html.home #people,html.home #mic{display:none!important}
+html.home #lobby,html.home #people,html.home #mic,html.away #people,html.away #mic,html.away #bbScore{display:none!important}
 #home{position:fixed;inset:0;z-index:8;pointer-events:none;font-family:Inter,"Asta Sans",system-ui,sans-serif;color:#16181d;-webkit-user-select:none;user-select:none}
 #home button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #home button,#home input,.hm-panel{pointer-events:auto}
@@ -44,6 +44,12 @@ html.home #lobby,html.home #people,html.home #mic{display:none!important}
 .hm-card canvas{width:110px;height:82px;pointer-events:none}
 .hm-card span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:13px}
 .hm-card:hover{border-color:#16181d}
+.hm-card.on{box-shadow:0 0 0 2px #16181d;border-color:#16181d}
+#home .hm-card.big svg{width:34px;height:34px;margin:auto;stroke-width:1.7}
+.hm-list:has(.hm-card){padding-top:3px;padding-bottom:3px}
+.hm-len{position:absolute;left:0;top:0;padding:6px 11px;border-radius:999px;background:#2f6fed;color:#fff;font-weight:700;font-size:13px;white-space:nowrap}
+.hm-len[hidden]{display:none}
+.hm-sel small{font-weight:600;font-size:13px;color:#8a8a84;margin-left:4px}
 .hm-list.fin{flex-direction:column;gap:10px;padding:0;overflow:visible}
 .hm-row{gap:14px;align-items:center;flex:none}
 .hm-row .tx{border:1px solid var(--w-border);background:#fff;color:#16181d!important}.hm-row .tx:first-of-type{margin-left:auto}
@@ -68,3 +74,38 @@ html.home #lobby,html.home #people,html.home #mic{display:none!important}
 @media (max-height:500px){.hm-panel{padding-top:6px}.hm-cats{margin-bottom:6px}.hm-list{min-height:92px}.hm-card{height:92px;width:96px;padding:4px}.hm-card canvas{width:74px;height:56px}.hm-sw canvas{width:40px;height:40px}.hm-cols{display:none}.hm-top,.hm-hist{top:calc(var(--w-header-h) - 6px)}}
 @media (min-width:900px) and (min-height:501px){.hm-sel{left:auto;right:var(--w-gutter);bottom:auto;top:calc(var(--w-header-h) + 60px);transform:none;width:206px}.hm-sel .r{flex-wrap:wrap;gap:2px}.hm-sel .r b{width:100%;padding:4px 4px 6px}.hm-sel .r button{width:34px}.hm-sel .c{flex-wrap:wrap}}
 @media (hover:none){#home kbd{display:none}}
+/* 집 가기 창·집 설정(js/home/door.js) */
+.hd-over{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.28)}
+.hd-card{box-sizing:border-box;width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:22px;border-radius:22px;background:#fff;box-shadow:var(--w-sh-pop);display:flex;flex-direction:column;gap:14px;font:600 15px/1.4 Inter,"Asta Sans",system-ui,sans-serif;color:#16181d}
+.hd-card h2{margin:0;font-size:20px;font-weight:800}
+.hd-card button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.hd-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hd-pick{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:148px;padding:14px 8px;border:1px solid var(--w-border);border-radius:18px;background:#fff;box-shadow:var(--w-soft-1);font-weight:700!important;word-break:keep-all}
+.hd-pick:hover,.hd-pick:focus-visible{border-color:#16181d;outline:0}
+.hd-ic svg{width:44px;height:44px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;display:block}
+.hd-me{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px;font-size:14px;color:#6b6b66}
+.hd-me span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hd-me button,.hd-b,.hd-go{flex:none;height:44px;padding:0 20px;border:1px solid var(--w-border);border-radius:14px;background:#fff;font-weight:700!important}
+.hd-me button{height:36px;padding:0 14px;border-radius:12px;font-size:14px}
+.hd-card .hd-go{border-color:#16181d;background:#16181d;color:#fff}.hd-go:disabled{opacity:.5}
+.hd-in{flex:none;display:flex;align-items:center;gap:4px;height:52px;padding:0 16px;border:1px solid var(--w-border);border-radius:14px;font-size:18px}
+.hd-in:focus-within,.hd-f textarea:focus{border-color:#16181d}
+.hd-in b{color:#8a8a84;font-weight:600}.hd-in input{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;color:inherit}
+.hd-f{display:flex;flex-direction:column;gap:8px;font-size:14px;color:#6b6b66}
+.hd-f textarea{box-sizing:border-box;width:100%;padding:12px 16px;border:1px solid var(--w-border);border-radius:14px;outline:0;resize:none;font:500 16px/1.4 Inter,"Asta Sans",system-ui,sans-serif;color:#16181d}
+.hd-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.hd-seg button{height:44px;border:1px solid var(--w-border);border-radius:14px;background:#fff;font-weight:700;font-size:15px;color:#16181d}
+.hd-seg .on{border-color:#16181d;background:#16181d;color:#fff}
+.hd-note{margin:0;min-height:20px;font-weight:500}.hd-msg{margin:0;color:#d23b3b;font-size:14px}.hd-msg:empty{display:none}
+.hd-r{display:flex;justify-content:flex-end;gap:8px}
+/* 남의 집: 왼쪽 위 집주인 */
+.hm-who{position:absolute;left:calc(var(--w-gutter) + env(safe-area-inset-left,0px));top:calc(var(--w-header-h) + env(safe-area-inset-top,0px) + 6px);display:flex;align-items:flex-start;gap:12px;box-sizing:border-box;width:max-content;max-width:min(340px,calc(100vw - 2*var(--w-gutter)));padding:12px 10px 12px 12px;border-radius:20px;background:#fff;box-shadow:var(--w-sh-2);pointer-events:auto}
+.hm-who canvas{flex:none;width:58px;height:58px}
+.hm-who div{min-width:0;flex:1;padding-top:3px}
+.hm-who b,.hm-who small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hm-who b{font-size:17px;font-weight:800}.hm-who small{font-size:13px;font-weight:600;color:#8a8a84}
+.hm-who p{margin:6px 0 0;font-size:14px;line-height:1.4;overflow-wrap:anywhere}.hm-who p:empty{display:none}
+.hm-who button{flex:none;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:none;display:grid;place-items:center}
+.hm-who button:hover{background:#f1f1ee}
+#home.visit .hm-top{top:calc(var(--w-header-h) + env(safe-area-inset-top,0px) + 6px + var(--who,86px) + 10px)}
+@media (max-height:500px){.hm-who{top:calc(var(--w-header-h) - 6px)}#home.visit .hm-top{top:calc(var(--w-header-h) + var(--who,86px) + 2px)}.hd-card{padding:16px;gap:10px}.hd-pick{min-height:104px}}

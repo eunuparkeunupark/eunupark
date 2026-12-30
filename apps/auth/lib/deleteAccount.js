@@ -18,7 +18,7 @@ export const BY_FIELD = [
   ['connect_famreq', 'from'], ['connect_famreq', 'to'], ['connect_chats', 'uids', 'array'],
   ['chill_rooms', 'owner'], ['chill_pals', 'u', 'array'], ['chill_push', 'uid'], ['games_parties', 'hostUid'],
   ['world_chat', 'uid'], ['world_chat_log', 'uid'], ['world_visits', 'uid'], ['world_suggestions', 'uid'], ['world_boards', 'uid'], ['world_screens', 'uid'],
-  ['world_signals', 'from'], ['world_signals', 'to'],
+  ['world_ids', 'uid'], ['world_signals', 'from'], ['world_signals', 'to'],
   ['lightworld_chat', 'uid'], ['lightworld_chat_log', 'uid'], ['lightworld_visits', 'uid'], ['lightworld_signals', 'from'], ['lightworld_signals', 'to'],
 ]
 // 문서 id 가 `<uid>_…` 인 것

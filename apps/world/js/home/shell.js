@@ -6,6 +6,7 @@ import { wallGeo, opensOf, openPos, finishOf, sideRoom } from '../house/plan.js'
 import { buildOpening, floorTexture, floorBump, FLOORS, WALLS, wallTexture, wallBump, M } from '../house/catalog.js';
 import { rb, fuse } from '../house/kit.js';
 import { CEIL } from './plan.js';
+import { inPoly } from '../house/util.js';
 
 const V3 = THREE.Vector3;
 // 삼각형 방향을 원하는 법선 쪽으로
@@ -51,6 +52,8 @@ function wallMesh(g, info, ops) {
   side(...info.left, info.hl, nl, finishOf(w, 'sl')); side(...info.right, -info.hr, nl.clone().negate(), finishOf(w, 'sr'));
   put(flat(info.poly, y1), M('#3c3d40', { r: 0.8 }));
   const quad = (v, nrm) => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(v.flatMap((q) => [q.x, q.y, q.z]), 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); geo.setIndex([0, 1, 2, 0, 2, 3]); put(faceUp(geo, nrm), col); };
+  // 다른 벽에 닿지 않은 끝 마구리
+  for (const [c, e] of [[info.capA, -1], [info.capB, 1]]) if (c) { const q = c.map((v) => [v[0] / 100, v[1] / 100]); quad([new V3(q[0][0], 0, q[0][1]), new V3(q[1][0], 0, q[1][1]), new V3(q[1][0], y1, q[1][1]), new V3(q[0][0], y1, q[0][1])], new V3(d[0] * e, 0, d[1] * e)); }
   // 구멍 안쪽 면(문틀·창틀 자리)
   for (const h of holes) {
     const c = (u, s, y) => P(u, s ? info.hl : -info.hr, y), D = new V3(d[0], 0, d[1]);
@@ -65,10 +68,11 @@ export function buildShell(p) {
   const g = new THREE.Group(), walls = [], doors = [], ceil = new THREE.Group(), G = wallGeo(p);
   const floors = new THREE.Group(); g.add(floors, ceil);
   for (const r of p.rooms) {
-    const geo = flat(r.pts, 0), uv = geo.attributes.uv, pos = geo.attributes.position, cm = FLOORS[r.floor].cm;
+    const isle = p.rooms.some((o) => o !== r && p.rooms.indexOf(o) > p.rooms.indexOf(r) && inPoly(r.at, o.pts)) ? 0.004 : 0; // 큰 방 한가운데 따로 선 칸: 큰 방 바닥·천장과 같은 면이 되지 않게
+    const geo = flat(r.pts, isle), uv = geo.attributes.uv, pos = geo.attributes.position, cm = FLOORS[r.floor].cm;
     for (let k = 0; k < uv.count; k++) uv.setXY(k, pos.getX(k) * 100 / cm, -pos.getZ(k) * 100 / cm);
     const m = new THREE.Mesh(geo, floorMat(r.floor)); m.receiveShadow = true; floors.add(m);
-    const c = new THREE.Mesh(flat(r.pts, CEIL / 100, false), ceilMat()); c.castShadow = c.receiveShadow = true; ceil.add(c);
+    const c = new THREE.Mesh(flat(r.pts, CEIL / 100 - isle, false), ceilMat()); c.castShadow = c.receiveShadow = true; ceil.add(c);
   }
   for (const [id, info] of G) {
     const ops = opensOf(p, id), raw = new THREE.Group();
@@ -78,7 +82,7 @@ export function buildShell(p) {
       const pos = openPos(p, o, G), m = buildOpening(o, info.w.t); m.position.set(pos.c[0] / 100, 0, pos.c[1] / 100); m.rotation.y = -Math.atan2(info.d[1], info.d[0]); w.add(m);
       if (m.leaves?.length) doors.push({ x: pos.c[0] / 100, z: pos.c[1] / 100, k: 0, leaves: m.leaves, entry: o.type === 'door_front' });
     }
-    g.add(w); walls.push({ g: w, a: info.w.a, b: info.w.b });
+    g.add(w); walls.push({ g: w, a: info.w.a, b: info.w.b, src: info.w.src });
   }
   if (Q.lambert) lambertize(g);
   return { g, walls, doors, ceil, geo: G, dispose() { g.removeFromParent(); g.traverse((o) => o.geometry?.dispose()); } };
