@@ -5,11 +5,11 @@
 //   diary_follows/{a_b}          follower(a), followee(b), createdAt
 //   diary_entries/{id}           uid, type(새 글은 파일이 있으면 mixed, 글만 있으면 post. 옛 글: photo|video|music|article, 없으면 post. 화면에는 종류를 안 보여 준다),
 //                                seq(몇 번째 글), date(YYYY-MM-DD), title(새 글은 빈 문자열), mood(옛 일기만 1-5, 새 글 0),
-//                                thumbs[≤10], body(글, article 은 글 전체의 평문), visibility, likes, views, comments, createdAt, w·h(첫 그림 크기)
+//                                thumbs[≤20], body(글, article 은 글 전체의 평문), visibility, likes, views, comments, createdAt, w·h(첫 그림 크기)
 //                                items(mixed: [{k:'p'} | {k:'v'|'a'|'f'(영상·음악·그 밖의 파일), mime, size, p0(첫 조각 번호), parts, dur, w?, h?, name?}], thumbs[i] = 그 파일의 그림(없으면 ''))
 //                                옛 글만: caps(사진·항목마다 캡션), blocks(article: [{side, html, photo(사진 번호|null)}]), media(video|music|post 의 파일 하나: {mime, size, parts, dur, name?})
 //                                → 어떤 글이든 filesOf(entry) 로 같은 모양의 파일 목록을 얻는다
-//     /photos/{0..9}             { data }  원본(압축) 사진
+//     /photos/{0..19}            { data }  원본(압축) 사진
 //     /media/{0..}               { data }  영상·음악·파일(base64 조각, 한 조각 ≤ 700KB 원본)
 //     /likes/{uid}  /views/{uid}(작성자만 봄)  /comments/{id}(uid, parentId, body, createdAt)
 //   diary_notifs/{id}            to, from, kind(like|comment|follow), entryId, createdAt
@@ -24,6 +24,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 import { localDate } from './ui.js';
+import { slimThumbs } from './image.js';
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -481,6 +482,7 @@ export async function nextSeq(me) {
 
 /* ---------- 영상·음악·파일: Storage 없이 Firestore 문서 여러 개에 base64 조각으로 ---------- */
 export const PART = 700_000;                 // 조각 하나의 원본 바이트(base64 로 약 934KB, 문서 한도 1MiB 안)
+export const MAX_ITEMS = 20;                  // 글 하나의 사진·파일 수(규칙 diaryValidEntry 와 같게)
 export const MAX_FILE = 30 * 1024 * 1024;     // 글 하나의 파일 합계(사진은 따로 압축해서 안 셈)
 
 const toBase64 = (blob) => new Promise((resolve, reject) => {
@@ -533,7 +535,7 @@ export async function loadMedia(entry, m, onProgress) {
  * 작성기의 파일 목록 → 저장할 모양. items: [{k:'p', photo, thumb} | {k:'v'|'a'|'f', file, dur, thumb, w, h} | 저장된 파일 {k, meta, thumb}], old = 지금 저장된 filesOf(entry).
  * 새 파일은 저장된 조각들 뒤에 이어 붙인다(고칠 때 남긴 파일의 조각은 그대로). 빠진 파일의 조각 번호는 drop 으로.
  */
-function layoutFiles(items, old = []) {
+async function layoutFiles(items, old = []) {
   const saved = old.map((f) => f.m).filter(Boolean);
   let next = saved.reduce((n, m) => Math.max(n, (m.p0 || 0) + (m.parts || 0)), 0);
   const uploads = []; const photos = [];
@@ -550,7 +552,18 @@ function layoutFiles(items, old = []) {
   if (next > 100) throw new Error('Too many files in one post. Remove some or make a new post.');
   const kept = new Set(meta.filter((m) => m.k !== 'p').map((m) => m.p0));
   const drop = saved.filter((m) => !kept.has(m.p0)).flatMap((m) => Array.from({ length: m.parts || 0 }, (_, k) => (m.p0 || 0) + k));
-  return { meta, thumbs: items.map((it) => it.thumb || ''), uploads, photos, drop };
+  return { meta, thumbs: await slimThumbs(items.map((it) => it.thumb || '')), uploads, photos, drop };
+}
+
+/** 원본 사진은 한 번에 10장까지(요청 하나 10MiB 한도). */
+const PHOTO_BATCH = 10;
+const putPhotos = (batch, entryRef, list) => list.forEach(([i, ph]) => batch.set(doc(entryRef, 'photos', String(i)), { data: ph }));
+async function writePhotos(entryRef, list) {
+  for (let i = 0; i < list.length; i += PHOTO_BATCH) {
+    const batch = writeBatch(db);
+    putPhotos(batch, entryRef, list.slice(i, i + PHOTO_BATCH));
+    await batch.commit();
+  }
 }
 
 async function uploadAll(entryRef, uploads, onProgress) {
@@ -569,7 +582,7 @@ export async function createEntry({ title = '', body, items = [], w, h, onProgre
   const { seq, date } = await nextSeq(me);
   const id = timeId();
   const entryRef = doc(db, 'diary_entries', id);
-  const files = layoutFiles(items);
+  const files = await layoutFiles(items);
   const data = {
     uid, type: items.length ? 'mixed' : 'post', seq, date, title, mood: 0, body, thumbs: files.thumbs, visibility: me.accountType,
     likes: 0, views: 0, comments: 0, createdAt: serverTimestamp(),
@@ -579,10 +592,13 @@ export async function createEntry({ title = '', body, items = [], w, h, onProgre
   const batch = writeBatch(db);
   batch.set(entryRef, data);
   batch.update(doc(db, 'diary_users', uid), { postCount: increment(1) });
-  files.photos.forEach(([i, ph]) => batch.set(doc(entryRef, 'photos', String(i)), { data: ph }));
+  putPhotos(batch, entryRef, files.photos.slice(0, PHOTO_BATCH));
   await batch.commit();
   userCache.delete(uid);
-  try { await uploadAll(entryRef, files.uploads, onProgress); } catch (e) {
+  try {
+    await writePhotos(entryRef, files.photos.slice(PHOTO_BATCH));
+    await uploadAll(entryRef, files.uploads, onProgress);
+  } catch (e) {
     await deleteEntry({ id }).catch(() => {});
     throw e;
   }
@@ -612,7 +628,7 @@ export async function updateEntry(entry, { title, body, caps, items, changed, bl
     data.blocks = blocks; data.thumbs = photos.map((p) => p.thumb);
     shots = photos.map((p, i) => [i, p.photo]);
   } else if (changed || (!title && ['photo', 'video', 'music'].includes(entry.type))) { // 옛 종류는 제목이 꼭 있어야 해서, 지우면 종류도 바꾼다
-    const files = layoutFiles(items, filesOf(entry));
+    const files = await layoutFiles(items, filesOf(entry));
     await uploadAll(entryRef, files.uploads, onProgress);
     const type = typeAfter(entry, title, items);
     if (type !== entry.type) data.type = type;
@@ -622,11 +638,14 @@ export async function updateEntry(entry, { title, body, caps, items, changed, bl
     if (type === 'post' && entry.caps) data.caps = deleteField();
     shots = files.photos; drop = files.drop;
   }
+  // 바뀐 사진만 쓴다. 한 번에 다 못 보내면 뒤 자리(새로 늘어난 자리)부터 먼저 올리고, 앞 10장은 글과 함께
+  const fresh = (shots || []).filter(([i, ph]) => entry.photos?.[i] !== ph);
+  await writePhotos(entryRef, fresh.slice(PHOTO_BATCH).reverse());
   const batch = writeBatch(db);
   if (shots) {
     const have = new Set(shots.map(([i]) => i));
-    shots.forEach(([i, ph]) => batch.set(doc(entryRef, 'photos', String(i)), { data: ph }));
-    for (let i = 0; i < 10; i++) if (!have.has(i)) batch.delete(doc(entryRef, 'photos', String(i)));
+    putPhotos(batch, entryRef, fresh.slice(0, PHOTO_BATCH));
+    for (let i = 0; i < MAX_ITEMS; i++) if (!have.has(i)) batch.delete(doc(entryRef, 'photos', String(i)));
   }
   drop.forEach((k) => batch.delete(doc(entryRef, 'media', String(k))));
   batch.update(entryRef, data);
@@ -646,7 +665,7 @@ export async function deleteEntry(entry) {
     }
   } catch (e) { console.warn('cleanup failed', e); }
   const batch = writeBatch(db);
-  for (let i = 0; i < 10; i++) batch.delete(doc(entryRef, 'photos', String(i)));
+  for (let i = 0; i < MAX_ITEMS; i++) batch.delete(doc(entryRef, 'photos', String(i)));
   batch.delete(entryRef);
   await batch.commit();
 }

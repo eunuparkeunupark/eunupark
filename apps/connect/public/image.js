@@ -66,6 +66,19 @@ export async function compressPhoto(file) {
   return { photo: fit(src, 1600, 600_000), thumb: fit(src, 520, 60_000, 120), w: src.width, h: src.height };
 }
 
+/** 썸네일은 글 문서 하나(1MiB)에 다 들어가야 한다. 합이 넘치면 큰 것만 몫에 맞춰 다시 줄인다. */
+export async function slimThumbs(thumbs, max = 900_000) {
+  if (thumbs.reduce((n, t) => n + t.length, 0) <= max) return thumbs;
+  const each = Math.floor(max / thumbs.length);
+  return Promise.all(thumbs.map(async (t) => {
+    if (t.length <= each) return t;
+    const img = new Image();
+    img.src = t;
+    await img.decode();
+    return fit(img, 520, each, 120);
+  }));
+}
+
 /** 영상 파일 → { poster(data URL), w, h, dur(초) }. 1초(짧으면 중간) 장면을 포스터로. */
 export function videoPoster(file) {
   const url = URL.createObjectURL(file);
