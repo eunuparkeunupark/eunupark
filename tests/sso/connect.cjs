@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
 const { avatarInitial, gateShown, signOut } = require('./ui.cjs');
 const { base, setup, U, SEED, loggedOutView, profileLoggedOut } = require('./connect-kit.cjs')(8771);
 (async () => {
-  const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP whyconnect.eunupark.com 127.0.0.1'] }); const out = []; const rec = (n, ok, d) => out.push([n, ok, d]);
+  const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP whyconnect.eunupark.com 127.0.0.1'] }); const out = []; const rec = (n, ok, d) => out.push([n, ok, d]); let F; // 올려 볼 파일들(C7 에서 만듦)
   { const ctx = await browser.newContext(); const { page, errors, reqs } = await setup(ctx, { session: { value: U } });
     await page.goto(base + '/#/'); await page.waitForTimeout(3000);
     await require('./ui.cjs').shot(page, 'connect');
@@ -58,7 +58,7 @@ const { base, setup, U, SEED, loggedOutView, profileLoggedOut } = require('./con
     // 사진 둘 + 음악 + PDF 를 한 글에
     const png = async (c) => Buffer.from((await page.evaluate((c) => { const k = document.createElement('canvas'); k.width = 640; k.height = 480; const x = k.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 640, 480); x.fillStyle = '#fff'; x.beginPath(); x.arc(320, 240, 120, 0, 7); x.fill(); return k.toDataURL('image/png'); }, c)).split(',')[1], 'base64');
     const wav = Buffer.alloc(44 + 8000 * 2); wav.write('RIFF', 0); wav.writeUInt32LE(36 + 16000, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(16000, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(16000, 40);
-    const F = { red: { name: 'red.png', mimeType: 'image/png', buffer: await png('#c96a5b') }, blue: { name: 'blue.png', mimeType: 'image/png', buffer: await png('#5b86c9') },
+    F = { red: { name: 'red.png', mimeType: 'image/png', buffer: await png('#c96a5b') }, blue: { name: 'blue.png', mimeType: 'image/png', buffer: await png('#5b86c9') },
       song: { name: 'My song.wav', mimeType: 'audio/wav', buffer: wav }, pdf: { name: 'notes.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') } };
     await page.goto(base + '/#/new'); await page.waitForTimeout(800);
     await page.locator('.c-fields input[type=file]').setInputFiles([F.red, F.song, F.pdf]);
@@ -124,6 +124,42 @@ const { base, setup, U, SEED, loggedOutView, profileLoggedOut } = require('./con
     const slim = await page.evaluate(async () => { const { slimThumbs } = await import('/image.js'); const k = document.createElement('canvas'); k.width = 520; k.height = 390; const x = k.getContext('2d'); const im = x.createImageData(520, 390); for (let i = 0; i < im.data.length; i++) im.data[i] = i % 4 === 3 ? 255 : Math.random() * 130 + 60; x.putImageData(im, 0, 0);
       const t = k.toDataURL('image/jpeg', 0.6); const out = await slimThumbs(Array(20).fill(t)); return { before: t.length * 20, after: out.reduce((n, y) => n + y.length, 0), jpeg: out.every((y) => y.startsWith('data:image/jpeg')), same: (await slimThumbs(['a', 'b'])).join('') === 'ab' }; });
     rec('C9e 사진 20장까지(21번째는 안내), 고칠 때는 바뀐 사진만, 썸네일 합은 문서 한도 안', over >= 1 && full === '20,0' && bigPh === 20 && grid === 20 && cut.n === 19 && !cut.last && cut.eighteen && cut.wrote === 0 && slim.before > 900000 && slim.after <= 900000 && slim.jpeg && slim.same && !errors.length, { over, full, bigPh, grid, cut, slim, errors });
+
+    // 끌어서 순서 바꾸기(마우스): 새 글과 고치기
+    await page.goto(base + '/#/new'); await page.waitForTimeout(800);
+    await page.locator('.c-fields input[type=file]').setInputFiles([F.red, F.song, F.pdf, F.blue]); await page.locator('.c-tile .c-remove').nth(3).waitFor(); await page.waitForTimeout(300);
+    const kinds = () => page.locator('.c-tile.item .c-slot').evaluateAll((els) => els.map((x) => x.className.slice(-1)).join(''));
+    const mid = async (i) => { const b = await page.locator('.c-tile.item').nth(i).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    const pull = async (from, to) => { await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move(...to, { steps: 6 }); };
+    const start = await kinds(); const p0 = await mid(0), p2 = await mid(2);
+    await pull(p0, p2); await page.waitForTimeout(250); const lifted = await page.locator('.c-tiles.sorting .c-tile.drag').count(); await shot(page, 'connect-reorder'); await page.mouse.up(); await page.waitForTimeout(250); const dragged = await kinds();
+    const x3 = await page.locator('.c-tile .c-remove').nth(3).boundingBox(); await pull([x3.x + 14, x3.y + 14], p0); await page.mouse.up(); await page.waitForTimeout(250); const byX = await kinds();
+    await pull(p0, p2); await page.keyboard.press('Escape'); await page.mouse.up(); const esc = await kinds();
+    await post(); const so = (await entries()).find((e) => e.items?.map((x) => x.k).join('') === 'pafp');
+    await page.goto(base + `/#/e/${so?.id}/edit`); await page.waitForTimeout(1000);
+    await pull(await mid(3), await mid(0)); await page.mouse.up(); await page.waitForTimeout(250); await post();
+    const so2 = (await entries()).find((e) => e.id === so?.id);
+    rec('C9f 칸을 끌어 순서 바꾸기(마우스): 새 글·고치기 모두 저장, ✕ 를 잡고 끌어도 안 지움, Esc 취소', start === 'pafp' && lifted === 1 && dragged === 'afpp' && byX === 'pafp' && esc === 'pafp' && so2?.items.map((x) => x.k).join('') === 'ppaf' && so.thumbs[0] !== so.thumbs[3] && so2.thumbs[0] === so.thumbs[3] && so2.thumbs[1] === so.thumbs[0] && !errors.length, { start, lifted, dragged, byX, esc, so2: so2?.items, errors });
+    await ctx.close(); }
+  // 휴대폰: 진짜 터치(CDP)로 꾹 눌러 끌기, 그냥 밀면 화면이 넘어감, 아래 끝으로 끌면 저절로 넘어감
+  { const ctx = await browser.newContext({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true }); const { page, errors } = await setup(ctx, { session: { value: U } });
+    const cdp = await ctx.newCDPSession(page);
+    const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    const slide = async (a, b) => { for (let i = 1; i <= 8; i++) { await touch('touchMove', a[0] + (b[0] - a[0]) * i / 8, a[1] + (b[1] - a[1]) * i / 8); await page.waitForTimeout(16); } };
+    await page.goto(base + '/#/new'); await page.waitForTimeout(2500);
+    await page.locator('.c-fields input[type=file]').setInputFiles([F.red, ...Array.from({ length: 17 }, (_, i) => ({ ...F.blue, name: `b${i}.png` }))]); await page.locator('.c-tile .c-remove').nth(17).waitFor(); await page.waitForTimeout(400);
+    const red = await page.locator('.c-tile.item img').first().getAttribute('src');
+    const where = () => page.locator('.c-tile.item img').evaluateAll((els, r) => els.findIndex((x) => x.getAttribute('src') === r), red);
+    const mid = async (i) => { const b = await page.locator('.c-tile.item').nth(i).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    const top = () => page.evaluate(() => scrollY); const toTop = async () => { await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' })); await page.waitForTimeout(200); };
+    await toTop();
+    const s = await mid(4); await touch('touchStart', ...s); await slide(s, [s[0], s[1] - 160]); const none = await page.locator('.sorting').count(); await touch('touchEnd'); await page.waitForTimeout(600); const swiped = await top(), still = await where();
+    await toTop(); const a = await mid(0), b = await mid(4);
+    await touch('touchStart', ...a); await page.waitForTimeout(400); const held = await page.locator('.c-tile.drag').count(); await slide(a, b); await page.waitForTimeout(250); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/connect-reorder-phone.png` }); const fixed = await top(); await touch('touchEnd'); await page.waitForTimeout(300); const at4 = await where();
+    // 끄는 중에 화면을 돌리면 취소하고 그대로 둔다
+    const t = await mid(4); await touch('touchStart', ...t); await page.waitForTimeout(400); await page.setViewportSize({ width: 700, height: 390 }); await page.waitForTimeout(300); await touch('touchMove', t[0], t[1] + 5); await page.waitForTimeout(100); const turned = await page.locator('.sorting').count(); await touch('touchEnd'); await page.setViewportSize({ width: 390, height: 700 }); await page.waitForTimeout(400); await toTop(); const kept = await where();
+    const c = await mid(4); await touch('touchStart', ...c); await page.waitForTimeout(400); await slide(c, [c[0], 690]); await page.waitForTimeout(1500); const auto = await top(); await touch('touchEnd'); await page.waitForTimeout(300); const far = await where();
+    rec('C9g 휴대폰: 꾹 눌러 끌면 순서 이동(화면은 그대로), 그냥 밀면 화면이 넘어감, 아래 끝으로 끌면 저절로 넘어가 멀리도 옮김', swiped > 60 && !none && still === 0 && held === 1 && fixed === 0 && at4 === 4 && !turned && kept === 4 && auto > 60 && far > 10 && !errors.length, { swiped, none, still, held, fixed, at4, turned, kept, auto, far, errors });
     await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, errors, api } = await setup(ctx, { session: { value: U }, seed: SEED });
     const shot = require('./ui.cjs').shot;
