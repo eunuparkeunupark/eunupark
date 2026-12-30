@@ -2,7 +2,7 @@
 //   아래 툴바: 홈 #/ (글 피드) · Today #/today (today.js) · 채팅 #/chat (chat.js) · 내 프로필 #/u/<아이디>(글·달력·Lists).
 //   Ancestry(family.js)·Recommendation(recs.js, /api/recs)은 잠시 화면에서 뺐다. 파일·데이터·규칙은 그대로 있다.
 import * as data from './data.js';
-import { renderComposer, TYPE_LABEL } from './composer.js';
+import { renderComposer } from './composer.js';
 import { compressAvatar, safeImg } from './image.js';
 import { sanitizeToFragment } from './richtext.js';
 import { h, icon, ICONS, avatarEl, timeAgo, toast, seqLabel, fmtDate, fmtDur, fmtSize, localDate, fmtSpent, levelOf } from './ui.js';
@@ -267,24 +267,27 @@ function openSettings() {
   h('div', { class: 'row' }, h('button', { class: 'btn secondary', type: 'button', onClick: closeModal }, 'Cancel'), submit)), { cls: 'wide' });
 }
 
-/* ---------- photo viewer (Mixed 는 사진 항목만 넘겨 본다, 사진마다 캡션) ---------- */
-async function openViewer(entry, start) {
-  let i = start;
-  let photos = entry.thumbs.slice();
-  const order = entry.thumbs.map((_, k) => k).filter((k) => entry.type !== 'mixed' || entry.items[k]?.k === 'p');
+/* ---------- 사진 크게 보기: list = [{ e: 글, f: 사진(data.filesOf) }]. link 면 그 글로 가는 버튼도 ---------- */
+function openViewer(list, at, { link = false } = {}) {
+  let i = at;
+  const full = new Map(); // 원본은 보는 사진만 받는다
   const img = h('img', { alt: '' });
   const counter = h('span', { class: 'viewer-count' });
   const caption = h('p', { class: 'viewer-cap' });
   const show = () => {
-    img.src = safeImg(photos[i]) || '';
-    counter.textContent = order.length > 1 ? `${order.indexOf(i) + 1} / ${order.length}` : '';
-    caption.textContent = entry.caps?.[i] || '';
+    const cur = list[i];
+    img.src = safeImg(full.get(cur) || cur.f.thumb) || '';
+    counter.textContent = list.length > 1 ? `${i + 1} / ${list.length}` : '';
+    caption.replaceChildren(cur.e.caps?.[cur.f.i] || '', link ? postLink(cur.e) : '');
+    if (!full.has(cur)) {
+      data.getPhoto(cur.e, cur.f.i).then((src) => { if (!safeImg(src)) return; full.set(cur, src); if (list[i] === cur) img.src = src; }).catch((e) => console.warn(e));
+    }
   };
-  const step = (d) => { i = order[(order.indexOf(i) + d + order.length) % order.length]; show(); };
+  const step = (d) => { i = (i + d + list.length) % list.length; show(); };
   const ov = openModal(h('div', { class: 'viewer' },
     img,
-    order.length > 1 && h('button', { class: 'viewer-nav prev', 'aria-label': 'Previous', onClick: () => step(-1) }, '‹'),
-    order.length > 1 && h('button', { class: 'viewer-nav next', 'aria-label': 'Next', onClick: () => step(1) }, '›'),
+    list.length > 1 && h('button', { class: 'viewer-nav prev', 'aria-label': 'Previous', onClick: () => step(-1) }, '‹'),
+    list.length > 1 && h('button', { class: 'viewer-nav next', 'aria-label': 'Next', onClick: () => step(1) }, '›'),
     counter,
     h('button', { class: 'viewer-close', 'aria-label': 'Close', onClick: closeModal }, '✕'),
     caption), { cls: 'viewer-modal' });
@@ -293,7 +296,18 @@ async function openViewer(entry, start) {
   document.addEventListener('keydown', onKey);
   new MutationObserver((_, obs) => { if (!ov.isConnected) { document.removeEventListener('keydown', onKey); obs.disconnect(); } })
     .observe($('#modal-root'), { childList: true });
-  try { photos = await data.getPhotos(entry); if (ov.isConnected) show(); } catch (e) { console.warn(e); }
+}
+const postLink = (e) => h('a', { class: 'post-link', href: `#/e/${e.id}` }, 'View post');
+
+/** 영상 하나 크게(프로필의 Video). 열자마자 받아서 재생한다. */
+function openVideo(e, f) {
+  const player = playerEl(e, f, () => countView(e));
+  const { w, h: hh } = f.m;
+  player.style.width = `min(94vw, 880px, ${Math.round(80 * (w && hh ? w / hh : 16 / 9))}vh)`;
+  openModal(h('div', { class: 'viewer' }, player,
+    h('button', { class: 'viewer-close', 'aria-label': 'Close', onClick: closeModal }, '✕'),
+    h('p', { class: 'viewer-cap' }, postLink(e))), { cls: 'viewer-modal' });
+  player.querySelector('.e-play').click();
 }
 
 /* ---------- who liked / who read (작성자만) ---------- */
@@ -313,57 +327,56 @@ async function openPeople(entry, kind) {
     : [h('p', { class: 'people-empty' }, kind === 'likes' ? 'No likes yet.' : 'No one has read this yet.')]));
 }
 
-/* ---------- 글 종류별 본문: 사진 / 영상 / 음악 / 파일 / Mixed / Article 줄 ---------- */
-function photoGrid(entry) {
-  const thumbs = entry.thumbs.map(safeImg).filter(Boolean);
-  if (!thumbs.length) return null;
-  const n = thumbs.length > 3 ? 'many' : thumbs.length;
-  return h('div', { class: `e-photos n-${n}` }, thumbs.map((t, i) => h('button', {
-    type: 'button', class: 'e-photo', 'aria-label': `Photo ${i + 1}`, onClick: () => openViewer(entry, i),
-  }, h('img', { src: t, alt: '', loading: 'lazy' }))));
+/* ---------- 글 안의 파일(data.filesOf): 사진 / 영상 / 음악 / 그 밖의 파일 ---------- */
+// 하나를 틀면 다른 영상·음악은 멈춘다
+document.addEventListener('play', (e) => document.querySelectorAll('audio, video').forEach((m) => { if (m !== e.target) m.pause(); }), true);
+/** 조회: Read more 를 누르거나 재생·받기를 했을 때 한 번. 셌으면 true */
+async function countView(entry) {
+  if (!me) return false;
+  try { return await data.addView(entry); } catch (e) { console.warn('view', e); return false; }
+}
+const baseName = (n) => String(n || '').replace(/\.[^.]+$/, '');
+
+function photoGrid(entry, photos, all) {
+  return h('div', { class: `e-photos n-${photos.length > 3 ? 'many' : photos.length}` }, photos.map((f) => h('button', {
+    type: 'button', class: 'e-photo', 'aria-label': `Photo ${f.i + 1}`, onClick: () => openViewer(all.map((x) => ({ e: entry, f: x })), all.indexOf(f)),
+  }, h('img', { src: safeImg(f.thumb), alt: '', loading: 'lazy' }))));
 }
 
-/**
- * 영상·음악: 처음엔 포스터/커버 + 재생 버튼. 누르면 파일 조각을 받아 재생한다(받는 동안 진행 막대).
- * m = 받을 파일(entry.media 또는 Mixed 항목), kind = 'video'|'music'
- */
-function playerEl(entry, countView, { m = entry.media, kind = entry.type === 'video' ? 'video' : 'music', cover = entry.thumbs[0], name = entry.title } = {}) {
-  const isVideo = kind === 'video';
-  cover = safeImg(cover);
+/** 영상·음악: 처음엔 포스터/커버 + 재생 버튼. 누르면 파일 조각을 받아 재생한다(받는 동안 진행 막대). */
+function playerEl(entry, { k, thumb, m }, onPlay) {
+  const isVideo = k === 'v';
+  const cover = safeImg(thumb);
   const bar = h('i');
   const prog = h('div', { class: 'progress', hidden: true }, bar);
   const play = h('button', { type: 'button', class: 'e-play', 'aria-label': 'Play' }, h('span', { class: 'play-ico', html: ICONS.play }));
   const box = isVideo
-    ? h('div', { class: 'e-video', style: m?.w && m?.h ? { aspectRatio: `${m.w} / ${m.h}` } : entry.w && entry.h && m === entry.media ? { aspectRatio: `${entry.w} / ${entry.h}` } : null },
-      cover && h('img', { src: cover, alt: '' }), play, prog)
+    ? h('div', { class: 'e-video', style: m.w && m.h ? { aspectRatio: `${m.w} / ${m.h}` } : null }, cover && h('img', { src: cover, alt: '' }), play, prog)
     : h('div', { class: 'e-music' },
       h('div', { class: `e-cover${cover ? '' : ' empty'}` }, cover ? h('img', { src: cover, alt: '' }) : h('span', { class: 'vinyl' }), play),
       h('div', { class: 'e-track' },
-        h('b', {}, name || m?.name || 'Untitled track'),
-        h('small', {}, [entry.author.name, fmtDur(m?.dur)].filter(Boolean).join(' · ')),
+        h('b', {}, baseName(m.name) || entry.title || 'Untitled track'),
+        h('small', {}, [entry.author.name, fmtDur(m.dur)].filter(Boolean).join(' · ')),
         h('div', { class: 'e-audio' }), prog));
   play.addEventListener('click', async () => {
-    if (!m) return toast('No file');
     play.disabled = true; prog.hidden = false; bar.style.width = '0';
     let url;
-    try { url = await data.loadMedia(entry, (f) => { bar.style.width = `${Math.round(f * 100)}%`; }, m); } catch (e) {
+    try { url = await data.loadMedia(entry, m, (f) => { bar.style.width = `${Math.round(f * 100)}%`; }); } catch (e) {
       play.disabled = false; prog.hidden = true; return toast(errText(e));
     }
     prog.hidden = true;
+    if (!box.isConnected) return; // 받는 동안 닫았다
     const el = h(isVideo ? 'video' : 'audio', { src: url, controls: true, playsinline: true, autoplay: true, poster: isVideo ? cover : null });
     if (isVideo) box.replaceChildren(el);
     else { play.remove(); box.querySelector('.e-audio').replaceChildren(el); box.classList.add('playing'); }
     el.play().catch(() => {});
-    if (me) countView();
+    onPlay();
   });
   return box;
 }
 
-/** Post 에 붙은 파일: 영상·음악이면 플레이어, 그 밖은 이름·크기 + 받기 */
-function fileEl(entry, countView) {
-  const m = entry.media;
-  if (/^video\/(mp4|webm|quicktime)$/.test(m.mime)) return playerEl(entry, countView, { kind: 'video', name: m.name });
-  if (/^audio\//.test(m.mime)) return playerEl(entry, countView, { kind: 'music', name: m.name || entry.title });
+/** 그 밖의 파일: 이름·크기 + 받기 */
+function fileEl(entry, { m }, onPlay) {
   const bar = h('i');
   const prog = h('div', { class: 'progress', hidden: true }, bar);
   const btn = h('button', { type: 'button', class: 'btn sm secondary' }, icon('download'), 'Download');
@@ -371,10 +384,10 @@ function fileEl(entry, countView) {
     if (!me) { loginPrompt('Sign in to download'); return; }
     btn.disabled = true; prog.hidden = false;
     try {
-      const url = await data.loadMedia(entry, (f) => { bar.style.width = `${Math.round(f * 100)}%`; });
+      const url = await data.loadMedia(entry, m, (f) => { bar.style.width = `${Math.round(f * 100)}%`; });
       const a = h('a', { href: url, download: m.name || 'file' });
       document.body.append(a); a.click(); a.remove();
-      countView();
+      onPlay();
     } catch (e) { toast(errText(e)); }
     btn.disabled = false; prog.hidden = true;
   });
@@ -383,31 +396,28 @@ function fileEl(entry, countView) {
     h('div', { class: 'e-file-info' }, h('b', {}, m.name || 'File'), h('small', {}, fmtSize(m.size)), prog),
     btn);
 }
+const mediaEl = (entry, f, onPlay) => (f.k === 'f' ? fileEl : playerEl)(entry, f, onPlay);
 
-/** 사진마다 캡션(Photo) / Mixed: 항목을 차례로, 아래에 각자의 캡션 */
-function itemList(entry, countView) {
-  const caps = entry.caps || [];
-  const kinds = entry.type === 'mixed' ? entry.items.map((m) => m.k) : entry.thumbs.map(() => 'p');
-  return h('div', { class: 'e-items' }, kinds.map((k, i) => {
-    let el;
-    if (k === 'p') {
-      const src = safeImg(entry.thumbs[i]);
-      el = src && h('button', { type: 'button', class: 'e-photo e-item-photo', 'aria-label': `Photo ${i + 1}`, onClick: () => openViewer(entry, i) },
-        h('img', { src, alt: '', loading: 'lazy' }));
-    } else {
-      const m = entry.items[i];
-      el = playerEl(entry, countView, { m, kind: k === 'v' ? 'video' : 'music', cover: entry.thumbs[i], name: m.name ? m.name.replace(/\.[^.]+$/, '') : '' });
-    }
-    return h('figure', { class: 'e-item' }, el, caps[i] && h('figcaption', {}, caps[i]));
-  }));
-}
-
-function entryMedia(entry, countView) {
-  if (entry.type === 'video' || entry.type === 'music') return playerEl(entry, countView);
+/** 글의 파일들을 올린 순서대로. 이어진 사진은 한 묶음으로, 옛 글의 사진마다 캡션이 있으면 하나씩 캡션과 함께. */
+function entryMedia(entry, onPlay) {
   if (entry.type === 'article') return null; // 사진은 각 줄 안에
-  if (entry.type === 'mixed' || (entry.type === 'photo' && entry.caps)) return itemList(entry, countView);
-  if (entry.type === 'post' && entry.media) return fileEl(entry, countView);
-  return photoGrid(entry);
+  const files = data.filesOf(entry).filter((f) => f.k !== 'p' || safeImg(f.thumb));
+  const photos = files.filter((f) => f.k === 'p');
+  if (entry.caps?.some(Boolean)) {
+    return h('div', { class: 'e-items' }, files.map((f) => h('figure', { class: 'e-item' },
+      f.k === 'p' ? h('button', { type: 'button', class: 'e-photo e-item-photo', 'aria-label': `Photo ${f.i + 1}`, onClick: () => openViewer(photos.map((x) => ({ e: entry, f: x })), photos.indexOf(f)) },
+        h('img', { src: safeImg(f.thumb), alt: '', loading: 'lazy' })) : mediaEl(entry, f, onPlay),
+      entry.caps[f.i] && h('figcaption', {}, entry.caps[f.i]))));
+  }
+  const out = [];
+  for (let i = 0; i < files.length; i++) {
+    if (files[i].k !== 'p') { out.push(mediaEl(entry, files[i], onPlay)); continue; }
+    const run = [];
+    while (files[i]?.k === 'p') run.push(files[i++]);
+    i -= 1;
+    out.push(photoGrid(entry, run, photos));
+  }
+  return out;
 }
 
 /** Article 한 줄(옛 Connect): 사진(왼쪽/오른쪽) + 서식 있는 글. 저장된 HTML 은 늘 다시 거른다. */
@@ -417,7 +427,10 @@ function blockEl(entry, b) {
   const text = h('div', { class: 'block-text' });
   text.append(sanitizeToFragment(b.html));
   return h('section', { class: `block${b.side === 'right' ? ' right' : ''}${src ? '' : ' no-media'}` },
-    src && h('button', { type: 'button', class: 'block-media', 'aria-label': 'Open photo', onClick: () => openViewer(entry, i) }, h('img', { src, alt: '', loading: 'lazy' })),
+    src && h('button', { type: 'button', class: 'block-media', 'aria-label': 'Open photo', onClick: () => {
+      const photos = data.filesOf(entry).filter((f) => safeImg(f.thumb));
+      openViewer(photos.map((f) => ({ e: entry, f })), photos.findIndex((f) => f.i === i));
+    } }, h('img', { src, alt: '', loading: 'lazy' })),
     text);
 }
 
@@ -450,18 +463,16 @@ function entryCard(entry) {
     : h('span', { class: 'stat' }, icon('eye'), viewsN);
 
   // 긴 글은 몇 줄만 보여주고 Read more 로 펼친다. 조회는 Read more 를 눌렀을 때(영상·음악은 재생했을 때)만 기록한다.
-  const countView = async () => {
-    try { if (await data.addView(entry)) { entry.views += 1; viewsN.textContent = entry.views; } } catch (e) { console.warn('view', e); }
-  };
+  const seen = async () => { if (await countView(entry)) { entry.views += 1; viewsN.textContent = entry.views; } };
   const bodyEl = entry.type === 'article'
     ? h('div', { class: 'blocks clamp' }, entry.blocks.map((b) => blockEl(entry, b)))
-    : entry.body && !entry.caps ? h('p', { class: 'e-body clamp' }, entry.body) : null; // 사진마다 캡션이면 각 사진 아래에
+    : entry.body && !entry.caps?.some(Boolean) ? h('p', { class: 'e-body clamp' }, entry.body) : null; // 사진마다 캡션이면 각 사진 아래에
   const readMore = h('button', { class: 'read-more', type: 'button', hidden: true }, 'Read more');
   readMore.addEventListener('click', async () => {
     if (!me) { loginPrompt('Sign in to keep reading'); return; }
     bodyEl.classList.remove('clamp');
     readMore.hidden = true;
-    countView();
+    seen();
   });
   if (bodyEl) {
     requestAnimationFrame(() => {
@@ -566,14 +577,13 @@ function entryCard(entry) {
   } else if (me) {
     ownerMenu = safetyMenu(author, { kind: 'content', ref: `e/${entry.id}`, sample: [entry.title, entry.body, ...(entry.caps || [])].filter(Boolean).join('\n'), after: route });
   }
-  return h('article', { class: `entry t-${entry.type}` },
+  return h('article', { class: `entry${entry.type === 'article' ? ' is-article' : ''}` },
     h('a', { class: 'e-author', href: `#/u/${author.username}` }, avatarEl(author, 48), h('span', {}, author.name)),
     h('div', { class: 'e-head' },
       h('div', { class: 'e-headtext' },
         h('a', { class: 'e-day', href: `#/e/${entry.id}` }, h('b', {}, seqLabel(entry)), h('span', { class: 'e-date' }, fmtDate(entry.date))),
-        entry.title && h('h2', { class: 'e-title' }, h('a', { href: `#/e/${entry.id}` }, entry.title))),
-      h('span', { class: `badge t-${entry.type}` }, icon(entry.type), TYPE_LABEL[entry.type])),
-    entryMedia(entry, countView),
+        entry.title && h('h2', { class: 'e-title' }, h('a', { href: `#/e/${entry.id}` }, entry.title)))),
+    entryMedia(entry, seen),
     bodyEl,
     bodyEl && readMore,
     h('div', { class: 'e-stats' },
@@ -585,51 +595,46 @@ function entryCard(entry) {
     more);
 }
 
-/* ---------- 그리드 카드 (옛 Connect): 모두 1:1 정사각. 사진·영상은 그림, 글은 흰 카드. 마우스를 올리면 제목·숫자 ---------- */
-const tint = (e) => `t-${e.type}`;
-const coverOf = (e) => (e.type === 'mixed' ? safeImg(e.thumbs.find((t) => safeImg(t))) : safeImg(e.thumbs[0]));
+/* ---------- 그리드 카드: 모두 1:1 정사각. 그림이 있으면 그림, 음악은 레코드, 글·파일은 흰 카드. 마우스를 올리면 제목·숫자 ---------- */
+/** 카드에 쓸 파일: 그림 있는 첫 사진·영상 */
+const coverFile = (e) => data.filesOf(e).find((f) => f.k !== 'a' && safeImg(f.thumb));
+const multi = (n) => n > 1 && h('span', { class: 'multi' }, icon('files'), n);
 function postCard(e, { showAuthor } = {}) {
-  const t = coverOf(e);
+  const files = data.filesOf(e);
+  const cover = coverFile(e);
+  const track = files.find((f) => f.k === 'a');
   const stats = h('div', { class: 'stats' },
     h('span', { class: 'stat' }, icon('heart'), e.likes), h('span', { class: 'stat' }, icon('eye'), e.views), h('span', { class: 'stat' }, icon('chat'), e.comments));
   const over = h('div', { class: 'over' },
     h('div', { class: 'over-top' }, h('span', { class: 'over-seq' }, seqLabel(e)), h('span', { class: 'over-date' }, fmtDate(e.date))),
-    h('div', { class: 't' }, e.title),
+    h('div', { class: 't' }, e.title || e.body),
     h('div', { class: 'over-bottom' }, showAuthor && h('span', { class: 'over-author' }, avatarEl(e.author, 22), e.author.name), stats));
-  const tag = h('span', { class: `tc-tag t-${e.type}` }, icon(e.type), TYPE_LABEL[e.type]);
-  const label = e.title ? `${seqLabel(e)}: ${e.title}` : seqLabel(e);
-  const href = `#/e/${e.id}`;
-  if (e.type === 'music' || (e.type === 'mixed' && !t)) {
-    const n = e.type === 'mixed' ? e.items.length : 0;
-    return h('a', { class: `card music-card${t ? ' has-cover' : ''}`, href, 'aria-label': label },
+  const attrs = { href: `#/e/${e.id}`, 'aria-label': e.title ? `${seqLabel(e)}: ${e.title}` : seqLabel(e) };
+  if (cover) {
+    return h('a', { class: 'card media-card', ...attrs },
+      h('img', { src: safeImg(cover.thumb), alt: '', loading: 'lazy', draggable: 'false' }),
+      cover.k === 'v' && h('span', { class: 'play', html: ICONS.play }),
+      cover.k === 'v' && cover.m.dur ? h('span', { class: 'dur' }, fmtDur(cover.m.dur)) : null,
+      multi(files.length), over);
+  }
+  if (track && !e.body) {
+    const t = safeImg(track.thumb);
+    return h('a', { class: `card music-card${t ? ' has-cover' : ''}`, ...attrs },
       t && h('img', { class: 'mc-bg', src: t, alt: '', loading: 'lazy', draggable: 'false' }),
       h('div', { class: 'mc' },
         h('div', { class: 'mc-disc' }, t ? h('img', { src: t, alt: '', loading: 'lazy', draggable: 'false' }) : h('span', { class: 'vinyl' })),
-        h('div', { class: 'mc-title' }, e.title || (e.items[0]?.name || '').replace(/\.[^.]+$/, '')),
-        h('div', { class: 'mc-sub' }, [e.author.name, fmtDur((e.media || e.items[0])?.dur)].filter(Boolean).join(' · '))),
-      tag, n > 1 && h('span', { class: 'multi' }, icon('mixed'), n), over);
+        h('div', { class: 'mc-title' }, e.title || baseName(track.m.name)),
+        h('div', { class: 'mc-sub' }, [e.author.name, fmtDur(track.m.dur)].filter(Boolean).join(' · '))),
+      multi(files.length), over);
   }
-  if (!t) { // 글·파일만 있는 Post / Article: 흰 카드에 제목과 글 앞부분
-    const file = e.type === 'post' && e.media;
-    return h('a', { class: `card text-card ${tint(e)}`, href, 'aria-label': label },
-      h('div', { class: 'tc' },
-        h('div', { class: 'tc-head' }, tag),
-        e.title && h('div', { class: 'tc-title' }, e.title),
-        e.body && h('div', { class: 'tc-text' }, e.body),
-        file && h('div', { class: 'tc-file' }, icon(/^audio\//.test(file.mime) ? 'music' : /^video\//.test(file.mime) ? 'video' : 'file'), h('span', {}, file.name || 'File')),
-        showAuthor && h('div', { class: 'tc-author' }, avatarEl(e.author, 22), e.author.name)),
-      over);
-  }
-  const n = e.type === 'photo' || e.type === 'post' || e.type === 'mixed' ? e.thumbs.length : 0;
-  const video = e.type === 'video' || (e.type === 'post' && /^video\//.test(e.media?.mime || '')) || (e.type === 'mixed' && e.items[e.thumbs.indexOf(e.thumbs.find((x) => safeImg(x)))]?.k === 'v');
-  const dur = e.type === 'video' || e.type === 'post' ? e.media?.dur : 0;
-  return h('a', { class: `card media-card ${tint(e)}`, href, 'aria-label': label },
-    h('img', { src: t, alt: '', loading: 'lazy', draggable: 'false' }),
-    video && h('span', { class: 'play', html: ICONS.play }),
-    dur ? h('span', { class: 'dur' }, fmtDur(dur)) : null,
-    n > 1 && h('span', { class: 'multi' }, icon(e.type === 'mixed' ? 'mixed' : 'photo'), n),
-    tag,
-    over);
+  const file = files[0]; // 글 + 음악·파일: 흰 카드에 글 앞부분과 파일 이름
+  return h('a', { class: 'card text-card', ...attrs },
+    h('div', { class: 'tc' },
+      e.title && h('div', { class: 'tc-title' }, e.title),
+      e.body && h('div', { class: 'tc-text' }, e.body),
+      file && h('div', { class: 'tc-file' }, icon(file.k === 'a' ? 'music' : file.k === 'v' ? 'video' : 'file'), h('span', {}, file.m?.name || 'File')),
+      showAuthor && h('div', { class: 'tc-author' }, avatarEl(e.author, 22), e.author.name)),
+    multi(files.length), over);
 }
 
 /** 정사각 카드 격자: 4·3·2칸(최신이 왼쪽 위부터) */
@@ -638,28 +643,38 @@ function masonry(entries, opts) {
   return { grid, stop: () => {} };
 }
 
-const FILTERS = [['', 'ALL'], ['mixed', 'Mixed'], ['photo', 'Photo'], ['video', 'Video'], ['music', 'Music'], ['post', 'Post']];
+/** 글들에서 k 종류 파일만 뽑아 최신 글부터 */
+const pick = (entries, k) => entries.flatMap((e) => data.filesOf(e).filter((f) => f.k === k && (k !== 'p' || safeImg(f.thumb))).map((f) => ({ e, f })));
+/** 사진만·영상만 격자: 누르면 그 자리에서 크게 */
+function thumbGrid(list, open) {
+  return h('div', { class: 'grid' }, list.map(({ e, f }, i) => h('button', { type: 'button', class: 'card media-card', 'aria-label': `${f.k === 'v' ? 'Video' : 'Photo'} from ${seqLabel(e)}`, onClick: () => open(i) },
+    safeImg(f.thumb) && h('img', { src: safeImg(f.thumb), alt: '', loading: 'lazy', draggable: 'false' }),
+    f.k === 'v' && h('span', { class: 'play', html: ICONS.play }),
+    f.k === 'v' && f.m.dur ? h('span', { class: 'dur' }, fmtDur(f.m.dur)) : null)));
+}
+/** 음악만·파일만 목록: 그 자리에서 재생·받기 */
+const mediaRows = (list) => h('div', { class: 'media-rows' }, list.map(({ e, f }) => h('div', { class: 'media-row' }, mediaEl(e, f, () => countView(e)), postLink(e))));
+
+const FILTERS = [['', 'All'], ['p', 'Photo'], ['v', 'Video'], ['a', 'Music'], ['f', 'File']];
+const NONE = { p: 'No photos yet', v: 'No videos yet', a: 'No music yet', f: 'No files yet' };
 let filter = '';
 try { filter = sessionStorage.getItem('wc-filter') || ''; } catch { /* noop */ }
 if (!FILTERS.some(([k]) => k === filter)) filter = '';
-/** ALL / Mixed / Photo / Video / Music / Post 칩 + 그리드(옛 Article 글은 ALL 에만). 비어 있으면 empty 문구. */
-function filteredGrid(entries, { empty = 'No posts yet', showAuthor = false } = {}) {
+/** All = 글 카드 그리드, Photo·Video·Music·File = 글 안의 그 파일만 뽑아 보기 */
+function filteredGrid(entries) {
   const box = h('div', { class: 'grid-box' });
-  let m = null;
   const chips = FILTERS.map(([k, label]) => h('button', {
     class: 'chip', type: 'button', 'aria-pressed': String(k === filter), 'data-k': k,
     onClick: () => { filter = k; try { sessionStorage.setItem('wc-filter', k); } catch { /* noop */ } chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.k === k))); paint(); },
   }, label));
   function paint() {
-    m?.stop(); m = null;
-    const list = filter ? entries.filter((e) => e.type === filter) : entries;
-    if (!list.length) return box.replaceChildren(h('div', { class: 'empty' }, filter ? `No ${FILTERS.find((f) => f[0] === filter)[1].toLowerCase()} posts yet` : empty));
-    m = masonry(list, { showAuthor });
-    box.replaceChildren(m.grid);
+    if (!filter) return box.replaceChildren(masonry(entries).grid);
+    const list = pick(entries, filter);
+    if (!list.length) return box.replaceChildren(h('div', { class: 'empty' }, NONE[filter]));
+    box.replaceChildren(filter === 'p' ? thumbGrid(list, (i) => openViewer(list, i, { link: true }))
+      : filter === 'v' ? thumbGrid(list, (i) => openVideo(list[i].e, list[i].f)) : mediaRows(list));
   }
   paint();
-  const prev = cleanup;
-  cleanup = () => { prev(); m?.stop(); };
   return { chips: h('div', { class: 'chips', role: 'group', 'aria-label': 'Filter' }, chips), box };
 }
 
@@ -723,11 +738,10 @@ function calendar(entries) {
     for (let i = 0; i < first; i++) cells.push(h('div', { class: 'cal-cell blank' }));
     for (let d = 1; d <= days; d++) {
       const list = (byDay.get(`${y}-${m}-${d}`) || []).slice().sort((a, b) => a.seq - b.seq);
-      const cover = list.find((x) => coverOf(x));
-      const t = cover && coverOf(cover);
+      const t = safeImg(list.map(coverFile).find(Boolean)?.thumb);
       const isToday = today.getFullYear() === y && today.getMonth() === m && today.getDate() === d;
       cells.push(list.length
-        ? h('div', { class: `cal-cell has ${tint(list[0])}${t ? '' : ' no-photo'}${isToday ? ' today' : ''}${list.length > 2 ? ' many' : ''}` },
+        ? h('div', { class: `cal-cell has${t ? '' : ' no-photo'}${isToday ? ' today' : ''}${list.length > 2 ? ' many' : ''}` },
           t && h('img', { src: t, alt: '' }), h('span', { class: 'cal-d' }, d),
           h('span', { class: 'cal-n' }, list.map((x) => h('a', { href: `#/e/${x.id}`, title: x.title ? `${seqLabel(x)}: ${x.title}` : seqLabel(x) }, x.seq))))
         : h('div', { class: `cal-cell${isToday ? ' today' : ''}` }, h('span', { class: 'cal-d' }, d)));
@@ -832,7 +846,7 @@ async function viewEntry(id) {
   if (!entry) return status('error-box', 'Post not found');
   document.title = `${entry.title || `${entry.author.name} ${seqLabel(entry)}`} · Connect`;
   const rest = h('div', { class: 'more-from' });
-  app.replaceChildren(h('div', { class: `feed${entry.type === 'article' || entry.type === 'video' || entry.type === 'mixed' ? ' wide' : ''}` },
+  app.replaceChildren(h('div', { class: `feed${entry.type === 'article' || data.filesOf(entry).some((f) => f.k === 'v') ? ' wide' : ''}` },
     h('a', { class: 'back', href: `#/u/${entry.author.username}` }, icon('back'), `Go back to ${pageOf(entry.author)}`),
     entryCard(entry)), rest);
 

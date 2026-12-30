@@ -42,8 +42,8 @@ const FAKE = {
     const save=()=>{try{localStorage.setItem('__fakedb',JSON.stringify(mem))}catch{}};
     const subs2=new Set(); // onSnapshot 구독
     const db={}; export const getFirestore=()=>db; export const connectFirestoreEmulator=()=>{};
-    export const doc=(d,...p)=>({path:p.join('/'),id:p[p.length-1]});
-    export const collection=(d,...p)=>({path:p.join('/')});
+    export const doc=(d,...p)=>({path:(d.path?d.path+'/':'')+p.join('/'),id:p[p.length-1]});
+    export const collection=(d,...p)=>({path:(d.path?d.path+'/':'')+p.join('/')});
     export const getDoc=async(r)=>{st().reads.push(r.path);const v=mem[r.path];return{exists:()=>!!v,data:()=>v||{},id:r.id}};
     // where(==, array-contains)·orderBy·limit·startAfter 만 흉내 낸다. 값이 없는 옛 시험은 그대로 빈 목록.
     const run=(q)=>{const base=q.path||'';const n=base.split('/').length;const at=(o,k)=>k.split('.').reduce((v,x)=>v==null?v:v[x],o);
@@ -138,33 +138,76 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     await page.goto('http://127.0.0.1:8771/#/'); await page.waitForTimeout(2500);
     rec('C6 *.eunupark.com 이 아닌 호스트 → SSO 꺼짐(인증 서버 요청 0건)', reqs.length === 0, { reqs }); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U } });
+    const shot = require('./ui.cjs').shot;
+    const entries = () => page.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('__fakedb') || '{}')).filter(([k]) => /^diary_entries\/[^/]+$/.test(k)).map(([k, v]) => ({ id: k.split('/')[1], ...v })));
+    const post = async () => { await page.locator('.composer button[type=submit]').click(); await page.waitForURL(/#\/e\/[^/]+$/, { timeout: 8000 }).catch(() => {}); await page.waitForTimeout(700); };
     await page.goto(base + '/#/'); await page.waitForTimeout(2500);
-    await page.goto(base + '/#/new'); await page.waitForTimeout(2000);
-    const types = await page.locator('.c-types button').allInnerTexts();
-    const mixedForm = (await page.locator('.c-media.big').count()) === 1 && (await page.locator('.c-capseg').count()) === 1 && (await page.locator('.c-moods, .c-mood').count()) === 0;
-    await require('./ui.cjs').shot(page, 'connect-new');
-    rec('C7 + 작성기 = 종류 Mixed/Photo/Video/Music/Post(Article 없음), 첫 칸 Mixed(큰 칸 + 캡션 All/Each), 기분 없음', types.join(',') === 'Mixed,Photo,Video,Music,Post' && mixedForm, { types, mixedForm });
-    await page.locator('.c-types button', { hasText: 'Post' }).click(); await page.waitForTimeout(200);
-    const post = (await page.locator('.c-fileadd').count()) === 1 && (await page.locator('.c-slot').count()) === 0 && (await page.locator('.c-fileadd', { hasText: 'Add file' }).count()) === 1;
-    const border = await page.evaluate(() => getComputedStyle(document.querySelector('.c-fileadd')).boxShadow);
-    await require('./ui.cjs').shot(page, 'connect-post');
-    rec('C8 Post = Add file 칸 하나(테두리 선 없음)', post && border === 'none', { post, border });
-    await page.locator('.c-types button', { hasText: 'Video' }).click(); await page.waitForTimeout(200);
-    const video = (await page.locator('.c-media.video').count()) === 1 && (await page.locator('.c-caption').count()) === 1;
-    await page.locator('.c-types button', { hasText: 'Music' }).click(); await page.waitForTimeout(200);
-    const music = (await page.locator('.c-media.audio').count()) === 1 && (await page.locator('.c-coverslot').count()) === 1;
-    await page.locator('.c-types button', { hasText: 'Photo' }).click(); await page.waitForTimeout(200);
-    const photo = (await page.locator('.c-media.big').count()) === 1;
-    await page.locator('.c-capseg button', { hasText: 'Each' }).click(); await page.waitForTimeout(100);
-    const each = (await page.locator('.c-caption').count()) === 0 && (await page.locator('.c-caphint').count()) === 1;
-    rec('C9 Video·Music·Photo 칸, 작은 캡션, 캡션 Each', video && music && photo && each && !errors.length, { video, music, photo, each, errors });
-    // 제목 없는 Post 가 그대로 올라간다
-    await page.locator('.c-types button', { hasText: 'Post' }).click(); await page.waitForTimeout(200);
-    await page.locator('textarea.c-body').fill('제목 없는 글');
-    await page.locator('.composer button[type=submit]').click(); await page.waitForTimeout(1500);
-    const saved = await page.evaluate(() => { const db = JSON.parse(localStorage.getItem('__fakedb') || '{}'); const k = Object.keys(db).find((x) => /^diary_entries\/[^/]+$/.test(x)); return k && db[k]; });
-    const formErr = await page.locator('.form-error').first().textContent().catch(() => null);
-    rec('C9b 제목 없는 Post 저장(제목 빈 값, 기분 0)', !!saved && saved.title === '' && saved.type === 'post' && saved.mood === 0 && saved.body === '제목 없는 글' && !errors.length, { saved, errors, formErr, url: page.url() });
+    await page.goto(base + '/#/new'); await page.waitForTimeout(1200);
+    const form = await page.evaluate(() => ({ kids: [...document.querySelector('.c-fields').children].map((x) => x.className), add: document.querySelector('.c-addfile span:not(.ico)')?.textContent, any: !document.querySelector('.c-fields input[type=file]').accept && document.querySelector('.c-fields input[type=file]').multiple, picks: document.querySelectorAll('.composer .seg, .composer [role=radio], .c-title').length }));
+    await shot(page, 'connect-new');
+    rec('C7 + 작성기 = Add file(아무 파일, 여러 개) + 글 칸, 종류 고르기·제목 없음', form.kids.join() === 'c-tiles-wrap,c-body' && form.add === 'Add file' && form.any && !form.picks, form);
+    await page.locator('.composer button[type=submit]').click(); await page.waitForTimeout(200);
+    const empty = await page.locator('.composer .form-error').textContent();
+    await page.locator('textarea.c-body').fill('제목 없는 글'); await post();
+    const [t] = await entries();
+    rec('C8 글만 쓰면 짧은 글(post, 제목 빈 값, 기분 0), 빈 글은 안 올라감', /Write something/.test(empty) && t.type === 'post' && t.title === '' && t.mood === 0 && t.body === '제목 없는 글' && !t.items && (await page.locator('.entry .badge').count()) === 0 && !errors.length, { empty, t, errors });
+
+    // 사진 둘 + 음악 + PDF 를 한 글에
+    const png = async (c) => Buffer.from((await page.evaluate((c) => { const k = document.createElement('canvas'); k.width = 640; k.height = 480; const x = k.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 640, 480); x.fillStyle = '#fff'; x.beginPath(); x.arc(320, 240, 120, 0, 7); x.fill(); return k.toDataURL('image/png'); }, c)).split(',')[1], 'base64');
+    const wav = Buffer.alloc(44 + 8000 * 2); wav.write('RIFF', 0); wav.writeUInt32LE(36 + 16000, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(16000, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(16000, 40);
+    const F = { red: { name: 'red.png', mimeType: 'image/png', buffer: await png('#c96a5b') }, blue: { name: 'blue.png', mimeType: 'image/png', buffer: await png('#5b86c9') },
+      song: { name: 'My song.wav', mimeType: 'audio/wav', buffer: wav }, pdf: { name: 'notes.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') } };
+    await page.goto(base + '/#/new'); await page.waitForTimeout(800);
+    await page.locator('.c-fields input[type=file]').setInputFiles([F.red, F.song, F.pdf]);
+    await page.locator('.c-tile .c-remove').nth(2).waitFor(); await page.locator('.c-fields input[type=file]').setInputFiles([F.blue]);
+    await page.locator('.c-tile .c-remove').nth(3).waitFor(); await page.waitForTimeout(300);
+    await page.locator('textarea.c-body').fill('오늘 찍은 사진이랑 노래'); await shot(page, 'connect-new-files'); await post();
+    const m = (await entries()).find((e) => e.type === 'mixed');
+    const shown = { photos: await page.locator('.entry .e-photo').count(), music: await page.locator('.entry .e-music').count(), file: await page.locator('.entry .e-file', { hasText: 'notes.pdf' }).count(), body: await page.locator('.entry .e-body').innerText().catch(() => '') };
+    await shot(page, 'connect-entry');
+    rec('C9 사진·음악·PDF 를 한 글에 섞어 올림(mixed, 순서대로)', !!m && m.items.map((x) => x.k).join('') === 'pafp' && m.thumbs.length === 4 && m.items[2].p0 === 1 && m.title === '' && shown.photos === 2 && shown.music === 1 && shown.file === 1 && /노래/.test(shown.body) && !errors.length, { items: m?.items, shown, errors });
+
+    // 프로필: 종류만 뽑아 보기
+    const uname = await page.evaluate(() => JSON.parse(localStorage.getItem('__fakedb'))['diary_users/u1'].username);
+    await page.goto(base + '/#/u/' + uname); await page.waitForTimeout(1200); await shot(page, 'connect-all');
+    const chips = await page.locator('.chips .chip').allInnerTexts(); const all = await page.locator('.grid .card').count();
+    const tap = async (k) => { await page.locator(`.chip[data-k="${k}"]`).click(); await page.waitForTimeout(250); };
+    await tap('p'); const photos = await page.locator('.grid button.card img').count(); await shot(page, 'connect-photos');
+    await page.locator('.grid button.card').first().click(); await page.waitForTimeout(500);
+    const count1 = await page.locator('.viewer-count').textContent(); await shot(page, 'connect-photo-view');
+    await page.keyboard.press('ArrowRight'); const count2 = await page.locator('.viewer-count').textContent();
+    await page.locator('.viewer .post-link').click(); await page.waitForTimeout(700); const toPost = page.url().endsWith('#/e/' + m.id) && !(await page.locator('.viewer').count());
+    await page.goto(base + '/#/u/' + uname); await page.waitForTimeout(1000);
+    await tap('a'); const songs = await page.locator('.media-row .e-music', { hasText: 'My song' }).count(); await shot(page, 'connect-music');
+    await page.locator('.media-row .e-play').click(); await page.waitForTimeout(600); const plays = await page.evaluate(() => /^blob:/.test(document.querySelector('.media-row audio')?.src || ''));
+    await tap('f'); const files = await page.locator('.media-row .e-file').count();
+    await tap('v'); const none = await page.locator('.empty').innerText(); await tap('');
+    rec('C9b 프로필 All·Photo·Video·Music·File: 글에서 그 파일만 뽑아 봄, 사진은 이어 넘기고 View post 로 그 글', chips.join() === 'All,Photo,Video,Music,File' && all === 2 && photos === 2 && count1 === '1 / 2' && count2 === '2 / 2' && toPost && songs === 1 && plays && files === 1 && none === 'No videos yet' && !errors.length, { chips, all, photos, count1, count2, toPost, songs, plays, files, none, errors });
+
+    // 고치기: 글에 파일을 더하면 mixed, 섞은 글에서 음악을 빼면 그 조각만 지움
+    await page.goto(base + '/#/e/' + t.id + '/edit'); await page.waitForTimeout(900);
+    await page.locator('.c-fields input[type=file]').setInputFiles([F.pdf]); await page.locator('.c-tile .c-remove').waitFor(); await post();
+    await page.goto(base + '/#/e/' + m.id + '/edit'); await page.waitForTimeout(900);
+    await page.locator('.c-tile .c-remove').nth(1).click(); await post();
+    const after = await page.evaluate(([a, b]) => { const d = JSON.parse(localStorage.getItem('__fakedb')); return { t: d['diary_entries/' + a], m: d['diary_entries/' + b], song: `diary_entries/${b}/media/0` in d, pdf: `diary_entries/${b}/media/1` in d, ph: [0, 1, 2, 3].filter((i) => `diary_entries/${b}/photos/${i}` in d).join('') }; }, [t.id, m.id]);
+    rec('C9c 고치기: 글에 파일 더하기 → mixed, 음악 빼기 → 그 조각만 지우고 사진 자리 맞춤', after.t.type === 'mixed' && after.t.items[0].k === 'f' && after.t.body === '제목 없는 글' && after.m.items.map((x) => x.k).join('') === 'pfp' && !after.song && after.pdf && after.ph === '02' && !errors.length, { after: { ...after, t: { ...after.t, thumbs: 0 }, m: { ...after.m, thumbs: 0 } }, errors });
+
+    // 옛 종류 글도 같은 화면: 사진마다 캡션 있는 Photo, 제목 있는 Music, Video, Article
+    await page.evaluate((ids) => { const d = JSON.parse(localStorage.getItem('__fakedb')); const th = d['diary_entries/' + ids].thumbs[0]; const u = 'u1'; const base = { uid: u, date: '2026-01-02', mood: 0, visibility: 'anyone', likes: 0, views: 0, comments: 0, body: '' };
+      Object.assign(d, { 'diary_entries/9100000000001a': { ...base, seq: 11, type: 'photo', title: 'Old photos', thumbs: [th, th], caps: ['first', ''], body: 'first', createdAt: 5 },
+        'diary_entries/9100000000002a': { ...base, seq: 12, type: 'music', title: 'Old track', thumbs: [], media: { mime: 'audio/mpeg', size: 10, parts: 1, dur: 61 }, createdAt: 4 },
+        'diary_entries/9100000000003a': { ...base, seq: 13, type: 'video', title: 'Old video', thumbs: [th], w: 640, h: 480, media: { mime: 'video/mp4', size: 10, parts: 1, dur: 30 }, createdAt: 3 },
+        'diary_entries/9100000000004a': { ...base, seq: 14, type: 'article', title: 'Old article', thumbs: [th], blocks: [{ side: 'left', html: '<b>hi</b>', photo: 0 }], body: 'hi', createdAt: 2 } });
+      localStorage.setItem('__fakedb', JSON.stringify(d)); }, m.id);
+    await page.goto('about:blank'); await page.goto(base + '/#/u/' + uname); await page.waitForTimeout(2500); await shot(page, 'connect-old');
+    const n = {}; for (const k of ['p', 'v', 'a', 'f']) { await tap(k); n[k] = await page.locator('.grid button.card, .media-row').count(); }
+    await tap('v'); await page.locator('.grid button.card').click(); await page.waitForTimeout(400); const vbox = await page.locator('.viewer .e-video').boundingBox(); await page.keyboard.press('Escape'); await tap('');
+    await page.goto(base + '/#/e/9100000000001a'); await page.waitForTimeout(700); const cap = await page.locator('.entry figcaption').allInnerTexts();
+    await page.goto(base + '/#/e/9100000000001a/edit'); await page.waitForTimeout(700); const oldForm = [await page.locator('.c-title').inputValue(), await page.locator('.c-itemcap').count(), await page.locator('textarea.c-body').count()].join();
+    await page.locator('.c-title').fill('Old photos 2'); await post();
+    await page.goto(base + '/#/e/9100000000004a/edit'); await page.waitForTimeout(700); const art = await page.locator('.is-article .rt').count(); await page.locator('.title-big').fill('Old article 2'); await post();
+    const old = Object.fromEntries((await entries()).map((e) => [e.id, e]));
+    rec('C9d 옛 Photo·Music·Video·Article 글도 뽑아 보기·고치기(제목·캡션 그대로)', JSON.stringify(n) === JSON.stringify({ p: 5, v: 1, a: 1, f: 2 }) && vbox.width > 500 && cap.join() === 'first' && oldForm === 'Old photos,2,0' && old['9100000000001a'].title === 'Old photos 2' && old['9100000000001a'].type === 'photo' && old['9100000000001a'].caps[0] === 'first' && art === 1 && old['9100000000004a'].title === 'Old article 2' && old['9100000000004a'].blocks[0].photo === 0 && !errors.length, { n, vbox, cap, oldForm, art, errors });
     await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, errors, api } = await setup(ctx, { session: { value: U }, seed: SEED });
     const shot = require('./ui.cjs').shot;

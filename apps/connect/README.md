@@ -3,7 +3,7 @@
 **함께 보낸 시간으로 쌓이는 관계.** 팔로우 대신, 실제로 같이 있었던 시간(GPS)으로 친분이 올라간다.
 아래 툴바 `Home · Today(나뭇가지) · Chat · Profile`(로그인 게이트). 홈에서 글 위 프로필 → 그 사람 프로필 → `Chat` → 대화.
 Ancestry·Recommendation 은 **잠시 화면에서 뺐다**(파일·API·규칙·데이터는 그대로). 되살리려면 `app.js` `route()` 와 툴바(또는 다른 자리)에 다시 연결하고 `acceptFamReq`·`syncFamReqs` 를 알림 종·`afterLogin` 에 붙인다.
-옛 **Diary** 의 글 기능(사진·영상·음악·섞어 올리기(Mixed)·글(Post), `diary_*`)은 프로필 안에 그대로 있다(diary.eunupark.com 은 여기로 넘어온다).
+옛 **Diary** 의 글 기능(글 + 사진·영상·음악·파일, `diary_*`)은 프로필 안에 그대로 있다(diary.eunupark.com 은 여기로 넘어온다).
 Vercel 정적 사이트 + Firebase Auth(SSO) + Firestore + Vercel 함수 `api/`(위치만 서버가 다룬다). Cloud Storage 는 쓰지 않는다.
 
 ## 화면
@@ -39,21 +39,17 @@ Firestore 는 배열 안 배열을 못 넣어서 `pts` 는 평평한 배열, 부
 ## 프로필·글
 - 화면은 1:1 정사각 카드 그리드(그라데이션 없음, 흰 글 카드), 마우스를 올리면 반투명 덮개(#번호·날짜·제목·좋아요·조회·댓글).
 - **검색** `#/search?q=` – 오른쪽 위 검색창(좁으면 돋보기). 탭 `All · Users · Title · Content`. 서버 검색이 없어 사용자(최대 1000명)와 볼 수 있는 글(홈 피드 + 공개 글 400개)을 받아 브라우저에서 거른다.
-- **프로필** `#/u/:username` – 아바타, 이름, @아이디, 소개, posts, 나와 함께한 시간(있으면) + Chat 버튼 / Edit profile, 보기 아이콘(배경 없음) 그리드 · 달력 + 공개했으면 Lists. Follow·팔로워 숫자는 없앴다(옛 `diary_follows` 데이터·규칙은 남김). 그리드 칩 `ALL · Mixed · Photo · Video · Music · Post`.
-- **글** `#/e/:id` – #N · 날짜 · 제목 · 종류 배지 · 내용 · 좋아요 · 조회 · 댓글/답글. 아래 "More from <이름>".
-- **쓰기** `#/new`, `#/e/:id/edit` – 오른쪽 아래 `+`. 종류 버튼 `Mixed · Photo · Video · Music · Post`(고친 뒤엔 종류를 못 바꿈). 기분 고르기는 없앴다.
-  - Mixed: 사진·영상·음악을 섞어 1~10개(영상·음악 합계 ≤30MB), 끌어 놓기·‹ › 순서 바꾸기, 제목 선택
-  - Photo: 사진 1~10장(첫 장이 커버). 비어 있으면 영상 칸 같은 큰 칸 하나
-  - Photo·Mixed 캡션: `All`(모두 같은 캡션 = body) / `Each`(사진·항목마다 `caps`)
-  - Video: 영상 1개(≤30MB), 포스터는 브라우저에서 첫 장면으로 / Music: 음원 1개(≤15MB) + 커버(선택). 캡션 칸은 작게
-  - Post: 제목(없어도 됨, 트위터처럼 제목 없이 올라감)·파일 하나(Add file, 아무 형식 ≤30MB: 사진이면 사진, 그 밖은 `media` 조각 + 받기 버튼)·본문
-  - 옛 Article(옛 Connect 편집기)은 새로 못 쓰고, 예전 글을 고칠 때만 그 편집기가 열린다
+- **프로필** `#/u/:username` – 아바타, 이름, @아이디, 소개, posts, 나와 함께한 시간(있으면) + Chat 버튼 / Edit profile, 보기 아이콘(배경 없음) 그리드 · 달력 + 공개했으면 Lists. Follow·팔로워 숫자는 없앴다(옛 `diary_follows` 데이터·규칙은 남김). 칩 `All · Photo · Video · Music · File`: All 은 글 카드, 나머지는 모든 글에서 **그 파일만 뽑아** 보여 준다(사진·영상은 격자 → 누르면 크게, 사진은 글을 넘어 이어서 넘김 / 음악·파일은 목록에서 바로 재생·받기). `View post` 로 원래 글.
+- **글** `#/e/:id` – #N · 날짜 · (옛 글이면 제목) · 파일들(올린 순서, 이어진 사진은 한 묶음) · 글 · 좋아요 · 조회 · 댓글/답글. 아래 "More from <이름>".
+- **쓰기** `#/new`, `#/e/:id/edit` – 오른쪽 아래 `+`. 종류를 고르지 않는다. `Add file` 칸 하나(여러 개, 끌어 놓기, ‹ › 순서 바꾸기) + 글 칸 하나.
+  - 글만 쓰면 짧은 글, 사진만 올리면 사진 글, 사진·영상·음악·아무 파일을 섞어 10개까지(사진을 뺀 파일 합계 ≤30MB). 브라우저가 못 여는 사진·영상은 받기 버튼이 있는 파일로 올라간다.
+  - 옛 글(Photo·Video·Music·Post)도 같은 칸으로 고친다. 옛 글에 제목·사진마다 캡션이 있었으면 그 칸도 보인다. 옛 Article 은 옛 편집기(`article.js`)로.
 - **Edit profile** – 프로필 사진, 이름/소개, Account Type(Anyone / Friends / Only Me), Comment(Allowed / Friends / Banned), Delete my location history(`/api/forget`). Friends = 서로 팔로우했던 사이 **또는** 함께 10분 이상(규칙 `diaryFriends`).
 - **알림** – 좋아요·댓글 + 가족 연결 요청(오른쪽 위 종).
 
 ```
 public/   index.html, styles.css, app.js(라우터·탭·프로필·검색·알림), chat.js, today.js(+today-calc.js, tracker.js), lists.js, recs.js,
-          family.js(+family-graph.js: 관계·배치 순수 함수, 서버도 씀), composer.js(쓰기), richtext.js(Article 편집기·HTML 정리),
+          family.js(+family-graph.js: 관계·배치 순수 함수, 서버도 씀), composer.js(쓰기), article.js(옛 Article 고치기), richtext.js(Article 편집기·HTML 정리),
           ui.js(DOM 헬퍼·아이콘), image.js(사진 압축·영상 포스터·길이), data.js(Firebase + /api), firebase-config.js, vendor/leaflet
 api/      here.js, share.js, forget.js, recs.js, _lib/(admin.js·serviceAccount.js = apps/auth/lib 복사, http.js, meet.js)
 test/     node --test (meet·family·today) — scripts/check.sh 가 돌린다
@@ -64,10 +60,10 @@ test/     node --test (meet·family·today) — scripts/check.sh 가 돌린다
 diary_users/{uid}            username, name, bio, avatar, accountType, commentPolicy, postCount, createdAt, notifSeenAt
 diary_usernames/{username}   { uid }
 diary_follows/{a_b}          follower, followee, createdAt
-diary_entries/{id}           uid, seq, date, type(mixed|photo|video|music|post|article, 없으면 post), title(post·mixed 는 빈 값 가능), mood(옛 일기만 1~5, 새 글 0),
-                             thumbs[], w, h, body, caps(photo·mixed 항목별 캡션), blocks(article),
-                             media(video/music/post 파일: mime,size,parts,dur,name), items(mixed: [{k:'p'}|{k:'v'|'a',mime,size,p0,parts,dur,w,h,name}], thumbs 와 같은 길이),
-                             visibility, likes, views, comments, createdAt
+diary_entries/{id}           uid, seq, date, type(새 글: 파일이 있으면 mixed, 글만이면 post. 옛 글: photo|video|music|article, 없으면 post), title(새 글은 빈 값), mood(옛 일기만 1~5, 새 글 0),
+                             thumbs[], w, h, body, items(mixed: [{k:'p'}|{k:'v'|'a'|'f',mime,size,p0,parts,dur,w,h,name}], thumbs 와 같은 길이),
+                             옛 글만: caps(항목별 캡션), blocks(article), media(파일 하나: mime,size,parts,dur,name),
+                             visibility, likes, views, comments, createdAt      ← 화면은 늘 data.filesOf(entry) 로 읽는다
   /photos/{0..9}             { data }   원본(압축) 사진
   /media/{0..99}             { data }   영상·음원·파일 base64 조각(조각당 원본 700KB, mixed 는 항목마다 p0 부터 이어서)
   /likes/{uid}  /comments/{id}  /views/{uid}
@@ -76,7 +72,7 @@ diary_notifs/{id}            to, from, kind(like|comment|follow), entryId, creat
 - 사진은 브라우저에서 압축해 data URL 로(원본 긴 변 1600px ≤ 600KB, 썸네일 긴 변 520px ≤ 60KB, 비율 유지 → `w`·`h` 로 카드 높이).
 - 영상·음원은 글 문서를 먼저 쓰고 조각을 나눠 쓴다(실패하면 글을 지움). 재생할 때 조각을 받아 Blob URL 로.
 - 문서 ID 는 최신이 먼저 오도록 → `orderBy` 없이 최신순, 복합 색인 불필요. 번호 `seq` 는 `postCount` 와 같은 배치에서 +1(규칙 검사).
-- 종류마다 허용 필드·개수는 규칙 `diaryValidEntry` 가 검사한다. 종류(`type`)는 만든 뒤 못 바꾼다.
+- 종류마다 허용 필드·개수는 규칙 `diaryValidEntry` 가 검사한다. 종류(`type`)는 고칠 때 `mixed`·`post` 로만 바뀔 수 있다(옛 글에 파일을 더하거나 뺄 때).
 
 규칙은 저장소 루트 `firebase/firestore.rules` 의 Connect(`diary_*`) 블록. **게시해야 새 종류가 동작한다**(Firebase 콘솔 → Firestore → 규칙에 파일 전체 붙여넣기 → 게시).
 옛 `connect_*` 컬렉션 규칙은 가져오기 때문에 남겨 둔다.

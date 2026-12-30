@@ -3,13 +3,14 @@
 //   diary_users/{uid}            username, name, bio, avatar, accountType(anyone|friends|only), commentPolicy(allowed|friends|banned), postCount(올린 글 수), createdAt, notifSeenAt
 //   diary_usernames/{username}   { uid }
 //   diary_follows/{a_b}          follower(a), followee(b), createdAt
-//   diary_entries/{id}           uid, type(mixed|photo|video|music|post|article, 없으면 post), seq(몇 번째 글), date(YYYY-MM-DD), title(post·mixed 는 빈 문자열 가능), mood(옛 일기만 1-5, 새 글 0),
-//                                thumbs[≤10], body(본문·캡션, article 은 글 전체의 평문), visibility, likes, views, comments, createdAt
-//                                w·h(카드 비율), blocks(article: [{side, html, photo(사진 번호|null)}]), media(video|music|post 의 파일: {mime, size, parts, dur, name?})
-//                                caps(photo·mixed: 사진·항목마다 캡션, 없으면 body 가 모두의 캡션)
-//                                items(mixed: [{k:'p'} | {k:'v'|'a', mime, size, p0(첫 조각 번호), parts, dur, w?, h?, name?}], thumbs[i] = 그 항목의 썸네일·포스터·커버(없으면 ''))
+//   diary_entries/{id}           uid, type(새 글은 파일이 있으면 mixed, 글만 있으면 post. 옛 글: photo|video|music|article, 없으면 post. 화면에는 종류를 안 보여 준다),
+//                                seq(몇 번째 글), date(YYYY-MM-DD), title(새 글은 빈 문자열), mood(옛 일기만 1-5, 새 글 0),
+//                                thumbs[≤10], body(글, article 은 글 전체의 평문), visibility, likes, views, comments, createdAt, w·h(첫 그림 크기)
+//                                items(mixed: [{k:'p'} | {k:'v'|'a'|'f'(영상·음악·그 밖의 파일), mime, size, p0(첫 조각 번호), parts, dur, w?, h?, name?}], thumbs[i] = 그 파일의 그림(없으면 ''))
+//                                옛 글만: caps(사진·항목마다 캡션), blocks(article: [{side, html, photo(사진 번호|null)}]), media(video|music|post 의 파일 하나: {mime, size, parts, dur, name?})
+//                                → 어떤 글이든 filesOf(entry) 로 같은 모양의 파일 목록을 얻는다
 //     /photos/{0..9}             { data }  원본(압축) 사진
-//     /media/{0..}               { data }  영상·음악 파일(base64 조각, 한 조각 ≤ 700KB 원본)
+//     /media/{0..}               { data }  영상·음악·파일(base64 조각, 한 조각 ≤ 700KB 원본)
 //     /likes/{uid}  /views/{uid}(작성자만 봄)  /comments/{id}(uid, parentId, body, createdAt)
 //   diary_notifs/{id}            to, from, kind(like|comment|follow), entryId, createdAt
 // 글·알림 문서 ID 는 "최신이 먼저" 정렬되게 만든다(timeId) → orderBy 없이도 최신순이라 복합 색인이 필요 없다.
@@ -241,7 +242,7 @@ export async function followList(uid, kind) {
 }
 
 /* ---------- entries ---------- */
-export const TYPES = ['post', 'photo', 'video', 'music', 'article', 'mixed'];
+const TYPES = ['post', 'photo', 'video', 'music', 'article', 'mixed'];
 async function toEntry(id, d) {
   const type = TYPES.includes(d.type) ? d.type : 'post';
   return {
@@ -253,6 +254,27 @@ async function toEntry(id, d) {
     createdAt: ms(d.createdAt), author: await getUserById(d.uid),
   };
 }
+
+const kindOf = (mime) => (/^video\/(mp4|webm|quicktime)$/.test(mime) ? 'v' : /^audio\//.test(mime) ? 'a' : 'f');
+/**
+ * 글 안의 파일을 종류와 상관없이 같은 모양으로: [{ k:'p'|'v'|'a'|'f', i(글 안의 자리 = 사진 번호), thumb, m }]
+ * m = 받을 조각 정보(사진은 null). 옛 Photo·Video·Music·Post·Article 글도 여기서 맞춘다. 남이 쓴 문서라 모양을 믿지 않는다.
+ */
+export function filesOf(e) {
+  if (e.type === 'mixed') {
+    return e.items.map((m, i) => (m?.k === 'p' ? { k: 'p', i, thumb: e.thumbs[i] || '', m: null }
+      : { k: ['v', 'a'].includes(m?.k) ? m.k : 'f', i, thumb: e.thumbs[i] || '', m: m && typeof m === 'object' ? m : {} }));
+  }
+  if (e.media) {
+    const k = e.type === 'video' ? 'v' : e.type === 'music' ? 'a' : kindOf(e.media.mime);
+    const m = { k, ...e.media, p0: 0 };
+    if (k === 'v' && e.w && e.h) { m.w = e.w; m.h = e.h; }
+    return [{ k, i: 0, thumb: e.thumbs[0] || '', m }];
+  }
+  if (e.type === 'video' || e.type === 'music') return [];
+  return e.thumbs.map((thumb, i) => ({ k: 'p', i, thumb, m: null }));
+}
+
 const byNewest = (a, b) => b.createdAt - a.createdAt || (a.id < b.id ? -1 : 1);
 
 /** 한 사람의 일기 중 지금 사용자가 볼 수 있는 것만(규칙과 똑같은 조건으로 쿼리해야 한다). */
@@ -417,11 +439,16 @@ export async function isLiked(id) {
   return uid ? (await getDoc(doc(db, 'diary_entries', id, 'likes', uid))).exists() : false;
 }
 
+/** 원본 사진 하나(없으면 썸네일). i = filesOf 의 자리 */
+export async function getPhoto(entry, i) {
+  const s = await getDoc(doc(db, 'diary_entries', entry.id, 'photos', String(i)));
+  return s.exists() ? s.data().data : entry.thumbs[i];
+}
+/** 고치기용: 자리마다 원본 사진(사진이 아닌 자리는 썸네일) */
 export async function getPhotos(entry) {
-  if (entry.type === 'video' || entry.type === 'music' || (entry.type === 'post' && entry.media)) return entry.thumbs.slice(); // 포스터·커버는 썸네일뿐
-  const snaps = await Promise.all(entry.thumbs.map((t, i) => (entry.type === 'mixed' && entry.items[i]?.k !== 'p'
-    ? null : getDoc(doc(db, 'diary_entries', entry.id, 'photos', String(i))))));
-  return snaps.map((s, i) => (s?.exists() ? s.data().data : entry.thumbs[i]));
+  const out = entry.thumbs.slice();
+  await Promise.all(filesOf(entry).filter((f) => f.k === 'p').map(async (f) => { out[f.i] = await getPhoto(entry, f.i); }));
+  return out;
 }
 
 export async function getComments(id) {
@@ -442,9 +469,9 @@ export async function nextSeq(me) {
   return { seq: (user.postCount || 0) + 1, date: localDate() };
 }
 
-/* ---------- 영상·음악 파일: Storage 없이 Firestore 문서 여러 개에 base64 조각으로 ---------- */
+/* ---------- 영상·음악·파일: Storage 없이 Firestore 문서 여러 개에 base64 조각으로 ---------- */
 export const PART = 700_000;                 // 조각 하나의 원본 바이트(base64 로 약 934KB, 문서 한도 1MiB 안)
-export const MAX_MEDIA = { video: 30 * 1024 * 1024, music: 15 * 1024 * 1024 };
+export const MAX_FILE = 30 * 1024 * 1024;     // 글 하나의 파일 합계(사진은 따로 압축해서 안 셈)
 
 const toBase64 = (blob) => new Promise((resolve, reject) => {
   const r = new FileReader();
@@ -455,7 +482,7 @@ const toBase64 = (blob) => new Promise((resolve, reject) => {
 
 const partsOf = (file) => Math.max(1, Math.ceil(file.size / PART));
 const mimeOf = (file) => (/^[a-z]+\/[a-z0-9.+-]+$/.test((file.type || '').toLowerCase()) ? file.type.toLowerCase() : 'application/octet-stream');
-async function writeMedia(entryRef, file, oldParts, onProgress, p0 = 0) {
+async function writeMedia(entryRef, file, p0, onProgress) {
   const parts = partsOf(file);
   for (let i = 0; i < parts; i += 6) { // 한 번에 최대 6조각(요청 하나 10MiB 한도 안)
     const batch = writeBatch(db);
@@ -463,20 +490,16 @@ async function writeMedia(entryRef, file, oldParts, onProgress, p0 = 0) {
       batch.set(doc(entryRef, 'media', String(p0 + k)), { data: await toBase64(file.slice(k * PART, (k + 1) * PART)) });
     }
     await batch.commit();
-    onProgress?.(Math.min(parts, i + 6) / parts);
+    onProgress(Math.min(parts, i + 6) / parts);
   }
-  if (oldParts > parts) {
-    const batch = writeBatch(db);
-    for (let k = parts; k < oldParts; k++) batch.delete(doc(entryRef, 'media', String(k)));
-    await batch.commit();
-  }
-  return parts;
 }
 
 const mediaUrls = new Map();
-/** 영상·음악·파일을 받아 blob: 주소로. 같은 파일은 한 번만 받는다. m = entry.media 또는 mixed 의 항목(p0 부터 parts 개). onProgress(0..1) */
-export async function loadMedia(entry, onProgress, m = entry.media) {
-  if (!m) throw new Error('No media');
+// 받은 파일을 그 형식 그대로 여는 것은 영상·음악뿐. 나머지(HTML·SVG 등)는 이 사이트의 스크립트로 열리지 않게 이름 없는 형식으로 준다.
+const blobType = (mime) => (/^(video|audio)\/[a-z0-9.+-]+$/.test(mime) ? mime : 'application/octet-stream');
+/** 영상·음악·파일을 받아 blob: 주소로. 같은 파일은 한 번만 받는다. m = filesOf 의 m(p0 부터 parts 개). onProgress(0..1) */
+export async function loadMedia(entry, m, onProgress) {
+  if (!m?.parts) throw new Error('No media');
   const p0 = m.p0 || 0;
   const key = `${entry.id}:${p0}:${m.parts}:${m.size}`;
   if (mediaUrls.has(key)) return mediaUrls.get(key);
@@ -490,17 +513,18 @@ export async function loadMedia(entry, onProgress, m = entry.media) {
     bufs.push(bytes);
     onProgress?.((i + 1) / m.parts);
   }
-  const url = URL.createObjectURL(new Blob(bufs, { type: m.mime }));
+  const url = URL.createObjectURL(new Blob(bufs, { type: blobType(m.mime) }));
   mediaUrls.set(key, url);
   return url;
 }
 
 /**
- * Mixed 항목 정리. items: 작성기의 항목 [{k:'p', photo, thumb, w, h} | {k:'v'|'a', file, dur, thumb, w, h} | 저장된 항목 {k, meta, thumb}].
+ * 작성기의 파일 목록 → 저장할 모양. items: [{k:'p', photo, thumb} | {k:'v'|'a'|'f', file, dur, thumb, w, h} | 저장된 파일 {k, meta, thumb}], old = 지금 저장된 filesOf(entry).
  * 새 파일은 저장된 조각들 뒤에 이어 붙인다(고칠 때 남긴 파일의 조각은 그대로). 빠진 파일의 조각 번호는 drop 으로.
  */
-function layoutMixed(items, oldItems = []) {
-  let next = oldItems.reduce((n, m) => (m.k !== 'p' ? Math.max(n, (m.p0 || 0) + (m.parts || 0)) : n), 0);
+function layoutFiles(items, old = []) {
+  const saved = old.map((f) => f.m).filter(Boolean);
+  let next = saved.reduce((n, m) => Math.max(n, (m.p0 || 0) + (m.parts || 0)), 0);
   const uploads = []; const photos = [];
   const meta = items.map((it, i) => {
     if (it.k === 'p') { photos.push([i, it.photo]); return { k: 'p' }; }
@@ -512,10 +536,9 @@ function layoutMixed(items, oldItems = []) {
     next += m.parts;
     return m;
   });
-  if (next > 99) throw new Error('Too many files in one post. Remove some or make a new post.');
+  if (next > 100) throw new Error('Too many files in one post. Remove some or make a new post.');
   const kept = new Set(meta.filter((m) => m.k !== 'p').map((m) => m.p0));
-  const drop = [];
-  oldItems.forEach((m) => { if (m.k !== 'p' && !kept.has(m.p0)) for (let k = 0; k < m.parts; k++) drop.push(m.p0 + k); });
+  const drop = saved.filter((m) => !kept.has(m.p0)).flatMap((m) => Array.from({ length: m.parts || 0 }, (_, k) => (m.p0 || 0) + k));
   return { meta, thumbs: items.map((it) => it.thumb || ''), uploads, photos, drop };
 }
 
@@ -523,98 +546,80 @@ async function uploadAll(entryRef, uploads, onProgress) {
   const total = uploads.reduce((n, u) => n + u.file.size, 0) || 1;
   let done = 0;
   for (const u of uploads) {
-    await writeMedia(entryRef, u.file, 0, (f) => onProgress?.((done + f * u.file.size) / total), u.p0);
+    await writeMedia(entryRef, u.file, u.p0, (f) => onProgress?.((done + f * u.file.size) / total));
     done += u.file.size;
   }
 }
 
-/**
- * 새 글. type: mixed|photo|video|music|post
- *   photos: [{ photo, thumb }] (data URL, image.js 의 compressPhoto 결과) — post ≤ 1, photo ≤ 10, article ≤ 6
- *   caps: 사진·항목마다 캡션(photo·mixed, 없으면 body 가 캡션), items: mixed 항목(layoutMixed)
- *   blocks: article 의 줄 [{ side, html, photo }], media: { file, dur } (video|music|post 의 파일), cover: 음악 커버 / 영상 포스터 thumb
- */
-export async function createEntry({ type = 'post', title, body, photos = [], blocks, media, cover, caps, items, w, h, onProgress }) {
+/** 새 글. 파일(items, layoutFiles)이 있으면 mixed, 글만 있으면 post 로 저장한다. */
+export async function createEntry({ title = '', body, items = [], w, h, onProgress }) {
   const uid = currentUid();
   const me = await getUserById(uid, true);
   const { seq, date } = await nextSeq(me);
   const id = timeId();
   const entryRef = doc(db, 'diary_entries', id);
+  const files = layoutFiles(items);
   const data = {
-    uid, type, seq, date, title, mood: 0, body,
-    thumbs: cover ? [cover] : photos.map((p) => p.thumb), visibility: me.accountType,
+    uid, type: items.length ? 'mixed' : 'post', seq, date, title, mood: 0, body, thumbs: files.thumbs, visibility: me.accountType,
     likes: 0, views: 0, comments: 0, createdAt: serverTimestamp(),
   };
+  if (items.length) data.items = files.meta;
   if (w && h) { data.w = Math.round(w); data.h = Math.round(h); }
-  if (type === 'article') data.blocks = blocks;
-  if (caps) data.caps = caps;
-  let mixed = null;
-  if (type === 'mixed') {
-    mixed = layoutMixed(items);
-    data.items = mixed.meta; data.thumbs = mixed.thumbs;
-  }
-  if (media) {
-    data.media = { mime: mimeOf(media.file), size: media.file.size, parts: partsOf(media.file), dur: Math.round(media.dur || 0) };
-    if (type === 'post' && media.file.name) data.media.name = String(media.file.name).slice(0, 200);
-  }
   const batch = writeBatch(db);
   batch.set(entryRef, data);
   batch.update(doc(db, 'diary_users', uid), { postCount: increment(1) });
-  if (mixed) mixed.photos.forEach(([i, ph]) => batch.set(doc(entryRef, 'photos', String(i)), { data: ph }));
-  else photos.forEach((p, i) => batch.set(doc(entryRef, 'photos', String(i)), { data: p.photo }));
+  files.photos.forEach(([i, ph]) => batch.set(doc(entryRef, 'photos', String(i)), { data: ph }));
   await batch.commit();
   userCache.delete(uid);
-  const uploads = media ? [{ file: media.file, p0: 0 }] : mixed ? mixed.uploads : [];
-  if (uploads.length) {
-    try { await uploadAll(entryRef, uploads, onProgress); } catch (e) {
-      await deleteEntry({ id, thumbs: data.thumbs, media: data.media }).catch(() => {});
-      throw e;
-    }
+  try { await uploadAll(entryRef, files.uploads, onProgress); } catch (e) {
+    await deleteEntry({ id }).catch(() => {});
+    throw e;
   }
   return { id, seq };
 }
 
+/** 고친 뒤에도 지금 종류로 저장할 수 있으면 그대로, 아니면 mixed(파일 있음)·post(글만). 옛 종류는 규칙이 받는 모양이 좁다. */
+function typeAfter(entry, title, items) {
+  const photosOnly = items.every((it) => it.k === 'p');
+  if (entry.type === 'photo' && title && items.length && photosOnly) return 'photo';
+  if (entry.type === 'post' && photosOnly && items.length <= 3) return 'post';
+  return items.length ? 'mixed' : 'post';
+}
+
 /**
- * 수정. photos 가 null 이면 사진은 그대로, 배열이면 전부 교체. media 가 있으면 파일 교체, media === false 면 파일을 뺀다(post).
- * cover 가 undefined 면 그대로, null 이면 지움(음악). caps 가 null 이면 사진마다 캡션을 지움(undefined 면 그대로).
+ * 수정. items 는 지금 파일 전부(changed 가 아니면 글만 고친다). caps 가 null 이면 사진마다 캡션을 지움(undefined 면 그대로).
+ * 옛 Article 은 blocks·photos 를 넘긴다(사진 전부 교체).
  */
-export async function updateEntry(entry, { title, body, photos, blocks, media, cover, caps, items, w, h, onProgress }) {
+export async function updateEntry(entry, { title, body, caps, items, changed, blocks, photos, w, h, onProgress }) {
   const entryRef = doc(db, 'diary_entries', entry.id);
   const data = { title, body };
   if (entry.type === 'post' && entry.mood) data.mood = 0;
-  if (entry.type === 'article' && blocks) data.blocks = blocks;
   if (w && h) { data.w = Math.round(w); data.h = Math.round(h); }
   if (caps !== undefined) data.caps = caps || deleteField();
-  if (media) {
-    const parts = await writeMedia(entryRef, media.file, entry.media?.parts || 0, onProgress);
-    data.media = { mime: mimeOf(media.file), size: media.file.size, parts, dur: Math.round(media.dur || 0) };
-    if (entry.type === 'post' && media.file.name) data.media.name = String(media.file.name).slice(0, 200);
-  } else if (media === false && entry.media) data.media = deleteField();
-  let mixed = null;
-  if (entry.type === 'mixed' && items) {
-    mixed = layoutMixed(items, entry.items);
-    await uploadAll(entryRef, mixed.uploads, onProgress);
-    data.items = mixed.meta; data.thumbs = mixed.thumbs;
+  let shots = null; let drop = []; // shots: [자리, 원본 사진] 전부
+  if (blocks) {
+    data.blocks = blocks; data.thumbs = photos.map((p) => p.thumb);
+    shots = photos.map((p, i) => [i, p.photo]);
+  } else if (changed || (!title && ['photo', 'video', 'music'].includes(entry.type))) { // 옛 종류는 제목이 꼭 있어야 해서, 지우면 종류도 바꾼다
+    const files = layoutFiles(items, filesOf(entry));
+    await uploadAll(entryRef, files.uploads, onProgress);
+    const type = typeAfter(entry, title, items);
+    if (type !== entry.type) data.type = type;
+    data.thumbs = files.thumbs;
+    if (type === 'mixed') data.items = files.meta; else if (entry.items.length) data.items = deleteField();
+    if (entry.media) data.media = deleteField();
+    if (type === 'post' && entry.caps) data.caps = deleteField();
+    shots = files.photos; drop = files.drop;
   }
   const batch = writeBatch(db);
-  if (mixed) {
-    const have = new Set(mixed.photos.map(([i]) => i));
-    mixed.photos.forEach(([i, ph]) => batch.set(doc(entryRef, 'photos', String(i)), { data: ph }));
+  if (shots) {
+    const have = new Set(shots.map(([i]) => i));
+    shots.forEach(([i, ph]) => batch.set(doc(entryRef, 'photos', String(i)), { data: ph }));
     for (let i = 0; i < 10; i++) if (!have.has(i)) batch.delete(doc(entryRef, 'photos', String(i)));
-    mixed.drop.forEach((k) => batch.delete(doc(entryRef, 'media', String(k))));
-  } else if (photos) {
-    data.thumbs = photos.map((p) => p.thumb);
-    photos.forEach((p, i) => batch.set(doc(entryRef, 'photos', String(i)), { data: p.photo }));
-    for (let i = photos.length; i < Math.max(10, entry.thumbs.length); i++) batch.delete(doc(entryRef, 'photos', String(i)));
   }
-  if (cover !== undefined) data.thumbs = cover ? [cover] : []; // 영상 포스터·음악 커버(사진 칸을 비운 뒤)
+  drop.forEach((k) => batch.delete(doc(entryRef, 'media', String(k))));
   batch.update(entryRef, data);
   await batch.commit();
-  if (media === false && entry.media) {
-    const b2 = writeBatch(db);
-    for (let k = 0; k < entry.media.parts; k++) b2.delete(doc(entryRef, 'media', String(k)));
-    await b2.commit().catch(() => {});
-  }
 }
 
 export async function deleteEntry(entry) {

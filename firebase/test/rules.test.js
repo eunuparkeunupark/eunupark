@@ -446,9 +446,12 @@ test('connect: 사진 0…9, 영상·음악 조각은 작성자만 올리고 공
   await assertSucceeds(getDoc(doc(anon(), 'diary_entries/v1/media/0')), '공개 글은 누구나 재생')
   await assertSucceeds(deleteDoc(doc(user('author'), 'diary_entries/v1/media/1')))
   await assertFails(deleteDoc(doc(user('other'), 'diary_entries/v1/media/0')))
-  // 사진 글에는 조각을 못 붙인다
+  // 옛 사진 글에도 파일을 더할 수 있다(그 뒤 mixed 로). Article 에는 조각을 못 붙인다
   await seed((db) => setDoc(doc(db, 'diary_entries/p1'), diaryEntry({ type: 'photo', mood: 0, thumbs: ['a'] })))
-  await assertFails(setDoc(doc(user('author'), 'diary_entries/p1/media/0'), { data: 'x' }))
+  await assertSucceeds(setDoc(doc(user('author'), 'diary_entries/p1/media/0'), { data: 'x' }))
+  await assertFails(setDoc(doc(user('other'), 'diary_entries/p1/media/0'), { data: 'x' }))
+  await seed((db) => setDoc(doc(db, 'diary_entries/a1'), diaryEntry({ type: 'article', mood: 0, thumbs: [], blocks: [{ side: 'left', html: 'x', photo: null }] })))
+  await assertFails(setDoc(doc(user('author'), 'diary_entries/a1/media/0'), { data: 'x' }))
   await assertSucceeds(setDoc(doc(user('author'), 'diary_entries/p1/photos/9'), { data: 'x' }))
   // Post 의 파일·Mixed 의 영상/음악 조각
   await seed((db) => setDoc(doc(db, 'diary_entries/m1'), diaryEntry({ type: 'mixed', mood: 0, thumbs: [''], items: [{ k: 'a' }] })))
@@ -461,6 +464,24 @@ test('connect: 사진 0…9, 영상·음악 조각은 작성자만 올리고 공
   })
   await assertFails(getDoc(doc(user('stranger'), 'diary_entries/v2/media/0')))
   await assertSucceeds(getDoc(doc(user('author'), 'diary_entries/v2/media/0')))
+})
+
+test('connect: 고치면서 파일을 더하거나 빼면 옛 종류 → mixed·post 로 바뀐다(다른 종류로는 안 됨)', async () => {
+  const edit = (who, id, d) => updateDoc(doc(user(who), `diary_entries/${id}`), d)
+  const file = { k: 'f', mime: 'application/pdf', size: 10, p0: 0, parts: 1, dur: 0, name: 'a.pdf' }
+  await seed(async (db) => {
+    await setDoc(doc(db, 'diary_entries/t1'), diaryEntry({ type: 'post', mood: 0, title: '', thumbs: [] }))
+    await setDoc(doc(db, 'diary_entries/ph'), diaryEntry({ type: 'photo', mood: 0, thumbs: ['a'], caps: ['x'] }))
+    await setDoc(doc(db, 'diary_entries/mu'), diaryEntry({ type: 'music', mood: 0, thumbs: [], media: { mime: 'audio/mpeg', size: 10, parts: 1, dur: 1 } }))
+  })
+  await assertFails(edit('other', 't1', { type: 'mixed', items: [file], thumbs: [''] }), '남의 글')
+  await assertFails(edit('author', 't1', { type: 'photo', title: 't', thumbs: ['a'] }), '옛 종류로')
+  await assertFails(edit('author', 't1', { items: [file], thumbs: [''] }), 'post 에 items')
+  await assertSucceeds(edit('author', 't1', { type: 'mixed', items: [file], thumbs: [''] }), '글 → 파일 더하기')
+  await assertSucceeds(edit('author', 't1', { type: 'post', items: deleteField(), thumbs: [], body: 'only text' }), '파일을 다 빼면 글')
+  await assertSucceeds(edit('author', 'ph', { type: 'mixed', title: '', items: [{ k: 'p' }, file], thumbs: ['a', ''], caps: ['x', ''] }), '사진 글에 파일 더하기')
+  await assertFails(edit('author', 'mu', { type: 'mixed', items: [file], thumbs: [''] }), 'media 를 안 지움')
+  await assertSucceeds(edit('author', 'mu', { type: 'mixed', items: [file], thumbs: [''], media: deleteField() }), '옛 음악 글')
 })
 
 test('connect: 위치 기록은 서버만 쓰고, 하루 기록은 본인만 읽는다', async () => {

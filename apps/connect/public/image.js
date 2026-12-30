@@ -1,6 +1,6 @@
 // 사진 압축: Storage 없이 Firestore 문서에 넣을 수 있게 브라우저에서 JPEG data URL 로 줄인다.
 // 원본(photo): 긴 변 1600px, ≤ 600KB / 썸네일(thumb): 비율 그대로 긴 변 520px, ≤ 60KB(그리드 카드가 비율대로 보인다)
-// 프로필(avatar)·음악 커버(cover): 정사각 256/480px, ≤ 60KB / 영상 포스터(poster): 영상 첫 장면, 긴 변 520px, ≤ 60KB
+// 프로필(avatar): 정사각 256px, ≤ 60KB / 영상 포스터(poster): 영상 첫 장면, 긴 변 520px, ≤ 60KB
 
 async function loadBitmap(file) {
   if (!file.type.startsWith('image/')) throw new Error('Please choose an image file.');
@@ -64,11 +64,6 @@ function square(src, side, maxChars) {
 export async function compressPhoto(file) {
   const src = await loadBitmap(file);
   return { photo: fit(src, 1600, 600_000), thumb: fit(src, 520, 60_000, 120), w: src.width, h: src.height };
-}
-
-/** 음악 커버: 가운데 정사각 */
-export async function compressCover(file) {
-  return square(await loadBitmap(file), 480, 60_000);
 }
 
 /** 영상 파일 → { poster(data URL), w, h, dur(초) }. 1초(짧으면 중간) 장면을 포스터로. */
