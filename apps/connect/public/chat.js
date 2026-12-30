@@ -6,7 +6,7 @@ import { pushRow } from './push.js';
 import { studioBtn } from './studio.js';
 
 const PAGE = 50;
-const MAX_ATTACH = 10; // 한 번에 고를 수 있는 파일 수(메시지는 파일마다 하나)
+const MAX_ATTACH = 20; // 한 번에 고를 수 있는 파일 수(메시지는 파일마다 하나)
 const DENIED = 'Chat is not available yet.'; // 규칙이 아직 게시되지 않았을 때
 
 /* ---------- 내 채팅 목록: 로그인 동안 구독 하나를 툴바(안 읽음 점)와 화면이 같이 쓴다 ---------- */
