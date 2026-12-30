@@ -148,7 +148,7 @@ const photo = {
   app: 'EP Photo', effort: 'low',
   system: `The project is one photo with develop settings, like Lightroom. You get the photo as it looks now with the first message; call look to see it after changes.
 - "values" in <project> lists the settings that are not at their default. "ranges" in <catalog> gives every setting as [min, max, default].
-- "presets" in <catalog> are film and color looks. A preset and your own values work together: apply the preset first, then adjust.
+- "auto_looks" in <catalog> are finished looks that adapt to the light of this photo, for the auto tool; they are the safest way to a good result. "presets" are fixed film and color looks. A preset and your own values work together: apply the preset first, then adjust.
 - Look at the photo before you decide: what is too dark, too bright, too yellow, flat. Then set what this photo needs, not a standard recipe. Small numbers look natural; go beyond 40 only for a strong effect the person asked for.
 - After a larger change call look once and correct what is off, such as blown highlights, muddy shadows or skin that turned orange or green.
 - set_values changes the whole photo. set_mask changes one area only: the subject, the background, the sky, a gradient from one side (linear), an oval (radial), or everything in a range of brightness (luma). Use it when the person names a part of the photo, or when one part needs something the rest doesn't. "masks" in <project> lists the ones that are there; to change one, give its id.
@@ -164,7 +164,7 @@ const photo = {
       x0: N('0 to 1 from the left. linear: where it is full. radial: the center.'), y0: N('0 to 1 from the top.'), x1: N('linear: where it fades out.'), y1: N('linear: where it fades out.'), width: N('radial: 0 to 1 of the long side.'), height: N('radial: 0 to 1 of the long side.'),
       low: N('luma: 0 to 100.'), high: N('luma: 0 to 100.'), invert: B('Everything except the area.'), on: B('Off keeps the mask but hides it.'), name: S('Name.'), remove: B('Remove the mask.') }),
     T('set_scope', 'Only when the project has a "set": choose whether changes go to all photos of the set or to the open photo only.', { all: B('true for all photos, false for this one.') }, ['all']),
-    T('auto', 'Let the editor set light and color automatically. A good start for a plain "fix this photo".'),
+    T('auto', 'Let the editor measure this photo and set its light, white balance and color, finished with a film look that suits it. The best start for a plain "make this photo look good". Without look it keeps the preset that is on and only corrects light and color under it.', { look: S('An id from "auto_looks" in the catalog (the most suitable for this photo comes first), or best for the first one.') }),
     T('reset', 'Put settings back to default.', { keys: A(S('Setting name.'), 'Only these. Default: everything, the preset too.') }),
   ],
 };

@@ -31,7 +31,7 @@ async function openProject(id) {
   const same = SET && SET.id === setIdOf(p); setOpen(p);
   P = p; p.mk = p.mk && typeof p.mk === 'object' ? p.mk : {}; maskData(p.mk); maskReset(); S = normalize(p.s); off.clear(); presetState = null; V.peek = null; IMG = null; histInit();
   $('#home').hidden = true; $('#editor').hidden = false; document.title = `${p.name} · Photo · EP Studio`;
-  pCat = !S.look ? (same ? pCat : 'best') : S.look.id.startsWith('u:') ? 'mine' : (PRESET_GROUPS.find((g) => g.items.some((x) => x.id === S.look.id)) || PRESET_GROUPS[0]).id;
+  pCat = !S.look ? (same ? pCat : 'auto') : autoById(S.look.id) ? 'auto' : S.look.id.startsWith('u:') ? 'mine' : (PRESET_GROUPS.find((g) => g.items.some((x) => x.id === S.look.id)) || PRESET_GROUPS[0]).id;
   stBar.name(p.name); stBar.state(''); updateButtons(); renderPanel(); histClear();
   const msg = $('#pvMsg'); msg.hidden = false; msg.textContent = '불러오는 중…';
   let blob = null; try { blob = await idb.get(id); } catch {}

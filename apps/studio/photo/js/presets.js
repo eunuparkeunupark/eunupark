@@ -2,13 +2,13 @@
 // 프리셋 탭: 종류별 카드(지금 사진에 입힌 썸네일), 대면 미리보기, 누르면 적용, 강도, 내 프리셋 저장, 보정 복사/붙여넣기.
 // 프리셋은 직접 만진 보정(base) 위에 더해진다. 그래서 다른 프리셋으로 바꿔도 내가 맞춘 밝기·색온도는 남는다.
 let thumbEng = null, thumbSrc = null, thumbRun = 0; const thumbCache = new Map();
-let pCat = 'best';
-const CATS = () => [...PRESET_GROUPS.map((g) => [g.id, g.label]), ['mine', '내 프리셋']];
-const catItems = () => pCat === 'mine' ? presetStore.list.slice().sort((a, b) => b.updated - a.updated).map((p) => ({ id: 'u:' + p.id, label: p.name })) : PRESET_GROUPS.find((g) => g.id === pCat).items;
+let pCat = 'auto';
+const CATS = () => [['auto', '자동'], ...PRESET_GROUPS.map((g) => [g.id, g.label]), ['mine', '내 프리셋']];
+const catItems = () => pCat === 'auto' ? autoItems() : pCat === 'mine' ? presetStore.list.slice().sort((a, b) => b.updated - a.updated).map((p) => ({ id: 'u:' + p.id, label: p.name })) : PRESET_GROUPS.find((g) => g.id === pCat).items;
 
 function presetById(id) {
   if (id.startsWith('u:')) { const u = presetStore.list.find((x) => 'u:' + x.id === id); return u && { id, label: u.name, s: u.s, own: true }; }
-  return PRESETS.find((x) => x.id === id);
+  return autoById(id) || PRESETS.find((x) => x.id === id);
 }
 // 내 프리셋은 저장한 값 그대로 바꾸고, 기본 프리셋은 더한다
 function overlay(base, p, k = 1) {
@@ -18,16 +18,17 @@ function overlay(base, p, k = 1) {
   return o;
 }
 // 지금 입힌 프리셋과 그 밑의 내 보정. 값을 직접 만졌거나 되돌렸으면 S.look 에서 다시 구한다
-function curLook() {
-  if (presetState) return presetState;
-  const p = S.look && presetById(S.look.id); if (!p) return null;
-  const base = p.own ? clone(S) : removePreset(S, p.s, S.look.amt); base.look = null;
-  return { id: p.id, label: p.label, ps: p.s, own: !!p.own, base, amount: S.look.amt };
+const curLook = () => presetState || lookOf(S);
+function lookOf(s) {
+  const p = s.look && presetById(s.look.id); if (!p) return null;
+  const v = s.look.v, ps = v ? autoPs(p.s, v) : p.s, base = p.own ? clone(s) : removePreset(s, ps, s.look.amt); base.look = null;
+  return { id: p.id, label: p.label, ps, own: !!p.own, base, amount: s.look.amt, ...(v && { v }) };
 }
 const lookBase = () => { const c = curLook(); if (c) return c.base; const b = clone(S); b.look = null; return b; };
-function setLook(c) {
-  S = normalize(overlay(c.base, { own: c.own, s: c.ps }, c.amount)); S.look = { id: c.id, amt: c.amount }; presetState = c;
+function withLook(c) {
+  const s = normalize(overlay(c.base, { own: c.own, s: c.ps }, c.amount)); s.look = { id: c.id, amt: c.amount, ...(c.v && { v: c.v }) }; return s;
 }
+function setLook(c) { S = withLook(c); presetState = c; }
 
 function lookInfo() {
   const c = curLook(), p = c && presetById(c.id);
@@ -68,14 +69,17 @@ async function presetThumbs() {
     q.width = q.height = n; q.getContext('2d').drawImage(sc, (n - sc.width) / 2, (n - sc.height) / 2);
     thumbEng.setImage(q, n, n); thumbSrc = IMG; thumbCache.clear();
   }
-  const base = { ...lookBase(), masks: [] }, bkey = JSON.stringify(base); let wait = Promise.resolve();
+  const base = { ...lookBase(), masks: [] }, cur = curLook(); let wait = Promise.resolve(), m = null;
+  if (pCat === 'auto') { // 자동은 사진을 잰 뒤에. 어울리는 차례로 카드를 다시 놓는다
+    const was = catItems().map((p) => p.id).join(); m = await autoMeasure(IMG); if (run !== thumbRun || !IMG) return;
+    if (catItems().map((p) => p.id).join() !== was) { renderPanel(); return; }
+  }
   if (thumbCache.size > 240) thumbCache.clear();
   await Promise.all($$('#pBody img[data-pt]').map(async (img) => {
-    const id = img.dataset.pt, k = id + '|' + bkey;
-    if (thumbCache.has(k)) { img.src = thumbCache.get(k); return; }
-    const p = id && presetById(id); if (id && !p) return;
-    const s = p ? normalize(overlay(base, p)) : base;
-    try { await loadFilm(s.film); } catch { return; }
+    const id = img.dataset.pt, p = id && presetById(id), auto = !!p && !!autoById(id); if (id && !p) return;
+    let s = p && !auto ? normalize(overlay(base, p)) : base; try { await loadFilm(auto ? p.s.film : s.film); } catch { return; }
+    if (auto) { await (wait = wait.then(() => new Promise((r) => setTimeout(r, 0)))); if (run !== thumbRun) return; s = withLook(autoLook(m, id, cur, base)); }
+    const k = id + '|' + JSON.stringify({ ...s, look: 0 }); if (thumbCache.has(k)) { img.src = thumbCache.get(k); return; }
     await (wait = wait.then(() => new Promise((r) => setTimeout(r, 0)))); if (run !== thumbRun) return; // 한 장씩, 사이에 화면이 움직일 틈을 준다
     thumbEng.render(s); const u = thumbEng.canvas.toDataURL('image/jpeg', 0.86); thumbCache.set(k, u); img.src = u;
   }));
@@ -85,22 +89,27 @@ let peekId = null;
 function peekLook(card) {
   const id = card && IMG ? card.dataset.look : null; if (id === peekId) return; peekId = id;
   if (id == null || id === (curLook()?.id || '')) { if (V.peek) { V.peek = null; draw(); } return; }
-  const p = id && presetById(id), s = p ? normalize(overlay(lookBase(), p)) : lookBase();
+  const p = id && presetById(id); if (p && autoById(id)) { autoTake(id).then((c) => { if (c && peekId === id) { V.peek = withLook(c); draw(); } }); return; }
+  const s = p ? normalize(overlay(lookBase(), p)) : lookBase();
   loadFilm(s.film).then(() => { if (peekId === id) { V.peek = s; draw(); } }, () => {});
 }
 function pickLook(id, step) {
-  const c = curLook(); if ((c ? c.id : '') === id) return;
+  if ((curLook()?.id || '') === id) return;
   const p = id && presetById(id); if (id && !p) return;
-  V.peek = null; peekId = id;
+  if (p && autoById(id)) { pickId = id; autoTake(id).then((c) => { if (c && pickId === id) putPick(c, p, step); }); return; }
+  pickId = null; putPick(p && { id: p.id, label: p.label, ps: p.s, own: !!p.own, base: lookBase(), amount: 1 }, p, step);
+}
+let pickId = null;
+function putPick(c, p, step) {
+  pickId = null; V.peek = null; peekId = c ? c.id : '';
   const last = P.hist[P.hi]; if (step && last && last.step && P.hi > 0) { setTake(last); P.hist.splice(P.hi); P.hi--; } // 화살표로 훑은 것은 기록 한 줄로
-  const base = lookBase();
-  if (p) setLook({ id: p.id, label: p.label, ps: p.s, own: !!p.own, base, amount: 1 }); else { S = normalize(base); presetState = null; }
-  commit(p ? `프리셋: ${p.label}` : '프리셋 빼기'); if (step && P.hi > 0) P.hist[P.hi].step = 1;
+  if (c) setLook(c); else { S = normalize(lookBase()); presetState = null; }
+  commit(p ? `${c.v ? '자동' : '프리셋'}: ${p.label}` : '프리셋 빼기'); if (step && P.hi > 0) P.hist[P.hi].step = 1;
   afterEdit(); lookUI();
 }
 // ← → : 앞뒤 프리셋
 function stepPreset(d) {
-  const ids = ['', ...catItems().map((p) => p.id)], i = ids.indexOf(curLook()?.id || '');
+  const ids = ['', ...catItems().map((p) => p.id)], i = ids.indexOf(pickId || curLook()?.id || '');
   pickLook(ids[(Math.max(i, 0) + d + ids.length) % ids.length], true);
   $('#pBody .pcard.on')?.scrollIntoView({ block: 'nearest' });
 }

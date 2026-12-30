@@ -374,7 +374,8 @@ body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 
 <script type="module">
 import * as G from './grade.js';
-window.EPI_LIB = G;
+import * as A from './auto.js';
+window.EPI_LIB = { ...G, ...A };
 </script>
 <script defer src="../studio-bar.js"></script>
 <script defer src="../studio-ai.js"></script>
@@ -384,6 +385,7 @@ window.EPI_LIB = G;
 <script defer src="js/view.js"></script>
 <script defer src="js/props.js"></script>
 <script defer src="js/presets.js"></script>
+<script defer src="js/autoui.js"></script>
 <script defer src="js/set.js"></script>
 <script defer src="js/maskui.js"></script>
 <script defer src="js/phone.js"></script>

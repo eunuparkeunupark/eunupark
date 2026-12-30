@@ -54,7 +54,7 @@ function secBody(sec) {
     if (g.wheels) { h += wheelsHTML(); continue; }
     if (g.film) h += filmHTML();
     if (g.grain) h += `<div class="seg" style="margin:4px 0 6px">${GRAINS.map(([v, l]) => `<button data-grain="${v}" class="${S.grainType === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-    if (g.label) h += `<div class="grp">${g.label}${g.auto ? '<button data-act="auto" title="자동 톤">자동</button>' : ''}${g.reseed ? '<button data-act="reseed">자리 바꾸기</button>' : ''}</div>`;
+    if (g.label) h += `<div class="grp">${g.label}${g.auto ? '<button data-act="tone" title="지금 프리셋은 두고 밝기와 색만 맞추기">자동</button>' : ''}${g.reseed ? '<button data-act="reseed">자리 바꾸기</button>' : ''}</div>`;
     h += g.rows.map((r) => slider(r)).join('');
   }
   return h;
@@ -224,6 +224,7 @@ function propsInit() {
     if (d.cat) { pickCat(d.cat); return; }
     switch (d.act) {
       case 'auto': applyAuto(); return;
+      case 'tone': applyTone(); return;
       case 'pickwb': V.pick ? stopPick() : startPick('wb', (wb) => { S.temp = wb.temp; S.tint = wb.tint; S.wb = 'custom'; presetState = null; commit('화이트 밸런스: 스포이드'); renderPanel(); }); renderPanel(); return;
       case 'snap': { const n = prompt('스냅숏 이름', `스냅숏 ${(P.snaps || []).length + 1}`); if (!n) return; (P.snaps = P.snaps || []).push({ l: n.slice(0, 60), s: clone(S) }); scheduleSave(); renderPanel(); return; }
       case 'histclear': P.hist = [{ l: '내역 지움', s: clone(S) }]; P.hi = 0; scheduleSave(); renderPanel(); return;
@@ -235,17 +236,10 @@ function propsInit() {
   });
 }
 function applyWB(v) {
+  if (v === 'auto') { autoRun((m) => { Object.assign(S, autoWB(m, S)); presetState = null; commit('화이트 밸런스: 자동', 'wb'); renderPanel(); }); return; }
   const p = WB_PRESETS.find((x) => x[0] === v); S.wb = v; presetState = null;
   if (v === 'shot') { S.temp = 0; S.tint = 0; }
-  else if (v === 'auto') { const a = autoTone(IMG.src)._wb; S.temp = a.temp; S.tint = a.tint; }
   else if (p && p[2] != null) { S.temp = p[2]; S.tint = p[3]; }
-  commit(`화이트 밸런스: ${p ? p[1] : v}`, v === 'auto' ? 'wb' : ''); renderPanel();
-}
-// 자동 보정: 고른 프리셋은 그대로 두고 그 밑의 밝기만 맞춘다
-function applyAuto() {
-  if (!IMG) return; const a = autoTone(IMG.src); delete a._wb;
-  const c = curLook();
-  if (c && !c.own) { Object.assign(c.base, a); setLook(c); } else { Object.assign(S, a); presetState = null; }
-  commit('자동 보정', 'auto'); renderPanel();
+  commit(`화이트 밸런스: ${p ? p[1] : v}`); renderPanel();
 }
 function toggleClip() { V.clip = !V.clip; $('#bClip').classList.toggle('on', V.clip); draw(); }
