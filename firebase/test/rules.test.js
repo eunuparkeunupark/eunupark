@@ -714,6 +714,38 @@ test('connect 채팅: 읽음은 자기 것만, 지우기는 자기 말만', asyn
   await assertSucceeds(b.commit())
 })
 
+test('connect 채팅 첨부: 조각을 먼저 올리고 메시지, 두 사람만 읽고 보낸 사람만 지운다', async () => {
+  await chatPeople()
+  const part = (u, n = '0', d = {}, chat = 'amy_bob') => setDoc(doc(user(u), `connect_chats/${chat}/messages/m1/media/${n}`), { from: u, data: 'AAAA', ...d })
+  const file = { k: 'v', mime: 'video/mp4', size: 3, parts: 1, dur: 2, w: 640, h: 480, name: 'a.mp4', thumb: 'data:image/jpeg;base64,AA' }
+  await assertSucceeds(part('amy'))
+  await assertFails(part('amy'), '덮어쓰기')
+  await assertFails(part('eve', '1'), '남의 채팅')
+  await assertFails(part('amy', '1', { from: 'bob' }), '남 이름으로')
+  await assertFails(part('amy', 'a'), '번호가 아님')
+  await assertFails(part('amy', '1', { data: 'x'.repeat(940001) }), '너무 큼')
+  await assertFails(part('amy', '1', {}, 'amy_nobody'), '없는 사람')
+  await assertFails(part('bob', '0', {}, 'bob_amy'), '정렬 안 된 채팅')
+  await assertSucceeds(sendMsg(user('amy'), 'amy', 'bob', '', { id: 'm1', chat: { last: { text: 'Video', from: 'amy' } }, msg: { file } }))
+  for (const bad of [{ k: 'x' }, { size: 31457281 }, { parts: 46 }, { evil: 1 }, { thumb: 'x'.repeat(70001) }, { name: 5 }]) {
+    await assertFails(sendMsg(user('amy'), 'amy', 'bob', '', { chat: { last: { text: 'Video', from: 'amy' } }, msg: { file: { ...file, ...bad } } }), JSON.stringify(bad).slice(0, 40))
+  }
+  await assertSucceeds(getDoc(doc(user('bob'), 'connect_chats/amy_bob/messages/m1/media/0')))
+  await assertFails(getDoc(doc(user('eve'), 'connect_chats/amy_bob/messages/m1/media/0')))
+  await assertFails(deleteDoc(doc(user('bob'), 'connect_chats/amy_bob/messages/m1/media/0')))
+  await assertSucceeds(deleteDoc(doc(user('amy'), 'connect_chats/amy_bob/messages/m1/media/0')))
+  await assertSucceeds(deleteDoc(doc(user('amy'), 'connect_chats/amy_bob/messages/m1/media/7')), '덜 올라간 조각 치우기')
+  // 30MB 한 파일: 한 번에 6조각, 지울 때는 메시지와 45조각을 한 배치로
+  const db = user('amy'); const up = writeBatch(db)
+  for (let i = 10; i < 16; i++) up.set(doc(db, `connect_chats/amy_bob/messages/m1/media/${i}`), { from: 'amy', data: 'AAAA' })
+  await assertSucceeds(up.commit())
+  const del = writeBatch(db); del.delete(doc(db, 'connect_chats/amy_bob/messages/m1'))
+  for (let i = 0; i < 45; i++) del.delete(doc(db, `connect_chats/amy_bob/messages/m1/media/${i}`))
+  await assertSucceeds(del.commit())
+  await seed((d) => setDoc(doc(d, 'connect_blocks/bob/u/amy'), { at: new Date() }))
+  await assertFails(part('amy', '2'), '차단당한 뒤')
+})
+
 test('connect 채팅: 차단하면 그 사람은 못 보내고, 차단 목록은 본인만 본다', async () => {
   await chatPeople()
   await sendMsg(user('amy'), 'amy', 'bob', 'hi')

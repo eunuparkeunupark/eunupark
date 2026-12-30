@@ -548,7 +548,8 @@ service cloud.firestore {
 
     // 채팅(1대1): 문서 ID = uid 둘을 정렬해 _ 로 이은 것. 두 사람만 읽는다. 로그인한 누구에게나 보낼 수 있고, 상대가 나를 차단했으면 못 보낸다.
     //   connect_chats/{a_b}               uids[2], last{text(앞 100자, 지웠으면 ''), from}, at, reads{uid: 읽은 시각}
-    //   connect_chats/{a_b}/messages/{id} from, text, at   (채팅 문서 last·at 과 같은 배치로)
+    //   connect_chats/{a_b}/messages/{id} from, text, at, file?(첨부 하나)   (채팅 문서 last·at 과 같은 배치로)
+    //   connect_chats/{a_b}/messages/{id}/media/{n} from, data   첨부 원본 조각(base64). 메시지보다 먼저 올린다
     //   connect_blocks/{uid}/u/{other}    at
     function chatIn(chatId) { return member() && request.auth.uid in chatId.split('_'); }
     function chatOther(uids) { return uids[0] == request.auth.uid ? uids[1] : uids[0]; }
@@ -559,6 +560,17 @@ service cloud.firestore {
         && d.last.keys().hasOnly(['text', 'from']) && d.last.from == request.auth.uid
         && d.last.text is string && d.last.text.size() >= 1 && d.last.text.size() <= 100
         && !chatBlocked(d.uids);
+    }
+    function chatFile(f) {
+      return f is map && f.keys().hasAll(['k', 'mime', 'size', 'parts'])
+        && f.keys().hasOnly(['k', 'mime', 'size', 'parts', 'dur', 'w', 'h', 'name', 'thumb'])
+        && f.k in ['p', 'v', 'a', 'f']
+        && f.mime is string && f.mime.size() <= 100
+        && f.size is int && f.size > 0 && f.size <= 31457280
+        && f.parts is int && f.parts >= 1 && f.parts <= 45
+        && f.get('dur', 0) is int && f.get('w', 0) is int && f.get('h', 0) is int
+        && f.get('name', '') is string && f.get('name', '').size() <= 200
+        && f.get('thumb', '') is string && f.get('thumb', '').size() <= 70000;
     }
     match /connect_chats/{chatId} {
       allow get: if chatIn(chatId);
@@ -592,15 +604,31 @@ service cloud.firestore {
       match /messages/{msgId} {
         allow read: if chatIn(chatId);
         allow create: if chatIn(chatId)
-          && request.resource.data.keys().hasOnly(['from', 'text', 'at'])
+          && request.resource.data.keys().hasOnly(['from', 'text', 'at', 'file'])
           && request.resource.data.from == request.auth.uid
-          && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 1000
+          && request.resource.data.text is string && request.resource.data.text.size() <= 1000
+          && ('file' in request.resource.data ? chatFile(request.resource.data.file) : request.resource.data.text.size() >= 1)
           && request.resource.data.at == request.time
           // 채팅 문서도 같은 배치에서 바뀌어야 한다(그쪽 규칙이 uids 와 차단을 본다)
           && getAfter(/databases/$(database)/documents/connect_chats/$(chatId)).data.at == request.time
           && getAfter(/databases/$(database)/documents/connect_chats/$(chatId)).data.last.from == request.auth.uid;
         allow update: if false;
         allow delete: if chatIn(chatId) && resource.data.from == request.auth.uid;
+
+        match /media/{partId} {
+          allow read: if chatIn(chatId);
+          allow create: if chatIn(chatId)
+            && partId.matches('^[0-9]{1,2}$')
+            && request.resource.data.keys().hasOnly(['from', 'data'])
+            && request.resource.data.from == request.auth.uid
+            && request.resource.data.data is string && request.resource.data.data.size() <= 940000
+            // 메시지가 아직 없으니 상대가 있는 사람인지·나를 차단했는지 여기서도 본다
+            && chatId.split('_').size() == 2 && chatId.split('_')[0] < chatId.split('_')[1]
+            && exists(/databases/$(database)/documents/diary_users/$(chatOther(chatId.split('_'))))
+            && !chatBlocked(chatId.split('_'));
+          allow update: if false;
+          allow delete: if chatIn(chatId) && (resource == null || resource.data.from == request.auth.uid);
+        }
       }
     }
     // 차단 목록: 모든 앱이 같이 쓴다(Chill 은 손님도 쓰므로 signedIn). 본인만 읽는다

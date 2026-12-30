@@ -171,7 +171,7 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     // 프로필: 종류만 뽑아 보기
     const uname = await page.evaluate(() => JSON.parse(localStorage.getItem('__fakedb'))['diary_users/u1'].username);
     await page.goto(base + '/#/u/' + uname); await page.waitForTimeout(1200); await shot(page, 'connect-all');
-    const chips = await page.locator('.chips .chip').allInnerTexts(); const all = await page.locator('.grid .card').count();
+    const chips = await page.locator('.chips .chip').evaluateAll((els) => els.map((e) => (e.innerText.trim() || !e.querySelector('svg') ? '글자' : e.getAttribute('aria-label')))); const all = await page.locator('.grid .card').count();
     const tap = async (k) => { await page.locator(`.chip[data-k="${k}"]`).click(); await page.waitForTimeout(250); };
     await tap('p'); const photos = await page.locator('.grid button.card img').count(); await shot(page, 'connect-photos');
     await page.locator('.grid button.card').first().click(); await page.waitForTimeout(500);
@@ -182,8 +182,8 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     await tap('a'); const songs = await page.locator('.media-row .e-music', { hasText: 'My song' }).count(); await shot(page, 'connect-music');
     await page.locator('.media-row .e-play').click(); await page.waitForTimeout(600); const plays = await page.evaluate(() => /^blob:/.test(document.querySelector('.media-row audio')?.src || ''));
     await tap('f'); const files = await page.locator('.media-row .e-file').count();
-    await tap('v'); const none = await page.locator('.empty').innerText(); await tap('');
-    rec('C9b 프로필 All·Photo·Video·Music·File: 글에서 그 파일만 뽑아 봄, 사진은 이어 넘기고 View post 로 그 글', chips.join() === 'All,Photo,Video,Music,File' && all === 2 && photos === 2 && count1 === '1 / 2' && count2 === '2 / 2' && toPost && songs === 1 && plays && files === 1 && none === 'No videos yet' && !errors.length, { chips, all, photos, count1, count2, toPost, songs, plays, files, none, errors });
+    await tap('v'); const none = await page.locator('.empty').innerText(); await tap('t'); const texts = await page.locator('.grid .card').evaluateAll((els) => els.map((e) => e.getAttribute('href')).join()); await shot(page, 'connect-text'); await tap('');
+    rec('C9b 프로필 아이콘 All·Photo·Video·Music·File·Text: 글에서 그 파일만 뽑아 봄, Text 는 글만 있는 글, 사진은 이어 넘기고 View post 로 그 글', chips.join() === 'All,Photo,Video,Music,File,Text' && texts === '#/e/' + t.id && all === 2 && photos === 2 && count1 === '1 / 2' && count2 === '2 / 2' && toPost && songs === 1 && plays && files === 1 && none === 'No videos yet' && !errors.length, { chips, all, photos, count1, count2, toPost, songs, plays, files, none, texts, errors });
 
     // 고치기: 글에 파일을 더하면 mixed, 섞은 글에서 음악을 빼면 그 조각만 지움
     await page.goto(base + '/#/e/' + t.id + '/edit'); await page.waitForTimeout(900);
@@ -253,6 +253,27 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     const quiet = (await page.locator('#bar a.unread').count()) === 0;
     await shot(page, 'connect-chat');
     rec('C13 프로필의 Chat → 대화창, 보내기(HTML 은 글자로)·받기 실시간, 보고 있으면 읽음', room && mine.join() === '안녕 <b>hi</b>\n둘째 줄' && !bold && chatDoc.uids.join() === 'u1,u2' && got.join() === 'Hey! Lunch tomorrow?' && quiet, { room, mine, bold, chatDoc, got, quiet });
+    // 첨부: + → 사진·음악·파일을 글과 함께, 새 말이 와도 재생은 이어짐, 원본은 조각, 지우면 조각도
+    const wav = Buffer.concat([Buffer.from('RIFF'), Buffer.from([0x24, 0x7d, 0, 0]), Buffer.from('WAVEfmt '), Buffer.from([16, 0, 0, 0, 1, 0, 1, 0, 0x40, 0x1f, 0, 0, 0x80, 0x3e, 0, 0, 2, 0, 16, 0]), Buffer.from('data'), Buffer.from([0, 0x7d, 0, 0]), Buffer.alloc(32000)]);
+    const png = Buffer.from(await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 640; c.height = 420; const g = c.getContext('2d'); g.fillStyle = '#7aa6c2'; g.fillRect(0, 0, 640, 420); g.fillStyle = '#f2c14e'; g.fillRect(80, 90, 260, 200); return c.toDataURL('image/png').split(',')[1]; }), 'base64');
+    const left = await page.evaluate(() => document.querySelector('.chat-add').getBoundingClientRect().right <= document.querySelector('.chat-form textarea').getBoundingClientRect().left);
+    const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.locator('.chat-add').click()]);
+    await fc.setFiles([{ name: 'pic.png', mimeType: 'image/png', buffer: png }, { name: 'My song.wav', mimeType: 'audio/wav', buffer: wav }, { name: 'notes.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') }]);
+    await page.locator('.tray-x').nth(2).waitFor(); await page.locator('.chat-form textarea').fill('이거 들어봐'); await shot(page, 'connect-chat-tray');
+    await page.locator('.chat-form [aria-label="Send"]:not([disabled])').click(); await page.locator('.msg.mine .bubble', { hasText: '이거 들어봐' }).waitFor({ timeout: 8000 }); await page.waitForTimeout(300);
+    const sent = await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('__fakedb')); const ks = Object.keys(d).filter((k) => /^connect_chats\/u1_u2\/messages\//.test(k)); return { kinds: ks.filter((k) => !k.includes('/media/') && d[k].file).map((k) => d[k].file.k).sort().join(''), parts: ks.filter((k) => /\/media\/0$/.test(k) && d[k].from === 'u1').length }; });
+    const tray = await page.locator('.tray-item').count();
+    await page.locator('.bubble-file.k-a .e-play').click(); await page.locator('.bubble-file audio').waitFor(); await page.evaluate(() => { const a = document.querySelector('.bubble-file audio'); a.loop = true; window.__a = a; return a.play(); });
+    await page.evaluate(() => { const at = Date.now(); window.__put('connect_chats/u1_u2/messages/r1f', { from: 'u2', text: '', at, file: { k: 'p', mime: 'image/jpeg', size: 5, parts: 1, thumb: 'https://evil.example/x.png' } }); }); await reply('r1b', 'Nice!'); await page.waitForTimeout(500);
+    const still = await page.evaluate(() => window.__a.isConnected && !window.__a.paused);
+    const evil = await page.locator('.chat-body img[src^="http"]').count();
+    await shot(page, 'connect-chat-files');
+    await page.locator('.msg.mine .bubble-file.k-p').click(); await page.waitForTimeout(400); const big = /^data:image\/jpeg/.test(await page.locator('.viewer img').getAttribute('src')); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    const before = await page.locator('.msg.mine .bubble-file').count();
+    for (let i = before; i > 0; i--) { await page.locator('.msg.mine .msg-more').first().click(); page.once('dialog', (d) => d.accept()); await page.locator('.msg.picked .msg-del').click(); await page.waitForTimeout(250); }
+    const rest = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('__fakedb'))).filter((k) => /^connect_chats\/.*\/media\//.test(k)).length);
+    page.once('dialog', (d) => d.accept()); await page.locator('.msg.mine .bubble', { hasText: '이거 들어봐' }).click(); await page.locator('.msg.picked .msg-del').click(); await page.waitForTimeout(300);
+    rec('C13a 채팅 첨부: 입력칸 왼쪽 + → 사진·음악·파일, 새 말이 와도 재생 이어짐, 크게 보기, 지우면 조각도, 바깥 그림 주소는 안 불러옴', left && sent.kinds === 'afp' && sent.parts === 3 && tray === 0 && still && !evil && big && before === 3 && rest === 0 && !errors.length, { left, sent, tray, still, evil, big, before, rest, errors });
     await page.locator('.msg.mine .bubble').click(); page.once('dialog', (d) => d.accept()); await page.locator('.msg.picked .msg-del').click(); await page.waitForTimeout(400);
     const gone = (await page.locator('.msg.mine').count()) === 0;
     page.once('dialog', (d) => d.accept()); await page.locator('.chat-more .icon-btn').click(); await page.locator('.chat-more .menu button', { hasText: 'Block' }).click(); await page.waitForTimeout(400);

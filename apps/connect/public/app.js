@@ -656,23 +656,25 @@ function thumbGrid(list, open) {
 /** 음악만·파일만 목록: 그 자리에서 재생·받기 */
 const mediaRows = (list) => h('div', { class: 'media-rows' }, list.map(({ e, f }) => h('div', { class: 'media-row' }, mediaEl(e, f, () => countView(e)), postLink(e))));
 
-const FILTERS = [['', 'All'], ['p', 'Photo'], ['v', 'Video'], ['a', 'Music'], ['f', 'File']];
-const NONE = { p: 'No photos yet', v: 'No videos yet', a: 'No music yet', f: 'No files yet' };
+const FILTERS = [['', 'All', 'all'], ['p', 'Photo', 'photo'], ['v', 'Video', 'video'], ['a', 'Music', 'music'], ['f', 'File', 'file'], ['t', 'Text', 'text']];
+const NONE = { p: 'No photos yet', v: 'No videos yet', a: 'No music yet', f: 'No files yet', t: 'No text posts yet' };
+/** 파일 없이 글만 있는 글(옛 Article 은 사진이 있어도 글이 본문) */
+const isText = (e) => e.type === 'article' || (!data.filesOf(e).length && !!(e.body || e.title));
 let filter = '';
 try { filter = sessionStorage.getItem('wc-filter') || ''; } catch { /* noop */ }
 if (!FILTERS.some(([k]) => k === filter)) filter = '';
-/** All = 글 카드 그리드, Photo·Video·Music·File = 글 안의 그 파일만 뽑아 보기 */
+/** All = 글 카드 그리드, Photo·Video·Music·File = 글 안의 그 파일만 뽑아 보기, Text = 글만 있는 글 카드. 버튼은 아이콘만(이름은 aria-label·title) */
 function filteredGrid(entries) {
   const box = h('div', { class: 'grid-box' });
-  const chips = FILTERS.map(([k, label]) => h('button', {
-    class: 'chip', type: 'button', 'aria-pressed': String(k === filter), 'data-k': k,
+  const chips = FILTERS.map(([k, label, ic]) => h('button', {
+    class: 'chip chip-ico', type: 'button', 'aria-label': label, title: label, 'aria-pressed': String(k === filter), 'data-k': k,
     onClick: () => { filter = k; try { sessionStorage.setItem('wc-filter', k); } catch { /* noop */ } chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.k === k))); paint(); },
-  }, label));
+  }, icon(ic)));
   function paint() {
     if (!filter) return box.replaceChildren(masonry(entries).grid);
-    const list = pick(entries, filter);
+    const list = filter === 't' ? entries.filter(isText) : pick(entries, filter);
     if (!list.length) return box.replaceChildren(h('div', { class: 'empty' }, NONE[filter]));
-    box.replaceChildren(filter === 'p' ? thumbGrid(list, (i) => openViewer(list, i, { link: true }))
+    box.replaceChildren(filter === 't' ? masonry(list).grid : filter === 'p' ? thumbGrid(list, (i) => openViewer(list, i, { link: true }))
       : filter === 'v' ? thumbGrid(list, (i) => openVideo(list[i].e, list[i].f)) : mediaRows(list));
   }
   paint();
@@ -965,7 +967,7 @@ async function route() {
   const [, k = 'home', who] = hash.match(/^#\/(today|chat)(?:\/([^/?#]+))?/) || [];
   markBar(k); gate.hide();
   $('#new-post').hidden = k !== 'home';
-  const ctx = { report, app, me, data, setMe, go, openModal, closeModal, errText };
+  const ctx = { mediaEl, openViewer, report, app, me, data, setMe, go, openModal, closeModal, errText };
   if (k !== 'home') document.title = `${k === 'today' ? 'Today' : 'Chat'} · Connect`;
   cleanup = (k === 'today' ? viewToday(ctx) : k === 'chat' ? viewChat(ctx, who && decodeURIComponent(who).toLowerCase()) : viewHome()) || (() => {});
 }

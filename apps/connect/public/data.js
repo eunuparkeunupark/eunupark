@@ -446,6 +446,10 @@ export async function isLiked(id) {
 
 /** 원본 사진 하나(없으면 썸네일). i = filesOf 의 자리 */
 export async function getPhoto(entry, i) {
+  if (entry.base) { // 채팅 사진: 원본도 조각 하나
+    const p = await getDoc(doc(db, entry.base, 'media', '0'));
+    return p.exists() ? `data:image/jpeg;base64,${p.data().data}` : entry.thumbs[i];
+  }
   const s = await getDoc(doc(db, 'diary_entries', entry.id, 'photos', String(i)));
   return s.exists() ? s.data().data : entry.thumbs[i];
 }
@@ -487,12 +491,13 @@ const toBase64 = (blob) => new Promise((resolve, reject) => {
 
 const partsOf = (file) => Math.max(1, Math.ceil(file.size / PART));
 const mimeOf = (file) => (/^[a-z]+\/[a-z0-9.+-]+$/.test((file.type || '').toLowerCase()) ? file.type.toLowerCase() : 'application/octet-stream');
-async function writeMedia(entryRef, file, p0, onProgress) {
+/** extra: 조각마다 같이 적을 칸(채팅은 보낸 사람 from) */
+async function writeMedia(entryRef, file, p0, onProgress, extra = {}) {
   const parts = partsOf(file);
   for (let i = 0; i < parts; i += 6) { // 한 번에 최대 6조각(요청 하나 10MiB 한도 안)
     const batch = writeBatch(db);
     for (let k = i; k < Math.min(parts, i + 6); k++) {
-      batch.set(doc(entryRef, 'media', String(p0 + k)), { data: await toBase64(file.slice(k * PART, (k + 1) * PART)) });
+      batch.set(doc(entryRef, 'media', String(p0 + k)), { ...extra, data: await toBase64(file.slice(k * PART, (k + 1) * PART)) });
     }
     await batch.commit();
     onProgress(Math.min(parts, i + 6) / parts);
@@ -502,7 +507,7 @@ async function writeMedia(entryRef, file, p0, onProgress) {
 const mediaUrls = new Map();
 // 받은 파일을 그 형식 그대로 여는 것은 영상·음악뿐. 나머지(HTML·SVG 등)는 이 사이트의 스크립트로 열리지 않게 이름 없는 형식으로 준다.
 const blobType = (mime) => (/^(video|audio)\/[a-z0-9.+-]+$/.test(mime) ? mime : 'application/octet-stream');
-/** 영상·음악·파일을 받아 blob: 주소로. 같은 파일은 한 번만 받는다. m = filesOf 의 m(p0 부터 parts 개). onProgress(0..1) */
+/** 영상·음악·파일을 받아 blob: 주소로. 같은 파일은 한 번만 받는다. m = filesOf 의 m(p0 부터 parts 개). onProgress(0..1). entry.base 가 있으면 글이 아니라 그 문서(채팅 메시지) 밑의 조각 */
 export async function loadMedia(entry, m, onProgress) {
   if (!m?.parts) throw new Error('No media');
   const p0 = m.p0 || 0;
@@ -510,7 +515,7 @@ export async function loadMedia(entry, m, onProgress) {
   if (mediaUrls.has(key)) return mediaUrls.get(key);
   const bufs = [];
   for (let i = 0; i < m.parts; i++) {
-    const s = await getDoc(doc(db, 'diary_entries', entry.id, 'media', String(p0 + i)));
+    const s = await getDoc(doc(db, entry.base || `diary_entries/${entry.id}`, 'media', String(p0 + i)));
     if (!s.exists()) throw new Error('This file is still uploading or incomplete.');
     const bin = atob(s.data().data);
     const bytes = new Uint8Array(bin.length);
@@ -831,24 +836,62 @@ export function watchChats(cb, onError) {
     }).sort((a, b) => b.at - a.at));
   }, onError);
 }
-/** 한 사람과의 마지막 n 마디를 실시간으로(오래된 것부터). */
+const LABEL = { p: 'Photo', v: 'Video', a: 'Music', f: 'File' };
+const int = (v, max) => (Number.isFinite(v) && v > 0 && v <= max ? Math.round(v) : 0);
+/** 상대가 보낸 첨부 정보는 믿지 않는다: 아는 칸만, 그림은 우리가 만든 JPEG data URL 만 */
+function cleanFile(f) {
+  if (!f || typeof f !== 'object' || !Object.hasOwn(LABEL, f.k)) return null;
+  const parts = int(f.parts, 45);
+  if (!parts) return null;
+  return {
+    k: f.k, i: 0, thumb: typeof f.thumb === 'string' && /^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(f.thumb) ? f.thumb : '',
+    m: { mime: String(f.mime || ''), size: int(f.size, MAX_FILE), parts, p0: 0, dur: int(f.dur, 1e6), w: int(f.w, 20000), h: int(f.h, 20000), name: String(f.name || '').slice(0, 200) },
+  };
+}
+/** 한 사람과의 마지막 n 마디를 실시간으로(오래된 것부터). file = 첨부(filesOf 의 항목과 같은 모양), base = 그 조각이 있는 문서 */
 export function watchMessages(other, n, cb, onError) {
   const me = currentUid();
   return onSnapshot(query(collection(db, chatRef(other).path, 'messages'), orderBy('at', 'desc'), limit(n)), (snap) => {
-    cb(snap.docs.map((d) => { const m = d.data(est); return { id: d.id, mine: m.from === me, text: String(m.text || ''), at: ms(m.at) }; }).reverse());
+    cb(snap.docs.map((d) => { const m = d.data(est); return { id: d.id, base: d.ref.path, mine: m.from === me, text: String(m.text || ''), file: cleanFile(m.file), at: ms(m.at) }; }).reverse());
   }, onError);
 }
-export async function sendMessage(other, text) {
-  const me = currentUid(); const ref = chatRef(other); const now = serverTimestamp();
+/** 말 하나, 또는 첨부 하나(item = attach.js 의 readItem). 첨부는 조각을 먼저 다 올린 뒤 메시지를 쓴다(받는 쪽이 덜 온 파일을 보지 않게). */
+export async function sendMessage(other, text, item, onProgress) {
+  const me = currentUid(); const ref = chatRef(other); const id = timeId();
+  const msgRef = doc(db, ref.path, 'messages', id);
+  if (!item) return writeMessage(ref, msgRef, me, other, text);
+  const blob = item.k === 'p' ? await (await fetch(item.photo)).blob() : item.file;
+  const file = { k: item.k, mime: mimeOf(blob), size: blob.size, parts: partsOf(blob) };
+  if (item.dur) file.dur = Math.round(item.dur);
+  if (item.w && item.h) { file.w = Math.round(item.w); file.h = Math.round(item.h); }
+  if (item.file?.name) file.name = String(item.file.name).slice(0, 200);
+  if (item.thumb) file.thumb = item.thumb;
+  try {
+    await writeMedia(msgRef, blob, 0, (f) => onProgress?.(f), { from: me });
+    await writeMessage(ref, msgRef, me, other, '', file);
+  } catch (e) {
+    await dropParts(msgRef, file.parts).catch(() => {});
+    throw e;
+  }
+}
+async function dropParts(msgRef, parts) {
   const batch = writeBatch(db);
-  batch.set(ref, { uids: [me, other].sort(), last: { text: text.slice(0, 100), from: me }, at: now, reads: { [me]: now } }, { merge: true });
-  batch.set(doc(db, ref.path, 'messages', timeId()), { from: me, text, at: now });
+  for (let i = 0; i < parts; i++) batch.delete(doc(msgRef, 'media', String(i)));
+  await batch.commit();
+}
+async function writeMessage(ref, msgRef, me, other, text, file) {
+  const now = serverTimestamp();
+  const batch = writeBatch(db);
+  batch.set(ref, { uids: [me, other].sort(), last: { text: file ? LABEL[file.k] : text.slice(0, 100), from: me }, at: now, reads: { [me]: now } }, { merge: true });
+  batch.set(msgRef, file ? { from: me, text, at: now, file } : { from: me, text, at: now });
   await batch.commit();
 }
 /** 내 말 지우기. 마지막 말이면 목록에 남은 글자도 지운다. */
-export async function deleteMessage(other, id, isLast) {
+export async function deleteMessage(other, id, isLast, parts = 0) {
   const batch = writeBatch(db);
-  batch.delete(doc(db, chatRef(other).path, 'messages', id));
+  const msgRef = doc(db, chatRef(other).path, 'messages', id);
+  batch.delete(msgRef);
+  for (let i = 0; i < parts; i++) batch.delete(doc(msgRef, 'media', String(i)));
   if (isLast) batch.update(chatRef(other), { last: { text: '', from: currentUid() } });
   await batch.commit();
 }

@@ -1,15 +1,12 @@
 // 쓰기/수정 화면 (#/new, #/e/:id/edit). 종류를 고르지 않는다: 파일 칸 하나(사진·영상·음악·아무 파일, 섞어 최대 10개) + 글 칸 하나.
-// 글만 쓰면 짧은 글, 사진만 올리면 사진 글이 된다. 프로필의 Photo·Video·Music·File 은 글 안의 파일을 골라 보여 준다(data.filesOf).
+// 글만 쓰면 짧은 글, 사진만 올리면 사진 글이 된다. 프로필의 Photo·Video·Music·File 아이콘은 글 안의 파일을 골라 보여 준다(data.filesOf).
 // 옛 글(Photo·Video·Music·Post)도 같은 칸으로 고친다. 옛 글에 있던 제목·사진마다의 캡션 칸은 그 글을 고칠 때만 보인다. 옛 Article 은 article.js.
 import { h, icon, toast, seqLabel, fmtDate, fmtDur, fmtSize } from './ui.js';
-import { compressPhoto, videoPoster, audioDuration, safeImg } from './image.js';
+import { safeImg } from './image.js';
+import { readItem, KIND_ICON } from './attach.js';
 import { articleFields } from './article.js';
 
 const MAX_ITEMS = 10;
-const OK_VIDEO = /^video\/(mp4|webm|quicktime)$/;
-const OK_AUDIO = /^audio\/(mpeg|mp3|mp4|x-m4a|aac|wav|x-wav|ogg|webm|flac|x-flac)$/;
-const isAudio = (f) => OK_AUDIO.test(f.type) || /\.(mp3|m4a|wav|ogg|flac|aac)$/i.test(f.name);
-const KIND_ICON = { v: 'video', a: 'music', f: 'file' };
 
 class UserError extends Error {}
 const fail = (msg) => { throw new UserError(msg); };
@@ -17,7 +14,6 @@ const fail = (msg) => { throw new UserError(msg); };
 export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
   const editing = !!entry;
   const article = entry?.type === 'article' ? articleFields(entry, fail) : null;
-  const maxText = fmtSize(data.MAX_FILE);
   let busy = false;
   let adding = 0; // 아직 읽고 있는 파일 묶음(다 읽기 전에는 올리지 않는다)
   let typed = false;
@@ -41,18 +37,6 @@ export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
   let changed = false;
   const total = () => items.reduce((n, it) => n + (it.file?.size || it.meta?.size || 0), 0);
 
-  async function itemOf(f) {
-    if (!f.size) fail(`${f.name} is empty.`);
-    if (f.type.startsWith('image/')) {
-      try { return { k: 'p', ...(await compressPhoto(f)) }; } catch { /* 못 여는 그림은 그냥 파일로 */ }
-    }
-    if (total() + f.size > data.MAX_FILE) fail(f.size > data.MAX_FILE ? `${f.name} is too large (max ${maxText}).` : `Files in one post can be up to ${maxText} together.`);
-    if (OK_VIDEO.test(f.type)) {
-      try { const v = await videoPoster(f); return { k: 'v', file: f, dur: v.dur, thumb: v.poster, w: v.w, h: v.h }; } catch { /* 이 브라우저가 못 여는 영상도 파일로 */ }
-    }
-    if (isAudio(f)) return { k: 'a', file: f.type ? f : new File([f], f.name, { type: 'audio/mpeg' }), dur: await audioDuration(f) };
-    return { k: 'f', file: f };
-  }
   const input = h('input', { type: 'file', class: 'sr', multiple: true, tabindex: '-1', 'aria-hidden': 'true' });
   input.addEventListener('change', () => { const files = [...input.files]; input.value = ''; addItems(files); });
   const box = h('div', { class: 'c-tiles-wrap' });
@@ -60,7 +44,7 @@ export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
     adding += 1; save.disabled = true; box.classList.add('loading'); err.textContent = '';
     for (const f of files) {
       if (items.length >= MAX_ITEMS) { toast(`Up to ${MAX_ITEMS} in one post`); break; }
-      try { items.push(await itemOf(f)); changed = true; } catch (ex) { toast(ex.message); }
+      try { items.push(await readItem(f, data.MAX_FILE, total())); changed = true; } catch (ex) { toast(ex.message); }
       paint();
     }
     adding -= 1;
@@ -83,7 +67,7 @@ export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
       const move = (d) => { const j = i + d; [items[i], items[j]] = [items[j], items[i]]; changed = true; paint(); };
       return h('figure', { class: 'c-tile' },
         h('div', { class: `c-slot filled k-${it.k}` },
-          src ? h('img', { src, alt: '' }) : h('div', { class: 'c-tile-name' }, icon(KIND_ICON[it.k] || 'photo'), h('small', {}, m?.name || 'File')),
+          src ? h('img', { src, alt: '' }) : h('div', { class: 'c-tile-name' }, icon(KIND_ICON[it.k]), h('small', {}, m?.name || 'File')),
           it.k !== 'p' && h('span', { class: 'c-kind' }, icon(KIND_ICON[it.k]), fmtDur(it.dur || it.meta?.dur) || fmtSize(m?.size)),
           items.length > 1 && h('div', { class: 'c-order' },
             i > 0 && h('button', { type: 'button', 'aria-label': 'Move earlier', onClick: () => move(-1) }, '‹'),
