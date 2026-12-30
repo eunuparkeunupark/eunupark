@@ -75,10 +75,10 @@ async function openItem(kind, id) {
   $('#iCh').hidden = kind !== 'channel';
   if (kind === 'channel') {
     $('#iVol').value = d.vol ?? 80;
-    const pl = d.plugin && PLUGINS[d.plugin.id];
+    const pl = plugDef(d.plugin);
     $('#iSmp').hidden = !!d.plugin; $('#iPlug').hidden = !d.plugin;
     if (d.plugin) {
-      $('#iPlugName').textContent = pl ? pl.name : `${d.plugin.id} (not available)`;
+      $('#iPlugName').textContent = pl ? `${pl.name} · ${presetLabel(d.plugin)}` : `${d.plugin.id} (not available)`;
       $('#iOpenPlug').hidden = !pl;
     } else { $('#iPitch').checked = !!d.tonal; await renderLib(); }
   }
@@ -251,7 +251,7 @@ function route() {
   $('#editor').hidden = true; $('#home').hidden = false; renderHome();
 }
 
-initTopBar(); initItemDialog(); initHome(); initPlaylist(); initPiano(); initNoteTools(); initFiles(); initPlugWin(); initMixer(); initTools(); initTutorial(); initGutters(); initPhone();
+initTopBar(); initItemDialog(); initHome(); initPlaylist(); initPiano(); initNoteTools(); initFiles(); initPlugWin(); initPresets(); initMixer(); initTools(); initTutorial(); initGutters(); initPhone();
 addEventListener('hashchange', route);
 window.__epm = { get P() { return P; }, S, PB, AU, UI, store, play, stop, exportWav, exportStems, exportMidi, midiFile, parseMidi, importMidiFile, wavBlob, songEnd, splitClips, noteTool, fireStep, buildIndex };
 /* ---------- Connect (../studio-link.js) ---------- */
@@ -279,4 +279,4 @@ async function renderForConnect(max, prog) {
   if (44 + n * 4 <= max) return new File([wavBlob(cut)], `${name}.wav`, { type: 'audio/wav' });
   return (await m4a('opus', 'opus')) || new File([wavBlob(cut)], `${name}.wav`, { type: 'audio/wav' });
 }
-window.__musicAuth.then(async (auth) => { await store.init(auth); route(); stLink.init({ open: openFromConnect, render: renderForConnect }); });
+window.__musicAuth.then(async (auth) => { await store.init(auth); route(); myPresets.init(auth); stLink.init({ open: openFromConnect, render: renderForConnect }); });

@@ -159,14 +159,14 @@ function parseMel(text) {
 }
 const cleanNotes = (ns) => (Array.isArray(ns) ? ns : []).filter((n) => n && isFinite(n.t) && isFinite(n.len) && isFinite(n.key))
   .map((n) => ({ t: Math.max(0, Math.round(n.t)), len: Math.max(1, Math.round(n.len)), key: clamp(Math.round(n.key), 0, 127), vel: clamp(Math.round(n.vel ?? 100), 1, 127) }));
-/* Find a channel for a file's channel: same name and same sound, then same plugin, else make one. */
+/* Find a channel for a file's channel: same name and same sound, then same plugin with the same preset, else make one. */
 function chanFor(info) {
   const same = (c) => (info.plugin ? c.plugin && c.plugin.id === info.plugin.id : info.sample ? c.sample && c.sample.key === info.sample.key : !c.plugin && !c.sample);
-  let c = P.channels.find((x) => x.name === info.name && same(x)) || (info.plugin && P.channels.find((x) => x.plugin && x.plugin.id === info.plugin.id));
+  let c = P.channels.find((x) => x.name === info.name && same(x)) || (info.plugin && P.channels.find((x) => x.plugin && x.plugin.id === info.plugin.id && (x.plugin.preset || {}).id === (info.plugin.preset || {}).id));
   if (c) return c;
   const color = /^#[0-9a-f]{6}$/i.test(info.color || '') ? info.color : PALETTE[P.channels.length % PALETTE.length];
   const name = uniqueName(String(info.name || 'Channel').slice(0, 40), P.channels);
-  if (info.plugin && PLUGINS[info.plugin.id]) { c = plugChan(info.plugin.id, name, color); if (info.plugin.params) c.plugin.params = { ...c.plugin.params, ...info.plugin.params }; }
+  if (info.plugin && PLUGINS[info.plugin.id]) { c = plugChan(info.plugin.id, name, color); c.plugin = cleanPlugin(info.plugin) || c.plugin; }
   else c = chan(name, color, { tonal: !!info.tonal, sample: info.sample && info.sample.key ? { key: String(info.sample.key), name: String(info.sample.name || '') } : null });
   if (isFinite(info.vol)) c.vol = clamp(+info.vol, 0, 100);
   P.channels.push(c);

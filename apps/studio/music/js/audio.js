@@ -27,8 +27,11 @@ async function loadSample(key) {
   })();
   AU.loading.set(key, pr); return pr;
 }
-async function ensureSamples() {
+/* Loads what the song needs: sound files and recorded instruments. wait (ms): start without the instruments after that long. */
+async function ensureSamples(wait) {
   if (!P) return;
+  const inst = Promise.all(P.channels.map(instFor));
+  await (wait ? Promise.race([inst, new Promise((r) => { setTimeout(r, wait); })]) : inst); if (!P) return;
   const keys = [...new Set(P.channels.map((c) => c.sample && c.sample.key).filter(Boolean))];
   const before = AU.missing.size;
   await Promise.all(keys.map(loadSample));
@@ -39,7 +42,7 @@ async function ensureSamples() {
    Key 60 (C4) plays the file at its own pitch. Pitched channels stop at the end of the note. */
 function voice(ctx, out, ch, n, t, dur) {
   if (ch.plugin) {
-    const pl = PLUGINS[ch.plugin.id]; if (!pl) return;
+    const pl = plugDef(ch.plugin); if (!pl) return;
     pl.voice(ctx, out, n.key, t, dur, (n.vel ?? 100) / 127, plugParams(ch)); return;
   }
   const buf = ch.sample && AU.bufs.get(ch.sample.key); if (!buf) return;
@@ -107,8 +110,10 @@ function click(ctx, t, accent) {
 }
 /* countIn: one bar of clicks before the first step (used when recording with the metronome on). */
 async function play(opts = {}) {
-  if (PB.on) return;
-  const ctx = actx(); await ensureSamples(); buildIndex();
+  if (PB.on || PB.wait) return;
+  const ctx = actx(); PB.wait = true;
+  try { await ensureSamples(4000); } finally { PB.wait = false; }
+  if (!P || PB.on) return; buildIndex();
   if (!hasSound()) toast(NO_SOUND);
   PB.pm = PB.mode === 'song' && !songEnd() ? 'pattern' : PB.mode; // nothing in the playlist yet → loop the pattern
   PB.on = true; PB.bus = ctx.createGain(); PB.bus.connect(AU.master); syncMixer();

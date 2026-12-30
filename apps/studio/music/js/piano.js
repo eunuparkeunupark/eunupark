@@ -284,7 +284,7 @@ function closePlugMenu() {
 /* Pop-up list (plugins, effects) under or above btn: items [{ id, letter, name, desc }]. */
 function popMenu(btn, title, items, pick) {
   const m = document.createElement('div'); m.id = 'plugMenu'; m.setAttribute('role', 'menu');
-  m.innerHTML = `<h4>${esc(title)}</h4>` + items.map((x) => `<button role="menuitem" data-pick="${x.id}"><span class="pi">${esc(x.letter)}</span><span><b>${esc(x.name)}</b><small>${stBar.phone && /^(Ctrl\+|Delete key)/.test(x.desc) ? '' : esc(x.desc)}</small></span></button>`).join('');
+  m.innerHTML = `<h4>${esc(title)}</h4>` + items.map((x) => `<button role="menuitem" data-pick="${x.id}"><span class="pi">${x.icon || esc(x.letter)}</span><span><b>${esc(x.name)}</b><small>${stBar.phone && /^(Ctrl\+|Delete key)/.test(x.desc) ? '' : esc(x.desc)}</small></span></button>`).join('');
   document.body.appendChild(m);
   const r = stBar.at(btn).getBoundingClientRect(), h = m.offsetHeight;
   m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px';
@@ -296,8 +296,9 @@ function popMenu(btn, title, items, pick) {
 function togglePlugMenu(btn) {
   if ($('#plugMenu')) { closePlugMenu(); return; }
   const list = PLUGIN_ORDER.map((id) => ({ id, ...PLUGINS[id] }));
+  list.unshift({ id: 'presets', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6"/><path d="M15.2 15.2L20 20"/></svg>', name: 'Search presets', desc: `${PRESETS.length} sounds in every instrument` });
   if (stBar.phone) list.unshift({ id: 'files', letter: '♪', name: 'Sounds', desc: 'Files and Cloud' });
-  popMenu(btn, stBar.phone ? 'Add' : 'Plugins', list, (id) => (id === 'files' ? showFiles(true) : addPlugin(id)));
+  popMenu(btn, stBar.phone ? 'Add' : 'Plugins', list, (id) => (id === 'files' ? showFiles(true) : id === 'presets' ? openPresets() : addPlugin(id)));
 }
 addEventListener('pointerdown', (e) => { if ($('#plugMenu') && !e.target.closest('#plugMenu, #bAddPlug, [data-fxadd]') && !menuBtn?.el.contains(e.target)) closePlugMenu(); }, true);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#plugMenu')) { e.stopPropagation(); closePlugMenu(); } }, true);

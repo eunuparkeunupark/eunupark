@@ -74,6 +74,15 @@
           "value": "public, max-age=604800"
         }
       ]
+    },
+    {
+      "source": "/music/data/inst/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800"
+        }
+      ]
     }
   ]
 }

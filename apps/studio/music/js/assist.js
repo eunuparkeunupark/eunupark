@@ -20,15 +20,20 @@
     return (await saveSampleFile(f)) || bad('That sound could not be read.');
   }
   const instOf = (v) => { const q = str(v).toLowerCase(); return Object.keys(PLUGINS).find((k) => k === q || PLUGINS[k].name.toLowerCase() === q) || bad(`No such instrument. Instruments: ${Object.keys(PLUGINS).join(', ')}.`); };
+  /* what a tool call asks for: a preset (id or name, optionally of one instrument), or an instrument's own first preset */
+  const soundOf = (i) => {
+    const q = str(i.preset, 80).trim().toLowerCase(), only = i.instrument ? instOf(i.instrument) : null; if (!q) return only;
+    return allPresets(only).find((x) => x.id.toLowerCase() === q) || allPresets(only).find((x) => x.name.toLowerCase() === q) || bad('No such preset. Use an id from "presets" in the catalog.');
+  };
   const setSound = (c, inst, smp) => {
-    if (inst) { c.plugin = { id: inst, params: plugDefaults(inst) }; c.sample = null; c.tonal = true; }
+    if (inst) { c.plugin = typeof inst === 'string' ? newPlugin(inst) : withPreset(inst); c.sample = null; c.tonal = true; }
     if (smp) { c.sample = smp; if (c.plugin) { c.plugin = null; c.tonal = false; } }
   };
 
   const state = (lite) => ({
     name: P.name, bpm: P.bpm, swing: P.swing, master_volume: P.master.vol,
     open_pattern: curPat().id, open_channel: curCh()?.id || null,
-    channels: P.channels.map((c) => ({ id: c.id, name: c.name, ...(c.plugin ? { instrument: c.plugin.id } : { sound: c.sample ? c.sample.name : null }), volume: c.vol, ...(c.pan && { pan: c.pan }), ...(c.rev && { reverb: c.rev }), ...(c.mute && { mute: true }), ...(c.solo && { solo: true }), ...((c.eq.lo || c.eq.mid || c.eq.hi) && { eq: [c.eq.lo, c.eq.mid, c.eq.hi] }) })),
+    channels: P.channels.map((c) => ({ id: c.id, name: c.name, ...(c.plugin ? { instrument: c.plugin.id, ...(c.plugin.preset && { preset: c.plugin.preset.id }) } : { sound: c.sample ? c.sample.name : null }), volume: c.vol, ...(c.pan && { pan: c.pan }), ...(c.rev && { reverb: c.rev }), ...(c.mute && { mute: true }), ...(c.solo && { solo: true }), ...((c.eq.lo || c.eq.mid || c.eq.hi) && { eq: [c.eq.lo, c.eq.mid, c.eq.hi] }) })),
     patterns: P.patterns.map((p) => ({ id: p.id, name: p.name, length: patLen(p), notes: Object.fromEntries(P.channels.filter((c) => (p.notes[c.id] || []).length).map((c) => {
       const ns = [...p.notes[c.id]].sort((a, b) => a.t - b.t || a.key - b.key);
       return [c.id, lite && p.id !== curPat().id ? `${ns.length} notes` : ns.slice(0, 1500).map((n) => [n.t, n.len, n.key, n.vel ?? 100])];
@@ -57,8 +62,8 @@
       return { pattern: p.id, notes: p.notes[ch.id].length, pattern_length: patLen(p), ...(!ch.plugin && !ch.sample && { warning: 'This channel has no sound yet, so it is silent. Give it one with set_channel.' }) };
     },
     async add_channel(i) {
-      const smp = i.sound_id ? await sampleOf(i.sound_id) : null, inst = smp ? null : instOf(i.instrument || 'piano');
-      const name = freeName(str(i.name, 40).trim() || (smp ? baseName(smp.name) : PLUGINS[inst].name), P.channels); let c;
+      const smp = i.sound_id ? await sampleOf(i.sound_id) : null, inst = smp ? null : soundOf(i) || 'piano';
+      const name = freeName(str(i.name, 40).trim() || (smp ? baseName(smp.name) : inst.name || PLUGINS[inst].name), P.channels); let c;
       step(() => { c = chan(name, color(P.channels)); setSound(c, inst, smp); P.channels.push(c); S.ch = c.id; S.sel.clear(); });
       return { channel: c.id, name };
     },
@@ -71,7 +76,7 @@
       return { found: hit.length, sounds: pick.map((e) => ({ id: e.id, name: e.name })), ...(!FP.lib.length && { note: 'There are no sound files here yet.' }) };
     },
     async set_channel(i) {
-      const c = chOf(i.channel), smp = i.sound_id ? await sampleOf(i.sound_id) : null, inst = !smp && i.instrument ? instOf(i.instrument) : null;
+      const c = chOf(i.channel), smp = i.sound_id ? await sampleOf(i.sound_id) : null, inst = smp ? null : soundOf(i);
       if (i.delete === true) {
         step(() => { P.channels = P.channels.filter((x) => x !== c); for (const p of P.patterns) delete p.notes[c.id]; P.clips = P.clips.filter((x) => x.audio !== c.id); S.sel.clear(); });
         syncMixer(); return { deleted: c.name };
@@ -121,7 +126,7 @@
 
   stAI.init({
     app: 'music', hint: 'Write a melody in A major', auth: window.__musicAuth, project: () => (P ? P.id : null), state,
-    catalog: () => ({ instruments: Object.entries(PLUGINS).map(([id, p]) => ({ id, name: p.name, about: p.desc })) }),
+    catalog: () => ({ instruments: Object.entries(PLUGINS).map(([id, p]) => ({ id, name: p.name, about: p.desc })), presets: Object.fromEntries(PLUGIN_ORDER.map((id) => [id, allPresets(id).map((x) => `${x.id}${x.mine ? ` “${x.name}”, saved by the person` : ''} (${x.cat}: ${x.tags.join(', ')})`)])) }),
     run, begin: st.begin, undo: st.undo,
     doing: { set_notes: 'Writing notes…', add_channel: 'Adding a channel…', find_sounds: 'Looking for sounds…', set_channel: 'Setting the sound…', edit_patterns: 'Editing patterns…', edit_playlist: 'Arranging…', set_song: 'Setting the song…' },
   });

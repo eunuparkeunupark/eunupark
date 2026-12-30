@@ -124,7 +124,7 @@ test('video: video_users/{uid}/projects 는 본인만, 필드·크기 제한, �
   await assertFails(setDoc(doc(user('u1'), 'video_users/u1'), { a: 1 }))
 })
 
-test('music: music_users/{uid}/projects 는 본인만, 필드·크기 제한, 다른 하위 컬렉션은 거부', async () => {
+test('music: music_users/{uid}/projects·presets 는 본인만, 필드·크기 제한, 다른 하위 컬렉션은 거부', async () => {
   const P = { name: 'No name', bpm: 140, duration: 13.7, updated: 1, data: '{"channels":[],"patterns":[],"tracks":[],"clips":[]}' }
   await assertSucceeds(setDoc(doc(user('u1'), 'music_users/u1/projects/p1'), P))
   await assertSucceeds(getDoc(doc(user('u1'), 'music_users/u1/projects/p1')))
@@ -136,6 +136,16 @@ test('music: music_users/{uid}/projects 는 본인만, 필드·크기 제한, �
   await assertFails(setDoc(doc(user('u1'), 'music_users/u1/projects/p5'), { ...P, data: { clips: [] } }))
   await assertFails(setDoc(doc(user('u1'), 'music_users/u1/projects/p6'), { ...P, data: 'x'.repeat(900001) }))
   await assertFails(setDoc(doc(user('u1'), 'music_users/u1/projects/p7'), { ...P, bpm: '140' }))
+  const R = { name: 'My lead', plugin: 'synth', cat: 'Lead', tags: ['Rage', 'Trap'], updated: 1, data: '{"v":2,"cutoff":70}' }
+  await assertSucceeds(setDoc(doc(user('u1'), 'music_users/u1/presets/r1'), R))
+  await assertSucceeds(getDoc(doc(user('u1'), 'music_users/u1/presets/r1')))
+  await assertFails(getDoc(doc(user('u2'), 'music_users/u1/presets/r1')))
+  await assertFails(setDoc(doc(user('u2'), 'music_users/u1/presets/r2'), R))
+  await assertFails(setDoc(doc(anon(), 'music_users/u1/presets/r3'), R))
+  await assertFails(setDoc(doc(user('u1'), 'music_users/u1/presets/r4'), { ...R, extra: 1 }))
+  await assertFails(setDoc(doc(user('u1'), 'music_users/u1/presets/r5'), { ...R, tags: 'Rage' }))
+  await assertFails(setDoc(doc(user('u1'), 'music_users/u1/presets/r6'), { ...R, data: 'x'.repeat(8001) }))
+  await assertSucceeds(deleteDoc(doc(user('u1'), 'music_users/u1/presets/r1')))
   await assertFails(setDoc(doc(user('u1'), 'music_users/u1/samples/s1'), { a: 1 }))
   await assertFails(setDoc(doc(user('u1'), 'music_users/u1'), { a: 1 }))
 })

@@ -223,6 +223,63 @@ dialog.pw.light{background:#fafafa;color:#333}
 .pw.light .pw-kb .b{background:linear-gradient(#2b2b30,#45454c)}
 .pw.light .pw-kb .w.on{background:#dcdce1}.pw.light .pw-kb .b.on{background:var(--w-app)}
 dialog.pw{font-family:var(--w-font)}
+/* preset bar and list (js/presetui.js) */
+dialog.pw[open]{display:flex;flex-direction:column;overflow:hidden}
+.pw-head{flex:none}
+.pw-main{display:flex;flex:1;min-height:0;position:relative}
+.pw-right{flex:1;min-width:0;display:flex;flex-direction:column}
+.pw-right .pw-body{flex:1;min-height:0;overflow:auto;align-content:start}
+.pw-right .pw-keys{flex:none;padding-top:8px}
+dialog.pw:focus{outline:none}
+.pw-side{display:none;position:relative;width:290px;flex:none;border-right:1px solid #e6e6ea;background:#fff}
+dialog.pw.browse{width:min(1180px,calc(100vw - 24px))}
+.pw.browse .pw-side{display:block;min-height:min(600px,calc(100vh - 110px))}
+.pw-side .pb{position:absolute;inset:0}
+.pw-pre{display:flex;align-items:center;height:32px;min-width:0;border:1px solid var(--w-border);border-radius:9px;background:linear-gradient(#ececf0,#ececf0) 0 100%/var(--load,0%) 100% no-repeat,#fff;box-shadow:var(--w-soft-1)}
+.pw-pre[hidden]{display:none}
+.pw-pre button{height:100%;width:30px;flex:none;font-size:18px;line-height:1;color:#666;border-radius:8px}
+.pw-pre button.nm{width:170px;flex:0 1 170px;min-width:60px;font-size:13px;font-weight:600;color:#111;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pw-pre button:hover{background:rgba(0,0,0,.05)}
+.pw-pre.open button.nm{background:#16181d;color:#fff;border-radius:6px;height:26px}
+.pw-btn:disabled{opacity:.4}
+.pb{display:flex;flex-direction:column;min-height:0;color:#222}
+.pb[hidden]{display:none}
+.pb-top{flex:none;padding:10px 10px 8px;border-bottom:1px solid #ececf0;display:grid;gap:8px}
+.pb-q{height:34px;width:100%;box-sizing:border-box;border:1px solid var(--w-border);border-radius:9px;padding:0 10px;background:#fff;font-size:13px;color:#111}
+.pb-set{display:grid;grid-template-columns:repeat(3,1fr);background:#f0f0f2;border-radius:9px;padding:2px}
+.pb-set button{height:26px;border-radius:7px;font-size:12px;font-weight:600;color:#666}
+.pb-set button.on{background:#fff;color:#111;box-shadow:var(--w-soft-1)}
+.pb-chips{display:flex;flex-wrap:wrap;gap:4px}
+.pb-chips[hidden]{display:none}
+.pb-chips button{height:24px;padding:0 8px;border:1px solid var(--w-border);border-radius:7px;background:#fff;font-size:11px;font-weight:600;color:#555;white-space:nowrap}
+.pb-chips button:hover{background:#f5f5f5}
+.pb-chips button.on{background:#16181d;border-color:#16181d;color:#fff}
+.pb-ca{padding-top:8px;border-top:1px solid #ececf0}
+.pb-list{flex:1;min-height:0;overflow:auto;padding:4px;outline:none;overscroll-behavior:contain}
+.pb-row{display:flex;align-items:center;gap:2px;padding:6px 4px 6px 8px;border-radius:8px;cursor:pointer}
+.pb-row:hover{background:#f4f4f5}
+.pb-row.on{background:#16181d;color:#fff}
+.pb-n{flex:1;min-width:0;user-select:none;-webkit-user-select:none}
+.pb-n b,.pb-n small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pb-n b{font-size:13px;font-weight:600}
+.pb-n small{font-size:11px;color:#85858d;margin-top:1px}
+.pb-row.on small{color:#b5b5bd}
+.pb-i{width:28px;height:28px;flex:none;display:grid;place-items:center;border-radius:7px;color:#b9b9c1}
+.pb-i svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.pb-i:hover{color:#555}
+.pb-row.on .pb-i:hover{color:#fff}
+.pb-i[data-rm]:hover{color:var(--danger)}
+.pb-s.on{color:#16181d}.pb-s.on svg{fill:currentColor}
+.pb-row.on .pb-s.on{color:#fff}
+.pb-none{margin:28px 12px;text-align:center;color:#85858d;font-size:12px}
+dialog.pbd{width:min(560px,calc(100vw - 24px));padding:8px 8px 14px}
+.pbd .pb{height:min(640px,calc(100vh - 130px));height:min(640px,calc(100dvh - 130px))}
+.pbd .dl-btns{margin:12px 10px 0}
+.pbd .w-btn:disabled{opacity:.4}
+.ps-tags{margin-top:4px}
+@media (max-width:1000px){.pw-side{position:absolute;inset:0;width:auto;border:0;z-index:4}.pw.browse .pw-main{min-height:min(560px,calc(100dvh - 90px))}}
+@media (max-width:760px){.pw-head{flex-wrap:wrap;padding:8px 10px}.pw-pre{order:5;flex:1 1 calc(100% - 90px);height:38px}.pw-pre button.nm{flex:1;width:auto}.pw-pre button{width:40px}#pwSave{order:6;height:38px}.pw-head .pw-sp,#pwCh{display:none}.pw-name{flex:1;min-width:0;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pw-name::before{display:inline-block;margin-right:6px}.pw-head .pw-btn{min-width:34px;height:34px}
+  .pb-chips:not(.ps-tags){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -10px;padding-left:10px;padding-right:10px}.pb-chips::-webkit-scrollbar{display:none}.pb-chips button{height:32px;padding:0 11px;font-size:12px}.pb-i{width:38px;height:38px}.pb-q{height:40px;font-size:16px}}
 .chs-empty{margin:8px;padding:16px 6px;border:1.5px dashed #cfcfcf;border-radius:8px;font-size:12px;color:#999;text-align:center}
 .chs.drop{background:rgba(22,24,29,.08)}
 .keys{position:sticky;left:0;z-index:3;width:56px;flex:none;background:#fff;border-right:1px solid #cfcfcf}
@@ -294,6 +351,7 @@ dialog.help{width:min(460px,calc(100vw - 32px))}
 .kh h4:first-child{margin-top:0}
 .kh p{display:flex;align-items:center;gap:6px;margin:0 0 6px;font-size:13px;color:#333}
 .kh p span{margin-left:auto;color:#666;text-align:right}
+.kh-c{display:block;font-size:12px;line-height:1.5;color:#666}
 kbd{font:600 11px Inter,sans-serif;background:#f3f3f5;border:1px solid #dcdce1;border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:#333;white-space:nowrap}
 .mx-pk{grid-column:1/-1;height:41px;font-size:10px;font-weight:700;color:#555;font-variant-numeric:tabular-nums;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px}
 .mx-pk i{width:7px;height:7px;border-radius:50%;background:#d6d6db}
@@ -563,20 +621,36 @@ body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
   <div class="dl-btns"><button class="w-btn w-in left" id="iDel">Delete</button><button class="w-btn w-in" data-close>Cancel</button><button class="w-btn w-primary" id="iOk">Save</button></div>
 </dialog>
 
-<dialog id="dlgPlug" class="pw" aria-labelledby="pwLogo">
+<dialog id="dlgPlug" class="pw" tabindex="-1" aria-labelledby="pwLogo">
   <div class="pw-head">
     <span class="pw-logo" id="pwLogo"></span><span class="pw-name" id="pwName"></span>
+    <span class="pw-sp"></span>
+    <div class="pw-pre" id="pwPre"><button id="pwPrev" aria-label="Previous preset">&lsaquo;</button><button class="nm" id="pwPreName" aria-expanded="false" title="Presets"></button><button id="pwNext" aria-label="Next preset">&rsaquo;</button></div>
+    <button class="pw-btn" id="pwSave">Save</button>
     <span class="pw-sp"></span>
     <div class="pw-kn pw-vol" id="pwVol" tabindex="0" role="slider" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" title="Volume (drag, wheel, double-click resets)"></div>
     <button class="pw-btn" id="pwCh">Channel</button>
     <button class="pw-btn pw-del" id="pwDel" title="Delete this channel" aria-label="Delete channel"></button>
     <button class="pw-btn pw-x" id="pwX" aria-label="Close">&times;</button>
   </div>
+  <div class="pw-main"><div class="pw-side"><div class="pb" id="pwBrowse" hidden></div></div><div class="pw-right">
   <div class="pw-body" id="pwBody"></div>
   <div class="pw-keys">
     <div class="pw-oct"><button class="pw-btn" id="pwDown" aria-label="Octave down">&lsaquo;</button><span id="pwOct"></span><button class="pw-btn" id="pwUp" aria-label="Octave up">&rsaquo;</button></div>
     <div class="pw-kb" id="pwKb"></div>
   </div>
+  </div></div>
+</dialog>
+<dialog id="dlgPresets" class="pbd" aria-label="Presets">
+  <div class="pb" id="pbAll"></div>
+  <div class="dl-btns"><button class="w-btn w-in" data-close>Close</button><button class="w-btn w-primary" id="pbAdd" disabled>Add channel</button></div>
+</dialog>
+<dialog id="dlgPreSave">
+  <h3>Save preset</h3>
+  <div class="dl-row"><label for="psName">Name</label><input id="psName" maxlength="40" autocomplete="off"></div>
+  <div class="dl-row"><label for="psCat">Kind</label><select id="psCat"></select></div>
+  <div class="pb-chips ps-tags" id="psTags"></div>
+  <div class="dl-btns"><button class="w-btn w-in" data-close>Cancel</button><button class="w-btn w-primary" id="psOk">Save</button></div>
 </dialog>
 
 <dialog id="dlgSettings">
@@ -608,6 +682,10 @@ body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
     <p><kbd>Ctrl A C X V D</kbd><span>Select all, copy, cut, paste, duplicate</span></p>
     <p><kbd>Delete</kbd><span>Delete notes</span></p>
     <p><kbd>Ctrl Shift wheel</kbd><span>Key height</span></p>
+    <h4>Instruments</h4>
+    <p><kbd>↑ ↓</kbd><span>Next preset (in the list)</span></p>
+    <h4>Recordings</h4>
+    <small class="kh-c">Grand piano: Salamander Grand by Alexander Holm (CC BY 3.0). Guitars, electric bass: tonejs-instruments (CC BY 3.0). Upright piano, orchestra and upright bass: VSCO 2 Community Edition by Versilian Studios (CC0). Edited for EP Music. <a href="data/inst/CREDITS.md" target="_blank" rel="noopener">All credits</a></small>
   </div>
   <div class="dl-btns"><button class="w-btn w-primary" data-close>Close</button></div>
 </dialog>
@@ -623,6 +701,9 @@ body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 <script defer src="js/gutter.js"></script>
 <script defer src="js/plugins.js"></script>
 <script defer src="js/fx.js"></script>
+<script defer src="js/synth.js"></script>
+<script defer src="js/sampler.js"></script>
+<script defer src="js/presets.js"></script>
 <script defer src="js/audio.js"></script>
 <script defer src="js/playlist.js"></script>
 <script defer src="js/piano.js"></script>
@@ -632,6 +713,7 @@ body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 <script defer src="js/files.js"></script>
 <script defer src="js/tools.js"></script>
 <script defer src="js/plugwin.js"></script>
+<script defer src="js/presetui.js"></script>
 <script defer src="js/mixer.js"></script>
 <script defer src="js/record.js"></script>
 <script defer src="js/tutorial.js"></script>

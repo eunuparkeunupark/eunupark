@@ -77,6 +77,21 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     rec('E1d 편집기 위 막대 → 이름을 고치면 계정에 저장되고 저장 상태가 Saved, 오른쪽 위 스위치가 패널을 하나씩 켜고 끔', bar.ok && !errors.length, { bar, errors });
     const ph = await require('./ui.cjs').studioPhone(page, '#pl', '#pr');
     rec('E1e 휴대폰 → 도구 줄 아래 위·아래 두 칸이 화면을 채우고, 가운데 손잡이로 나누고, 더보기 메뉴가 열리고, 넓히면 PC 화면으로', ph.ok && !errors.length, { ph, errors });
+    await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(300);
+    const ps = await page.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms)), rows = () => [...document.querySelectorAll('#pwBrowse .pb-row')], q = document.querySelector('#pwBrowse .pb-q'), type = (v) => { q.value = v; q.dispatchEvent(new Event('input')); };
+      addPlugin('synth'); openPlug(curCh().id); await wait(200); const all = rows().length, ch = curCh(), first = ch.plugin.preset.id;
+      document.querySelector('#pwBrowse [data-ge="Drill"]').click(); const drill = rows().length, onlyDrill = rows().every((r) => /Drill/.test(r.textContent)); document.querySelector('#pwBrowse [data-ge="Drill"]').click();
+      type('트랩 bell'); const found = rows().map((r) => r.dataset.pid); rows()[1].querySelector('.pb-n').click(); const picked = ch.plugin.preset.id, name = document.querySelector('#pwPreName').textContent;
+      setParam('cutoff', 33); const edited = document.querySelector('#pwPreName').textContent;
+      document.querySelector('#pwSave').click(); document.querySelector('#psName').value = 'My bell'; document.querySelector('#psOk').click(); await wait(300);
+      const mine = myPresets.list.map((x) => x.name + '@' + x.p.cutoff), saved = document.querySelector('#pwPreName').textContent; document.querySelector('#pwX').click(); await wait(100); undo(); const undone = P.channels.some((c) => c.id === ch.id) && chById(ch.id).plugin.preset.id;
+      return { all, first, drill, onlyDrill, found, picked, name, edited, mine, saved, undone, left: localStorage.getItem('epmusic-presets') };
+    });
+    const pw = await page.evaluate(() => window.__fb.writes.filter((w) => /presets/.test(w)));
+    rec('E1f 프리셋 → 장르 칩·한글/영어 검색·고르기·고치면 *·내 프리셋을 계정에 저장·되돌리기 한 번',
+      ps.all > 70 && ps.drill > 10 && ps.drill < ps.all && ps.onlyDrill && ps.found.length > 2 && ps.picked === ps.found[1] && !/\*/.test(ps.name) && / \*$/.test(ps.edited) && ps.mine.join() === 'My bell@33' && ps.saved === 'My bell' && ps.undone === ps.first && !ps.left
+      && pw.length === 1 && /^set:music_users\/u1\/presets\/my\w+\|cat,data,name,plugin,tags,updated$/.test(pw[0]) && !errors.length, { ps, pw, errors });
     await page.goto(base + '/'); await page.waitForTimeout(2500);
     await signOut(page); await page.waitForTimeout(1500);
     rec('E2 로그아웃 → POST /api/logout 후 로그인 화면', reqs.includes('POST /api/logout') && await gateShown(page), { reqs }); await ctx.close(); }

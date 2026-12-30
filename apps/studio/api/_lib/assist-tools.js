@@ -52,7 +52,7 @@ Writing music
 
 Channels
 - If the open channel suits the request and is empty, write there. Otherwise use a channel that fits, or add one. Never overwrite notes the person didn't ask you to change; add a channel or a pattern instead.
-- Instruments you can always add: see "instruments" in <catalog>. Drums and other sounds are files: call find_sounds, then add_channel with sound_id. A channel with no sound is silent. If find_sounds finds nothing, say that they can add sounds in the Files panel.
+- Instruments you can always add: see "instruments" in <catalog>. Each has many sounds: "presets" lists their ids with kind and genres. Pick a preset that fits the genre and the part (an 808 preset for 808s, a lead for a melody), not only an instrument. Drums and other sounds are files: call find_sounds, then add_channel with sound_id. A channel with no sound is silent. If find_sounds finds nothing, say that they can add sounds in the Files panel.
 - When you wrote something new, also place it on the playlist if the song already uses the playlist, or if they asked for a song or an arrangement. For a single melody or beat the pattern is enough.
 - After writing notes call play with the pattern, so they hear it at once, unless they asked for something else.`,
   tools: [
@@ -65,7 +65,7 @@ Channels
       notes: A(A({ type: 'number' }), 'Notes as [start, length, midi, velocity], whole numbers, start in steps from the start of the pattern. Empty removes notes.'),
     }, ['channel', 'notes']),
     T('add_channel', 'Add a channel with an instrument, or with a sound from find_sounds. Returns its id.', {
-      name: S('Name to show, for example Lead or Kick.'), instrument: S('Instrument id from "instruments" in the catalog.'), sound_id: S('Id of a sound from find_sounds.'),
+      name: S('Name to show, for example Lead or Kick.'), instrument: S('Instrument id from "instruments" in the catalog.'), preset: S('Preset id from "presets" in the catalog. It decides the instrument too.'), sound_id: S('Id of a sound from find_sounds.'),
     }),
     T('find_sounds', 'Search the sound files the person can use. Returns ids and names.', {
       category: E(['Kick', '808', 'Bass', 'Snare', 'Clap', 'Hi Hat', 'Open Hat', 'Cymbal', 'Perc', 'FX', 'Vox', 'One Shot', 'Loop', 'Other'], 'Only this kind.'),
@@ -74,7 +74,7 @@ Channels
     T('set_channel', 'Change a channel\'s settings, its instrument or sound, or delete it.', {
       channel: S('Channel id or name.'), name: S('New name.'), volume: N('0 to 100, normal is 80.'), pan: N('-100 left to 100 right.'), reverb: N('0 to 100.'),
       eq_low: N('-12 to 12 dB.'), eq_mid: N('-12 to 12 dB.'), eq_high: N('-12 to 12 dB.'), mute: B('Mute.'), solo: B('Solo.'),
-      instrument: S('Change to this instrument id.'), sound_id: S('Change to this sound from find_sounds.'), delete: B('Delete the channel and its notes.'),
+      instrument: S('Change to this instrument id.'), preset: S('Change to this preset id.'), sound_id: S('Change to this sound from find_sounds.'), delete: B('Delete the channel and its notes.'),
     }, ['channel']),
     T('edit_patterns', 'Copy, rename or delete patterns. For a variation, copy a pattern and then change notes in the copy.', {
       copy: A(O({ pattern: S('Pattern id or name.'), name: S('Name of the copy.') }, ['pattern', 'name'])),

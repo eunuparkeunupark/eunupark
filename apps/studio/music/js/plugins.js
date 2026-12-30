@@ -1,5 +1,6 @@
 'use strict';
-/* EP Music official plugins. A channel with { plugin: { id, params } } plays through PLUGINS[id].voice
+/* EP Music official plugins, first generation: songs made before presets still play through these (PLUGINS[id].classic).
+   The current engines are synth.js and sampler.js, their sounds presets.js. A channel with { plugin: { id, params } } plays through PLUGINS[id].voice
    instead of a sound file. Only plugins in this list can be added (channel list +). All sound is Web Audio.
    Param: { key, label, min, max, step, def, fmt } or a switch { key, label, opts: [...], def } (value = index).
    ui: sections for the plugin window (plugwin.js): { title, keys, span, display?, toggle? }. */
@@ -317,9 +318,19 @@ const PLUGINS = {
 };
 /* Order of the + list. */
 const PLUGIN_ORDER = ['piano', 'epiano', 'organ', 'synth', 'strings', 'choir', 'guitar', 'bass', 'brass'];
-const plugDefaults = (id) => Object.fromEntries((PLUGINS[id]?.params || []).map((x) => [x.key, x.def]));
+/* The definition a channel plays with: `v` in its params = the engines of synth.js and sampler.js; without it (made before them) the ones above. */
+function plugDef(plug) { const d = plug && PLUGINS[plug.id]; return d ? ((plug.params && plug.params.v) || !d.classic ? d : d.classic) : null; }
+const defaultsOf = (d) => Object.fromEntries(d.params.map((x) => [x.key, x.def]));
+const plugDefaults = (id) => (PLUGINS[id] ? { v: 2, ...defaultsOf(PLUGINS[id]) } : {});
 function plugParams(ch) {
-  const pl = PLUGINS[ch.plugin.id]; let p = { ...(ch.plugin.params || {}) };
-  if (pl && pl.migrate) p = pl.migrate(p);
-  return { ...plugDefaults(ch.plugin.id), ...p };
+  const d = plugDef(ch.plugin); let p = { ...(ch.plugin.params || {}) }; if (!d) return p;
+  if (d.migrate) p = d.migrate(p);
+  const o = { ...defaultsOf(d), ...p };
+  for (const x of d.params) { const v = o[x.key]; o[x.key] = Number.isFinite(v) ? clamp(x.opts ? Math.round(v) : v, x.min, x.max) : x.def; }
+  return o;
+}
+/* A channel's plugin from a file: only known params with sane values. */
+function cleanPlugin(x) {
+  const d = plugDef(x); if (!d) return null; const params = plugParams({ plugin: x }), q = x.preset;
+  return { id: x.id, params: { ...(x.params && x.params.v ? { v: 2 } : {}), ...Object.fromEntries(d.params.map((k) => [k.key, params[k.key]])) }, ...(q && typeof q.name === 'string' ? { preset: { id: String(q.id || '').slice(0, 80), name: q.name.slice(0, 60) } } : {}) };
 }

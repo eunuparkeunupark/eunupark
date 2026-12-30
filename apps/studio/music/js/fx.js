@@ -218,7 +218,7 @@ function fxParams(slot) {
 }
 /* Fill defaults, drop unknown effects, keep at most FX_MAX. */
 function normFx(list) {
-  return (Array.isArray(list) ? list : []).filter((s) => s && FX[s.type]).slice(0, FX_MAX)
+  return (Array.isArray(list) ? list : []).filter((s) => s && FX_ORDER.includes(s.type)).slice(0, FX_MAX)
     .map((s) => ({ type: s.type, on: s.on !== false, p: fxParams(s) }));
 }
 const newFx = (type) => ({ type, on: true, p: fxDefaults(type) });

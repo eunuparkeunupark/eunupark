@@ -731,7 +731,7 @@ service cloud.firestore {
         && request.resource.data.data is string && request.resource.data.data.size() < 900000;
     }
 
-    // ===== music (music_users/{uid}/projects) =====
+    // ===== music (music_users/{uid}/projects, presets) =====
     // EP Music 프로젝트(채널·패턴·플레이리스트 JSON 문자열)는 본인만. 샘플 파일은 브라우저(IndexedDB)에, 공식 소리는 Firebase Storage(apps/studio/api/cloud.js, 규칙은 storage.rules)에 있고 여기 올리지 않는다.
     match /music_users/{uid}/projects/{docId} {
       allow read, delete: if member() && request.auth.uid == uid;
@@ -740,6 +740,18 @@ service cloud.firestore {
         && request.resource.data.name is string && request.resource.data.name.size() <= 200
         && request.resource.data.bpm is number
         && request.resource.data.data is string && request.resource.data.data.size() < 900000;
+    }
+    // 내 악기 프리셋(노브 값 JSON 문자열 + 장르 태그)도 본인만.
+    match /music_users/{uid}/presets/{docId} {
+      allow read, delete: if member() && request.auth.uid == uid;
+      allow create, update: if member() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'plugin', 'cat', 'tags', 'updated', 'data'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 100
+        && request.resource.data.plugin is string && request.resource.data.plugin.size() <= 20
+        && request.resource.data.cat is string && request.resource.data.cat.size() <= 20
+        && request.resource.data.tags is list && request.resource.data.tags.size() <= 20
+        && request.resource.data.updated is number
+        && request.resource.data.data is string && request.resource.data.data.size() < 8000;
     }
 
     // ===== imageedit (imageedit_users/{uid}/projects, presets) =====
