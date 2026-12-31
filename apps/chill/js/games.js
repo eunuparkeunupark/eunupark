@@ -49,8 +49,8 @@ const KO_ONLY = ['wordchain', 'chosung', 'hunmin']; // 한국어 낱말로만 �
 export const playable = (k) => KO || !KO_ONLY.includes(k);
 export const ORDER = ['race', 'rope', 'dub', 'iron', 'land', 'tele', 'face', 'orange', 'stare', 'cham', 'mugung', 'yum', 'parts', 'dodge', 'shout', 'act', 'yang', 'liar', 'mafia', 'speed', 'bomb', 'wordchain', 'hunmin', 'draw', 'chosung', 'balance', 'ox', 'yut', 'bingo', 'yacht', 'davinci', 'ship', 'bell', 'cards', 'four', 'omok', 'chess', 'dance', 'copy'].filter(playable);
 // 장르(게임 고르는 화면 위 줄): 한 게임이 여러 장르에 들어갈 수 있다. 폰 하나 게임(onephone.js)의 key 도 같이 씀
-const GENRES = [['all', L('전체', 'All')], ['cam', L('캠', 'Camera')], ['body', L('몸', 'Move')], ['quiz', L('퀴즈', 'Quiz')], ['spy', L('추리', 'Guess')], ['board', L('카드·보드', 'Cards & boards')], ['luck', L('벌칙', 'Party')], ['tool', L('도구', 'Tools')]];
-const IN = { cam: ['race', 'iron', 'face', 'orange', 'stare', 'cham', 'mugung', 'yum', 'parts', 'dodge', 'shout', 'act', 'ox', 'copy'], body: ['race', 'dub', 'iron', 'land', 'dodge', 'orange', 'mugung', 'cham', 'act', 'copy', 'dance'], quiz: ['tele', 'draw', 'act', 'shout', 'chosung', 'balance', 'ox', 'wordchain', 'hunmin', 'speed', 'yang'], spy: ['liar', 'mafia', 'parts', 'yang', 'davinci'], board: ['yut', 'bingo', 'yacht', 'davinci', 'ship', 'four', 'omok', 'bell', 'cards', 'chess'], luck: ['bomb', 'finger'], tool: ['wheel'] };
+const GENRES = [['all', L('전체', 'All')], ['cam', L('캠', 'Camera')], ['body', L('몸', 'Move')], ['draw', L('그림', 'Drawing')], ['quiz', L('퀴즈', 'Quiz')], ['spy', L('추리', 'Guess')], ['board', L('카드·보드', 'Cards & boards')], ['luck', L('벌칙', 'Party')], ['tool', L('도구', 'Tools')]];
+const IN = { cam: ['race', 'iron', 'face', 'orange', 'stare', 'cham', 'mugung', 'yum', 'parts', 'dodge', 'shout', 'act', 'ox', 'copy'], body: ['race', 'dub', 'iron', 'land', 'dodge', 'orange', 'mugung', 'cham', 'act', 'copy', 'dance'], draw: ['tele', 'draw'], quiz: ['draw', 'act', 'shout', 'chosung', 'balance', 'ox', 'wordchain', 'hunmin', 'speed', 'yang'], spy: ['liar', 'mafia', 'parts', 'yang', 'davinci'], board: ['yut', 'bingo', 'yacht', 'davinci', 'ship', 'four', 'omok', 'bell', 'cards', 'chess'], luck: ['bomb', 'finger'], tool: ['wheel'] };
 // 도구(돌림판)는 게임이 아니라 All 에 안 섞이고 '도구' 칸에만 나온다(Offline 만. Online 은 플랜 탭에 있음)
 export const inGenre = (k, g) => (g === 'all' ? !IN.tool.includes(k) : !IN[g] || IN[g].includes(k));
 export const genreBar = (keys, on) => `<div class="gn-bar">${GENRES.filter(([g]) => g === 'all' || keys.some((k) => inGenre(k, g))).map(([g, n]) => `<button class="gn${g === on ? ' on' : ''}" data-gn="${g}" aria-pressed="${g === on}">${n}</button>`).join('')}</div>`;
@@ -84,6 +84,7 @@ export function createGames({ call, me, nameOf, onChange }) {
   const amHost = () => hostOf() === me.uid;
   const botName = (u) => L('로봇 ', 'Bot ') + u.slice(4);
   const nm = (u) => (isBot(u) ? botName(u) : nameOf(u));
+  ctx.name = nm; // 이름이 들어가는 주제(텔레스트레이션 '친구 그리기')
   // 게임에 낄 사람: 방에 있는 사람 중 Watch 를 안 고른 사람 + 로봇(사람이 먼저)
   const playersOf = (G) => {
     const who = present().filter((u) => !(G.watch || []).includes(u)).concat(G.bots || []);

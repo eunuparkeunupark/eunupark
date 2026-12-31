@@ -507,7 +507,11 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
         if (v.srcObject !== p.video) continue;
         if (!v.isConnected || pinned.has(v)) { px = Math.max(px, 480); continue; } // 화면 밖에서 쓰는 영상(얼굴 바꾸기)
         const r = v.getBoundingClientRect();
-        if (r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth) px = Math.max(px, Math.max(r.width, r.height) * dpr);
+        if (r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth) {
+          // 잘라서 채운 칸(cover)은 화면에 보이는 것보다 원본이 더 크게 깔려 있다: 그 긴 변만큼 받아야 가로 캠을 세로로 잘라도 흐리지 않음
+          const vw = v.videoWidth, vh = v.videoHeight, crop = vw && vh && getComputedStyle(v).objectFit === 'cover' ? Math.max(r.width / vw, r.height / vh) * Math.max(vw, vh) : 0;
+          px = Math.max(px, (crop || Math.max(r.width, r.height)) * dpr);
+        }
       }
       // 아직 영상이 안 왔으면 일단 받음(칸이 그려지기 전)
       const w = p.video ? wantOf(px) : 720;
@@ -613,7 +617,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     camRaw = proc = null;
     setVideo(null); S.cam = false;
   }
-  // 카메라 원래 비율로(PC 16:9·휴대폰 4:3). 정사각으로 달라고 하면 브라우저가 양옆을 잘라서 준다
+  // 카메라 원래 비율로(PC 16:9·휴대폰 4:3). 화면에서 세로 9:16 으로 자르는 것은 보는 쪽(app.js)이 한다: 손을 쓰는 캠 게임·필터는 넓은 원본이 필요
   const camWish = () => (S.hq
     ? { width: { ideal: MOBILE ? 1280 : 1920 }, height: { ideal: MOBILE ? 720 : 1080 }, frameRate: { ideal: 30, max: 30 } }
     : MOBILE ? { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } } : { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } });
@@ -773,7 +777,8 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     get localVideo() { return video; },
     // 게임이 목소리를 녹음할 때(더빙): 처리 전 마이크의 사본. 마이크를 꺼 뒀어도 사본만 켜진다
     micCopy() { const t = local && local.getAudioTracks()[0]; if (!t || t.readyState === 'ended') return null; const c = t.clone(); c.enabled = true; return new MediaStream([c]); },
-    get rawCam() { return camRaw; }, // 보정·필터 전 원래 캠(표정 따라하기 채점)
+    get rawCam() { return vfx && vfx.forced && vfx.forced() ? (proc ? proc.stream : null) : camRaw; }, get masked() { return !!(proc && vfx && vfx.forced && vfx.forced()); }, // 촬영용 가리기 중이면 게임이 찍는 사진도 가린 영상에서
+    // 보정·필터 전 원래 캠(표정 따라하기 채점)
     get localScreen() { return screen; },
     startScreen, stopScreen, canScreen: !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !MOBILE,
     setMembers, join, leave, toggleMic, toggleCam, flipCam, setMaster, setNr, setHq,

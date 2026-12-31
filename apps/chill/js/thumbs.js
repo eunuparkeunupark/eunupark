@@ -82,5 +82,5 @@ const T = {
 export const hasThumb = (k) => !!T[k];
 const made = {}; // 한 번만 그린다
 export const thumb = (k) => (made[k] ||= `<svg class="gc-t" viewBox="0 0 400 292" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${T[k] ? T[k]() : bg('#e9ecef')}</svg>`);
-// name 제목, count '2-10' 같은 인원수, attr 누르면 할 일(data-…). 긴 제목은 한 줄에 들어가게 글자를 줄인다
-export const gameCard = (k, name, count, attr) => `<button class="gc" ${attr}>${thumb(k)}<span class="gc-b"><b style="--n:${Math.max(8, [...name].reduce((a, c) => a + (/[가-힣]/.test(c) ? 1 : 0.5), 0))}">${esc(name)}</b><small>${count}${icon('person')}</small></span></button>`;
+// name 제목, count '2-10' 같은 인원수, attr 누르면 할 일(data-…), fav 즐겨찾기(오른쪽 아래 하트, 목록은 pick.js). 긴 제목은 한 줄에 들어가게 글자를 줄인다
+export const gameCard = (k, name, count, attr, fav) => `<div class="gc-w" data-k="${k}"><button class="gc" ${attr}>${thumb(k)}<span class="gc-b"><b style="--n:${Math.max(8, [...name].reduce((a, c) => a + (/[가-힣]/.test(c) ? 1 : 0.5), 0))}">${esc(name)}</b><small>${count}${icon('person')}</small></span></button><button class="gc-h" data-fav="${k}" aria-pressed="${!!fav}" aria-label="${esc(name)} · ${L('즐겨찾기', 'Favorite')}">${icon('heart')}</button></div>`;

@@ -6,8 +6,8 @@
 import { L } from './i18n.js';
 import { $, esc, icon, roomId } from './util.js';
 import { ONE, openOne } from './onephone.js';
-import { GAMES, playable, MP_ORDER, mpLabel, genreBar, inGenre, countOf } from './games.js';
-import { gameCard } from './thumbs.js';
+import { GAMES, playable, MP_ORDER, mpLabel, countOf } from './games.js';
+import { picker } from './pick.js';
 
 export const MP = 'mp0'; // 0 은 보통 방 id(roomId)에 안 나오는 글자라 겹치지 않는다
 export const isMp = (rid) => String(rid || '').startsWith(MP);
@@ -23,10 +23,10 @@ export function home(store, showLobby) {
   document.body.classList.add('in-lobby');
   $('grid').hidden = true;
   const box = $('home');
-  let genre = 'all';
   let close = null; // 열린 One-Phone 게임 정리
   const sw = $('sw'); sw.onclick = (e) => { const b = e.target.closest('[data-h]'); if (b) go(b.dataset.h); };
   const list = store.offline ? GAMES_OFF.filter((g) => g.one) : GAMES_OFF; // 인터넷이 없으면 폰 하나로 하는 것만
+  const pk = picker(() => list.map((g) => ({ ...g, attr: g.one ? `data-h="offline/${g.key}"` : `data-g="${g.key}"` })));
   const back = $('bBack'); back.innerHTML = icon('back');
   const cur = () => location.hash.slice(1);
   back.onclick = () => go('offline');
@@ -44,10 +44,12 @@ export function home(store, showLobby) {
     box.scrollTop = 0;
     if (!a) { box.innerHTML = ''; return; }
     if (b) { close = openOne(box, b); return; }
-    box.innerHTML = `${store.offline ? '' : `<form class="mp-join"><input name="code" maxlength="5" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="${L('코드로 들어가기', 'Join with a code')}" aria-label="${L('코드', 'Code')}"><button>${L('들어가기', 'Join')}</button></form>`}${genreBar(list.map((g) => g.key), genre)}<div class="gcards">${list.filter((g) => inGenre(g.key, genre)).map((g) => gameCard(g.key, g.name, g.n, g.one ? `data-h="offline/${g.key}"` : `data-g="${g.key}"`)).join('')}</div>`;
+    box.innerHTML = `${store.offline ? '' : `<form class="mp-join"><input name="code" maxlength="5" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="${L('코드로 들어가기', 'Join with a code')}" aria-label="${L('코드', 'Code')}"><button>${L('들어가기', 'Join')}</button></form>`}${pk.html()}`;
   };
+  box.addEventListener('input', (e) => pk.input(e, box));
   box.addEventListener('click', (e) => {
-    const gn = e.target.closest('[data-gn]'); if (gn) { genre = gn.dataset.gn; const code = box.querySelector('[name=code]')?.value; route(); const c = box.querySelector('[name=code]'); if (c) c.value = code; return; }
+    const redraw = () => { const code = box.querySelector('[name=code]')?.value, y = box.scrollTop; route(); const c = box.querySelector('[name=code]'); if (c) c.value = code; box.scrollTop = y; };
+    if (pk.click(e, box, redraw)) return;
     const b = e.target.closest('.gc'); if (!b) return;
     if (b.dataset.h) go(b.dataset.h);
     else if (b.dataset.g) location.href = `${location.pathname}?r=${MP}${roomId(5)}&g=${b.dataset.g}`;

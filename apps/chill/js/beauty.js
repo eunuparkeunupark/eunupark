@@ -41,9 +41,18 @@ let plusOn = false, MAXPX = MOBILE ? 640 : 960; // app.js 가 plus.js 상태를 
 export function setPlus(on) { const was = active(); plusOn = !!on; MAXPX = MOBILE ? (on ? 720 : 640) : on ? 1280 : 960; if (active() !== was) for (const fn of subs) fn(FX); }
 // 얼굴 보정(retouch.js): Plus 일 때만
 const retouch = () => plusOn && RT.some(([k]) => FX.rt[k] !== 0);
-export const styleOf = (f) => { const [l, k] = STYLES[f], i = FX[k] || 0; return l[i] && (plusOn || !l[i].plus) ? i : 0; };
-export const stylesFor = (f) => (STYLES[f] ? STYLES[f][0].map((s, i) => ({ ...s, i })).filter((s) => plusOn || !s.plus) : []);
-export const active = () => FX.skin > 0 || FX.f !== 'none' || retouch();
+// ── 촬영용 가리기(강제): 관리자가 켜면 방 사람 모두 선글라스 + 수염을 함께 쓴다. 다른 필터는 못 고르고 어떤 선글라스·수염인지만 고른다.
+// 얼굴이 새지 않게: 얼굴을 못 찾은 장·모델을 받는 중에는 화면 전체를 흐리게 내보낸다. 렌즈는 눈이 안 비치는 진한 것만.
+export const FORCE = ['shades', 'beard'], HIDE_OK = { shades: SHADES.map((_, i) => i).filter((i) => ![2, 4, 8].includes(i)), beard: BEARDS.map((_, i) => i).filter((i) => i !== 4) }; // 뺀 것: 슬림 오벌(너무 작음), 핑크 하트·투명 틴트(비침), 까칠 수염(거의 안 가려짐)
+let force = null; const any = (l) => l[Math.floor(Math.random() * l.length)];
+export const forced = () => !!force;
+export function setForce(on) { if (!!on === !!force) return; force = on ? { shades: any(HIDE_OK.shades), beard: any(HIDE_OK.beard) } : null; if (on) for (const f of FORCE) preload(f); for (const fn of subs) fn(FX); }
+export function forceStyle(f, i) { if (force && HIDE_OK[f] && HIDE_OK[f].includes(i)) { force[f] = i; preload(f); for (const fn of subs) fn(FX); } }
+const wears = (f) => (force ? FORCE.includes(f) : FX.f === f), DARKEN = new Map();
+const lensOf = (S) => { if (!force) return S; if (!DARKEN.has(S)) DARKEN.set(S, { ...S, lens: S.lens.map((l) => l.map((x) => Math.min(x, 0.0008))) }); return DARKEN.get(S); };
+export const styleOf = (f) => { if (force && force[f] != null) return force[f]; const [l, k] = STYLES[f], i = FX[k] || 0; return l[i] && (plusOn || !l[i].plus) ? i : 0; };
+export const stylesFor = (f) => (STYLES[f] ? STYLES[f][0].map((s, i) => ({ ...s, i })).filter((s) => (force ? HIDE_OK[f]?.includes(s.i) : plusOn || !s.plus)) : []);
+export const active = () => !!force || FX.skin > 0 || FX.f !== 'none' || retouch();
 // 얼굴 바꾸기 상대: () => MediaStream | null (fxui 가 무작위로 골라 줌)
 let swapSrc = () => null;
 export const setSwapSource = (fn) => { swapSrc = fn; };
@@ -273,7 +282,7 @@ function makeGL(cv) {
       gl.drawElements(gl.TRIANGLES, g.nFrame + g.nPad, us, 0);
       // 렌즈는 앞뒤 두 면이라 깊이를 먼저 적어 맨 앞 면만 한 번 칠함
       gl.colorMask(false, false, false, false); gl.drawElements(gl.TRIANGLES, g.nLens, us, f1); gl.colorMask(true, true, true, true); gl.drawElements(gl.TRIANGLES, g.nLens, us, f1);
-      gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.DEPTH_TEST); return true;
     },
   };
 }
@@ -394,7 +403,7 @@ export function wrap(raw) {
   const s0 = raw.getVideoTracks()[0]?.getSettings?.() || {};
   let W = 0, H = 0, lastT = -1, nextAt = 0, dead = false, n = 0;
   // 내 얼굴: lm = 거른 점(그린 장 기준), lmT = 그 장을 찍은 때, vel = 점마다 빠르기(px 아님, 0~1/ms)
-  let lm = null, lmT = 0, seenAt = -1e9, vel = null, glue = true, held = null, wasF = '';
+  let lm = null, lmT = 0, seenAt = -1e9, vel = null, glue = true, held = null, wasF = '', miss = false; const mos = canvas(1, 1);
   const lit = new Float32Array(NV).fill(1); // 얼굴 점마다 밝기(얼굴 가운데값 = 1): 수염이 얼굴과 같은 빛을 받게
   let myCol = null, refL = 0.5, lightX = 0, tint = [0.12, 0.1, 0.09];
   const pos = new Float32Array(NT * 3); let rk = 0; // rk = 보정이 켜진 정도(얼굴을 놓치거나 찾을 때 부드럽게)
@@ -461,7 +470,7 @@ export function wrap(raw) {
   };
   // 찾은 결과 받기: 점을 거르고 빠르기·색을 갱신
   const take = (r, t) => {
-    if (!r || !r.lm) return;
+    miss = !r || !r.lm; if (miss) return;
     const old = performance.now() - seenAt < 400 + finder(0).ms * 2 ? lm : null, dt = t - lmT; lm = filterLm(old, r.lm, W, H);
     if (old && dt > 5 && dt < 300) { vel ||= new Float32Array(lm.length); for (let i = 0; i < lm.length; i++) vel[i] = vel[i] * 0.35 + (lm[i] - old[i]) / dt * 0.65; } else vel = null;
     lmT = t; seenAt = performance.now();
@@ -472,8 +481,8 @@ export function wrap(raw) {
       let lo = 0, hi = 0; for (let i = FOREHEAD; i < NK; i++) { const u = UV[2 * SKIN[i]] - 0.5, y = L3(myCol, 3 * i); if (u > 0) hi += y * u; else lo -= y * u; } lightX += (Math.max(-1, Math.min(1, (hi - lo) / (hi + lo + 1e-3) * 4)) - lightX) * (first ? 1 : 0.2);
       // 수염 색 = 눈썹 색(밝기는 살갗의 절반을 넘지 않게, 색기는 반쯤만)
       const o = NK * 3, bl = Math.max(0.02, L3(myCol, o)), k = Math.max(0.05, Math.min(0.32, bl * 0.75, refL * 0.5)); tint = [0, 1, 2].map((q) => k * (0.45 + 0.55 * Math.min(1.8, myCol[o + q] / bl)));
-      if (FX.f === 'beard') for (let i = 0; i < NV; i++) { let a = 0, b = 0; for (let k = FOREHEAD; k < NK; k++) { const u = SPREAD[i * NK + k]; a += u * L3(myCol, 3 * k); b += u; } lit[i] = Math.max(0.45, Math.min(1.5, a / b / Math.max(0.05, refL))); }
-      if (FX.f === 'swap' && fCol) matchSwap();
+      if (wears('beard')) for (let i = 0; i < NV; i++) { let a = 0, b = 0; for (let k = FOREHEAD; k < NK; k++) { const u = SPREAD[i * NK + k]; a += u * L3(myCol, 3 * k); b += u; } lit[i] = Math.max(0.45, Math.min(1.5, a / b / Math.max(0.05, refL))); }
+      if (wears('swap') && fCol) matchSwap();
     }
   };
   // 얼굴 점 → 화면 px(pos), 둘레 고리
@@ -489,7 +498,7 @@ export function wrap(raw) {
   };
   // 올려 둔 장(tCam)에 그리기. ahead = 점을 얼마나 앞으로 내다볼지(ms)
   const render = (ahead) => {
-    const f = FX.f, got = lm && performance.now() - seenAt < 350 + finder(0).ms * 2.5, seen = FACE.has(f) && got, rt = retouch();
+    const wear = force ? ['beard', 'shades'] : [FX.f], got = lm && performance.now() - seenAt < 350 + finder(0).ms * 2.5, seen = got && wear.some((f) => FACE.has(f)), rt = retouch();
     rk = rt && lm ? Math.max(0, Math.min(1, rk + (got ? 0.2 : -0.12))) : 0;
     if (rk > 0) {
       place(ahead);
@@ -499,8 +508,9 @@ export function wrap(raw) {
       }
     }
     G.base(W, H, FX.skin);
-    if (seen && (f !== 'swap' || (fOk && gain))) {
-      if (!(rk > 0)) place(ahead);
+    if (seen && !(rk > 0)) place(ahead);
+    let ok = seen && !miss;
+    if (seen) for (const f of wear) if (f !== 'swap' || (fOk && gain)) {
       const back = rings();
       if (f === 'swap') G.mesh(W, H, pos, { ov: fc, ovKey: 'f' + fKey, uv: fUV, uvKey: 'f' + fKey, alpha: swapA, aKey: 's' + aKey, mode: 2, face: true });
       else if (f === 'beard') {
@@ -515,22 +525,24 @@ export function wrap(raw) {
         let dx = 0, dy = 0; const A = [[168, 0, 3.27, 5.24], [33, -4.45, 2.66, 3.17], [263, 4.45, 2.66, 3.17], [6, 0, 2.47, 5.79]];
         for (const [i, x, y, z] of A) { const q = [0, 1, 2].map((a) => T.s * (R[3 * a] * x + R[3 * a + 1] * y + R[3 * a + 2] * z)), g = D / (D - q[2]), p = P(i); dx += (p.x - (q[0] * g + T.t[0])) / 4; dy += (p.y - (q[1] * g + T.t[1])) / 4; }
         const a = P(127), b = P(356), wide = (R[0] * (b.x - a.x) + R[3] * (b.y - a.y) + R[6] * (b.z - a.z)) / T.s / 15.48;
-        G.shades(W, H, pos, T, [Math.max(0.92, Math.min(1.12, wide)), dx, dy], Math.max(0.12, Math.min(1.5, (refL / 0.62) ** 2.2)), lightX, STYLES[f][0][styleOf(f)]);
+        const drew = G.shades(W, H, pos, T, [Math.max(0.92, Math.min(1.12, wide)), dx, dy], Math.max(0.12, Math.min(1.5, (refL / 0.62) ** 2.2)), lightX, lensOf(STYLES[f][0][styleOf(f)])); if (!drew) ok = false;
       }
     }
-    c.drawImage(glc, 0, 0, W, H);
-    if (f === 'beard' && got) pace();
+    if (force && !ok) hide(glc); else c.drawImage(glc, 0, 0, W, H);
+    if (wears('beard') && got) pace();
   };
+  // 촬영용 가리기인데 얼굴을 못 찾은 장: 누군지 알 수 없게 아주 작게 줄였다 늘린다
+  const hide = (src) => { const w = 14, h = Math.max(1, Math.round(w * H / W)); if (mos.width !== w || mos.height !== h) { mos.width = w; mos.height = h; } mos.getContext('2d').drawImage(src, 0, 0, w, h); c.imageSmoothingEnabled = true; c.drawImage(mos, 0, 0, W, H); };
   // 수염을 켠 동안 장 사이가 계속 벌어지면(20장 평균 70ms 넘게) 가닥을 한 단계 줄임
   let pAt = 0, pSum = 0, pN = 0;
   const pace = () => { const t = performance.now(), d = t - pAt; pAt = t; if (d > 600 || document.hidden) { pSum = pN = 0; return; } pSum += d; if (++pN < 20) return; if (pSum / pN > 70 && hairLod < HAIR_LOD.length - 1) hairLod++; pSum = pN = 0; };
-  const needFace = () => FACE.has(FX.f) || retouch();
+  const needFace = () => !!force || FACE.has(FX.f) || retouch();
   const frame = () => {
     // 새 장이 왔을 때만. 느린 기기에서 그리는 데 오래 걸리면 그만큼 건너뛰어 화면(main thread)이 멈추지 않게
-    const t0 = performance.now(), f = FX.f;
+    const t0 = performance.now(), f = force ? 'force' : FX.f;
     if (dead || t0 < nextAt || v.readyState < 2 || v.currentTime === lastT) return;
     if (f !== wasF) { wasF = f; if (!needFace()) lm = null; }
-    if (!G) { lastT = v.currentTime; size(); c.drawImage(v, 0, 0, W, H); return; }
+    if (!G) { lastT = v.currentTime; size(); if (force) hide(v); else c.drawImage(v, 0, 0, W, H); return; }
     const cost = () => { const d = performance.now() - t0; nextAt = t0 + Math.max(0, d * 2.5 - 33); };
     if (f === 'swap') detectFriend();
     const F = needFace() ? finder(0) : null;

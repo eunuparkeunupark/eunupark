@@ -5,15 +5,16 @@ import { L as tr } from './i18n.js';
 import { esc, initial } from './util.js';
 import { sound } from './sound.js';
 import { C, sense, grab, cut, video, loadingFace } from './camsense.js';
-import { SAY } from './games/mugung.js';
+import { SAY, said } from './games/mugung.js';
+import { G as MG, mgSet, mgOff, initMugung } from './mugungui.js';
 import { items, FOOD } from './games/yum.js';
 import { lo, hi } from './games/orange.js';
 import { D, dodgeSet, dodgeOff } from './dodgeui.js';
 
 export const CAM_KEYS = ['orange', 'stare', 'cham', 'mugung', 'yum', 'parts', 'dodge']; // 캠을 켜고 하는 게임
-export const OWN_TILES = ['orange', 'stare', 'cham', 'mugung']; // 캠 칸을 이 화면이 직접 그리는 게임(위 캠 줄을 숨김)
+export const OWN_TILES = ['orange', 'stare', 'cham']; // 캠 칸을 이 화면이 직접 그리는 게임(위 캠 줄을 숨김)
 let A = null; // { call, games, me, nameOf, photoOf, streamOf, toast }
-export function initCam(o) { A = o; }
+export function initCam(o) { A = o; initMugung(o, (r, u) => shots.get(`${r}|${u}`) || ''); }
 const isBot = (u) => String(u).startsWith('bot:');
 const setT = (el, t) => { if (el.textContent !== t) el.textContent = t; };
 const setH = (el, h) => { if (el._h !== h) { el._h = h; el.innerHTML = h; } };
@@ -133,12 +134,9 @@ function frame() {
       const dt = Math.min(0.4, (now - (M.last || now)) / 1000); M.last = now; M.acc += m * dt * 11;
       if (now - M.mAt > 260 && M.acc > 0.05) { M.mAt = now; send({ a: 'mv', r: s.n, v: +M.acc.toFixed(2) }); M.acc = 0; }
     } else { M.last = 0; }
-    if (s.ph === 'red') { const left = s.until - now; if (left < 2350 && left > 150) { M.over = C.motion > base * 1.4 + 1.5 ? M.over + 1 : 0; if (M.over >= 2) caught(); } }
+    if (s.ph === 'red') { const left = s.until - now; if (s.red - left > 650 && left > 120) { M.over = C.motion > base * 1.4 + 1.5 ? M.over + 1 : 0; if (M.over >= 2) caught(); } }
   }
 }
-
-// ── 술래(무궁화): 나무에 얼굴을 묻은 뒷모습 ↔ 돌아본 앞모습 ──
-const kid = (f) => `<svg viewBox="0 0 160 120" class="cb-kid${f ? ' f' : ''}" aria-hidden="true"><path d="M66 0h30v120H66z" fill="#a37a55"/><path d="M74 0v120M88 10v80" stroke="#8a6444" stroke-width="2"/><path d="M58 96q22-18 44 0l6 24H52z" fill="${f ? '#c00' : '#e0a100'}"/><circle cx="49" cy="58" r="10" fill="#222"/><circle cx="111" cy="58" r="10" fill="#222"/><circle cx="80" cy="60" r="30" fill="#222"/>${f ? '<path d="M54 62q4-20 26-20t26 20q-2 27-26 27T54 62z" fill="#ffe3cc"/><circle cx="69" cy="64" r="8" fill="#fff" stroke="#222" stroke-width="2.5"/><circle cx="91" cy="64" r="8" fill="#fff" stroke="#222" stroke-width="2.5"/><circle cx="69" cy="64" r="3.4" fill="#c00"/><circle cx="91" cy="64" r="3.4" fill="#c00"/><path d="M72 79h16" stroke="#222" stroke-width="3" stroke-linecap="round"/>' : '<path d="M80 31v24" stroke="#444" stroke-width="2"/>'}</svg>`;
 
 // ── 냠냠: 내 캠(거울) + 떨어지는 음식 ──
 const Y = { c: document.createElement('canvas'), round: '', list: [], ate: new Map(), pt: 0, sentPt: 0, sentAt: 0, pops: [], raf: 0, bestOpen: 0, img: '' };
@@ -197,7 +195,7 @@ export function mount(root, p) {
   last = p;
   const s0 = p && CAM_KEYS.includes(p.game) && p.s ? p.s : null, slot = root && root.querySelector && root.querySelector('.cb-slot');
   if (slot && node.parentNode !== slot) slot.appendChild(node);
-  if (!s0 || !A) { if (S || phase) { S = null; Y.s = null; dodgeOff(); phase = ''; sense(null, null); for (const [, t] of tiles) { t.video.srcObject = null; t.src = null; } } return; }
+  if (!s0 || !A) { if (S || phase) { S = null; Y.s = null; dodgeOff(); mgOff(); phase = ''; sense(null, null); for (const [, t] of tiles) { t.video.srcObject = null; t.src = null; } } return; }
   const s = s0, key = p.game, me = A.me.uid, over = p.phase === 'over' || s.ph === 'end', mine = s.order.includes(me) && !over; s.key = key;
   const now = Date.now(), nm = (u) => p.names?.[u] || A.nameOf(u), left = s.until - now;
   if (key === 'stare') s.start = s.until - s.max;
@@ -211,8 +209,9 @@ export function mount(root, p) {
   const count = !over && s.ph === 'show' && left < 3050 ? String(Math.max(1, Math.ceil(left / 1000))) : '';
   if (cd.textContent !== count) { setT(cd, count); if (count) { cd.style.animation = 'none'; void cd.offsetWidth; cd.style.animation = ''; sound.tick(count === '1', false); } }
   mid.hidden = over || !['mugung', 'yum', 'parts', 'dodge'].includes(key);
-  play.hidden = over || ((key === 'yum' || key === 'parts' || key === 'dodge') && s.ph !== 'ready' && !count);
-  play.classList.toggle('only', key === 'yum' || key === 'parts' || key === 'dodge');
+  const only = ['yum', 'parts', 'dodge', 'mugung'].includes(key);
+  play.hidden = over || (only && s.ph !== 'ready' && !count);
+  play.classList.toggle('only', only);
   endEl.hidden = !over;
   if (over) {
     setT(head, tr('최종 점수', 'Final score')); head.style.fontSize = ''; head.classList.remove('red'); setH(sub, ''); setH(foot, '');
@@ -224,7 +223,9 @@ export function mount(root, p) {
   // 준비: 얼굴(무궁화는 캠)이 잡혔는지 칸마다
   if (s.ph === 'ready') {
     const self = !A.call.S.cam ? tr('캠을 켜 주세요', 'Turn on your camera') : C.fail && key !== 'mugung' ? tr('AI 를 불러오지 못했어요', "Couldn't load the AI") : loadingFace() ? tr('AI 준비 중…', 'Getting the AI ready…') : s.cam[me] ? tr('친구들을 기다리는 중…', 'Waiting for friends…') : key === 'orange' ? tr('어깨까지 보이게 앉아 주세요', 'Sit so your shoulders show') : tr('얼굴을 화면에 보여 주세요', 'Show your face on camera');
-    setT(head, mine ? self : tr('준비 중…', 'Getting ready…')); setH(sub, ''); setH(foot, ''); mid.hidden = true; play.hidden = !OWN_TILES.includes(key); if (play.hidden) return;
+    setT(head, mine ? self : tr('준비 중…', 'Getting ready…')); setH(sub, ''); setH(foot, ''); mid.hidden = key !== 'mugung';
+    if (key === 'mugung') { showMg(s, p, mine ? self : tr('준비 중…', 'Getting ready…')); play.hidden = true; return; }
+    play.hidden = !OWN_TILES.includes(key); if (play.hidden) return;
     place(star, [], p); place(box, s.order, p); star.hidden = true; fit(s.order.length, false, key === 'orange' ? 1.4 : 0.95);
     for (const u of s.order) { const ok = isBot(u) || s.cam[u]; deco(u, { stamp: ok ? 'OK' : '', ok, out: !ok }); }
     return;
@@ -266,14 +267,10 @@ export function mount(root, p) {
     for (const u of s.order) if (u !== s.star) { const c = s.caught.includes(u), nw = s.now.includes(u), hit = s.ph === 'hit'; deco(u, { arr: hit && (nw || !c) ? scr(u) : 0, stamp: nw && hit ? (s.dirs[u] ? tr('걸림!', 'Caught!') : tr('안 돌림', "Didn't turn")) : c ? tr('걸림!', 'Caught!') : '', out: c && !(nw && hit), good: hit && !s.miss && !c && (isBot(u) || s.cam[u]) }); }
     if (fresh && s.ph === 'hit') (s.now.length ? sound.caught() : s.miss ? sound.bad() : sound.ok());
   } else if (key === 'mugung') {
-    star.hidden = true; const red = s.ph === 'red';
-    const f = s.ph === 'green' ? Math.min(SAY.length, Math.floor(((s.dur - left) / Math.max(1, s.dur - 150)) * SAY.length) + 1) : 0;
+    const red = s.ph === 'red', f = s.ph === 'green' ? Math.min(SAY.length, Math.floor(said(s.beat, Math.min(1, (s.dur - left) / Math.max(1, s.dur - 150))) * SAY.length) + 1) : 0;
     if (f && beatN !== `${s.n}:${f}`) { beatN = `${s.n}:${f}`; sound.chant(f - 1); }
-    if (fresh && red) sound.turn();
-    setT(head, s.ph === 'show' ? tr('가만히 있다가, 술래가 외치면 움직여요', 'Stay still, then move on green') : red ? (s.hit.includes(me) ? tr('걸렸다! 처음부터', 'Caught! Back to the start') : tr('멈춰!', 'Freeze!')) : SAY.slice(0, f).join(''));
-    head.classList.toggle('big', s.ph !== 'show'); head.classList.toggle('red', red); setH(sub, ''); setH(mid, kid(red));
-    place(box, s.order, p); play.style.height = ''; play.classList.remove('wide'); box.style.setProperty('--c', 1); node.style.setProperty('--ln', s.order.length);
-    for (const u of s.order) { const h = red && s.hit.includes(u); const t = tiles.get(u); t.el.style.setProperty('--p', Math.min(100, s.pos[u] || 0) / 100); deco(u, { shot: h ? shot(u) : '', stamp: h ? tr('걸림!', 'Caught!') : '', hi: u === me }); }
+    setT(head, ''); setH(sub, '');
+    showMg(s, p, s.ph === 'show' ? tr('외칠 때 움직이고, 돌아보면 멈춰요', 'Move while it chants, freeze when it turns') : '', f);
     const hk = `${s.n}:${s.hit.length}`; if (M.hk !== hk) { if (s.hit.length && red) sound.caught(); M.hk = hk; }
   } else if (key === 'yum') {
     if (mid.firstChild !== Y.c) { mid._h = ''; mid.replaceChildren(Y.c); }
@@ -310,6 +307,7 @@ export function mount(root, p) {
     if (fresh && rev) (s.pts?.[me] ? sound.ok() : sound.bad());
   }
 }
+function showMg(s, p, note, f = 0) { if (mid.firstChild !== MG.c) { mid._h = ''; mid.replaceChildren(MG.c); } place(star, [], p); place(box, [], p); star.hidden = true; play.style.height = ''; mgSet(s, p.names || {}, note, f); }
 const kidFace = () => '<svg viewBox="0 0 120 120"><ellipse cx="60" cy="60" rx="44" ry="54" fill="none" stroke="#999" stroke-width="4" stroke-dasharray="9 8"/></svg>';
 function face(u, img, name) { const ph = isBot(u) ? '' : A.photoOf(u); return img ? `<img src="${img}" alt="">` : `<span class="fc-av">${ph ? `<img src="${esc(ph)}" alt="" referrerpolicy="no-referrer">` : esc(isBot(u) ? 'B' : initial(name))}</span>`; }
 // 박자·시계가 있는 게임은 더 자주 그린다(app.js 는 0.25초마다)

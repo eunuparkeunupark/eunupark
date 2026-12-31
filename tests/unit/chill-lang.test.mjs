@@ -46,7 +46,7 @@ const line = (src, at) => src.slice(0, at).split('\n').length;
 test('한글은 L(한국어, 영어) 안에만 있다', () => {
   const bad = [];
   for (const f of files) {
-    if (DATA.includes(f)) continue;
+    if (DATA.includes(f) || f === 'gamesearch.js') continue; // 게임 찾기 말 표는 화면에 안 나옴
     let { out } = scan(readFileSync(new URL(f, DIR), 'utf8'));
     out = out.replace(/\/\/[^\n]*/g, '').replace(/\[\^?(가-힣|ㄱ-ㅎ)[^\]]*\]/g, ''); // 셰이더 주석·한글 검사 정규식
     for (const t of OK[f] || []) out = out.split(t).join('');

@@ -1,5 +1,5 @@
 // 방 채팅: 마이크를 못 켜는 사람·링크 보내기용. 글은 P2P(DataChannel 'ct')로만 오가고 서버에도 기기에도 남지 않는다(늦게 온 사람은 그 뒤 글부터).
-// 여는 버튼 #bChat(PC 는 위 줄, 휴대폰은 방 이름 줄 오른쪽 끝), 닫혀 있으면 위 가운데 작은 알림 + 버튼에 빨간 점.
+// 여는 버튼 #bChat(PC 는 위 줄, 휴대폰은 방 이름 줄 오른쪽 끝), 글은 그 사람 캠 위에 말풍선으로 뜨고(bubble.js), 캠 칸이 안 보이면 위 가운데 작은 알림, 닫혀 있으면 버튼에 빨간 점.
 // 남이 보낸 값은 onData 에서 정리하고(길이·빠르기), 차단한 사람의 글은 안 보인다. 신고하면 그 사람이 쓴 글이 신고에 함께 실린다(linesOf).
 import { L } from './i18n.js';
 import { esc, icon, initial } from './util.js';
@@ -9,7 +9,7 @@ export const cleanLine = (v) => (typeof v === 'string' ? v.replace(/[\u0000-\u00
 // esc 를 거친 글에서 http(s) 주소만 링크로
 export const linkify = (v) => esc(v).replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener noreferrer nofollow">${u}</a>`);
 
-export function initChat({ call, me, btn, box, nameOf, photoOf, blocked, onWho, joined, onOpen }) {
+export function initChat({ call, me, btn, box, nameOf, photoOf, blocked, onWho, joined, onOpen, bubble = () => false }) {
   const lines = [], seen = new Map(); // { u, n, v, at }, uid → 최근 받은 시각들
   let open = false, unread = 0;
   btn.innerHTML = icon('chat');
@@ -39,7 +39,7 @@ export function initChat({ call, me, btn, box, nameOf, photoOf, blocked, onWho, 
   box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); set(false); } else e.stopPropagation(); }); // 치는 글자가 게임 단축키로 가지 않게
   box.querySelector('form').addEventListener('submit', (e) => {
     e.preventDefault(); const v = cleanLine(inp.value); if (!v || !joined()) return;
-    inp.value = ''; add(me.uid, v); call.broadcast({ t: 'ct', v }); paint(); list.scrollTop = list.scrollHeight;
+    inp.value = ''; bubble(me.uid, v); add(me.uid, v); call.broadcast({ t: 'ct', v }); paint(); list.scrollTop = list.scrollHeight;
   });
   function notice(u, v) {
     const nb = document.getElementById('notes'), el = document.createElement('div'), ph = photoOf(u); el.className = 'note in act ct';
@@ -54,7 +54,7 @@ export function initChat({ call, me, btn, box, nameOf, photoOf, blocked, onWho, 
     onData(uid, m) {
       const v = cleanLine(m.v), now = Date.now(); if (!v || blocked(uid)) return;
       const r = (seen.get(uid) || []).filter((t) => now - t < BURST_MS); if (r.length >= BURST) return; r.push(now); seen.set(uid, r);
-      add(uid, v); if (!open) { unread++; notice(uid, v); } paint();
+      add(uid, v); const up = bubble(uid, v); if (!open) { unread++; if (!up) notice(uid, v); } paint();
     },
   };
 }

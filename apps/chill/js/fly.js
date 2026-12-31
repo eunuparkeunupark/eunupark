@@ -71,3 +71,38 @@ export function coin(el, hit) {
   ], { duration: T });
   if (hit) { setTimeout(hit, f, 1); setTimeout(hit, f + j1, 0.35); }
 }
+
+// 색깔 카드 내기: 손에서 던져 돌며 날아가 더미에 탁 놓인다. 떠 있는 만큼 커지고 그림자는 멀어져 옅어졌다가 놓이면서 몸에 붙는다.
+// front·back: 카드 그림, from: 출발 자리, to: 놓일 자리(DOMRect, 크기 = 카드 크기)
+// o: { r0, r1, s0 출발 크기, s1, flip: 0 앞면 그대로 · 1 뒷면에서 앞면으로 · -1 뒷면 그대로, lift 뜨는 정도, dur, delay, hide, start, done }
+export function toss(front, back, from, to, o = {}) {
+  const hide = o.hide;
+  if (!from || !to || !to.width || reduce()) { o.done && o.done(); return; }
+  const w = o.w || to.width, h = w * 172 / 116, a = mid(from), b = mid(to), el = document.createElement('div'); el.className = 'fly-toss';
+  Object.assign(el.style, { left: `${b.x - w / 2}px`, top: `${b.y - h / 2}px`, width: `${w}px`, height: `${h}px` });
+  const flip = o.flip || 0; el.innerHTML = `<i class="sh"></i><div class="cd3">${flip >= 0 ? `<b>${front}</b>` : ''}${flip ? `<b class="bk">${back}</b>` : ''}</div>`; host().appendChild(el);
+  if (hide) hide.style.visibility = 'hidden';
+  const dx = a.x - b.x, dy = a.y - b.y, s0 = o.s0 ?? 1, s1 = o.s1 ?? 1, r0 = o.r0 ?? 0, r1 = o.r1 ?? 0, lift = o.lift ?? 1, N = 18, card = [], shade = [], side = Math.max(-60, Math.min(60, dx * 0.12));
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, e = 1 - (1 - t) ** 2.4, up = Math.sin(Math.PI * Math.min(1, t ** 0.72)) * lift, x = dx * (1 - e) + side * Math.sin(Math.PI * e), y = dy * (1 - e) - up * 18, s = (s0 + (s1 - s0) * e) * (1 + up * 0.2), r = r0 + (r1 - r0) * (1 - (1 - t) ** 1.8);
+    const yaw = flip === 1 ? 180 * (1 - Math.min(1, Math.max(0, (t - 0.12) / 0.5)) ** 0.9) : flip < 0 ? 180 : 0;
+    card.push({ transform: `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${s.toFixed(3)}) rotate(${r.toFixed(1)}deg) perspective(900px) rotateX(${(up * 16).toFixed(1)}deg) rotateY(${yaw.toFixed(1)}deg)`, offset: t });
+    shade.push({ transform: `translate(${(x + up * 10).toFixed(1)}px,${(y + up * 18 + 4 + up * 44).toFixed(1)}px) scale(${(s * (1 + up * 0.1)).toFixed(3)}) rotate(${r.toFixed(1)}deg)`, opacity: (0.42 - up * 0.2).toFixed(2), offset: t });
+  }
+  const op = { duration: o.dur ?? 460, delay: o.delay ?? 0, easing: 'linear', fill: 'both' };
+  el.style.visibility = 'hidden'; setTimeout(() => { el.style.visibility = ''; o.start && o.start(); }, op.delay);
+  el.firstChild.animate(shade, op); const an = el.lastChild.animate(card, op);
+  const end = () => { el.remove(); if (hide && hide.isConnected) { hide.style.visibility = ''; try { hide.animate([{ scale: '1.035' }, { scale: '.985' }, { scale: '1' }], { duration: 190, easing: 'ease-out' }); } catch {} } o.done && o.done(); };
+  an.onfinish = end; an.oncancel = end;
+}
+// 기능 카드가 놓인 자리에서 퍼지는 고리
+export function pulse(r, color) {
+  if (!r || reduce()) return; const el = document.createElement('i'), m = mid(r), d = r.height * 1.1; el.className = 'fly-ring';
+  Object.assign(el.style, { left: `${m.x - d / 2}px`, top: `${m.y - d / 2}px`, width: `${d}px`, height: `${d}px`, borderColor: color }); host().appendChild(el);
+  el.animate([{ transform: 'scale(.6)', opacity: 0.9 }, { transform: 'scale(1.7)', opacity: 0 }], { duration: 560, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => el.remove();
+}
+// 자리가 바뀐 카드가 미끄러져 모이기(was = 옛 자리)
+export function slide(el, was) {
+  if (!was || reduce()) return; const r = el.getBoundingClientRect(), x = was.left + was.width / 2 - r.left - r.width / 2, y = was.top + was.height / 2 - r.top - r.height / 2;
+  if (Math.abs(x) + Math.abs(y) < 2) return; try { el.animate({ translate: [`${x}px ${y}px`, '0px 0px'] }, { duration: 260, easing: 'cubic-bezier(.2,.8,.3,1)', composite: 'add' }); } catch {}
+}

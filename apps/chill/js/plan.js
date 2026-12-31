@@ -191,7 +191,7 @@ export function initPlan({ store, rid, me, call, box, people, nameOf, toast, onC
     },
   };
   const nowOn = () => { const s = share.now(); return s ? `<button type="button" class="pn-now" data-x="ytbig">${icon(s.kind === 'yt' ? 'yt' : s.kind === 'photo' ? 'image' : 'screen')}<span><b>${tr('지금 같이 보는 중', 'Watching together')}</b><i>${s.kind === 'yt' ? esc(yt.cur?.x || tr('유튜브', 'YouTube')) : s.kind === 'photo' ? tr('사진', 'Photo') : tr('화면 공유', 'Share screen')} · ${esc(nameOf(s.by))}</i></span>${icon('full')}</button>` : ''; };
-  const hub = () => `${nowOn()}<div class="pn-hub">${TOOLS.map(([k, n, ic]) => `<button type="button" class="pn-t" data-x="open" data-v="${k}">${icon(ic)}<b>${n}</b>${U.dots.has(k) ? '<i class="dot"></i>' : ''}</button>`).join('')}<button type="button" class="pn-t" data-x="photo">${icon('image')}<b>${tr('사진 공유', 'Share photo')}</b></button>${share.canScreen() ? `<button type="button" class="pn-t${share.on() ? ' on' : ''}" data-x="screen">${icon('screen')}<b>${share.on() ? tr('화면 공유 끄기', 'Stop sharing') : tr('화면 공유', 'Share screen')}</b></button>` : ''}</div>`;
+  const hub = () => `${nowOn()}<div class="pn-hub">${TOOLS.map(([k, n, ic]) => `<button type="button" class="pn-t" data-x="open" data-v="${k}">${icon(ic)}<b>${n}</b>${U.dots.has(k) ? '<i class="dot"></i>' : ''}</button>`).join('')}<button type="button" class="pn-t" data-x="booth">${icon('booth')}<b>${tr('네컷 사진', 'Photo booth')}</b></button><button type="button" class="pn-t" data-x="photo">${icon('image')}<b>${tr('사진 공유', 'Share photo')}</b></button>${share.canScreen() ? `<button type="button" class="pn-t${share.on() ? ' on' : ''}" data-x="screen">${icon('screen')}<b>${share.on() ? tr('화면 공유 끄기', 'Stop sharing') : tr('화면 공유', 'Share screen')}</b></button>` : ''}</div>`;
 
   function paint() {
     if (!visible) return;
@@ -223,7 +223,7 @@ export function initPlan({ store, rid, me, call, box, people, nameOf, toast, onC
   const X = {
     open(v) { U.tool = v; U.dots.delete(v); box.parentNode.scrollTop = 0; onChange(); }, back() { U.tool = null; U.edit = ''; box.parentNode.scrollTop = 0; },
     ytbig: () => share.big(), ytplay: (i) => yt.play(i), ytdel: (i) => yt.drop(i),
-    photo: () => share.photo(), screen: () => share.screen(),
+    booth: () => share.booth(), photo: () => share.photo(), screen: () => share.screen(),
     del(v) { const [d, k] = v.split('|'); put(d, { [k]: null }); if (d === 'cal') U.edit = ''; },
     room(v) { const [d, p, max] = v.split('|'), have = new Set(list(d, p).map((x) => x.x)); addAll(d, p, +max, names().filter((n) => !have.has(n))); },
     clear(v) { const [d, p] = v.split('|'); put(d, Object.fromEntries(list(d, p).map((x) => [p + x.id, null]))); },

@@ -3,6 +3,7 @@
 // 색이나 숫자·기호가 같아야 내고, Wild 는 색을 고른다. 낼 게 없으면 한 장 뽑고, 뽑은 카드가 맞으면 바로 낼 수 있다.
 // 2명이면 Reverse = Skip. +2·+4 는 쌓지 않는다. 한 장 남으면 Last 버튼 3초(안 누르면 2장). 턴 20초(넘으면 한 장 뽑고 넘김).
 import { L as tr, B } from '../i18n.js';
+import { cardSVG, backSVG, HEX } from './cardart.js';
 const COLS = ['r', 'y', 'g', 'b'];
 const CNAME = { r: tr('빨강', 'Red'), y: tr('노랑', 'Yellow'), g: tr('초록', 'Green'), b: tr('파랑', 'Blue') };
 const TURN = 20000;
@@ -23,6 +24,7 @@ function draw(S, uid, n, ctx) {
     S.hands[uid].push(S.pile.pop());
   }
 }
+const drew = (S, u, n) => { S.act = { u, a: 'draw', n, k: (S.k = (S.k || 0) + 1) }; }; // 화면이 더미에서 카드가 날아가는 것을 그린다
 const live = (S) => S.order.filter((u) => !S.gone.includes(u));
 function next(S, k = 1) { const L = S.order.length; let i = S.turn; for (let n = 0; n < k; ) { i = (i + S.dir + L) % L; if (!S.gone.includes(S.order[i])) n++; } return i; }
 function advance(S, ctx, k = 1) { S.turn = next(S, k); S.drew = false; S.until = ctx.now() + TURN; }
@@ -42,7 +44,7 @@ export default {
     if (S.order[S.turn] !== uid) return;
     const h = S.hands[uid];
     if (m.a === 'draw' && !S.drew) {
-      draw(S, uid, 1, ctx); S.msg = ''; const c = h[h.length - 1]; S.act = { u: uid, a: 'draw', k: (S.k = (S.k || 0) + 1) };
+      draw(S, uid, 1, ctx); S.msg = ''; const c = h[h.length - 1]; drew(S, uid, 1);
       if (c && fits(c, S.disc[S.disc.length - 1], S.color)) { S.drew = true; S.until = ctx.now() + TURN; } else advance(S, ctx);
       return;
     }
@@ -65,8 +67,8 @@ export default {
   tick(S, ctx) {
     if (S.over) return false;
     let ch = false;
-    if (S.last && ctx.now() > S.last.until) { draw(S, S.last.u, 2, ctx); S.msg = B('LAST ONE! 을 안 눌러서 +2장', 'Forgot Last: +2'); S.msgU = S.last.u; S.last = null; ch = true; }
-    if (ctx.now() > S.until) { const u = S.order[S.turn]; if (!S.drew) draw(S, u, 1, ctx); advance(S, ctx); ch = true; }
+    if (S.last && ctx.now() > S.last.until) { draw(S, S.last.u, 2, ctx); drew(S, S.last.u, 2); S.msg = B('LAST ONE! 을 안 눌러서 +2장', 'Forgot Last: +2'); S.msgU = S.last.u; S.last = null; ch = true; }
+    if (ctx.now() > S.until) { const u = S.order[S.turn]; if (!S.drew) { draw(S, u, 1, ctx); drew(S, u, 1); } advance(S, ctx); ch = true; }
     return ch;
   },
   leave(S, uid, ctx) {
@@ -99,29 +101,25 @@ export default {
   // 캠 칸 구석: 손에 남은 장 수
   badge(s, u) { return s.order.includes(u) ? String(s.n[u]) : ''; },
   view(s, priv, me, nm, ui, over) {
-    const hand = (priv && priv.hand) || [], my = !over && s.cur === me;
-    const lab = (c) => (c[0] === 'W' ? (c === 'W4' ? '+4' : 'W') : { S: '⦸', R: '⇄', D: '+2' }[c.slice(1)] || c.slice(1));
-    const cls = (c) => `cc2 ${c[0] === 'W' ? 'cc-w' : 'cc-' + c[0]}`;
-    // 버린 더미: 마지막 몇 장을 돌려 겹쳐 쌓고 맨 위를 크게
-    const disc = (s.disc || [s.top]).slice(-5), base = (s.dn || disc.length) - disc.length;
-    const ang = (k) => ((k * 47) % 64) - 32;
-    const pile = disc.map((c, i) => `<span class="${cls(c)}" style="--r:${ang(base + i)}deg;z-index:${i}"><b>${lab(c)}</b></span>`).join('');
-    const pick = ui.wild != null ? +ui.wild : null;
-    const n = hand.length, f = n > 1 ? Math.min(0.6, 2.5 / (n - 1)) : 0, step = n > 1 ? Math.min(9, 34 / (n - 1)) : 0;
+    const hand = (priv && priv.hand) || [], my = !over && s.cur === me, n = hand.length;
+    // 버린 더미: 반듯하게 쌓고(사람이 놓은 만큼만 1~3도 어긋남) 맨 위가 가장 바르게
+    const disc = (s.disc || [s.top]).slice(-5), base = (s.dn || disc.length) - disc.length, off = (k, m, a) => (((k * 7919) % m) / (m - 1) - 0.5) * a;
+    const pile = disc.map((c, i) => { const k = base + i, t = i === disc.length - 1; return `<span class="cc2" style="--r:${off(k, 13, t ? 2.4 : 6).toFixed(1)}deg;--dx:${off(k, 11, t ? 0 : 5).toFixed(1)}%;--dy:${off(k, 7, t ? 0 : 4).toFixed(1)}%">${cardSVG(c, t && c[0] === 'W' ? s.color : '')}</span>`; }).join('');
+    const pick = ui.wild != null ? +ui.wild : null, seen = {};
+    const f = n > 1 ? Math.min(0.62, 3.6 / (n - 1)) : 0, step = n > 1 ? Math.min(3, 15 / (n - 1)) : 0;
     const fan = hand.map((c, i) => {
-      const ok = my && fits(c, s.top, s.color) && (!s.drew || i === n - 1);
-      const d = i - (n - 1) / 2;
+      const ok = my && fits(c, s.top, s.color) && (!s.drew || i === n - 1), d = i - (n - 1) / 2; seen[c] = (seen[c] || 0) + 1;
       const act = ok ? (c[0] === 'W' ? `data-a="ui" data-k="wild" data-v="${i}"` : `data-a="play" data-v="${i}"`) : 'disabled';
-      return `<button class="${cls(c)}${ok ? ' ok' : ''}${pick === i ? ' up' : ''}" style="--r:${(d * step).toFixed(1)}deg;--y:${(Math.abs(d) * Math.abs(d) * step * 0.35).toFixed(1)}px" ${act}><b>${lab(c)}</b></button>`;
+      return `<button class="cc2${ok ? ' ok' : ''}${pick === i ? ' up' : ''}" data-hk="${c}#${seen[c]}" style="--r:${(d * step).toFixed(2)}deg;--y:${(d * d * step * 0.42).toFixed(1)}px" ${act}>${cardSVG(c)}</button>`;
     }).join('');
-    return `<div class="cc-table">
-        <button class="cc-deck" data-a="draw" ${my && !s.drew ? '' : 'disabled'} aria-label="${tr('카드 뽑기', 'Draw')}"><span>${s.pile}</span></button>
-        <div class="cc-pile">${pile}</div>
-        <div class="cc-side"><i class="cc-dot cc-${s.color}"></i><span class="cc-dir">${s.dir > 0 ? '↻' : '↺'}</span>${over ? '' : `<span class="tb-t" data-until="${s.until}"></span>`}${my && s.drew ? tr('<button class="cc-pass" data-a="pass">넘기기</button>', '<button class="cc-pass" data-a="pass">Pass</button>') : ''}</div>
+    const deck = Math.max(1, Math.min(5, Math.ceil(s.pile / 18)));
+    return `<div class="cc-table" style="--cl:${HEX[s.color]}">
+        ${s.msg ? `<div class="cc-msg">${s.msgU ? nm(s.msgU) + ' ' : ''}${s.msg}</div>` : ''}
+        <button class="cc-deck" data-a="draw" ${my && !s.drew ? '' : 'disabled'} aria-label="${tr('카드 뽑기', 'Draw')}">${Array.from({ length: deck }, (_, i) => `<i style="--i:${deck - 1 - i}">${backSVG()}</i>`).join('')}<span>${s.pile}</span></button>
+        <div class="cc-pile"><svg class="cc-ring${s.dir > 0 ? '' : ' rev'}" viewBox="-100 -100 200 200" aria-hidden="true"><path d="M-62 -58A85 85 0 0 1 66 -54M80 -30A85 85 0 0 1 52 67" /><path d="M62 58A85 85 0 0 1 -66 54M-80 30A85 85 0 0 1 -52 -67"/><path class="h" d="M80 -58L68 -52L64 -66M-80 58L-68 52L-64 66"/></svg>${pile}</div>
+        <div class="cc-side">${over ? '' : `<span class="tb-t" data-until="${s.until}"></span>`}<i class="cc-dot"></i>${my && s.drew ? tr('<button class="cc-pass" data-a="pass">넘기기</button>', '<button class="cc-pass" data-a="pass">Pass</button>') : s.order.includes(me) ? `<button class="cc-last${s.last === me ? ' hot' : ''}" data-a="last" ${s.last === me && !over ? '' : 'disabled'}>LAST<br>ONE!</button>` : ''}</div>
+        ${pick != null && my ? `<div class="cc-pick">${COLS.map((c) => `<button class="cc-c" style="--c:${HEX[c]}" data-a="play" data-v="${pick}" data-c="${c}" aria-label="${CNAME[c]}"></button>`).join('')}</div>` : ''}
       </div>
-      ${s.msg ? `<div class="g-msg">${s.msgU ? nm(s.msgU) + ' ' : ''}${s.msg}</div>` : '<div class="g-msg"></div>'}
-      ${pick != null && my ? `<div class="cc-pick">${['r', 'y', 'g', 'b'].map((c) => `<button class="cc-c cc-${c}" data-a="play" data-v="${pick}" data-c="${c}" aria-label="${CNAME[c]}"></button>`).join('')}</div>` : ''}
-      <div class="cc-fan" style="--f:${f.toFixed(3)}">${fan}</div>
-      ${s.order.includes(me) ? `<button class="cc-last${s.last === me ? ' hot' : ''}" data-a="last" ${s.last === me && !over ? '' : 'disabled'}>LAST<br>ONE!</button>` : ''}`;
+      <div class="cc-fan${my ? ' my' : ''}" style="--f:${f.toFixed(3)};--n:${n}">${fan}</div>`;
   },
 };

@@ -1,4 +1,4 @@
-// 네컷 사진(위 줄 카메라 버튼): 누르면 방 사람 모두에게 3·2·1 → 찰칵. 캠을 켠 사람마다 자기 원래 화질 캠을 찍어 P2P 로 나누고
+// 네컷 사진(플랜 탭 도구 카드): 누르면 방 사람 모두에게 3·2·1 → 찰칵. 캠을 켠 사람마다 자기 원래 화질 캠을 찍어 P2P 로 나누고
 // (서버에 안 남음) 각자 브라우저가 흰 테두리 필름 사진으로 합친다. 1명이면 4번·2명이면 2번씩 찍어 네 칸, 그보다 많으면 한 번씩.
 // 무료: 2분마다 한 번·보통 화질. Plus: 쉬는 시간 없음·두 배 화질. (찍는 사람 기준)
 // 메시지: pb {id, us, shots, px, r} 시작 · pbi {id, s, i, n, d} 사진 조각. 못 받은 칸은 그 순간 내 화면에 보이던 캠으로 채운다.
@@ -50,11 +50,10 @@ export async function compose(cells, px) {
   return c;
 }
 
-export function initBooth({ call, me, btn, box, camsOf, videoOf, toast }) {
+export function initBooth({ call, me, box, camsOf, videoOf, toast }) {
   let run = null; // 지금 찍는 판 { id, us, shots, px, r, got: Map('uid:s' → img), parts }
   const over = document.createElement('div'); over.className = 'pb-count'; over.hidden = true; document.body.appendChild(over);
-  btn.innerHTML = icon('booth');
-  btn.onclick = () => {
+  const start = () => {
     if (run) return;
     const us = camsOf().slice(0, 12);
     if (!us.length) { toast(L('캠을 켜면 찍을 수 있어요', 'Turn on a camera to take photos')); return; }
@@ -119,5 +118,5 @@ export function initBooth({ call, me, btn, box, camsOf, videoOf, toast }) {
       };
     }, 'image/jpeg', c.width > 1400 ? 0.94 : 0.88);
   }
-  return { onData };
+  return { onData, start };
 }
