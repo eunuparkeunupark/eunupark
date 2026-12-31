@@ -10,6 +10,7 @@ const { getFirestore } = need('firebase-admin/firestore')
 const db = getFirestore(initializeApp({ projectId: 'demo-link' }, 'link'))
 const friend = async (u) => { const s = await db.doc(`connect_friends/own/u/${u}`).get(); return !s.exists ? 0 : s.get('close') === true ? 2 : 1 }
 const notifs = async () => (await db.collection('diary_notifs').where('to', '==', 'own').get()).docs.map((d) => `${d.get('from')}:${d.get('kind')}`).sort()
+const told = async (u) => (await db.collection('diary_notifs').where('to', '==', u).get()).docs.map((d) => `${d.get('from')}:${d.get('kind')}`)
 const off = { status: 404, body: { error: 'link_off' } }
 
 test('공유 링크: 연 회원만 그 단계의 친구로, 올리기만, 뺀 사람·차단한 사람·옛 링크는 안 됨', async () => {
@@ -26,13 +27,14 @@ test('공유 링크: 연 회원만 그 단계의 친구로, 올리기만, 뺀 �
   assert.deepEqual(await openLink(db, 'a', 'own', c), { level: 'close' }); assert.equal(await friend('a'), 2)
   assert.deepEqual(await openLink(db, 'a', 'own', f), { level: 'friends' }); assert.equal(await friend('a'), 2, '내리지 않음')
   assert.deepEqual(await notifs(), ['a:link', 'a:link_close'])
+  assert.deepEqual(await told('a'), ['own:shared'], '연 사람에게는 한 번만(홈 피드가 읽는다)')
 
   assert.deepEqual(await openLink(db, 'own', 'own', f), { self: true })
   assert.deepEqual(await openLink(db, 'nobody', 'own', f), off)
   for (const k of ['x', '', null, { a: 1 }, f.slice(1) + '!', 'A'.repeat(22)]) assert.deepEqual(await openLink(db, 'b', 'own', k), off)
   for (const o of ['a/b', '../x', { a: 1 }, 'none']) assert.deepEqual(await openLink(db, 'b', o, f), off)
   await db.doc('connect_blocks/own/u/b').set({ at: 1 })
-  assert.deepEqual(await openLink(db, 'b', 'own', f), off); assert.equal(await friend('b'), 0)
+  assert.deepEqual(await openLink(db, 'b', 'own', f), off); assert.equal(await friend('b'), 0); assert.deepEqual(await told('b'), [])
 
   await db.doc('connect_friends/own/u/a').delete() // 주인이 뺐다
   assert.deepEqual(await openLink(db, 'a', 'own', f), off); assert.deepEqual(await openLink(db, 'a', 'own', c), off); assert.equal(await friend('a'), 0)

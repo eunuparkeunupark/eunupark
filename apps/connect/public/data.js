@@ -12,7 +12,7 @@
 //     /photos/{0..19}            { data }  원본(압축) 사진
 //     /media/{0..}               { data }  영상·음악·파일(base64 조각, 한 조각 ≤ 700KB 원본)
 //     /likes/{uid}  /views/{uid}(작성자만 봄)  /comments/{id}(uid, parentId, body, createdAt)
-//   diary_notifs/{id}            to, from, kind(like|comment|follow), entryId, createdAt
+//   diary_notifs/{id}            to, from, kind(like|comment|follow, 서버만: link|link_close|shared), entryId, createdAt
 // 글·알림 문서 ID 는 "최신이 먼저" 정렬되게 만든다(timeId) → orderBy 없이도 최신순이라 복합 색인이 필요 없다.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import {
@@ -425,15 +425,16 @@ async function importFromConnect() {
 /** 모두·회원 공개 말고 내가 볼 수 있는 글: 나를 친구로 넣은 사람(또는 옛 맞팔)의 친구공개 글(친한 친구면 그 글도) + 내 글 */
 async function privateEntries() {
   const me = currentUid();
-  const [follows, list] = await Promise.all([
+  const [follows, list, shared] = await Promise.all([
     getDocs(query(collection(db, 'diary_follows'), where('follower', '==', me), limit(200))),
     getDoc(doc(db, 'connect_lists', me)),
+    getDocs(query(collection(db, 'diary_notifs'), where('to', '==', me), where('kind', '==', 'shared'), limit(100))), // 공유 링크로 나를 친구로 넣은 사람
   ]);
   const known = Object.entries(list.exists() ? list.data().people || {} : {}).filter(([, v]) => (v.secs || 0) >= KNOWN)
     .sort((x, y) => y[1].secs - x[1].secs).slice(0, 100).map(([id]) => id);
   const followed = new Set(follows.docs.map((d) => d.data().followee));
   const wants = [[me, 'friends'], [me, 'close'], [me, 'only']];
-  await Promise.all([...new Set([...known, ...followed])].map(async (id) => {
+  await Promise.all([...new Set([...known, ...followed, ...shared.docs.map((d) => d.data().from)])].map(async (id) => {
     const lv = await friendLevel(id, me);
     if (lv || (followed.has(id) && (await getDoc(followRef(id, me))).exists())) wants.push([id, 'friends']);
     if (lv === 2) wants.push([id, 'close']);

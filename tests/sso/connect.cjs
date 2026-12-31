@@ -421,10 +421,11 @@ const { base, setup, U, SEED, loggedOutView, profileLoggedOut } = require('./con
     await page.keyboard.press('Escape'); await page.setViewportSize({ width: 1280, height: 720 });
 
     await page.goto(base + '/#/u/jdavid'); await page.waitForTimeout(1200); const before = await page.locator('.profile-body').innerText();
-    await page.goto(base + '/#/u/jdavid?k=' + 'bad'.padEnd(22, '0')); await page.locator('#toast.show', { hasText: 'no longer works' }).waitFor(); await page.waitForTimeout(500); const bad = [page.url(), await page.locator('.profile-body').innerText()];
+    await page.goto(base + '/#/u/jdavid?k=' + 'bad'.padEnd(22, '0')); await page.locator('.p-invite', { hasText: 'no longer works' }).waitFor(); await page.waitForTimeout(500); const bad = [page.url(), await page.locator('.profile-body').innerText()];
     await page.goto(base + '/#/u/jdavid?k=' + 'K2'.padEnd(22, '0')); await page.waitForTimeout(1500); const after = await page.locator('.profile-body').innerText(); const said = await page.locator('#toast').innerText();
-    await page.locator('.p-share').click(); const theirs = (await page.locator('.share-box .vis-row').count()) === 0 && /#\/u\/jdavid$/.test(await page.locator('.share-url').inputValue()); await shot(page, 'connect-share-theirs');
-    rec('C26 남의 공유 링크를 열면 그 단계 글이 보이고 주소에서 열쇠가 사라짐, 끊긴 링크는 안내, 남의 프로필은 주소만 공유', !over && !/Close note/.test(before + bad[1]) && bad[0].endsWith('#/u/jdavid') && /Close note/.test(after) && /Close friends posts/.test(said) && page.url().endsWith('#/u/jdavid') && theirs && !errors.length, { over, before, bad, after, said, url: page.url(), theirs, errors }); await ctx.close();
+    await page.locator('.p-share').click(); const theirs = (await page.locator('.share-box .vis-row').count()) === 0 && /#\/u\/jdavid$/.test(await page.locator('.share-url').inputValue()); await shot(page, 'connect-share-theirs'); const at2 = page.url();
+    await page.keyboard.press('Escape'); await page.goto(base + '/#/'); await page.waitForTimeout(1200); const home = /Close note/.test(await page.locator('#app').innerText());
+    rec('C26 남의 공유 링크를 열면 그 단계 글이 프로필과 홈에 보이고 주소에서 열쇠가 사라짐, 끊긴 링크는 안내, 남의 프로필은 주소만 공유', !over && !/Close note/.test(before + bad[1]) && bad[0].endsWith('#/u/jdavid') && /Close note/.test(after) && /Close friends posts/.test(said) && at2.endsWith('#/u/jdavid') && theirs && home && !errors.length, { over, before, bad, after, said, url: at2, theirs, home, errors }); await ctx.close();
 
     const c2 = await browser.newContext(); const s2 = await setup(c2, { session: { value: { user: null } }, seed }); const link = base + '/#/u/jdavid?k=' + 'K2'.padEnd(22, '0'); let to = '';
     s2.page.on('request', (r) => { if (r.url().includes('/login')) to = new URL(r.url()).searchParams.get('return') || ''; });

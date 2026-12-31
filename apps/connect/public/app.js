@@ -118,7 +118,7 @@ async function refreshBell() {
 }
 
 const NOTIF_TEXT = { like: 'liked your post', comment: 'commented on your post', follow: 'started following you',
-  link: 'opened your link and is now your friend', link_close: 'opened your link and is now your close friend' };
+  link: 'opened your link and is now your friend', link_close: 'opened your link and is now your close friend', shared: 'shared posts with you' };
 $('#bell').addEventListener('click', async (e) => {
   e.stopPropagation();
   const panel = $('#notif-panel');
@@ -859,25 +859,28 @@ function calendar(entries) {
 
 
 
-/** 공유 링크(?k=)를 열었다: 로그인했으면 그 사람의 친구로 들어가고, 주소에서 열쇠를 지운다 */
+/** 공유 링크(?k=)를 열었다: 로그인했으면 그 사람의 친구로 들어가고, 주소에서 열쇠를 지운다. 못 열었으면 프로필에 남겨 보일 까닭 { text, retry } */
 async function useLink(profile, k) {
-  if (!me) return; // 로그인하고 같은 주소로 돌아오면 그때
+  if (!me) return null; // 로그인하고 같은 주소로 돌아오면 그때
   const done = () => { if (location.hash.endsWith(`?k=${k}`)) history.replaceState(null, '', `#/u/${encodeURIComponent(profile.username)}`); };
   try {
     const r = await data.openLink(profile.id, k);
     done();
     if (r.level) { homeKept = null; toast(`You can now see ${profile.name}’s ${visLabel(r.level)} posts`); }
-  } catch (e) { // 서버가 잠깐 안 되면 열쇠를 남겨 새로고침으로 다시
-    if (e.code === 'link_off') { done(); toast('This link no longer works.'); } else toast(errText(e));
+    return null;
+  } catch (e) { // 서버가 잠깐 안 되면 열쇠를 남겨 다시 할 수 있게
+    if (e.code !== 'link_off') return { text: `Couldn’t open this link. ${errText(e)}`, retry: true };
+    done();
+    return { text: `This link no longer works. Ask ${profile.name} for a new one.` };
   }
 }
 
 async function viewProfile(username, k) {
-  let profile; let rel; let entries; let together = null;
+  let profile; let rel; let entries; let together = null; let off = null;
   try {
     profile = await data.getUserByUsername(username);
     if (!profile) return status('error-box', 'User not found');
-    if (k) await useLink(profile, k);
+    if (k) off = await useLink(profile, k);
     rel = await data.relation(profile.id);
     entries = await data.listUserEntries(profile.id, rel);
     if (me && !rel.self) together = await data.togetherWith(profile.id).catch(() => null);
@@ -951,6 +954,7 @@ async function viewProfile(username, k) {
       profile.bio && h('p', { class: 'bio' }, profile.bio),
       h('p', { class: 'p-counts' }, h('span', {}, h('b', {}, entries.length), entries.length === 1 ? ' post' : ' posts')),
       k && !me && h('div', { class: 'p-invite' }, h('p', {}, `Sign in to see what ${profile.name} shared with you`), h('button', { class: 'btn', type: 'button', onClick: startLogin }, 'Sign in')),
+      off && h('div', { class: 'p-invite', role: 'alert' }, h('p', {}, off.text), off.retry && h('button', { class: 'btn', type: 'button', onClick: route }, 'Try again')),
       meta, h('div', { class: 'p-actions' }, chatBtn, addFriend, me && !rel.self && safetyMenu(profile, { blocked: rel.blocked, after: route }))),
     h('div', { class: 'tabs-row' }, h('div', { class: 'view-tabs', role: 'group', 'aria-label': 'View' }, tabs)),
     chipsSlot,

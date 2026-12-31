@@ -93,7 +93,7 @@ async function setup(ctx, { session, authDown, seed, nav, push }) {
           const q = JSON.parse(r.request().postData()); api.push(q); const J = (status, b) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
           if (!q.owner) return J(200, { k: `${q.level === 'close' ? 'C' : 'F'}${q.reset ? 'new' : 'old'}`.padEnd(22, '0') });
           if (q.owner !== 'u2' || !q.k.startsWith('K2')) return J(404, { error: 'link_off' });
-          await page.evaluate(() => window.__put('connect_friends/u2/u/u1', { at: 1, close: true })); return J(200, { level: 'close' });
+          await page.evaluate(() => { window.__put('connect_friends/u2/u/u1', { at: 1, close: true }); window.__put('diary_notifs/0shared', { to: 'u1', from: 'u2', kind: 'shared', entryId: null, createdAt: 1 }); }); return J(200, { level: 'close' });
         }
         const body = u.pathname === '/api/recs' ? RECS : { ok: true };
         return r.fulfill({ status: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });

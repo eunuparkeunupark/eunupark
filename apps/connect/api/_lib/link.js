@@ -1,5 +1,6 @@
 // 프로필 공유 링크: 열쇠(k)가 붙은 주소를 연 회원을 링크 주인의 친구/친한 친구로 넣는다(connect_friends, 막는 것은 늘 쓰던 규칙 diaryCanSee).
-// connect_links/{주인} { friends:{k,at}, close:{k,at} } + in/{연 사람} { friends:k, close:k } — 읽기·쓰기 모두 서버만.
+// connect_links/{주인} { friends:{k,at}, close:{k,at} } + in/{연 사람} { friends:k, close:k, told } — 읽기·쓰기 모두 서버만.
+// 연 사람에게는 알림 'shared' 하나(told): 홈 피드가 이것으로 나를 친구로 넣은 사람을 안다(data.js privateEntries). 없으면 프로필에서만 보인다.
 import { randomBytes } from 'node:crypto'
 
 export const LEVELS = { friends: 1, close: 2 }
@@ -36,11 +37,15 @@ export async function openLink(db, uid, owner, k, now = Date.now()) {
     const [link, used, fr, block, me] = await t.getAll(db.doc(`connect_links/${owner}`), mine, friend, db.doc(`connect_blocks/${owner}/u/${uid}`), db.doc(`diary_users/${uid}`))
     const level = Object.keys(LEVELS).find((l) => link.get(l)?.k === k)
     if (!level || block.exists || !me.exists) return no(404, 'link_off')
+    const tell = () => {
+      t.set(mine, { [level]: k, told: true }, { merge: true })
+      if (used.get('told') !== true) t.set(db.doc(`diary_notifs/${timeId(now)}`), { to: uid, from: owner, kind: 'shared', entryId: null, createdAt: new Date(now) })
+    }
     const has = !fr.exists ? 0 : fr.get('close') === true ? 2 : 1
-    if (has >= LEVELS[level]) { if (used.get(level) !== k) t.set(mine, { [level]: k }, { merge: true }); return { level } }
+    if (has >= LEVELS[level]) { if (used.get(level) !== k || used.get('told') !== true) tell(); return { level } }
     if (used.get(level) === k) return no(404, 'link_off')
     t.set(friend, { at: new Date(now), ...(level === 'close' && { close: true }) })
-    t.set(mine, { [level]: k }, { merge: true })
+    tell()
     t.set(db.doc(`diary_notifs/${timeId(now)}`), { to: owner, from: uid, kind: level === 'close' ? 'link_close' : 'link', entryId: null, createdAt: new Date(now) })
     return { level }
   })
