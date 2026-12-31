@@ -34,7 +34,7 @@ const music = {
   system: `The project is a song made of channels (instruments or sounds), patterns (notes of one or more channels) and a playlist where patterns are placed on tracks.
 
 Time
-- The unit is one step = a sixteenth note. 4 steps are a beat and 16 steps are a bar (4/4). Whole steps only: nothing shorter than a sixteenth and no triplets. For a busier roll, write faster repeats of single steps.
+- The unit is one step = a sixteenth note. 4 steps are a beat and 16 steps are a bar (4/4). Fractions work down to 1/24: 0.5 is a thirty-second (hi-hat rolls), 1.3333 an eighth-note triplet, 0.6667 a sixteenth triplet. Use them where they help, otherwise whole steps.
 - Pattern positions start at 0. Clip positions on the playlist are steps from the start of the song.
 - A pattern is as long as its notes, rounded up to whole bars.
 
@@ -62,7 +62,7 @@ Channels
       channel: S('Channel id or name.'),
       mode: E(['replace', 'add'], 'replace (default): first removes the channel\'s notes in this pattern, only between from and to when given. add: keeps them.'),
       from: N('With replace: first step of the part to rewrite.'), to: N('With replace: step where that part ends.'),
-      notes: A(A({ type: 'number' }), 'Notes as [start, length, midi, velocity], whole numbers, start in steps from the start of the pattern. Empty removes notes.'),
+      notes: A(A({ type: 'number' }), 'Notes as [start, length, midi, velocity]; start and length may be fractions, midi and velocity are whole numbers. Start in steps from the start of the pattern. Empty removes notes.'),
     }, ['channel', 'notes']),
     T('add_channel', 'Add a channel with an instrument, or with a sound from find_sounds. Returns its id.', {
       name: S('Name to show, for example Lead or Kick.'), instrument: S('Instrument id from "instruments" in the catalog.'), preset: S('Preset id from "presets" in the catalog. It decides the instrument too.'), sound_id: S('Id of a sound from find_sounds.'),
@@ -83,7 +83,7 @@ Channels
     }),
     T('edit_playlist', 'Place patterns on the playlist and remove clips from it. Removes first, then places.', {
       clear: B('Remove every clip first.'), remove: A(S('Clip id.')),
-      place: A(O({ pattern: S('Pattern id or name.'), track: N('Track number, 1 is the top one. New tracks are made as needed.'), start: N('Step where it starts; 16 per bar.'), length: N('Length in steps. Longer than the pattern repeats it. Default: the pattern once.') }, ['pattern', 'track', 'start'])),
+      place: A(O({ pattern: S('Pattern id or name.'), track: N('Track number, 1 is the top one. New tracks are made as needed.'), start: N('Step where it starts; 16 per bar.'), length: N('Length in steps. Longer than the pattern repeats it. Default: the pattern once.'), offset: N('Start this many steps into the pattern.') }, ['pattern', 'track', 'start'])),
     }),
     T('set_song', 'Change the tempo, swing or master volume.', { bpm: N('40 to 300.'), swing: N('0 to 100.'), master_volume: N('0 to 100, normal is 80.') }),
     T('play', 'Play from the start so the person can listen, or stop.', { what: E(['pattern', 'song', 'stop'], 'pattern plays the open pattern in a loop.'), pattern: S('Pattern to open first.') }, ['what']),

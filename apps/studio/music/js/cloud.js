@@ -1,6 +1,6 @@
 'use strict';
 /* Cloud: the official EP Music sounds, the same for every member (Firebase Storage behind ../api/cloud), sorted by what the file name says.
-   Only the admin adds and deletes them. Files anyone else adds stay in their own browser.
+   The drums among them are picked in + › Drums (drums.js), not in this tab. Only the admin adds and deletes them. Files anyone else adds stay in their own browser.
    Files are packed one after another (deflated) and the pack is cut into chunks, so a 1,000-file kit is about 100 uploads.
    Where the cloud is not available (other accounts, local files), the tab shows the sounds saved in this browser. */
 
@@ -145,7 +145,7 @@ async function cloudAdd(list) {
     if (!confirm(`Add ${items.length.toLocaleString()} file${items.length === 1 ? '' : 's'} to Cloud? Everyone on EP Music will be able to use ${items.length === 1 ? 'it' : 'them'}.`)) return;
     up.total = items.length; renderFiles();
     await cloudUpload(items, up);
-    toast(up.stop ? 'Upload stopped. Add the same files again to go on.' : `Added ${up.total.toLocaleString()} file${up.total === 1 ? '' : 's'} to Cloud${bad ? `, skipped ${bad}` : ''}.`);
+    toast(up.stop ? 'Upload stopped. Add the same files again to go on.' : `Added ${up.total.toLocaleString()} file${up.total === 1 ? '' : 's'} to Cloud${bad ? `, skipped ${bad}` : ''}.${items.some((x) => DRUMS.includes(soundCat(x.n, x.d))) ? ' Drums are in + › Drums.' : ''}`);
   } catch (e) { console.error('cloud upload', e); toast('Upload stopped. Add the same files again to go on.'); }
   finally { removeEventListener('beforeunload', warn); CLOUD.up = null; renderFiles(); }
 }

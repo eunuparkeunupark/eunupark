@@ -135,33 +135,61 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     await page.click('[data-ft="cloud"]'); await page.waitForTimeout(300);
     let miss = 2; cloud.opts.failPut = (path) => /\/1$/.test(path) && miss-- > 0; // 조각 하나가 두 번 실패해도 이어 감
     await page.setInputFiles('#addIn', [kit, loose]); await page.waitForSelector('#fpUp'); await idle(); cloud.opts.failPut = () => false;
-    const all = await view();
-    rec('E7 Cloud 탭(Library 없음)에 zip 을 넣으면 소리·MIDI 만 올라가고, 기본은 All', all.tabs.includes('Cloud') && !all.tabs.includes('Library') && all.on === 'All' && all.names.length === 6 && all.cats.join() === 'All,Kick,808,Hi Hat,FX,MIDI' && miss < 0, { all, miss });
-    await page.click('[data-fc="Kick"]'); const kick = await view(); await page.click('[data-fc="808"]'); const b808 = await view();
-    rec('E7b 분류를 고르면 그 종류만(이름 앞의 종류는 빼고)', kick.names.join() === 'ONE [A].wav,TWO [A].wav' && b808.names.join() === 'Zay 808 - C.wav', { kick, b808 });
+    const all = await view(), pads = (q) => q.evaluate(() => ({ cats: [...document.querySelectorAll('#dbAll [data-dc]')].map((x) => x.textContent), names: [...document.querySelectorAll('#dbAll .pb-n b')].map((x) => x.textContent) }));
+    const many = await page.textContent('#fp .fp-drums small');
+    rec('E7 Cloud 탭(Library 없음)에 zip 을 넣으면 소리·MIDI 만 올라가고, 드럼은 목록 대신 Drums 로', all.tabs.includes('Cloud') && !all.tabs.includes('Library') && all.names.join() === '(MELODY) FOUR [A].mid' && many === '5' && miss < 0, { all, many, miss });
+    await page.click('#bAddPlug'); await page.click('#plugMenu [data-pick="drums"]'); await page.waitForSelector('#dlgDrums[open]'); const kick = await pads(page); await page.click('#dbAll [data-dc="808"]'); const b808 = await pads(page);
+    rec('E7b + › Drums: 종류를 고르면 그 종류만(이름 앞의 종류는 빼고)', kick.cats.join() === 'Kick,808,Hi Hat,FX' && kick.names.join() === 'ONE [A],TWO [A]' && b808.names.join() === 'Zay 808 - C', { kick, b808 });
+    await page.click('#dlgDrums [data-close]');
     const same = await page.evaluate(async () => { const out = {}; for (const f of CLOUD.files) { const h = await crypto_sha(await (await cloudFile(f)).arrayBuffer()); out[f.n] = h; } return out; function crypto_sha(b) { let x = 0; for (const v of new Uint8Array(b)) x = (x * 31 + v) >>> 0; return b.byteLength + ':' + x; } });
     const sum = (b) => { let x = 0; for (const v of b) x = (x * 31 + v) >>> 0; return b.length + ':' + x; };
     rec('E7c 내려받은 파일이 원본과 같은 바이트(조각 둘에 걸친 파일 포함)', Object.entries(src).filter(([n]) => !/nfo/.test(n)).every(([n, b]) => same[n.split('/').pop()] === sum(b)) && same[loose.name] === sum(loose.buffer) && [...cloud.mem.keys()].some((k) => /\/1$/.test(k)), { same });
-    await page.click('[data-fc="All"]'); const before = [...cloud.mem.keys()].length;
+    const before = [...cloud.mem.keys()].length;
     await page.setInputFiles('#addIn', [kit]); await page.waitForTimeout(800); await idle();
-    rec('E7d 같은 zip 을 다시 넣으면 새로 올리지 않음', (await view()).names.length === 6 && [...cloud.mem.keys()].length === before, {});
-    await page.dblclick('#fp .ft[data-id^="c:"] >> nth=2'); await page.waitForTimeout(1200);
+    rec('E7d 같은 zip 을 다시 넣으면 새로 올리지 않음', (await page.textContent('#fp .fp-drums small')) === '5' && [...cloud.mem.keys()].length === before, {});
+    await page.click('#fp .fp-drums'); await page.click('#dbAll [data-dc="Hi Hat"]'); await page.click('#dbAll .pb-row'); await page.click('#dbAdd'); await page.waitForTimeout(900);
+    const inst = await page.evaluate(() => { const c = window.__epm.P.channels.at(-1); return { name: c.name, cat: c.drum?.cat, tab: UI.tab, loaded: AU.bufs.has(c.sample.key) }; }); await page.click('#dlgDrums [data-close]');
     const key = await page.evaluate(() => window.__epm.P.channels.at(-1)?.sample?.key);
     await page.evaluate(async (k) => { await idb.del('samples', k); AU.bufs.clear(); AU.missing.clear(); }, key);
     const back = await page.evaluate(async (k) => !!(await loadSample(k)) && !!(await idb.get('samples', k)), key);
-    rec('E7e 더블클릭하면 채널로 들어가고, 이 브라우저에 없는 소리는 Cloud 에서 다시 받음', !!key && back && !errors.length, { key, back, errors });
+    rec('E7e 드럼을 악기처럼 추가하면 채널이 생기고, 이 브라우저에 없는 소리는 Cloud 에서 받음', !!key && back && inst.name === 'Hi Hat' && inst.cat === 'Hi Hat' && inst.tab === 'each' && inst.loaded && !errors.length, { key, back, inst, errors });
+    { // 드럼 창: 다음 소리로 바꾸기 · 노브
+      await page.evaluate(() => addDrums([drumSounds().find((x) => drumCat(x) === 'Kick')])); await page.dblclick('#chs [data-ch] >> nth=-1'); await page.waitForSelector('#dlgPlug[open]'); await page.click('#pwNext'); await page.waitForTimeout(500);
+      const w = await page.evaluate(() => { setParam('tune', -3); setParam('len', 50); const c = window.__epm.P.channels.at(-1); return { s: c.sample.name, d: c.drum, bar: document.querySelector('#pwPreName').textContent, save: document.querySelector('#pwSave').hidden }; }); await page.click('#pwX');
+      rec('E7h 드럼 채널을 두 번 누르면 창에서 소리를 바꾸고 노브로 다듬음', w.s === 'KICK - TWO [A].wav' && w.bar === 'TWO [A]' && w.d.tune === -3 && w.d.len === 50 && w.save && !errors.length, { w, errors }); }
     rec('E7g 올리기 전에 모두가 쓰게 된다고 한 번 묻는다', asked.length === 1 && /Everyone on EP Music/.test(asked[0]), { asked });
     { // 다른 회원: 공식 소리를 보고 쓰지만, 넣은 파일은 자기 브라우저에만
       const c2 = await browser.newContext(), m = await setup(c2, { session: { value: U }, email: 'other@x.com' }), size = cloud.mem.size;
       await m.page.goto(base + '/'); await m.page.waitForTimeout(2500); await m.page.click('#newRow [data-new="nothing"]'); await m.page.waitForSelector('#editor:not([hidden])'); if (await m.page.isHidden('#fp')) await m.page.click('[data-ui="files"]');
-      await m.page.click('[data-ft="cloud"]'); await m.page.waitForSelector('#fp .ft'); const names = () => m.page.evaluate(() => [...document.querySelectorAll('#fp .ft .nm')].map((x) => x.textContent)), seen = await names();
-      await m.page.dblclick('#fp .ft[data-id^="c:"] >> nth=2'); await m.page.waitForTimeout(1200); const used = await m.page.evaluate(() => !!window.__epm.P.channels.at(-1)?.sample?.key);
+      await m.page.click('[data-ft="cloud"]'); await m.page.waitForSelector('#fp .fp-drums'); const names = () => m.page.evaluate(() => [...document.querySelectorAll('#fp .ft .nm')].map((x) => x.textContent));
+      await m.page.click('#fp .fp-drums'); const seen = await pads(m.page), trash = await m.page.locator('#dbAll [data-rm]').count(); await m.page.click('#dbAll .pb-row'); await m.page.click('#dbAdd'); await m.page.waitForTimeout(900); await m.page.click('#dlgDrums [data-close]'); const used = await m.page.evaluate(() => !!window.__epm.P.channels.at(-1)?.sample?.key);
       await m.page.click('#fp .ft >> nth=0', { button: 'right' }); await m.page.waitForTimeout(200); const del = await m.page.locator('#plugMenu [data-pick="one"]').count();
       await m.page.setInputFiles('#addIn', [{ name: 'mine.wav', mimeType: 'audio/wav', buffer: wav(90) }]); await m.page.waitForTimeout(800); const mine = await names();
-      rec('E8 다른 회원은 공식 소리를 듣고 쓰지만 지울 수 없고, 넣은 파일은 자기 브라우저에만', seen.length === 6 && used && !del && mine.includes('mine.wav') && cloud.mem.size === size && !m.errors.length, { seen, used, del, mine, errors: m.errors }); await c2.close(); }
+      rec('E8 다른 회원은 공식 소리를 듣고 쓰지만 지울 수 없고, 넣은 파일은 자기 브라우저에만', seen.names.length === 2 && !trash && used && !del && mine.includes('mine.wav') && cloud.mem.size === size && !m.errors.length, { seen, used, del, mine, errors: m.errors }); await c2.close(); }
     await page.click('#fp .ft >> nth=0', { button: 'right' }); await page.click('#plugMenu [data-pick="all"]'); await page.waitForTimeout(800);
     rec('E7f 우클릭 → 같이 올린 것 모두 지우면 저장 조각까지 지워짐', !cloud.mem.size, { keys: [...cloud.mem.keys()] });
     await ctx.close(); }
+  { // 자유로운 편집: 양 끝 길이 · Alt 로 스냅 없이 · Shift 복사 · 우클릭으로 지우기 · 트랙·패턴 옮기기 · 노트 왼쪽 끝 · 반 칸 소리
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } }); const { page, errors } = await setup(ctx, { session: { value: U } });
+    await page.goto(base + '/'); await page.waitForTimeout(2500); await page.click('#newRow [data-new="preset1"]'); await page.waitForSelector('#editor:not([hidden])'); await page.waitForTimeout(400);
+    const pull = async (x, y, dx, dy, keys = [], button = 'left') => { await page.mouse.move(x, y); for (const k of keys) await page.keyboard.down(k); await page.mouse.down({ button }); await page.mouse.move(x + dx / 2, y + dy / 2, { steps: 3 }); await page.mouse.move(x + dx, y + dy, { steps: 3 }); await page.mouse.up({ button }); for (const k of keys) await page.keyboard.up(k); await page.waitForTimeout(50); };
+    const clip = () => page.evaluate(() => { const c = P.clips[3]; return [c.start, c.len, c.off || 0, trackIdx(c), P.clips.length]; }), at = () => page.locator('#plGrid .clip').nth(3).boundingBox();
+    const seen = []; let b = await at(); await pull(b.x + b.width - 3, b.y + 30, -36, 0); seen.push(await clip());
+    b = await at(); await pull(b.x + 3, b.y + 30, 48, 0); seen.push(await clip());
+    b = await at(); await pull(b.x + b.width - 3, b.y + 30, 20, 0, ['Alt']); const free = (await clip())[1];
+    b = await at(); await pull(b.x + 60, b.y + 30, 0, 56, ['Shift']); seen.push((await clip()).slice(3));
+    b = await at(); await pull(b.x + 60, b.y + 30, 0, 0, [], 'right'); const left = await page.evaluate(() => P.clips.length);
+    rec('E10 클립: 양 끝으로 길이를 줄이고(왼쪽은 안의 음악이 제자리), Alt 는 스냅 없이, Shift+끌기는 복사해 아래 트랙으로, 우클릭은 삭제', JSON.stringify(seen) === '[[96,26,0,0,7],[104,18,8,0,7],[1,8]]' && free % 1 !== 0 && Math.abs(free - 21.33) < 0.2 && left === 7, { seen, free, left });
+    b = await page.locator('#plHeads .th').first().boundingBox(); await pull(b.x + 20, b.y + 8, 0, 112);
+    const pb = await page.locator('#pats [data-pat]').nth(1).boundingBox(), sc = await page.locator('#plScroll').boundingBox(); await pull(pb.x + 40, pb.y + 10, sc.x + 296 - pb.x - 40, sc.y + 264 - pb.y - 10);
+    b = await page.locator('#chs [data-ch]').first().boundingBox(); await pull(b.x + 50, b.y + 10, 0, 44);
+    const moved = await page.evaluate(() => ({ t: P.tracks.slice(0, 2).map((t) => t.name).join(), c: [P.clips.at(-1).start, trackIdx(P.clips.at(-1))], ch: P.channels.slice(0, 2).map((c) => c.name).join() }));
+    rec('E11 트랙·채널을 끌어 위아래로 옮기고, 패턴을 PlayTable 에 끌어다 놓음', moved.t === 'Track 2,Track 1' && moved.c.join() === '32,4' && moved.ch === 'Hi Hat,Kick', { moved });
+    const snd = await page.evaluate(() => { const real = voice, out = []; voice = (c, o, ch, n, t) => out.push(+(t / stepSec()).toFixed(2)); const id = P.channels[0].id, old = P.clips; P.patterns.push({ id: 'zz', name: 'z', color: '#000', notes: { [id]: [N(0, 0.5), N(0.5, 0.5), N(4 / 3), N(15.75, 0.25)] } }); P.clips = [{ id: 'q', track: P.tracks[0].id, pattern: 'zz', start: 2.25, len: 16.5, off: 0.5 }]; P.swing = 0; buildIndex(); const ctx = new OfflineAudioContext(2, 128, 44100); for (let s = 0; s < 24; s++) fireStep(ctx, ctx.destination, 'song', s, s * stepSec(), stepSec(), !s); voice = real; P.patterns.pop(); P.clips = old; IDX = null; return out.join(); });
+    await page.click('#chs [data-ch] >> nth=3'); await page.click('#pats [data-pat] >> nth=1'); await page.locator('#prNotes [data-n="0"]').scrollIntoViewIfNeeded(); await page.waitForTimeout(100);
+    b = await page.locator('#prNotes [data-n="0"]').boundingBox(); await pull(b.x + 2, b.y + 6, 40, 0); const n = await page.evaluate(() => notesOf(curCh())[0]);
+    const z = await page.evaluate(() => { const a = PL.sw; for (let i = 0; i < 5; i++) document.querySelector('#plGrid').dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, deltaY: -4, bubbles: true, cancelable: true })); return PL.sw / a; });
+    rec('E12 노트 왼쪽 끝, 반 칸·셋잇단 자리의 소리, 트랙패드 확대가 튀지 않음', n.t === 2 && n.len === 2 && snd === '2.25,3.08,17.5,17.75,18.25' && z > 1.1 && z < 1.3 && !errors.length, { n, snd, z, errors }); await ctx.close(); }
   { cloud.opts.down = 403; const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U }, email: 'other@x.com' });
     await page.goto(base + '/'); await page.waitForTimeout(2500); await page.click('#newRow [data-new="nothing"]'); await page.waitForSelector('#editor:not([hidden])'); if (await page.isHidden('#fp')) await page.click('[data-ui="files"]'); await page.waitForTimeout(500);
     const n = await page.evaluate(async () => { await refreshLib(); return { on: CLOUD.on, add: !!document.querySelector('#fp [data-fa="add"]') }; });

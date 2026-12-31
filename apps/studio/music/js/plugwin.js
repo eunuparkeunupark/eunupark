@@ -394,7 +394,7 @@ function initPlugWin() {
   dlg.addEventListener('keydown', (e) => {
     if (PW.t && PW.t.fx && PW.t.fx.type === 'eq' && PW.t.sel >= 0 && (e.key === 'Delete' || e.key === 'Backspace') && !e.target.closest('.pw-kn, input')) { e.preventDefault(); eqRemove(PW.t.sel); return; }
     if (!PW.t || !PW.t.keys || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('.pw-kn, input')) return;
-    if (e.target === dlg && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); PBW.step(e.key === 'ArrowDown' ? 1 : -1); return; }
+    if (e.target === dlg && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); stepList(e.key === 'ArrowDown' ? 1 : -1); return; }
     const i = PC_KEYS.indexOf(e.key.toLowerCase());
     if (i >= 0) { e.preventDefault(); const k = PW.oct * 12 + 12 + i; PW.keys.set(e.key.toLowerCase(), k); hitKey(k, true); }
     else if (e.key === 'z') { PW.oct = Math.max(1, PW.oct - 1); renderKeys(); }

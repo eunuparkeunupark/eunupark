@@ -34,7 +34,8 @@ async function ensureSamples(wait) {
   await (wait ? Promise.race([inst, new Promise((r) => { setTimeout(r, wait); })]) : inst); if (!P) return;
   const keys = [...new Set(P.channels.map((c) => c.sample && c.sample.key).filter(Boolean))];
   const before = AU.missing.size;
-  await Promise.all(keys.map(loadSample));
+  await Promise.all(keys.map(loadSample)); if (!P) return;
+  for (const c of P.clips) if (c.audio && c.fit) clipBuf(c, chById(c.audio), stepSec());
   if (AU.missing.size && AU.missing.size !== before) { toast('Some sounds aren’t in this browser. Drag them onto their channels again.'); renderChannels(); }
 }
 
@@ -47,49 +48,92 @@ function voice(ctx, out, ch, n, t, dur) {
   }
   const buf = ch.sample && AU.bufs.get(ch.sample.key); if (!buf) return;
   const g = ctx.createGain(); g.gain.value = ((n.vel ?? 100) / 127) * 1.2; g.connect(out);
-  const s = ctx.createBufferSource(); s.buffer = buf; s.playbackRate.value = 2 ** ((n.key - 60) / 12);
+  const d = ch.drum, rate = 2 ** ((n.key - 60 + (d ? +d.tune || 0 : 0)) / 12);
+  const s = ctx.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate;
   s.connect(g); s.start(t);
+  if (d && d.att > 0) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(((n.vel ?? 100) / 127) * 1.2, t + d.att / 1000); }
+  const cut = d && d.len < 100 ? Math.max(0.01, (buf.duration / rate) * (d.len / 100)) : Infinity; // Length: fades out over the last 40%
+  if (cut < Infinity && !(ch.tonal && dur < cut)) { const v = ((n.vel ?? 100) / 127) * 1.2, a = Math.max(t + (d.att || 0) / 1000, t + cut * 0.6); g.gain.setValueAtTime(v, a); g.gain.linearRampToValueAtTime(0, Math.max(a + 0.005, t + cut)); s.stop(Math.max(a, t + cut) + 0.02); return; }
   if (ch.tonal) { g.gain.setValueAtTime(g.gain.value, t + dur); g.gain.setTargetAtTime(0, t + dur, 0.05); s.stop(t + dur + 0.4); }
 }
 const hasSound = () => P.channels.some((c) => (c.plugin && PLUGINS[c.plugin.id]) || (c.sample && AU.bufs.has(c.sample.key)));
-const NO_SOUND = 'Add a plugin with + or drag sounds onto the channel list.';
+const NO_SOUND = 'Add drums or an instrument with +.';
 function preview(ch, key, len = 2) { if (!ch) return; const ctx = actx(); if (ch.sample) loadSample(ch.sample.key); voice(ctx, chanIn(ctx, AU.master, ch), ch, { key, vel: 100 }, ctx.currentTime + 0.01, len * stepSec()); }
 
 /* ---------- scheduling ---------- */
-let IDX = null; // patternId -> { len, at: Map(localStep -> [[ch, note]]) }
+let IDX = null; // patternId -> { len, at: Map(whole step -> [[ch, note]] that start inside it) }
 let TRK_ON = null; // track ids that play (mute / solo)
 let ONLY = null;   // channel id while rendering one stem
 function buildIndex() {
   IDX = new Map();
   for (const pt of P.patterns) {
     const at = new Map();
-    for (const ch of P.channels) for (const n of pt.notes[ch.id] || []) { const a = at.get(n.t) || []; a.push([ch, n]); at.set(n.t, a); }
+    for (const ch of P.channels) for (const n of pt.notes[ch.id] || []) { const k = Math.floor(n.t + EPS), a = at.get(k) || []; a.push([ch, n]); at.set(k, a); }
     IDX.set(pt.id, { len: patLen(pt), at });
   }
   const solo = P.tracks.some((t) => t.solo);
   TRK_ON = new Set(P.tracks.filter((t) => !t.mute && (!solo || t.solo)).map((t) => t.id));
 }
 /* Swing (FL / Ableton groove): every second 16th is pushed late, up to half a step. */
-const swingAt = (step, sd) => (step % 2 && P.swing ? sd * (P.swing / 100) * 0.5 : 0);
+const swingAt = (x, sd) => { if (!P.swing) return 0; const m = x % 2; return sd * (P.swing / 100) * 0.5 * (m <= 1 ? m : 2 - m); };
+/* ---------- audio clips that fit the tempo ----------
+   clip.fit = how many steps the whole file lasts. The sound is stretched to that without changing its pitch (WSOLA: overlapping
+   pieces laid closer or farther apart, each moved a little so its wave lines up with the one before). */
+const FITS = new Map();
+function stretch(buf, k) {
+  const sr = buf.sampleRate, win = Math.round(sr * 0.05) & ~1, hop = win / 2, seek = Math.round(sr * 0.012), n = Math.max(1, Math.round(buf.length * k));
+  const out = new AudioBuffer({ length: n, numberOfChannels: buf.numberOfChannels, sampleRate: sr });
+  const src = Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i)), dst = src.map((_, i) => out.getChannelData(i)), m = src[0], L = m.length;
+  const w = Float32Array.from({ length: win }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / win));
+  let prev = 0;
+  for (let o = 0; o < n; o += hop) {
+    let p = Math.round(o / k);
+    if (o) { // the piece that continues the last one best
+      const want = prev + hop; let best = -Infinity, bp = p;
+      for (let pass = 0, st = 8, mid = p, r = seek; pass < 2; pass++, st = 1, mid = bp, r = 8) for (let q = Math.max(0, mid - r); q <= mid + r; q += st) {
+        let c = 0, e = 1e-9; for (let i = 0; i < hop; i += 6) { const x = m[q + i] || 0; c += x * (m[want + i] || 0); e += x * x; }
+        c /= Math.sqrt(e); if (c > best) { best = c; bp = q; }
+      }
+      p = bp;
+    }
+    for (let ch = 0; ch < src.length; ch++) { const s = src[ch], d = dst[ch]; for (let i = 0; i < win && o + i < n; i++) if (p + i < L) d[o + i] += s[p + i] * (!o && i < hop ? 1 : w[i]); }
+    prev = p;
+  }
+  return out;
+}
+/* What a clip plays at this tempo. */
+function clipBuf(c, ch, sd) {
+  const buf = ch && ch.sample && AU.bufs.get(ch.sample.key); if (!buf || !c.fit) return buf || null;
+  const k = clamp((c.fit * sd) / buf.duration, 0.1, 10); if (Math.abs(k - 1) < 0.002) return buf;
+  const id = `${ch.sample.key}|${k.toFixed(4)}`; let r = FITS.get(id);
+  if (!r) { r = stretch(buf, k); FITS.set(id, r); if (FITS.size > 16) FITS.delete(FITS.keys().next().value); }
+  return r;
+}
 /* Audio clip: the channel's whole sample from offset (seconds), cut at the clip end. */
 function playAudioClip(ctx, out, c, t, offset, sd) {
-  const ch = chById(c.audio), buf = ch && ch.sample && AU.bufs.get(ch.sample.key); if (!buf || offset >= buf.duration) return;
+  const ch = chById(c.audio), buf = clipBuf(c, ch, sd); if (!buf || offset >= buf.duration) return;
   if (ONLY && ch.id !== ONLY) return;
   const g = ctx.createGain(); g.gain.value = (100 / 127) * 1.2; g.connect(chanIn(ctx, out, ch));
   const s = ctx.createBufferSource(); s.buffer = buf; s.connect(g); s.start(t, offset);
   const end = t + c.len * sd - (offset - (c.off || 0) * sd); g.gain.setValueAtTime(g.gain.value, Math.max(t, end - 0.01)); g.gain.linearRampToValueAtTime(0, end); s.stop(end + 0.01);
 }
+/* Everything that starts in [step, step + 1). Notes and clips may start between two steps. first: also audio clips already under way. */
 function fireStep(ctx, out, mode, step, t, sd, first) {
   if (!IDX) buildIndex();
-  const sw = t + swingAt(step, sd);
-  const fire = (pid, local) => { const ix = IDX.get(pid); if (!ix) return; for (const [ch, n] of ix.at.get(local) || []) if (!ONLY || ch.id === ONLY) voice(ctx, chanIn(ctx, out, ch), ch, n, sw, n.len * sd); };
-  if (mode === 'pattern') { fire(curPat().id, step); return; }
+  /* pattern steps [l0, l0 + n) sound at song position x0 */
+  const fire = (ix, l0, n, x0, loop) => {
+    for (let k = Math.floor(l0 + EPS); k < l0 + n - EPS; k++) for (const [ch, nt] of ix.at.get(loop ? k % ix.len : k) || []) {
+      const l = k + nt.t - Math.floor(nt.t + EPS); if (l < l0 - EPS || l >= l0 + n - EPS || (ONLY && ch.id !== ONLY)) continue;
+      const x = x0 + l - l0; voice(ctx, chanIn(ctx, out, ch), ch, nt, t + (x - step) * sd + swingAt(x, sd), nt.len * sd);
+    }
+  };
+  if (mode === 'pattern') { const ix = IDX.get(curPat().id); if (ix) fire(ix, step, 1, step, false); return; }
   for (const c of P.clips) {
-    if (step < c.start || step >= c.start + c.len || !TRK_ON.has(c.track)) continue;
+    const a = Math.max(step, c.start), b = Math.min(step + 1, c.start + c.len);
+    if (b - a < EPS || c.mute || !TRK_ON.has(c.track)) continue;
     const off = c.off || 0;
-    if (c.audio) { if (step === c.start || first) playAudioClip(ctx, out, c, t, (step - c.start + off) * sd, sd); continue; }
-    const ix = IDX.get(c.pattern); if (!ix) continue;
-    fire(c.pattern, (step - c.start + off) % ix.len);
+    if (c.audio) { if (c.start > step - EPS || first) playAudioClip(ctx, out, c, t + (a - step) * sd, (a - c.start + off) * sd, sd); continue; }
+    const ix = IDX.get(c.pattern); if (ix) fire(ix, (a - c.start + off) % ix.len, b - a, a, true);
   }
 }
 
@@ -216,7 +260,7 @@ async function exportStems() {
     await ensureSamples(); buildIndex();
     const used = new Set();
     for (const c of P.clips) {
-      if (!TRK_ON.has(c.track)) continue;
+      if (c.mute || !TRK_ON.has(c.track)) continue;
       if (c.audio) used.add(c.audio);
       else { const pt = patById(c.pattern); if (pt) for (const id in pt.notes) if (pt.notes[id].length) used.add(id); }
     }

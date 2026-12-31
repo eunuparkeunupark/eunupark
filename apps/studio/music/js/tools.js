@@ -30,16 +30,18 @@ function toggleMute(id) { const c = chById(id); if (c) edit(() => { c.mute = !c.
 function channelMenu(btn, id) {
   const c = chById(id); if (!c) return;
   popMenu(btn, c.name, [
-    { id: 'open', letter: 'O', name: c.plugin ? 'Open plugin' : 'Open', desc: 'Sound and settings' },
+    { id: 'open', letter: 'O', name: c.plugin ? 'Open plugin' : c.drum ? 'Open drums' : 'Open', desc: 'Sound and settings' },
     { id: 'rename', letter: 'R', name: 'Rename / color', desc: 'Name and color' },
     { id: 'copy', letter: 'C', name: 'Copy', desc: 'Ctrl+C' },
     ...(CHCLIP ? [{ id: 'paste', letter: 'V', name: `Paste ${CHCLIP.ch.name}`, desc: 'Ctrl+V' }] : []),
     { id: 'clone', letter: 'D', name: 'Clone', desc: 'Ctrl+D' },
     { id: 'mute', letter: 'M', name: c.mute ? 'Unmute' : 'Mute', desc: 'Silence this channel' },
+    { id: 'up', letter: '↑', name: 'Move up', desc: 'Alt+↑' }, { id: 'down', letter: '↓', name: 'Move down', desc: 'Alt+↓' },
     { id: 'delete', letter: 'X', name: 'Delete', desc: 'Delete key' },
   ], (a) => {
     if (a === 'copy') copyChannel(id); else if (a === 'paste') { S.ch = id; pasteChannel(); }
-    if (a === 'open') { if (c.plugin) openPlug(id); else openItem('channel', id); }
+    if (a === 'open') openChannel(id);
+    else if (a === 'up' || a === 'down') moveItem(P.channels, id, a === 'up' ? -1 : 1);
     else if (a === 'rename') openItem('channel', id);
     else if (a === 'copy' || a === 'paste') {}
     else if (a === 'clone') cloneChannel(id);
@@ -87,14 +89,13 @@ function pastePattern() {
   });
   IDX = null;
 }
-function clonePattern(id) {
-  const i = P.patterns.findIndex((p) => p.id === id); if (i < 0) return;
-  edit(() => {
-    const pt = JSON.parse(JSON.stringify(P.patterns[i])); pt.id = uid(); pt.name = uniqueName(pt.name, P.patterns);
-    pt.color = PALETTE[(P.patterns.length + 3) % PALETTE.length];
-    P.patterns.splice(i + 1, 0, pt); S.pat = pt.id; S.sel.clear();
-  });
+function copyOfPattern(id) {
+  const i = P.patterns.findIndex((p) => p.id === id), pt = JSON.parse(JSON.stringify(P.patterns[i])); pt.id = uid(); pt.name = uniqueName(pt.name, P.patterns);
+  pt.color = PALETTE[(P.patterns.length + 3) % PALETTE.length]; P.patterns.splice(i + 1, 0, pt); return pt;
 }
+function clonePattern(id) { if (patById(id)) edit(() => { S.pat = copyOfPattern(id).id; S.sel.clear(); }); }
+/* One place up or down in the channel or pattern list. */
+function moveItem(list, id, d) { const i = list.findIndex((x) => x.id === id), j = i + d; if (i < 0 || j < 0 || j >= list.length) return; edit(() => { const [x] = list.splice(i, 1); list.splice(j, 0, x); }); }
 function deletePattern(id) {
   if (P.patterns.length < 2) { toast('A project needs at least one pattern.'); return; }
   const i = P.patterns.findIndex((p) => p.id === id); if (i < 0) return;
@@ -110,42 +111,45 @@ function patternMenu(btn, id) {
     { id: 'copy', letter: 'C', name: 'Copy', desc: 'Ctrl+C' },
     ...(PATCLIP ? [{ id: 'paste', letter: 'V', name: `Paste ${PATCLIP.name}`, desc: 'Ctrl+V' }] : []),
     { id: 'clone', letter: 'D', name: 'Clone', desc: 'Ctrl+D' },
+    { id: 'up', letter: '↑', name: 'Move up', desc: 'Alt+↑' }, { id: 'down', letter: '↓', name: 'Move down', desc: 'Alt+↓' },
     { id: 'delete', letter: 'X', name: 'Delete', desc: 'Also removes its clips' },
-  ], (a) => { if (a === 'copy') copyPattern(id); else if (a === 'paste') { S.pat = id; pastePattern(); } else if (a === 'rename') openItem('pattern', id); else if (a === 'clone') clonePattern(id); else if (a === 'delete') deletePattern(id); });
+  ], (a) => { if (a === 'up' || a === 'down') moveItem(P.patterns, id, a === 'up' ? -1 : 1); else if (a === 'copy') copyPattern(id); else if (a === 'paste') { S.pat = id; pastePattern(); } else if (a === 'rename') openItem('pattern', id); else if (a === 'clone') clonePattern(id); else if (a === 'delete') deletePattern(id); });
 }
 
-/* ---------- reorder channels: hold 0.3 s, then drag ---------- */
-let CHDRAG = null;
-function chHoldDown(e) {
-  const b = e.target.closest('[data-ch]'); if (!b || e.button !== 0) return;
-  const id = b.dataset.ch, x0 = e.clientX, y0 = e.clientY;
-  const st = { id, lifted: false, to: -1 };
-  const btns = () => $$('#chs [data-ch]');
-  const target = (y) => { const bs = btns(); let k = bs.length; for (let i = 0; i < bs.length; i++) { const r = bs[i].getBoundingClientRect(); if (y < r.top + r.height / 2) { k = i; break; } } return k; };
-  const mark = () => btns().forEach((x, i) => { x.classList.toggle('ins', i === st.to); x.classList.toggle('ins-end', st.to === btns().length && i === btns().length - 1); });
-  const timer = setTimeout(() => { st.lifted = true; CHDRAG = st; b.classList.add('lift'); document.body.style.cursor = 'grabbing'; }, 300);
+/* ---------- drag a channel or a pattern: up and down its list, or a pattern onto the PlayTable ---------- */
+let LDRAG = null; // the drag that just ended: its click should not also pick
+function listDrag(e, kind, list) {
+  const b = e.target.closest(`[data-${kind}]`); if (!b || e.button !== 0) return;
+  const id = b.dataset[kind], y0 = e.clientY, x0 = e.clientX, box = b.parentElement, btns = () => $$(`[data-${kind}]`, box);
+  let on = false, to = -1, drop = null;
+  const lift = () => { if (on) return; on = true; b.classList.add('lift'); document.body.style.cursor = 'grabbing'; };
+  const hold = setTimeout(lift, 300);
   const mv = (ev) => {
-    if (!st.lifted) { if (Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) > 6) cancel(); return; }
-    ev.preventDefault(); st.to = target(ev.clientY); mark();
+    if (!on && Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) < 6) return;
+    ev.preventDefault(); lift();
+    const g = kind === 'pat' && UI.pl && $('#plScroll').getBoundingClientRect(), over = g && ev.clientX > g.left + plHW() && ev.clientX < g.right && ev.clientY > g.top && ev.clientY < g.bottom, gh = $('#plGhost');
+    if (over) { const p = plPoint(ev), pt = patById(id); drop = { ti: p.ti, start: gridDown(p.step, ev.altKey ? TICK : PL.place) }; Object.assign(gh.style, { left: drop.start * PL.sw + 'px', top: p.ti * PL.th + 1 + 'px', width: patLen(pt) * PL.sw + 'px', height: PL.th - 2 + 'px' }); to = -1; } else drop = null;
+    gh.hidden = !over;
+    const bs = btns(); if (!over) { to = bs.findIndex((x) => { const r = x.getBoundingClientRect(); return ev.clientY < r.top + r.height / 2; }); if (to < 0) to = bs.length; }
+    bs.forEach((x, i) => { x.classList.toggle('ins', !over && i === to); x.classList.toggle('ins-end', !over && to === bs.length && i === bs.length - 1); });
   };
-  const cancel = () => { clearTimeout(timer); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); };
-  const up = () => {
-    cancel(); document.body.style.cursor = '';
-    if (!st.lifted) return;
-    st.done = performance.now(); setTimeout(() => { if (CHDRAG === st) CHDRAG = null; }, 400);
-    btns().forEach((x) => x.classList.remove('ins', 'ins-end', 'lift'));
-    const from = P.channels.findIndex((c) => c.id === id); let to = st.to;
-    if (from < 0 || to < 0 || to === from || to === from + 1) return;
-    edit(() => { const [c] = P.channels.splice(from, 1); if (to > from) to--; P.channels.splice(to, 0, c); S.ch = c.id; });
+  const end = (ev) => {
+    clearTimeout(hold); removeEventListener('pointermove', mv); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
+    document.body.style.cursor = ''; btns().forEach((x) => x.classList.remove('ins', 'ins-end', 'lift')); $('#plGhost').hidden = true;
+    if (!on || ev.type === 'pointercancel') return;
+    const me = LDRAG = {}; setTimeout(() => { if (LDRAG === me) LDRAG = null; }, 50); // the click comes right after
+    if (drop) { edit(() => { const c = { id: uid(), track: P.tracks[drop.ti].id, pattern: id, start: drop.start, len: patLen(patById(id)) }; P.clips.push(c); S.clips = new Set([c.id]); S.clip = c.id; S.pat = id; S.sel.clear(); }); S.focus = 'pl'; return; }
+    const from = list.findIndex((c) => c.id === id); if (from < 0 || to < 0 || to === from || to === from + 1) return;
+    edit(() => { const [c] = list.splice(from, 1); list.splice(to > from ? to - 1 : to, 0, c); if (kind === 'ch') S.ch = id; else S.pat = id; });
   };
-  addEventListener('pointermove', mv, { passive: false }); addEventListener('pointerup', up); addEventListener('pointercancel', cancel);
+  addEventListener('pointermove', mv, { passive: false }); addEventListener('pointerup', end); addEventListener('pointercancel', end);
 }
 
 /* ---------- melody files (.epmn) ---------- */
 let MELCLIP = null;
 let CLIPKIND = null; // what Ctrl+V pastes: 'notes' | 'mel' | 'ch' | 'pat'
 let CHCLIP = null, PATCLIP = null;
-const chInfo = (c) => ({ name: c.name, color: c.color, tonal: !!c.tonal, vol: c.vol, plugin: c.plugin ? JSON.parse(JSON.stringify(c.plugin)) : null, sample: c.sample ? { ...c.sample } : null });
+const chInfo = (c) => ({ name: c.name, color: c.color, tonal: !!c.tonal, vol: c.vol, plugin: c.plugin ? JSON.parse(JSON.stringify(c.plugin)) : null, sample: c.sample ? { ...c.sample } : null, ...(c.drum ? { drum: { ...c.drum } } : {}) });
 function melData(kind) {
   const pt = curPat(), ch = curCh();
   const chans = kind === 'melody' ? (ch ? [ch] : []) : P.channels.filter((c) => (pt.notes[c.id] || []).length);
@@ -158,7 +162,7 @@ function parseMel(text) {
   try { const o = JSON.parse(text, (k, v) => (typeof v === 'string' ? v.replace(/[<>"`]/g, '') : v)); return o && o.app === 'ep-music' && Array.isArray(o.channels) ? o : null; } catch { return null; }
 }
 const cleanNotes = (ns) => (Array.isArray(ns) ? ns : []).filter((n) => n && isFinite(n.t) && isFinite(n.len) && isFinite(n.key))
-  .map((n) => ({ t: Math.max(0, Math.round(n.t)), len: Math.max(1, Math.round(n.len)), key: clamp(Math.round(n.key), 0, 127), vel: clamp(Math.round(n.vel ?? 100), 1, 127) }));
+  .map((n) => ({ t: Math.max(0, tk(+n.t)), len: Math.max(0.125, tk(+n.len)), key: clamp(Math.round(n.key), 0, 127), vel: clamp(Math.round(n.vel ?? 100), 1, 127) }));
 /* Find a channel for a file's channel: same name and same sound, then same plugin with the same preset, else make one. */
 function chanFor(info) {
   const same = (c) => (info.plugin ? c.plugin && c.plugin.id === info.plugin.id : info.sample ? c.sample && c.sample.key === info.sample.key : !c.plugin && !c.sample);
@@ -167,7 +171,7 @@ function chanFor(info) {
   const color = /^#[0-9a-f]{6}$/i.test(info.color || '') ? info.color : PALETTE[P.channels.length % PALETTE.length];
   const name = uniqueName(String(info.name || 'Channel').slice(0, 40), P.channels);
   if (info.plugin && PLUGINS[info.plugin.id]) { c = plugChan(info.plugin.id, name, color); c.plugin = cleanPlugin(info.plugin) || c.plugin; }
-  else c = chan(name, color, { tonal: !!info.tonal, sample: info.sample && info.sample.key ? { key: String(info.sample.key), name: String(info.sample.name || '') } : null });
+  else c = chan(name, color, { tonal: !!info.tonal, drum: cleanDrum(info.drum), sample: info.sample && info.sample.key ? { key: String(info.sample.key), name: String(info.sample.name || '') } : null });
   if (isFinite(info.vol)) c.vol = clamp(+info.vol, 0, 100);
   P.channels.push(c);
   return c;
@@ -239,6 +243,13 @@ function toolsKey(e) {
     if (CLIPKIND === 'ch' && CHCLIP) { pasteChannel(); return true; }
     if (CLIPKIND === 'pat' && PATCLIP) { pastePattern(); return true; }
     if (CLIPKIND === 'mel' && MELCLIP) { importMel(MELCLIP); return true; }
+  }
+  // ↑↓ picks the next channel or pattern, Alt+↑↓ moves it
+  if (!mod && list && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+    const ch = S.focus === 'ch', all = ch ? P.channels : P.patterns, d = e.key === 'ArrowUp' ? -1 : 1, id = ch ? S.ch : S.pat;
+    if (e.altKey) { moveItem(all, id, d); return true; }
+    const x = all[all.findIndex((y) => y.id === id) + d]; if (x) { if (ch) S.ch = x.id; else S.pat = x.id; S.sel.clear(); renderPiano(); }
+    return true;
   }
   if (mod || !(e.key === 'Delete' || e.key === 'Backspace')) return false;
   if (S.focus === 'ch' && S.ch && UI.pr && UI.tab !== 'mixer') { deleteChannel(S.ch); return true; }
@@ -328,15 +339,16 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#keysMenu')) {
 function initTools() {
   const chs = $('#chs'), pats = $('#pats'), pr = $('#pr');
   // where the last click was decides what Delete / Ctrl+V act on
-  chs.addEventListener('pointerdown', (e) => { S.focus = 'ch'; if (!stBar.finger(e) && !e.target.closest('[data-mute]')) chHoldDown(e); });
-  pats.addEventListener('pointerdown', () => { S.focus = 'pat'; });
+  chs.addEventListener('pointerdown', (e) => { S.focus = 'ch'; if (!stBar.finger(e) && !e.target.closest('[data-mute]')) listDrag(e, 'ch', P.channels); });
+  pats.addEventListener('pointerdown', (e) => { S.focus = 'pat'; if (!stBar.finger(e)) listDrag(e, 'pat', P.patterns); });
   $('#prScroll').addEventListener('pointerdown', () => { S.focus = 'notes'; });
   // a drag that just reordered, or a mute LED, should not also select/open the channel
   chs.addEventListener('click', (e) => {
     const m = e.target.closest('[data-mute]');
     if (m) { e.stopImmediatePropagation(); toggleMute(m.dataset.mute); return; }
-    if (CHDRAG && CHDRAG.done) { e.stopImmediatePropagation(); CHDRAG = null; }
+    if (LDRAG) { e.stopImmediatePropagation(); LDRAG = null; }
   }, true);
+  pats.addEventListener('click', (e) => { if (LDRAG) { e.stopImmediatePropagation(); LDRAG = null; } }, true);
   chs.addEventListener('contextmenu', (e) => { const b = e.target.closest('[data-ch]'); if (!b) return; e.preventDefault(); S.focus = 'ch'; S.ch = b.dataset.ch; renderPiano(); channelMenu($(`#chs [data-ch="${b.dataset.ch}"]`) || b, b.dataset.ch); });
   pats.addEventListener('contextmenu', (e) => { const b = e.target.closest('[data-pat]'); if (!b) return; e.preventDefault(); S.focus = 'pat'; S.pat = b.dataset.pat; renderPiano(); renderPlaylist(); patternMenu($(`#pats [data-pat="${b.dataset.pat}"]`) || b, b.dataset.pat); });
 

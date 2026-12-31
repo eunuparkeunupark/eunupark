@@ -21,7 +21,7 @@ function midiNotes(mode) {
   if (mode === 'pattern') { const pt = curPat(); for (const id in pt.notes) for (const n of pt.notes[id]) add(id, n, n.t, n.len); return by; }
   buildIndex();
   for (const c of P.clips) {
-    if (c.audio || !TRK_ON.has(c.track)) continue;
+    if (c.audio || c.mute || !TRK_ON.has(c.track)) continue;
     const pt = patById(c.pattern); if (!pt) continue;
     const L = patLen(pt), off = c.off || 0;
     for (const id in pt.notes) for (const n of pt.notes[id]) {
@@ -49,7 +49,7 @@ function midiFile(mode) {
     const ev = [{ tick: 0, ord: 0, data: [0xff, 0x03, ...vlq(str(c.name).length), ...str(c.name)] }];
     for (const n of by[c.id]) {
       const k = clamp(n.key, 0, 127), v = clamp(Math.round(n.vel), 1, 127);
-      ev.push({ tick: n.t * TPS, ord: 2, data: [0x90 | ch, k, v] }, { tick: (n.t + n.len) * TPS, ord: 1, data: [0x80 | ch, k, 0] });
+      ev.push({ tick: Math.round(n.t * TPS), ord: 2, data: [0x90 | ch, k, v] }, { tick: Math.round((n.t + n.len) * TPS), ord: 1, data: [0x80 | ch, k, 0] });
     }
     return midiTrack(ev);
   });
@@ -122,7 +122,7 @@ async function importMidiFile(f) {
     for (const g of list) {
       const c = plugChan(g.preset.plugin, uniqueName(g.name.slice(0, 40), P.channels), PALETTE[P.channels.length % PALETTE.length]); c.plugin = withPreset(g.preset);
       P.channels.push(c);
-      pt.notes[c.id] = g.notes.map((n) => ({ t: Math.max(0, Math.round(n.t / spt)), len: Math.max(1, Math.round((n.end - n.t) / spt)), key: clamp(n.key, 0, 127), vel: clamp(n.vel, 1, 127) }));
+      pt.notes[c.id] = g.notes.map((n) => ({ t: Math.max(0, tk(n.t / spt)), len: Math.max(0.125, tk((n.end - n.t) / spt)), key: clamp(n.key, 0, 127), vel: clamp(n.vel, 1, 127) }));
     }
     P.patterns.push(pt); S.pat = pt.id; S.ch = P.channels[P.channels.length - list.length].id; S.sel.clear();
   });

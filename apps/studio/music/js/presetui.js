@@ -129,20 +129,22 @@ function pickPreset(x) {
 /* The preset bar in the window's head. */
 function renderPreset() {
   const t = PW.t, bar = $('#pwPre'); if (!t || !t.ch) return;
+  if (t.drum) { const open = !$('#pwDrums').hidden; $('#pwPreName').textContent = t.ch.sample ? baseName(shortDrum(t.ch.sample.name)) : 'Pick a sound'; bar.classList.toggle('open', open); $('#pwPreName').setAttribute('aria-expanded', open); bar.style.setProperty('--load', '0%'); return; }
   const plug = t.ch.plugin, ed = presetEdited(plug);
   $('#pwPreName').textContent = presetLabel(plug) + (ed ? ' *' : ''); bar.classList.toggle('open', !$('#pwBrowse').hidden); $('#pwPreName').setAttribute('aria-expanded', !$('#pwBrowse').hidden);
   $('#pwSave').disabled = !plug.params.v;
   const n = packOf(t.ch), s = n && INST.packs.get(n); bar.style.setProperty('--load', s && !s.zones ? `${Math.round(s.f * 100)}%` : '0%'); bar.classList.toggle('loading', !!(s && !s.zones));
 }
 function presetProgress() { if (PW.t && PW.t.ch) renderPreset(); }
+const listOf = () => (PW.t && PW.t.drum ? DBW : PBW), listEl = () => (PW.t && PW.t.drum ? $('#pwDrums') : $('#pwBrowse'));
 function showBrowse(on) {
-  $('#pwBrowse').hidden = !on; $('#dlgPlug').classList.toggle('browse', on);
-  if (on) PBW.render(); renderPreset(); if (PW.t) drawPlug(); if (on) PBW.mark(true);
+  $('#pwBrowse').hidden = $('#pwDrums').hidden = true; listEl().hidden = !on; $('#dlgPlug').classList.toggle('browse', on); const l = listOf();
+  if (on) l.render(); renderPreset(); if (PW.t) drawPlug(); if (on) l.mark(true);
 }
 /* openTarget calls this: instruments get the bar (and the list, if there is room and it was left open), effects don't. */
 function presetTarget(t) {
-  const on = !!t.ch; $('#pwPre').hidden = $('#pwSave').hidden = !on; PBW.reset();
-  if (on) { showBrowse(roomy() && UI.pre !== false); instFor(t.ch); } else { $('#pwBrowse').hidden = true; $('#dlgPlug').classList.remove('browse'); }
+  const on = !!t.ch; $('#pwPre').hidden = !on; $('#pwSave').hidden = !on || !!t.drum; PBW.reset();
+  if (on) { showBrowse((roomy() && UI.pre !== false) || (!!t.drum && !t.ch.sample)); instFor(t.ch); } else { $('#pwBrowse').hidden = $('#pwDrums').hidden = true; $('#dlgPlug').classList.remove('browse'); }
 }
 function presetsChanged() { if (PBW && !$('#pwBrowse').hidden) PBW.render(true); if (PBA && $('#dlgPresets').open) PBA.render(true); if (PW.t && PW.t.ch) renderPreset(); }
 
@@ -174,11 +176,13 @@ async function savePreset() {
   toast(how === 'saved' || (how && !myPresets.col) ? 'Preset saved.' : how ? 'Preset saved in this browser.' : 'Couldn’t save the preset.');
 }
 
+/* Next / previous sound, also while the list is closed. */
+function stepList(d) { const l = listOf(); if (listEl().hidden) l.render(); l.step(d); }
 function initPresets() {
   PBW = presetBrowser($('#pwBrowse'), { plugin: () => PW.t && PW.t.ch && PW.t.ch.plugin.id, current: () => PW.t && PW.t.ch && PW.t.ch.plugin.preset && PW.t.ch.plugin.preset.id, pick: pickPreset, done: () => { if (!roomy()) showBrowse(false); else $('#dlgPlug').close(); } });
-  const toggle = () => { const on = $('#pwBrowse').hidden; if (roomy()) { UI.pre = on; saveUI(); } showBrowse(on); if (on) PBW.focus(); };
+  const toggle = () => { const on = listEl().hidden; if (roomy()) { UI.pre = on; saveUI(); } showBrowse(on); if (on) listOf().focus(); };
   $('#pwPreName').addEventListener('click', toggle);
-  $('#pwPrev').addEventListener('click', () => PBW.step(-1)); $('#pwNext').addEventListener('click', () => PBW.step(1));
+  $('#pwPrev').addEventListener('click', () => stepList(-1)); $('#pwNext').addEventListener('click', () => stepList(1));
   $('#pwSave').addEventListener('click', openSavePreset);
   $('#dlgPlug').addEventListener('close', hush);
   const ds = $('#dlgPreSave');

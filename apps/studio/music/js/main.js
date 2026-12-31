@@ -4,9 +4,9 @@
 const UI = (() => { try { return { pl: true, pr: true, files: false, tab: 'piano', ...JSON.parse(localStorage.getItem('epmusic-ui') || '{}') }; } catch { return { pl: true, pr: true, tab: 'piano' }; } })();
 delete UI.pats; // the pattern list is always shown
 if (!['piano', 'each', 'mixer'].includes(UI.tab)) UI.tab = 'piano';
-if (UI.zsw) PR.sw = clamp(+UI.zsw, 6, 64);
-if (UI.zkh) PR.kh = clamp(+UI.zkh, 9, 28);
-if (UI.zpl) PL.sw = clamp(+UI.zpl, 2, 24);
+if (UI.zsw) PR.sw = clamp(+UI.zsw, PR.min, PR.max);
+if (UI.zkh) PR.kh = clamp(+UI.zkh, 7, 36);
+if (UI.zpl) PL.sw = clamp(+UI.zpl, PL.min, PL.max);
 const saveUI = () => { try { localStorage.setItem('epmusic-ui', JSON.stringify(UI)); } catch {} };
 
 function applyLayout() {
@@ -20,6 +20,7 @@ function applyLayout() {
 }
 /* Tools in the bar that work on the piano panel sleep while it is off or shows a tab they do not fit. */
 function toolState() {
+  $('#plTools').inert = !UI.pl;
   $('#prTools').inert = !UI.pr || UI.tab === 'mixer';
   $('#noteTools').inert = !UI.pr || UI.tab !== 'piano';
 }
@@ -221,7 +222,7 @@ function initHome() {
     const b = e.target.closest('[data-new]'); if (!b) return;
     const p = newProject(b.dataset.new);
     if (b.dataset.new === 'nothing') { const n = store.list.filter((x) => /^No name/.test(x.name)).length; p.name = n ? `No name ${n + 1}` : 'No name'; }
-    await store.save(p); location.hash = `#/p/${p.id}`;
+    await store.save(p); location.hash = `#/p/${p.id}`; startDrums(p.id);
   });
   $('#recRow').addEventListener('click', async (e) => {
     const del = e.target.closest('[data-del]');
@@ -251,7 +252,7 @@ function route() {
   $('#editor').hidden = true; $('#home').hidden = false; renderHome();
 }
 
-initTopBar(); initItemDialog(); initHome(); initPlaylist(); initPiano(); initNoteTools(); initFiles(); initPlugWin(); initPresets(); initMixer(); initTools(); initTutorial(); initGutters(); initPhone();
+initTopBar(); initItemDialog(); initHome(); initPlaylist(); initPiano(); initNoteTools(); initFiles(); initPlugWin(); initPresets(); initDrums(); initMixer(); initTools(); initTutorial(); initGutters(); initPhone();
 addEventListener('hashchange', route);
 window.__epm = { get P() { return P; }, S, PB, AU, UI, store, play, stop, exportWav, exportStems, exportMidi, midiFile, parseMidi, importMidiFile, wavBlob, songEnd, splitClips, noteTool, fireStep, buildIndex };
 /* ---------- Connect (../studio-link.js) ---------- */
@@ -260,8 +261,8 @@ async function openFromConnect(file) {
   const p = newProject('nothing'), buf = AU.bufs.get(smp.key); p.name = baseName(file.name).slice(0, 80) || p.name;
   await store.save(p); history.replaceState(null, '', location.pathname + location.search + '#/p/' + p.id); if (P) closeEditor(); openEditor(p);
   edit(() => {
-    const ch = chan(baseName(file.name), PALETTE[0], { sample: smp }); P.channels.push(ch); S.ch = ch.id;
-    P.clips.push({ id: uid(), track: P.tracks[0].id, audio: ch.id, start: 0, len: Math.max(PL.snap, Math.ceil(buf.duration / stepSec() / PL.snap) * PL.snap) });
+    const ch = sampleChan(smp); P.channels.push(ch); S.ch = ch.id;
+    P.clips.push({ id: uid(), track: P.tracks[0].id, audio: ch.id, start: 0, len: audioLen(buf) });
   });
   IDX = null; saveNow();
 }

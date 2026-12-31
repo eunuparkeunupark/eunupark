@@ -108,7 +108,27 @@ svg.f{fill:currentColor;stroke:none}
 .clip svg{position:absolute;inset:16px 0 2px 0;width:100%;height:calc(100% - 18px);pointer-events:none}
 .clip.au svg{inset:15px 0 1px 0;height:calc(100% - 16px)}
 #pl.drop{box-shadow:0 0 0 2px var(--w-app)}
-.clip .rs{position:absolute;right:0;top:0;bottom:0;width:8px;cursor:ew-resize}
+.clip .rs,.clip .ls{position:absolute;right:0;top:0;bottom:0;width:min(8px,30%);cursor:ew-resize}
+.clip .ls{right:auto;left:0}
+.clip .rs:hover,.clip .ls:hover{background:rgba(22,24,29,.35)}
+.clip .cm{position:absolute;right:9px;top:0;width:16px;height:14px;display:none;place-items:center;color:#fff;background:rgba(0,0,0,.35);border-radius:0 0 4px 4px}
+.clip .cm svg.i{position:static;width:12px;height:12px;stroke-width:3}
+.clip:hover .cm{display:grid}
+.pl-grid.gridbg{background-image:linear-gradient(90deg,#b9b9b9 1px,transparent 1px),linear-gradient(90deg,#dcdcdc 1px,transparent 1px),linear-gradient(90deg,#ececec 1px,transparent 1px),linear-gradient(90deg,transparent 50%,#f5f5f5 50%);background-size:calc(var(--sw)*16) 100%,calc(var(--sw)*4) 100%,var(--fine,100%) 100%,calc(var(--sw)*32) 100%}
+.pl-main{position:relative}
+#plGhost{position:absolute;z-index:5;margin-top:var(--rh,20px);box-sizing:border-box;border:1px solid var(--w-app);background:rgba(22,24,29,.14);pointer-events:none}
+.pl-heads .th{cursor:grab}
+.pl-heads .th.lift{opacity:.5}
+.pl-heads .th.ins{box-shadow:inset 0 3px 0 #111}
+.pl-heads .th.ins-end{box-shadow:inset 0 -3px 0 #111}
+.pats button.p.lift{opacity:.6}
+.pats button.p.ins{box-shadow:inset 0 3px 0 #111}
+.pats button.p.ins-end{box-shadow:inset 0 -3px 0 #111}
+.fp-drums{display:flex;align-items:center;gap:8px;height:36px;flex:none;padding:0 12px;border:1px solid var(--w-border);border-radius:10px;background:#fff;box-shadow:var(--w-soft-1);font-size:13px;font-weight:600}
+.fp-drums:hover{background:#f5f5f5}
+.fp-drums span{flex:1;text-align:left}
+.fp-drums small{font-size:11px;font-weight:500;color:var(--muted)}
+.pb-set.two{grid-template-columns:1fr 1fr}
 .ph{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ph);z-index:6;pointer-events:none}
 
 /* piano roll */
@@ -273,6 +293,7 @@ dialog.pw.browse{width:min(1180px,calc(100vw - 24px))}
 .pb-row.on .pb-s.on{color:#fff}
 .pb-none{margin:28px 12px;text-align:center;color:#85858d;font-size:12px}
 dialog.pbd{width:min(560px,calc(100vw - 24px));padding:8px 8px 14px}
+.pbd:focus{outline:none}
 .pbd .pb{height:min(640px,calc(100vh - 130px));height:min(640px,calc(100dvh - 130px))}
 .pbd .dl-btns{margin:12px 10px 0}
 .pbd .w-btn:disabled{opacity:.4}
@@ -418,7 +439,8 @@ kbd{font:600 11px Inter,sans-serif;background:#f3f3f5;border:1px solid #dcdce1;b
 .note{position:absolute;height:calc(var(--kh) - 1px);border-radius:3px;box-sizing:border-box;cursor:grab;touch-action:none;box-shadow:0 1px 2px rgba(0,0,0,.2)}
 .note.sel{box-shadow:0 0 0 2px #111}
 .note.ghost{opacity:.3;pointer-events:none;box-shadow:none;cursor:default}
-.note .rs{position:absolute;right:0;top:0;bottom:0;width:7px;cursor:ew-resize}
+.note .rs,.note .ls{position:absolute;right:0;top:0;bottom:0;width:min(7px,30%);cursor:ew-resize}
+.note .ls{right:auto;left:0}
 .each{position:relative;--sw:20px;cursor:pointer;touch-action:none;min-width:max-content}
 .each .row{height:28px;border-bottom:1px solid #e2e2e2;box-sizing:border-box;position:relative}
 .each .row:nth-child(even){background:rgba(0,0,0,.025)}
@@ -469,12 +491,15 @@ body.phone #plRuler{touch-action:pan-y}
 body.phone .clip,body.phone .pr-grid,body.phone .note,body.phone .each{touch-action:pan-x pan-y}
 body.phone .clip.sel,body.phone .note.sel{touch-action:none}
 body.phone .clip.sel{box-shadow:inset 0 0 0 2px #111;z-index:2}
-body.phone .clip.sel .rs{width:22px;background:#111}
-body.phone .clip.sel .rs::after,body.phone .note.sel .rs::after{content:"";position:absolute;left:50%;top:50%;width:2px;height:12px;margin:-6px 0 0 -1px;border-radius:1px;background:#fff}
+body.phone .clip .cm{display:none}
+body.phone #plGhost{--rh:26px}
+body.phone .clip.sel .rs,body.phone .clip.sel .ls{width:min(20px,34%);background:#111}
+body.phone .clip.sel .rs::after,body.phone .clip.sel .ls::after,body.phone .note.sel .rs::after,body.phone .note.sel .ls::after{content:"";position:absolute;left:50%;top:50%;width:2px;height:12px;margin:-6px 0 0 -1px;border-radius:1px;background:#fff}
 body.phone .note.sel{z-index:2}
-body.phone .note.sel .rs{right:-16px;width:16px;top:-6px;bottom:-6px;background:#111;border-radius:0 5px 5px 0}
-body.phone .note .rs{pointer-events:none}
-body.phone .note.sel .rs{pointer-events:auto}
+body.phone .note.sel .rs,body.phone .note.sel .ls{right:-16px;width:16px;top:-6px;bottom:-6px;background:#111;border-radius:0 5px 5px 0}
+body.phone .note.sel .ls{right:auto;left:-16px;border-radius:5px 0 0 5px}
+body.phone .note .rs,body.phone .note .ls{pointer-events:none}
+body.phone .note.sel .rs,body.phone .note.sel .ls{pointer-events:auto}
 body.phone #pr{padding:0}
 body.phone .pr-head{gap:4px;margin:0;height:46px;padding:0 8px;border-bottom:1px solid #cfcfcf}
 body.phone .pr-head .hint{display:none}
@@ -561,6 +586,12 @@ body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
       <button class="tb" id="bMetro" title="Metronome (with a one-bar count-in when recording)" aria-label="Metronome" aria-pressed="false"></button>
       <button class="tb" id="bLoop" title="Loop: drag the playlist ruler to set the range" aria-label="Loop" aria-pressed="false"></button>
       <span class="sep"></span>
+      <div class="grp" id="plTools">
+        <button class="tb wide" id="bPlSnap" title="Playlist snap: how freely clips move and resize (hold Alt to ignore it)" aria-label="Playlist snap" aria-haspopup="menu"></button>
+        <button class="tb" id="bPlOut" title="Zoom the playlist out (Ctrl+wheel)" aria-label="Zoom out"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <button class="tb" id="bPlIn" title="Zoom the playlist in (Ctrl+wheel)" aria-label="Zoom in"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      </div>
+      <span class="sep"></span>
       <div class="grp" id="prTools">
         <button class="tb" id="bCopyMel" title="Copy the pattern or this instrument’s melody" aria-label="Copy" aria-haspopup="menu"></button>
         <button class="tb" id="bSaveMel" title="Download the pattern or this instrument’s melody (.epmn)" aria-label="Download melody" aria-haspopup="menu"></button>
@@ -584,7 +615,7 @@ body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
       <div class="scroll" id="plScroll">
         <div class="pl-wrap">
           <div class="pl-heads" id="plHeads" aria-label="Tracks"></div>
-          <div class="pl-main"><div class="ruler" id="plRuler"></div><div class="pl-grid gridbg" id="plGrid"></div></div>
+          <div class="pl-main"><div class="ruler" id="plRuler"></div><div id="plGhost" hidden></div><div class="pl-grid gridbg" id="plGrid"></div></div>
         </div>
       </div>
     </section>
@@ -635,7 +666,7 @@ body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
     <button class="pw-btn pw-del" id="pwDel" title="Delete this channel" aria-label="Delete channel"></button>
     <button class="pw-btn pw-x" id="pwX" aria-label="Close">&times;</button>
   </div>
-  <div class="pw-main"><div class="pw-side"><div class="pb" id="pwBrowse" hidden></div></div><div class="pw-right">
+  <div class="pw-main"><div class="pw-side"><div class="pb" id="pwBrowse" hidden></div><div class="pb" id="pwDrums" hidden></div></div><div class="pw-right">
   <div class="pw-body" id="pwBody"></div>
   <div class="pw-keys">
     <div class="pw-oct"><button class="pw-btn" id="pwDown" aria-label="Octave down">&lsaquo;</button><span id="pwOct"></span><button class="pw-btn" id="pwUp" aria-label="Octave up">&rsaquo;</button></div>
@@ -646,6 +677,10 @@ body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 <dialog id="dlgPresets" class="pbd" aria-label="Presets">
   <div class="pb" id="pbAll"></div>
   <div class="dl-btns"><button class="w-btn w-in" data-close>Close</button><button class="w-btn w-primary" id="pbAdd" disabled>Add channel</button></div>
+</dialog>
+<dialog id="dlgDrums" class="pbd" tabindex="-1" autofocus aria-label="Drums">
+  <div class="pb" id="dbAll"></div>
+  <div class="dl-btns"><button class="w-btn w-in left" id="dbKit" title="A kick, 808, snare, clap and hats, picked at random">Random kit</button><button class="w-btn w-in" data-close>Close</button><button class="w-btn w-primary" id="dbAdd" disabled>Add</button></div>
 </dialog>
 <dialog id="dlgPreSave">
   <h3>Save preset</h3>
@@ -672,8 +707,17 @@ body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
     <p><kbd>?</kbd><span>This list</span></p>
     <h4>Playlist</h4>
     <p><kbd>Drag ruler</kbd><span>Set the loop range</span></p>
+    <p><kbd>Drag an end</kbd><span>Longer or shorter, left or right</span></p>
+    <p><kbd>Alt drag</kbd><span>Ignore the snap</span></p>
+    <p><kbd>Shift drag</kbd><span>Copy</span></p>
+    <p><kbd>Shift drag end</kbd><span>Stretch a sound, same pitch</span></p>
+    <p><kbd>Ctrl Shift drag</kbd><span>Slide what is inside the clip</span></p>
+    <p><kbd>Right-drag</kbd><span>Delete clips</span></p>
     <p><kbd>Ctrl E</kbd><span>Split clips at the mouse</span></p>
+    <p><kbd>Ctrl B</kbd><span>Repeat right behind</span></p>
+    <p><kbd>M</kbd><span>Mute clips</span></p>
     <p><kbd>Ctrl A C X V D</kbd><span>Select all, copy, cut, paste, duplicate</span></p>
+    <p><kbd>Drag a track name</kbd><span>Move the track</span></p>
     <p><kbd>Alt wheel</kbd><span>Track height</span></p>
     <p><kbd>Ctrl wheel</kbd><span>Zoom</span></p>
     <h4>Piano roll</h4>
@@ -681,9 +725,17 @@ body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
     <p><kbd>Ctrl L</kbd><span>Legato</span></p>
     <p><kbd>↑ ↓</kbd><span>Semitone (Shift: octave)</span></p>
     <p><kbd>← →</kbd><span>One step</span></p>
+    <p><kbd>Alt drag</kbd> <kbd>Shift drag</kbd><span>Ignore the snap, copy</span></p>
+    <p><kbd>Right-drag</kbd><span>Delete notes</span></p>
+    <p><kbd>Alt wheel</kbd><span>Velocity of a note</span></p>
+    <p><kbd>Ctrl E</kbd> <kbd>Ctrl G</kbd><span>Split a note, join notes</span></p>
+    <p><kbd>Ctrl B</kbd><span>Repeat right behind</span></p>
     <p><kbd>Ctrl A C X V D</kbd><span>Select all, copy, cut, paste, duplicate</span></p>
     <p><kbd>Delete</kbd><span>Delete notes</span></p>
     <p><kbd>Ctrl Shift wheel</kbd><span>Key height</span></p>
+    <h4>Channels and patterns</h4>
+    <p><kbd>Drag</kbd> <kbd>Alt ↑ ↓</kbd><span>Move up or down the list</span></p>
+    <p><kbd>Drag a pattern</kbd><span>Onto the playlist</span></p>
     <h4>Instruments</h4>
     <p><kbd>↑ ↓</kbd><span>Next preset (in the list)</span></p>
     <h4>Recordings</h4>
@@ -712,6 +764,7 @@ body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 <script defer src="js/notetools.js"></script>
 <script defer src="js/midi.js"></script>
 <script defer src="js/cloud.js"></script>
+<script defer src="js/drums.js"></script>
 <script defer src="js/files.js"></script>
 <script defer src="js/tools.js"></script>
 <script defer src="js/plugwin.js"></script>

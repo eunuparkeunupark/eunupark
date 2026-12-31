@@ -26,8 +26,8 @@
     return allPresets(only).find((x) => x.id.toLowerCase() === q) || allPresets(only).find((x) => x.name.toLowerCase() === q) || bad('No such preset. Use an id from "presets" in the catalog.');
   };
   const setSound = (c, inst, smp) => {
-    if (inst) { c.plugin = typeof inst === 'string' ? newPlugin(inst) : withPreset(inst); c.sample = null; c.tonal = true; }
-    if (smp) { c.sample = smp; if (c.plugin) { c.plugin = null; c.tonal = false; } }
+    if (inst) { c.plugin = typeof inst === 'string' ? newPlugin(inst) : withPreset(inst); c.sample = null; c.drum = null; c.tonal = true; }
+    if (smp) { c.sample = smp; if (c.plugin) { c.plugin = null; c.tonal = false; } if (!c.drum) c.drum = sampleChan(smp).drum; }
   };
 
   const state = (lite) => ({
@@ -39,7 +39,7 @@
       return [c.id, lite && p.id !== curPat().id ? `${ns.length} notes` : ns.slice(0, 1500).map((n) => [n.t, n.len, n.key, n.vel ?? 100])];
     })) })),
     tracks: P.tracks.map((t, i) => ({ track: i + 1, name: t.name, ...(t.mute && { mute: true }) })),
-    playlist: P.clips.slice(0, lite ? 150 : 600).map((c) => ({ id: c.id, ...(c.audio ? { sound_of_channel: c.audio } : { pattern: c.pattern }), track: trackNo(c), start: c.start, length: c.len })),
+    playlist: P.clips.slice(0, lite ? 150 : 600).map((c) => ({ id: c.id, ...(c.audio ? { sound_of_channel: c.audio } : { pattern: c.pattern }), track: trackNo(c), start: c.start, length: c.len, ...(c.off && { offset: c.off }), ...(c.mute && { mute: true }) })),
   });
   const trackNo = (c) => P.tracks.findIndex((t) => t.id === c.track) + 1;
 
@@ -49,7 +49,7 @@
       const ch = chOf(i.channel), given = str(i.pattern, 60).trim(), old = given ? find(P.patterns, given) : curPat();
       const from = Math.round(num(i.from, 0, 1e5, 0)), to = Math.round(num(i.to, 0, 1e5, 1e6));
       const ns = arr(i.notes, 4000).map((n) => (Array.isArray(n) ? n : n && typeof n === 'object' ? [n.start, n.length, n.midi, n.velocity] : []))
-        .map(([t, l, k, v]) => ({ t: Math.round(num(t, -1, 4095, -1)), len: Math.max(1, Math.round(num(l, 1, 1024, 1))), key: Math.round(num(k, 0, 127, 60)), vel: Math.round(num(v, 1, 127, 100)) })).filter((n) => n.t >= 0);
+        .map(([t, l, k, v]) => ({ t: tk(num(t, -1, 4095, -1)), len: Math.max(0.125, tk(num(l, 0.125, 1024, 1))), key: Math.round(num(k, 0, 127, 60)), vel: Math.round(num(v, 1, 127, 100)) })).filter((n) => n.t >= 0);
       let p;
       step(() => {
         p = old || newPat(given); S.sel.clear();
@@ -102,12 +102,12 @@
       return { made, patterns: P.patterns.map((p) => p.name) };
     },
     edit_playlist(i) {
-      const put = arr(i.place, 600).map((x) => { const p = patOf(x && x.pattern || bad('Every clip needs a pattern.')); return { p, track: Math.round(num(x.track, 1, 60, 1)), start: Math.round(num(x.start, 0, 16000, 0)), len: Math.max(1, Math.round(num(x.length, 1, 4096, patLen(p)))) }; });
+      const put = arr(i.place, 600).map((x) => { const p = patOf(x && x.pattern || bad('Every clip needs a pattern.')); return { p, track: Math.round(num(x.track, 1, 60, 1)), start: tk(num(x.start, 0, 16000, 0)), len: Math.max(0.25, tk(num(x.length, 0.25, 4096, patLen(p)))), ...(x.offset > 0 && { off: tk(num(x.offset, 0, 4096, 0)) }) }; });
       const rm = new Set(arr(i.remove, 2000).map((v) => str(v))), before = P.clips.length; let gone = 0;
       step(() => {
         P.clips = i.clear === true ? [] : P.clips.filter((c) => !rm.has(c.id)); gone = before - P.clips.length;
         if (put.length) ensureTracks(Math.max(...put.map((x) => x.track)));
-        for (const x of put) P.clips.push({ id: uid(), track: P.tracks[x.track - 1].id, pattern: x.p.id, start: x.start, len: x.len });
+        for (const x of put) P.clips.push({ id: uid(), track: P.tracks[x.track - 1].id, pattern: x.p.id, start: x.start, len: x.len, ...(x.off && { off: x.off }) });
         S.clips = new Set(); S.clip = null;
       });
       restartIfPlaying(); return { placed: put.length, removed: gone, song_length: songEnd() };

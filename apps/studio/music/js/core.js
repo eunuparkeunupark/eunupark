@@ -5,6 +5,10 @@
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+/* Positions and lengths are steps, down to 1/24 of one (1/96 of a beat): fine enough for triplets and free edges. */
+const TICK = 1 / 24, tk = (x) => Math.round(x * 24) / 24, EPS = 1e-4;
+/* The nearest / the previous line of a grid of g steps. */
+const toGrid = (x, g) => tk(Math.round(x / g) * g), gridDown = (x, g) => tk(Math.floor(x / g + EPS) * g);
 const uid = () => Math.random().toString(36).slice(2, 10);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtTime = (sec) => { sec = Math.max(0, Math.round(sec)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
@@ -20,7 +24,7 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 /* Drag helper: calls move(dx, dy, ev) while the pointer is down, then up(moved). */
 function drag(e, move, up) {
   const x0 = e.clientX, y0 = e.clientY; let moved = false;
-  const mv = (ev) => { if (stBar.multi()) return; const dx = ev.clientX - x0, dy = ev.clientY - y0; if (!moved && Math.abs(dx) + Math.abs(dy) < 3) return; moved = true; move(dx, dy, ev); };
+  const mv = (ev) => { if (stBar.multi()) return; const dx = ev.clientX - x0, dy = ev.clientY - y0; if (!moved && Math.abs(dx) + Math.abs(dy) < 3) return; moved = true; DBL.k = ''; move(dx, dy, ev); }; // two quick drags are not a double-click
   const end = (ev) => { removeEventListener('pointermove', mv); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); up && up(moved, ev); };
   addEventListener('pointermove', mv); addEventListener('pointerup', end); addEventListener('pointercancel', end);
   // what was touched may be redrawn during the drag; the box around it keeps getting the events
@@ -28,7 +32,8 @@ function drag(e, move, up) {
 }
 
 /* Double-click/tap that survives re-rendering: true when the same key is hit twice within 400ms. */
-const dbl = (() => { let k = '', t = 0; return (key) => { const now = performance.now(), hit = key === k && now - t < 400; k = hit ? '' : key; t = now; return hit; }; })();
+let DBL = { k: '', t: 0 };
+const dbl = (key) => { const now = performance.now(), hit = key === DBL.k && now - DBL.t < 400; DBL = { k: hit ? '' : key, t: now }; return hit; };
 
 const svg = (body, cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
 const IC = {
@@ -43,6 +48,7 @@ const IC = {
   back: svg('<path d="M15 5l-7 7 7 7"/>'),
   refresh: svg('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>'),
   openDir: svg('<path d="M3 7.5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v6M9 14h6"/>'),
+  more: svg('<path d="M7 10l5 5 5-5"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
   rec: svg('<circle cx="12" cy="12" r="7"/>', 'i f'),
   undo: svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>'),
@@ -57,6 +63,8 @@ const IC = {
   tools: svg('<path d="M4 20l7-7M14.5 4.5a4 4 0 0 0 5 5l-2.5 2.5-5-5z"/><path d="M4 4l5 5M3 8l5-5"/>'),
   grid: svg('<path d="M4 4h16v16H4zM4 12h16M12 4v16M8 4v16M16 4v16"/>'),
   cut: svg('<path d="M12 3v18"/><path d="M9 6H4v12h5M15 6h5v12h-5"/>'),
+  stretch: svg('<path d="M4 4v16M20 4v16M7 12h10M10 9l-3 3 3 3M14 9l3 3-3 3"/>'),
+  mute: svg('<path d="M4 9.5v5h4l5 4v-13l-5 4zM17 9.5l5 5M22 9.5l-5 5"/>'),
   selAll: svg('<rect x="4" y="4" width="16" height="16" rx="2" stroke-dasharray="3 2.6"/><path d="M8.5 12.2l2.5 2.5 4.6-5"/>'),
   chord: svg('<rect x="4" y="4" width="9" height="4" rx="1"/><rect x="8" y="10" width="9" height="4" rx="1"/><rect x="11" y="16" width="9" height="4" rx="1"/>'),
 };
@@ -142,15 +150,16 @@ function normalize(p) {
   p.tracks = Array.isArray(p.tracks) && p.tracks.length ? p.tracks : Array.from({ length: 8 }, (_, i) => ({ id: uid(), name: `Track ${i + 1}` }));
   for (const t of p.tracks) { t.mute = !!t.mute; t.solo = !!t.solo; }
   p.clips = Array.isArray(p.clips) ? p.clips : [];
-  for (const c of p.clips) c.off = Math.max(0, Math.round(c.off || 0));
+  for (const c of p.clips) c.off = Math.max(0, tk(c.off || 0));
   p.swing = clamp(Math.round(+p.swing || 0), 0, 100);
   p.loop = p.loop && isFinite(p.loop.a) && isFinite(p.loop.b) && p.loop.b > p.loop.a ? { a: Math.max(0, Math.round(p.loop.a)), b: Math.round(p.loop.b), on: p.loop.on !== false } : null;
   return normMix(p);
 }
-/* A channel plays one sound file (sample) or an official plugin (plugins.js). Drum channels in presets start empty:
-   drop a file on one to give it a sound. */
-const chan = (name, color, extra = {}) => ({ id: uid(), name, color, tonal: false, vol: 80, pan: 0, rev: 0, mute: false, solo: false, eq: { lo: 0, mid: 0, hi: 0 }, fx: [], sample: null, plugin: null, ...extra });
+/* A channel plays one sound file (sample) or an official plugin (plugins.js). A drum channel (drums.js) is a sample channel
+   that also knows its kind and knobs: drum { cat, tune, att, len }. Its sound comes from the official drums or a dropped file. */
+const chan = (name, color, extra = {}) => ({ id: uid(), name, color, tonal: false, vol: 80, pan: 0, rev: 0, mute: false, solo: false, eq: { lo: 0, mid: 0, hi: 0 }, fx: [], sample: null, plugin: null, drum: null, ...extra });
 const plugChan = (id, name, color) => chan(name, color, { tonal: true, plugin: newPlugin(id) });
+const drumChan = (cat, color, extra = {}) => chan(cat, color, { tonal: cat === '808', drum: { cat, tune: 0, att: 0, len: 100 }, ...extra });
 const N = (t, len = 1, key = 60, vel = 100) => ({ t, len, key, vel });
 const stepSec = (bpm = P.bpm) => 60 / bpm / 4;
 const patById = (id) => P.patterns.find((x) => x.id === id);
@@ -166,13 +175,13 @@ const curCh = () => chById(S.ch) || P.channels[0] || null;
 
 function newProject(kind) {
   const p = normalize({ id: uid(), name: 'No name', bpm: 140, updated: Date.now(), channels: [], patterns: null, tracks: null, clips: [] });
-  const kick = chan('Kick', '#cc0000'), hat = chan('Hi Hat', '#ffd966'), snare = chan('Snare', '#93c47d'), inst = plugChan('piano', 'Piano', '#6fa8dc');
+  const kick = drumChan('Kick', '#cc0000'), hat = drumChan('Hi Hat', '#ffd966'), snare = drumChan('Snare', '#93c47d'), inst = plugChan('piano', 'Piano', '#6fa8dc');
   if (kind === 'preset1' || kind === 'preset2') p.channels = [kick, hat, snare, inst];
   const P1 = p.patterns[0];
   if (kind === 'preset1') {
     // trap-ish: half-time snare, rolling hats, minor melody
     p.name = 'Preset 1'; p.bpm = 140;
-    const b808 = chan('808', '#8e7cc3', { tonal: true }); p.channels.push(b808);
+    const b808 = drumChan('808', '#8e7cc3'); p.channels.push(b808);
     P1.name = 'Drums'; P1.color = '#6fa8dc';
     P1.notes[kick.id] = [0, 7, 10, 16, 23, 26, 28].map((t) => N(t));
     P1.notes[snare.id] = [8, 24].map((t) => N(t));
@@ -186,7 +195,7 @@ function newProject(kind) {
   } else if (kind === 'preset2') {
     // house: four on the floor, offbeat open hat, clap, chord stabs
     p.name = 'Preset 2'; p.bpm = 124;
-    const clap = chan('Clap', '#f6b26b'), oh = chan('Open Hat', '#c27ba0');
+    const clap = drumChan('Clap', '#f6b26b'), oh = drumChan('Open Hat', '#c27ba0');
     p.channels = [kick, clap, hat, oh, snare, inst];
     P1.name = 'Beat'; P1.color = '#6fa8dc';
     P1.notes[kick.id] = [0, 4, 8, 12].map((t) => N(t));

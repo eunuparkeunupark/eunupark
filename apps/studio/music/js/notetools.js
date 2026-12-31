@@ -6,7 +6,12 @@ const SNAPS = [
   { id: 16, letter: '1', name: 'Bar', desc: 'Whole bar (16 steps)' },
   { id: 4, letter: '¼', name: 'Beat', desc: 'Quarter note (4 steps)' },
   { id: 2, letter: '⅛', name: '1/8', desc: 'Eighth note (2 steps)' },
+  { id: 4 / 3, letter: '3', name: '1/8 T', desc: 'Three in a beat' },
   { id: 1, letter: '16', name: 'Step', desc: 'Sixteenth note (1 step)' },
+  { id: 2 / 3, letter: '6', name: '1/16 T', desc: 'Six in a beat' },
+  { id: 0.5, letter: '32', name: '1/32', desc: 'Half a step' },
+  { id: 0.25, letter: '64', name: '1/64', desc: 'A quarter of a step' },
+  { id: 0, letter: '·', name: 'None', desc: 'Anywhere' },
 ];
 const CHORDS = {
   off: { name: 'Off', iv: null, desc: 'One note per click' },
@@ -21,9 +26,10 @@ const CHORDS = {
   pow: { name: 'Power', iv: [0, 7, 12], desc: '1 · 5 · 8' },
 };
 const CHORD_ORDER = ['off', 'maj', 'min', 'dom7', 'maj7', 'min7', 'sus2', 'sus4', 'dim', 'pow'];
-const prSnap = () => (SNAPS.some((x) => x.id === +UI.prSnap) ? +UI.prSnap : 1);
+const prSnapId = () => (UI.prSnap != null && SNAPS.some((x) => x.id === +UI.prSnap) ? +UI.prSnap : 1);
+const prSnap = () => prSnapId() || TICK;
 const prStamp = () => (CHORDS[UI.prStamp] ? UI.prStamp : 'off');
-const snapStep = (s) => Math.floor(s / prSnap()) * prSnap();
+const snapStep = (s) => gridDown(s, prSnap());
 /* Keys of the chord to stamp at root k (in the scale when Snap to scale is on). */
 function stampKeys(k) {
   const iv = CHORDS[prStamp()].iv; if (!iv) return [k];
@@ -41,15 +47,18 @@ const NOTE_TOOLS = [
   { id: 'reverse', letter: 'R', name: 'Reverse', desc: 'Play the notes backwards' },
   { id: 'double', letter: '2×', name: 'Double', desc: 'Twice as long and spread out' },
   { id: 'half', letter: '½', name: 'Half', desc: 'Half as long and closer' },
+  { id: 'chop', letter: '|||', name: 'Chop', desc: 'Cut into snap-size pieces (rolls)' },
+  { id: 'glue', letter: 'G', name: 'Glue', desc: 'Join notes of the same key (Ctrl+G)' },
   { id: 'velUp', letter: '+', name: 'Louder', desc: 'Velocity +10' },
   { id: 'velDown', letter: '−', name: 'Softer', desc: 'Velocity −10' },
 ];
 function noteTool(id) {
   const ns = toolNotes(); if (!ns.length) { toast('No notes to change.'); return; }
   const g = prSnap();
-  if (id === 'quantize' && g === 1) { toast('Pick a grid larger than Step to quantize.'); return; }
+  if (id === 'quantize' && (g === TICK || !ns.some((n) => Math.abs(n.t / g - Math.round(n.t / g)) > EPS))) { toast(g === TICK ? 'Pick a snap to quantize to.' : 'Already on the grid. Pick a larger snap to quantize to.'); return; }
+  if (id === 'chop' && !ns.some((n) => n.len > Math.max(g, 0.125) + EPS)) { toast('These notes are not longer than the snap. Pick a smaller one.'); return; }
   edit(() => {
-    if (id === 'quantize') for (const n of ns) n.t = Math.max(0, Math.round(n.t / g) * g);
+    if (id === 'quantize') for (const n of ns) n.t = Math.max(0, toGrid(n.t, g));
     else if (id === 'legato') {
       const starts = [...new Set(ns.map((n) => n.t))].sort((a, b) => a - b);
       for (const n of ns) { const nx = starts.find((t) => t > n.t); if (nx != null) n.len = nx - n.t; }
@@ -59,16 +68,31 @@ function noteTool(id) {
       for (const n of ns) n.t = a + b - (n.t + n.len);
     } else if (id === 'double' || id === 'half') {
       const f = id === 'double' ? 2 : 0.5, a = Math.min(...ns.map((n) => n.t));
-      for (const n of ns) { n.t = a + Math.round((n.t - a) * f); n.len = Math.max(1, Math.round(n.len * f)); }
+      for (const n of ns) { n.t = tk(a + (n.t - a) * f); n.len = Math.max(0.125, tk(n.len * f)); }
+    } else if (id === 'chop') {
+      const all = notesOf(curCh()), p = Math.max(g, 0.125);
+      for (const n of ns) for (let end = n.t + n.len, t = tk(n.t + p), first = n.len > p + EPS; t < end - EPS; t = tk(t + p)) { if (first) { n.len = tk(p); first = false; } all.push({ ...n, t, len: tk(Math.min(p, end - t)) }); }
+      S.sel.clear();
+    } else if (id === 'glue') {
+      const by = new Map(), gone = new Set(); for (const n of [...ns].sort((a, b) => a.t - b.t)) { const o = by.get(n.key); if (o) { o.len = tk(Math.max(o.t + o.len, n.t + n.len) - o.t); gone.add(n); } else by.set(n.key, n); }
+      const pt = curPat(), id = curCh().id; pt.notes[id] = pt.notes[id].filter((n) => !gone.has(n)); S.sel.clear();
     } else if (id === 'velUp' || id === 'velDown') for (const n of ns) n.vel = clamp((n.vel ?? 100) + (id === 'velUp' ? 10 : -10), 1, 127);
   });
   const nm = NOTE_TOOLS.find((x) => x.id === id).name;
   toast(`${nm}: ${ns.length} note${ns.length > 1 ? 's' : ''}.`);
 }
 
+/* Ctrl+E: cut the picked notes (or the note under the mouse) at the mouse. */
+function splitNotes() {
+  const ch = curCh(), at = PR.mouse != null ? toGrid(PR.mouse, prSnap()) : null, on = (n) => n.t + EPS < at && at < n.t + n.len - EPS, ns = ch ? notesOf(ch) : [];
+  const el = $('#prNotes .note:hover'), list = at == null ? [] : S.sel.size ? selNotes().filter(on) : el && ns[+el.dataset.n] && on(ns[+el.dataset.n]) ? [ns[+el.dataset.n]] : [];
+  if (!list.length) { toast('Point at a note where it should be cut.'); return; }
+  edit(() => { for (const n of list) { ns.push({ ...n, t: at, len: tk(n.t + n.len - at) }); n.len = tk(at - n.t); } });
+}
+
 /* ---------- tool bar buttons ---------- */
 function renderNoteToolBtns() {
-  const sn = SNAPS.find((x) => x.id === prSnap()), st = prStamp();
+  const sn = SNAPS.find((x) => x.id === prSnapId()), st = prStamp();
   const b1 = $('#bSnap'), b2 = $('#bStamp');
   if (b1) b1.innerHTML = `${IC.grid}<span>${sn.name}</span><span class="caret"></span>`;
   if (b2) { b2.innerHTML = `${IC.chord}<span>${st === 'off' ? 'Chord' : CHORDS[st].name}</span><span class="caret"></span>`; b2.classList.toggle('on', st !== 'off'); }
@@ -102,7 +126,7 @@ function initNoteTools() {
       const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x);
       ns.forEach((n, i) => {
         if (only && !only.has(i)) return;
-        const c = n.t + 0.5; if (c < x0 - 0.5 || c > x1 + 0.5) return;
+        const c = n.t + Math.min(0.5, n.len / 2); if (c < x0 - 0.5 || c > x1 + 0.5) return;
         const f = x1 - x0 < 0.01 ? 1 : (c - a.x) / (b.x - a.x);
         n.vel = clamp(Math.round(a.v + (b.v - a.v) * clamp(f, 0, 1)), 1, 127);
       });

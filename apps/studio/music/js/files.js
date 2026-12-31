@@ -52,7 +52,7 @@ async function refreshLib() {
   const here = keys.filter((k) => !have.has(String(k).split('|').slice(0, 2).join('|')))
     .map((k) => ({ id: 'l:' + k, kind: 'audio', name: sampleName(k), key: k, cat: CLOUD.on ? HERE : soundCat(sampleName(k)) }))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-  FP.lib = [...up, ...here]; FP.ready = true;
+  FP.lib = [...up, ...here]; FP.ready = true; drumsChanged();
   if (FP.tab === 'cloud') renderFiles();
 }
 /* Add files: the admin adds to Cloud (for everyone), anyone else to this browser. */
@@ -89,17 +89,18 @@ function renderFiles() {
       h += `<div class="fp-path">${FP.stack.length > 1 ? `<button data-fa="up" aria-label="Back">${IC.back}</button>` : ''}<span>${esc(FP.stack.map((x) => x.name).join('/'))}</span><button data-fa="reload" title="Refresh" aria-label="Refresh">${IC.refresh}</button></div>`;
     }
   } else {
-    const main = FP.lib.filter((e) => e.cat !== HERE), cats = [...CATS.filter((c) => main.some((e) => e.cat === c)), ...(main.length < FP.lib.length ? [HERE] : [])];
+    const all = FP.lib.filter((e) => e.cat !== HERE), main = all.filter((e) => !(e.cloud && DRUMS.includes(e.cat))), local = FP.lib.length > all.length, cats = [...CATS.filter((c) => main.some((e) => e.cat === c)), ...(local ? [HERE] : [])];
     if (FP.cat !== 'All' && !cats.includes(FP.cat)) FP.cat = 'All';
     entries = FP.cat === 'All' ? main : FP.lib.filter((e) => e.cat === FP.cat);
     if (CLOUD.up) h += `<div class="fp-up" id="fpUp"><span></span><button data-fa="stop" title="Stop" aria-label="Stop uploading">${IC.x}</button></div>`;
     if (cats.length > 1 || cats[0] === HERE) h += `<div class="fp-cats" role="group" aria-label="Kind">${['All', ...cats].map((c) => `<button data-fc="${c}" class="${c === FP.cat ? 'on' : ''}" aria-pressed="${c === FP.cat}">${c}</button>`).join('')}</div>`;
+    if (all.length > main.length) h += `<button class="fp-drums" data-fa="drums">${PADS}<span>Drums</span><small>${(all.length - main.length).toLocaleString()}</small></button>`;
   }
   FP.byId = new Map([...FP.entries, ...FP.lib].map((e) => [e.id, e]));
   let grid;
   if (folder && !FP.root) grid = `<div class="fp-msg"><button class="w-btn w-in small" data-fa="${FP.pending ? 'reconnect' : 'open'}">${FP.pending ? `Open ${esc(FP.pending.name)}` : 'Open folder'}</button></div>`;
   else if (!folder && !FP.ready) grid = '<div class="fp-msg">Loading</div>';
-  else if (!folder && !entries.length && CLOUD.up) grid = '';
+  else if (!folder && !entries.length && (CLOUD.up || FP.lib.some((e) => e.cloud))) grid = '';
   else if (!entries.length) grid = `<div class="fp-msg">${folder ? 'No sound files here' : `<button class="w-btn w-in small" data-fa="add">Add files</button>`}</div>`;
   else grid = entries.map(tileHTML).join('');
   h += `<div class="fp-grid">${grid}</div>`;
@@ -158,6 +159,7 @@ function initFiles() {
       if (a === 'open') return openFolder();
       if (a === 'reconnect') return reconnect();
       if (a === 'add') return $('#addIn').click();
+      if (a === 'drums') { stopListen(); return openDrums(); }
       if (a === 'up') { FP.stack.pop(); return loadDir(); }
       if (a === 'reload') return loadDir();
       if (a === 'stop' && CLOUD.up) CLOUD.up.stop = true;
