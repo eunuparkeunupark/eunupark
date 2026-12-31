@@ -208,6 +208,8 @@ export function initYt({ call, me, box, toast, nameOf, onBegin, onStop, onChange
       if (!T) { start(it, y.at); return 'play'; }
       if (!put(it)) return 'full'; call.broadcast({ t: 'ytq', a: [it] }); paint(); onChange(); titleOf(it); return 'add';
     },
+    // 찾은 영상 고르기 { v, x }: 바로 모두에게 틀기, 나중에(later)면 목록 끝에
+    pick(y, later) { if (!y || !VID.test(y.v)) return ''; const it = { i: newId(), v: y.v, x: str(y.x, 100), n: myName(), o: Date.now() }; if (!later || !T) { start(it); return 'play'; } if (!put(it)) return 'full'; call.broadcast({ t: 'ytq', a: [it] }); paint(); onChange(); return 'add'; },
     play(i) { const it = Q.get(i); if (it) start(it); },
     drop(i) { if (!Q.delete(i)) return; gone.add(i); call.broadcast({ t: 'ytd', i }); paint(); onChange(); },
     end() { if (!T) return; dead.add(T.s); T = null; kill(); if (document.fullscreenElement === inn) document.exitFullscreen(); show('off'); onChange(); },
