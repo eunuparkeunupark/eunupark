@@ -208,7 +208,7 @@ function room(store, rid) {
   fr?.on(() => { if (ui.mem) renderMem(); });
   function tellFriends() { if (!fr) return; const p = games.st.pub, n = people().length; fr.setRoom(rid, ui.joined ? { id: rid, name: String(room.name || '').slice(0, 30), n, since: myAt, g: p?.phase === 'play' ? String(p.game || '') : '', lock: !!room.locked } : null); }
   let myAt = 0;
-  const chat = initChat({ call, me, btn: $('bChat'), box: $('chat'), nameOf, photoOf, blocked: (u) => store.safety.has(u), onWho: who, bubble: (u, v) => bubble(tiles.get(u)?.el, u, v), joined: () => ui.joined && !mp, onOpen: () => { ui.sheet = ui.mem = false; renderSheet(); renderMem(); } });
+  const chat = initChat({ call, me, btn: $('bChat'), box: $('chat'), nameOf, photoOf, blocked: (u) => store.safety.has(u), onWho: who, bubble: (u, v) => bubble(tiles.get(u)?.el, u, v), settled: () => slid, joined: () => ui.joined && !mp, onOpen: () => { ui.sheet = ui.mem = false; renderSheet(); renderMem(); } });
   const looks = new Map(); // uid → { bd, snd, plus }: 'me' 로 받은 꾸미기
   const lookOf = (u) => (u === me.uid ? myLook() : looks.get(u)) || {};
   const tellLook = (u) => { const m = { t: 'me', ...myLook() }; if (u) call.send(u, m); else call.broadcast(m); };
@@ -471,12 +471,12 @@ function room(store, rid) {
 
   // ── 탭 ──
   // 탭을 바꾸면 가운데 화면이 옆으로 쓱: 오른쪽 탭으로 가면 새 화면이 오른쪽에서(View Transitions, 없는 브라우저는 새 화면만 밀려 들어옴)
-  let slideN = 0;
+  let slideN = 0, slid = null; // slid = 탭을 넘기는 중이면 새 화면이 놓일 때 끝나는 약속(말풍선이 옛 자리로 캠을 못 찾지 않게)
   function setTab(t) {
     const O = [...tabs.children].map((b) => b.dataset.tab), d = Math.sign(O.indexOf(t) - O.indexOf(ui.tab)), root = document.documentElement; ui.tab = t;
     if (!d || document.hidden || matchMedia('(prefers-reduced-motion:reduce)').matches) { render(); return; }
     if (!document.startViewTransition) { render(); stageEl.animate?.([{ transform: `translateX(${d * 100}%)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.3,.8,.3,1)' }); return; }
-    const n = ++slideN; root.dataset.slide = d > 0 ? 'r' : 'l'; const v = document.startViewTransition(() => render()), end = () => { if (n === slideN) delete root.dataset.slide; }; v.ready.catch(() => {}); v.finished.then(end, end);
+    const n = ++slideN; root.dataset.slide = d > 0 ? 'r' : 'l'; const v = document.startViewTransition(() => render()), end = () => { if (n === slideN) delete root.dataset.slide; }; v.ready.catch(() => {}); const w = v.updateCallbackDone.catch(() => {}).then(() => { if (slid === w) slid = null; }); slid = w; v.finished.then(end, end);
   }
 
   // ── 그리기 ──
