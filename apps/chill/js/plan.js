@@ -1,4 +1,4 @@
-// 플랜 탭(스패너 버튼): 친구·팀이 뭘 정할 때 쓰는 도구들. 돌림판·투표·약속 잡기·캘린더·사다리 타기·팀 나누기·정산·체크리스트·타이머·유튜브 같이 보기(js/yt.js) + 사진·화면 공유.
+// 플랜 탭(스패너 버튼): 친구·팀이 뭘 정할 때 쓰는 도구들. 메모장(js/memo.js)·그림판(js/board.js)·돌림판·투표·약속 잡기·캘린더·사다리 타기·팀 나누기·정산·체크리스트·타이머·유튜브 같이 보기(js/yt.js) + 사진·화면 공유.
 // 바꾼 것은 방 모두에게 바로 보이고 방에 남는다(js/plansync.js). 타이머만 남기지 않고 P2P('plt')로 지금 있는 사람과 같이 본다.
 // 새 도구: TOOLS 에 추가 + 저장하는 값이면 plansync.js 의 SHAPE 와 firestore.rules 의 plan 문서 이름에도.
 import { KO, L as tr } from './i18n.js';
@@ -6,9 +6,11 @@ import { esc, icon } from './util.js';
 import { sound } from './sound.js';
 import { wheelSVG, spin, SPIN } from './games/wheel.js';
 import { planSync, newKey } from './plansync.js';
-import { thumb } from './yt.js';
+import { thumb, parseYt } from './yt.js';
+import { initMemo } from './memo.js';
+import { initBoard } from './board.js';
 
-const TOOLS = [['wheel', tr('돌림판', 'Wheel'), 'pie'], ['poll', tr('투표', 'Poll'), 'poll'], ['when', tr('약속 잡기', 'Pick a date'), 'when'], ['cal', tr('캘린더', 'Calendar'), 'cal'], ['ladder', tr('사다리 타기', 'Ladder'), 'ladder'], ['team', tr('팀 나누기', 'Teams'), 'team'], ['split', tr('정산', 'Split the bill'), 'split'], ['todo', tr('체크리스트', 'Checklist'), 'todo'], ['timer', tr('타이머', 'Timer'), 'timer'], ['yt', tr('유튜브 같이 보기', 'YouTube together'), 'yt']];
+const TOOLS = [['memo', tr('메모장', 'Notes'), 'memo'], ['board', tr('그림판', 'Whiteboard'), 'board'], ['wheel', tr('돌림판', 'Wheel'), 'pie'], ['poll', tr('투표', 'Poll'), 'poll'], ['when', tr('약속 잡기', 'Pick a date'), 'when'], ['cal', tr('캘린더', 'Calendar'), 'cal'], ['ladder', tr('사다리 타기', 'Ladder'), 'ladder'], ['team', tr('팀 나누기', 'Teams'), 'team'], ['split', tr('정산', 'Split the bill'), 'split'], ['todo', tr('체크리스트', 'Checklist'), 'todo'], ['timer', tr('타이머', 'Timer'), 'timer'], ['yt', tr('유튜브 같이 보기', 'YouTube together'), 'yt']];
 const NAME = Object.fromEntries(TOOLS.map(([k, n]) => [k, n]));
 const pad = (n) => String(n).padStart(2, '0');
 const dayKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -68,13 +70,22 @@ export function initPlan({ store, rid, me, call, box, people, nameOf, toast, onC
   const anim = { spin: null, ladder: new Map(), team: '' }; // 받은 때부터 움직임(처음 불러온 것은 멈춘 모습으로)
   const S = planSync({ store, rid, call, onChange: changed });
   const { get, list, put } = S;
+  // 화면 전체를 쓰고 스스로 그리는 도구: 만든 요소를 자리(.pn-slot)에 붙이기만 한다(다시 그려도 커서·그림이 그대로)
+  const big = { memo: initMemo({ S, me, call, nameOf, toast, onChange }), board: initBoard({ S, me, call, nameOf, toast, onChange }) }, told = new Map();
   const names = () => people().map((u) => nameOf(u));
   const myName = () => String(me.name || tr('손님', 'Guest')).slice(0, 20);
   const saved = (ok) => { if (!ok) toast(tr('더 넣을 수 없어요', "Can't add any more")); return ok; };
 
   // ── 바뀐 것: 남이 새로 만든 것은 알려 주고(플랜 탭 밖이면) 점을 찍는다 ──
   function changed(ch, why, uid) {
+    const own = ch.every(([d]) => big[d]);
     for (const [d, k] of ch) {
+      if (big[d]) { // 메모·그림: 남이 새로 쓰기 시작하면 점 + 10분에 한 번만 말
+        if (d === 'board') big.board.changed(k, why); else if (why !== 'me') big.memo.got(k);
+        const v = get(d, k); if (!v || (why !== 'peer' && why !== 'server') || (visible && U.tool === d) || (d === 'board' ? !k.startsWith('s:') || k.slice(6) === me.uid || !v.a.length : !k.startsWith('t:') || k.endsWith(`:${me.uid}`) || !v.a.length)) continue;
+        const id = d === 'memo' ? k.split(':')[1] : 'board', fresh = Date.now() - (told.get(id) || 0) > 600000; told.set(id, Date.now()); if (!fresh) continue;
+        U.dots.add(d); onChange(); const nm = uid ? nameOf(uid) : ''; if (nm) toast(d === 'memo' ? tr(`${nm} 님이 메모를 쓰고 있어요`, `${nm} is writing a note`) : tr(`${nm} 님이 그림판에 그리고 있어요`, `${nm} is drawing on the whiteboard`)); continue;
+      }
       const v = get(d, k); if (!v) continue;
       if (d === 'wheel' && k === 'spin' && why !== 'load' && anim.spin?.id !== v.id) { anim.spin = { id: v.id, at: performance.now(), v }; run(); }
       if (d === 'ladder' && k.startsWith('s:') && why !== 'load' && !anim.ladder.has(k + v.id)) anim.ladder.set(k + v.id, performance.now());
@@ -83,6 +94,7 @@ export function initPlan({ store, rid, me, call, box, people, nameOf, toast, onC
       if (d === 'poll') U['p' + k] = 1; if (d === 'cal') U['e' + k] = 1;
       if (say && !(visible && U.tool === d)) { U.dots.add(d); toast(tr(`${nm} 님이 ${say}`, `${nm} ${say}`)); }
     }
+    if (own) { if (big[U.tool]) paint(); return; } // 글자·선마다 화면 전체를 다시 그리지 않게
     onChange(); paint();
   }
 
@@ -185,9 +197,11 @@ export function initPlan({ store, rid, me, call, box, people, nameOf, toast, onC
     // 유튜브 같이 보기(js/yt.js): 주소를 넣으면 통화 탭에서 모두 같이 봄. 틀고 있으면 목록에 담김
     yt() {
       const c = yt.cur, l = yt.list(), row = (v, x, sub, acts, cls = '') => `<div class="pn-line pn-yt${cls}"><img src="${thumb(v)}" alt="" loading="lazy"><span><b>${esc(x || tr('YouTube 영상', 'YouTube video'))}</b><small>${esc(sub)}</small></span>${acts}</div>`;
-      return `<div class="pn-one"><form class="pn-row" data-f="yt"><input class="pn-in" name="yt" type="text" inputmode="url" maxlength="300" autocomplete="off" enterkeyhint="go" placeholder="${tr('YouTube 주소 붙여넣기', 'Paste a YouTube link')}"><button class="pn-b">${c ? tr('담기', 'Queue') : tr('보기', 'Watch')}</button></form>
-        ${c ? `${row(c.v, c.x, c.play ? tr('지금 같이 보는 중', 'Watching together') : tr('잠시 멈춤', 'Paused'), mini('ytbig', 'full', '', tr('크게 보기', 'Open')), ' on')}` : ''}${l.length ? `<h4>${tr('다음 영상', 'Up next')}</h4>${l.map((x) => row(x.v, x.x, x.n, mini('ytplay', 'play', x.i, tr('바로 보기', 'Play now')) + mini('ytdel', 'close', x.i, tr('지우기', 'Remove')))).join('')}` : ''}
-        <a class="pn-b gh" href="https://www.youtube.com/" target="_blank" rel="noopener">${tr('YouTube 열기', 'Open YouTube')}</a></div>`;
+      const F = U.yt, res = !F ? '' : F.wait ? `<div class="yf">${'<div class="yf-c bone"><i></i><b></b><small></small></div>'.repeat(6)}</div>` : F.err ? `<div class="pn-empty">${esc(F.err)}</div><a class="pn-b gh" href="https://www.youtube.com/results?${esc(new URLSearchParams({ search_query: F.q }))}" target="_blank" rel="noopener">${tr('YouTube 에서 찾아 주소 붙여넣기', 'Find it on YouTube and paste the link')}</a>`
+        : !F.items.length ? `<div class="pn-empty">${tr('찾은 영상이 없어요', 'No videos found')}</div>` : `<div class="yf">${F.items.map((x) => `<div class="yf-c${c && c.v === x.v ? ' on' : ''}"><button type="button" class="yf-p" data-x="ytgo" data-v="${x.v}"><i><img src="${thumb(x.v)}" alt="" loading="lazy">${x.d ? `<em>${esc(x.d)}</em>` : ''}</i><b>${esc(x.x)}</b><small>${esc([x.c, x.n].filter(Boolean).join(' · '))}</small></button>${c ? `<button type="button" class="pn-i yf-a" data-x="ytadd" data-v="${x.v}" aria-label="${tr('다음 영상에 담기', 'Add to queue')}" title="${tr('다음 영상에 담기', 'Add to queue')}">${icon('plus')}</button>` : ''}</div>`).join('')}</div>`;
+      return `<div class="pn-one"><form class="pn-row" data-f="yt"><input class="pn-in" name="yt" type="text" maxlength="300" autocomplete="off" enterkeyhint="search" placeholder="${tr('영상 검색 또는 주소 붙여넣기', 'Search or paste a link')}"><button class="pn-i add" aria-label="${tr('검색', 'Search')}" title="${tr('검색', 'Search')}">${icon('search')}</button></form></div>${F ? `<div class="yf-h"><b>${esc(F.q)}</b><span>${tr('YouTube 검색 결과', 'YouTube results')}</span>${mini('ytclose', 'close', '', tr('검색 결과 닫기', 'Close results'))}</div>${res}` : ''}
+        <div class="pn-one">${c ? `${row(c.v, c.x, c.play ? tr('지금 같이 보는 중', 'Watching together') : tr('잠시 멈춤', 'Paused'), mini('ytbig', 'full', '', tr('크게 보기', 'Open')), ' on')}` : ''}${l.length ? `<h4>${tr('다음 영상', 'Up next')}</h4>${l.map((x) => row(x.v, x.x, x.n, mini('ytplay', 'play', x.i, tr('바로 보기', 'Play now')) + mini('ytdel', 'close', x.i, tr('지우기', 'Remove')))).join('')}` : ''}
+</div>`;
     },
   };
   const nowOn = () => { const s = share.now(); return s ? `<button type="button" class="pn-now" data-x="ytbig">${icon(s.kind === 'yt' ? 'yt' : s.kind === 'photo' ? 'image' : 'screen')}<span><b>${tr('지금 같이 보는 중', 'Watching together')}</b><i>${s.kind === 'yt' ? esc(yt.cur?.x || tr('유튜브', 'YouTube')) : s.kind === 'photo' ? tr('사진', 'Photo') : tr('화면 공유', 'Share screen')} · ${esc(nameOf(s.by))}</i></span>${icon('full')}</button>` : ''; };
@@ -196,12 +210,13 @@ export function initPlan({ store, rid, me, call, box, people, nameOf, toast, onC
   function paint() {
     if (!visible) return;
     if (composing) { dirty = true; return; } // 한글을 조합하는 동안은 다시 그리지 않음
-    const html = U.tool ? `<div class="pn-head">${mini('back', 'back', '', tr('뒤로', 'Back'))}<h2>${NAME[U.tool]}</h2></div><div class="pn-body pn-${U.tool}">${V[U.tool]()}</div>` : hub();
-    if (html === shown) return;
+    const B = big[U.tool]; document.body.classList.toggle('pnbig', !!B); for (const k in big) if (big[k] !== B) big[k].show(false);
+    const html = U.tool ? `<div class="pn-head">${mini('back', 'back', '', tr('뒤로', 'Back'))}<h2>${NAME[U.tool]}</h2></div><div class="pn-body pn-${U.tool}">${B ? '' : V[U.tool]()}</div>` : hub();
+    if (html === shown) { if (B) B.paint?.(); return; }
     const sw = shown === null || box.dataset.t !== (U.tool || ''); shown = html; box.dataset.t = U.tool || '';
     const keep = new Map(); let foc = null;
     if (!sw) for (const el of box.querySelectorAll('input[name]')) { const f = el === document.activeElement; if (!el.dataset.k || f) keep.set(el.name, el.value); if (f) foc = [el.name, el.type === 'time' ? null : el.selectionStart, el.selectionEnd]; }
-    box.innerHTML = html;
+    box.innerHTML = html; if (B) { box.querySelector('.pn-head').append(B.head); box.querySelector('.pn-body').append(B.el); B.show(true); }
     for (const el of box.querySelectorAll('input[name]')) if (keep.has(el.name)) el.value = keep.get(el.name);
     if (foc) { const el = box.querySelector(`input[name="${CSS.escape(foc[0])}"]`); if (el) { el.focus({ preventScroll: true }); if (foc[1] != null) try { el.setSelectionRange(foc[1], foc[2]); } catch {} } }
     // 사다리: 연 때부터 이어서 그림
@@ -219,10 +234,18 @@ export function initPlan({ store, rid, me, call, box, people, nameOf, toast, onC
     if (A && f < 1.03) run(); else if (A && !A.end) { A.end = 1; if (el) sound.bell(); paint(); }
   }
 
+  // YouTube 에서 찾기(api/yt.js). 같은 말은 다시 묻지 않는다
+  const found = new Map();
+  async function find(q) {
+    q = q.replace(/\s+/g, ' ').slice(0, 80); if (U.yt?.q === q && !U.yt.err) return; const F = { q, items: found.get(q) || [], wait: !found.has(q), err: '' }; U.yt = F; paint(); if (!F.wait) return;
+    try { F.items = await store.ytSearch(q); found.set(q, F.items); } catch (e) { F.err = e.message || tr('지금은 검색할 수 없어요', "Search isn't available right now"); }
+    F.wait = false; if (U.yt === F) paint();
+  }
+
   // ── 누르기 ──
   const X = {
-    open(v) { U.tool = v; U.dots.delete(v); box.parentNode.scrollTop = 0; onChange(); }, back() { U.tool = null; U.edit = ''; box.parentNode.scrollTop = 0; },
-    ytbig: () => share.big(), ytplay: (i) => yt.play(i), ytdel: (i) => yt.drop(i),
+    open(v) { U.tool = v; U.dots.delete(v); box.parentNode.scrollTop = 0; onChange(); }, back() { U.tool = null; U.edit = ''; box.parentNode.scrollTop = 0; onChange(); },
+    ytbig: () => share.big(), ytplay: (i) => yt.play(i), ytclose() { U.yt = null; }, ytgo: (v) => yt.pick(U.yt.items.find((x) => x.v === v)), ytadd(v) { if (yt.pick(U.yt.items.find((x) => x.v === v), true) === 'full') toast(tr('더 담을 수 없어요', 'The queue is full')); else toast(tr('다음 영상에 담았어요', 'Added to the queue')); }, ytdel: (i) => yt.drop(i),
     booth: () => share.booth(), photo: () => share.photo(), screen: () => share.screen(),
     del(v) { const [d, k] = v.split('|'); put(d, { [k]: null }); if (d === 'cal') U.edit = ''; },
     room(v) { const [d, p, max] = v.split('|'), have = new Set(list(d, p).map((x) => x.x)); addAll(d, p, +max, names().filter((n) => !have.has(n))); },
@@ -272,8 +295,9 @@ export function initPlan({ store, rid, me, call, box, people, nameOf, toast, onC
       if (!(w > 0)) { toast(tr('금액을 써 주세요', 'Enter an amount')); return; } if (!who.length || !on) { toast(tr('같이 쓴 사람을 골라 주세요', 'Pick who shared it')); return; }
       if (save('split', { ...(get('split', 'c') ? {} : { c: cur() }), [`e:${newKey()}`]: { x: val('sp-x') || tr('쓴 돈', 'Expense'), w, p: on.dataset.v, m: who, o: Date.now() } })) U.who = null;
     } else if (k === 'yt') {
-      const i = f.querySelector('input'), x = i.value.trim(); if (!x) return; const r = yt.add(x);
-      if (!r) { toast(tr('YouTube 영상 주소를 넣어 주세요', 'Enter a YouTube video link')); return; } if (r === 'full') { toast(tr('더 담을 수 없어요', 'The queue is full')); return; } i.value = '';
+      const i = f.querySelector('input'), x = i.value.trim(); if (!x) return;
+      if (!parseYt(x)) { if (/^https?:\/\/\S+$/i.test(x)) toast(tr('YouTube 영상 주소를 넣어 주세요', 'Enter a YouTube video link')); else { i.blur(); find(x); } return; }
+      const r = yt.add(x); if (r === 'full') { toast(tr('더 담을 수 없어요', 'The queue is full')); return; } i.value = '';
     } else if (k === 'todo') { const x = val('td'); if (x) save('todo', { [`i:${newKey()}`]: { x, w: '', d: 0, o: Date.now() } }); }
     paint();
   });
@@ -281,10 +305,12 @@ export function initPlan({ store, rid, me, call, box, people, nameOf, toast, onC
   box.addEventListener('compositionend', () => { composing = false; if (dirty) { dirty = false; setTimeout(paint, 0); } });
 
   return {
-    S, U, paint, start: S.start, get dot() { return U.dots.size > 0; },
-    show(on) { if (visible !== on) { visible = on; shown = null; if (on && U.tool) U.dots.delete(U.tool); } if (on) paint(); },
+    S, U, paint, memo: big.memo, board: big.board, start: S.start, get dot() { return U.dots.size > 0; },
+    show(on) { if (visible !== on) { visible = on; shown = null; if (!on) { for (const k in big) big[k].show(false); document.body.classList.remove('pnbig'); } if (on && U.tool) U.dots.delete(U.tool); } if (on) paint(); },
     onData(uid, m) {
       if (m.t === 'open' && (T.end || T.left !== T.ms)) tellT(uid);
+      if (m.t === 'mdo' || (m.t === 'bdq' && m.d === 'memo')) { big.memo.onData(uid, m); return; }
+      if (m.t === 'bdl' || m.t === 'bdo' || m.t === 'bdq') { big.board.onData(uid, m); return; }
       if (m.t !== 'plt') { S.onData(uid, m); return; }
       const ms = +m.ms, left = +m.left; if (!(ms >= 1000 && ms <= 10800000 && left >= 0 && left <= 10800000)) return; setT({ ms, left, run: m.run ? 1 : 0 });
     },

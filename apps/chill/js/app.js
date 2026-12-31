@@ -259,7 +259,7 @@ function room(store, rid) {
     if (m.t === 'mpg') { if (mp && MP_ORDER.includes(m.g) && (m.at || 0) >= ui.gAt) { ui.g = m.g; ui.gAt = m.at || 0; ui.mpList = false; render(); } return; }
     if (m.t === 'open' && ui.g) call.send(uid, { t: 'mpg', g: ui.g, at: ui.gAt });
     if (m.t === 'open' && plus.on) tellLook(uid);
-    if (m.t === 'plo' || m.t === 'plf' || m.t === 'plt') { if (!mp) plan.onData(uid, m); return; }
+    if (m.t === 'plo' || m.t === 'plf' || m.t === 'plt' || m.t === 'mdo' || m.t === 'bdl' || m.t === 'bdo' || m.t === 'bdq') { if (!mp) plan.onData(uid, m); return; }
     if (m.t === 'yt' || m.t === 'ytq' || m.t === 'ytd') { if (!mp) yt.onData(uid, m); return; }
     if (m.t === 'open') { resendShare(uid); onDrawData(uid, m); onTeleData(uid, m); if (!mp) { plan.onData(uid, m); yt.onData(uid, m); } }
     games.onMessage(uid, m);
@@ -690,10 +690,10 @@ function room(store, rid) {
     }
     const yv = sharing() && ui.share.kind === 'yt'; let f;
     if (sharing()) f = Math.min(0.56, Math.max(0.3, (H - 20 - (yv ? (W * 9) / 16 + 112 : Math.min(W / shareAR(), H * 0.6))) / H));
-    else if (!ig) f = ui.tab === 'plan' ? 0.27 : 0.34;
+    else if (!ig) f = ui.tab === 'plan' ? (/^(memo|board)$/.test(plan.U.tool) ? 0.21 : 0.27) : 0.34; // 메모장·그림판은 아래가 커야 해서
     else if (FIX[p.game]) f = FIX[p.game];
     else { const k = [p.game, n, W, H].join(); if (fitG.k !== k) Object.assign(fitG, { k, f: (W > H * 1.15 ? F0W : F0) - ({ cards: 0.08, tele: 0.14, draw: 0.1 }[p.game] || 0), slk: 0, z: 1, done: false }); const q = p.game === 'tele' ? (p.s.ph === 'pass' ? fitG.p : p.s.mode + p.s.ph + (p.s.rp ? 1 : '')) : ''; if (fitG.p !== q) Object.assign(fitG, { p: q, slk: 0, z: 1, done: false }); /* 텔레스트레이션은 단계마다 화면이 달라 다시 채움 */ f = fitG.f; fitG.auto = true; }
-    const b = pack(n, W, Math.max(ig && SMALL.has(p.game) ? 96 : MINH, H * f), gap, ig && p.game === 'bell' ? 1 : 3); // 동물 파이브는 칸 바로 아래에 카드를 펼치므로 한 줄
+    const b = pack(n, W, Math.max((ig && SMALL.has(p.game)) || document.body.classList.contains('pnbig') ? (H < 340 ? 60 : 96) : MINH, H * f), gap, ig && p.game === 'bell' ? 1 : 3); // 동물 파이브는 칸 바로 아래에 카드를 펼치므로 한 줄
     grid.classList.add('fl'); lay(us, b, 2, 2);
     setVars({ '--sh': `${H}px`, '--ch': `${b.ch}px`, '--gh0': `${b.ch + 4}px`, '--tw': `${b.w}px`, '--ts': (b.w / 500).toFixed(3), '--cols': n, '--gap': `${gap}px`, '--slk': `${fitG.auto ? fitG.slk : 0}px`, '--z': fitG.auto ? fitG.z.toFixed(3) : 1 });
   }

@@ -6,6 +6,7 @@ import { L } from './i18n.js';
 import { cleanPeer } from '../wae/wae-peer.js';
 import { createSafety } from '../wae/wae-report.js';
 import { pairId } from './friends.js';
+import { ytSearch } from './ytfind.js';
 const ms = (t) => (t && t.toMillis ? t.toMillis() : +t || 0);
 export function fireStore(F, db, me, idToken) {
   const R = (rid, ...p) => F.doc(db, 'chill_rooms', rid, ...p);
@@ -48,6 +49,7 @@ export function fireStore(F, db, me, idToken) {
     async packs() { return list(await F.getDocs(F.collection(db, 'chill_packs', me.uid, 'p'))).sort((a, b) => (a.ts || 0) - (b.ts || 0)); },
     savePack: (p) => F.setDoc(F.doc(db, 'chill_packs', me.uid, 'p', p.id), { name: p.name, kind: p.kind, items: p.items, ts: p.ts || Date.now() }),
     dropPack: (id) => F.deleteDoc(F.doc(db, 'chill_packs', me.uid, 'p', id)),
+    ytSearch: async (q) => ytSearch(q, idToken ? await idToken() : ''),
     async aiPack(o) {
       const t = idToken ? await idToken() : '';
       const r = await fetch('/api/pack', { method: 'POST', headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' }, body: JSON.stringify(o) });
