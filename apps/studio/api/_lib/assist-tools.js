@@ -39,7 +39,7 @@ Time
 - A pattern is as long as its notes, rounded up to whole bars.
 
 Notes
-- A note is [start, length, midi, velocity]. Middle C is 60 (C4), A4 is 69. Velocity goes from 1 to 127, around 100 is normal.
+- A note is [start, length, midi, velocity]. Middle C is 60 (C4), A4 is 69. Velocity goes from 1 to 127, around 100 is normal. A fifth value of 1 means the note is muted; keep it when you write the note back.
 - On a channel that plays a sound file (drums, one shots) 60 plays the sound at its own pitch. Use 60 for drums, with length 1.
 
 Writing music
@@ -64,6 +64,13 @@ Channels
       from: N('With replace: first step of the part to rewrite.'), to: N('With replace: step where that part ends.'),
       notes: A(A({ type: 'number' }), 'Notes as [start, length, midi, velocity]; start and length may be fractions, midi and velocity are whole numbers. Start in steps from the start of the pattern. Empty removes notes.'),
     }, ['channel', 'notes']),
+    T('transform_notes', 'Change the notes that are there with one of the piano roll\'s tools, instead of writing them all again.', {
+      channel: S('Channel id or name.'), pattern: S('Pattern id or name. Leave out for the open pattern.'),
+      tool: E(['strum', 'arpeggiate', 'articulate', 'quantize', 'chop', 'flam', 'randomize'], 'strum: chord notes one after another. arpeggiate: chords into running notes. articulate: note lengths up to the next note. quantize: starts to the grid. chop: long notes into rolls. flam: a quick hit before each note. randomize: small differences in velocity.'),
+      grid: N('arpeggiate, quantize, chop: size in steps, for example 1, 0.5 or 0.6667.'), amount: N('strum: time in steps from the first to the last note. articulate: length in percent (100 legato, 40 staccato). quantize, randomize: strength in percent. flam: gap in steps.'),
+      direction: E(['up', 'down', 'updown', 'random', 'alternate'], 'arpeggiate: up, down, updown or random. strum: up, down or alternate.'),
+      from: N('Only notes from this step.'), to: N('Only notes before this step.'),
+    }, ['channel', 'tool']),
     T('add_channel', 'Add a channel with an instrument, or with a sound from find_sounds. Returns its id.', {
       name: S('Name to show, for example Lead or Kick.'), instrument: S('Instrument id from "instruments" in the catalog.'), preset: S('Preset id from "presets" in the catalog. It decides the instrument too.'), sound_id: S('Id of a sound from find_sounds.'),
     }),

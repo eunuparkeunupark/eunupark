@@ -20,7 +20,7 @@ function renderPiano() {
   renderPatterns(); renderChannels();
   const ch = curCh();
   $('#prHint').textContent = UI.tab === 'piano'
-    ? (ch ? `${ch.name}: click to add · drag to move · drag either end to resize · right-click to delete` : 'Add drums or an instrument with +')
+    ? (ch ? `${ch.name}: click to add · drag to move · Ctrl+drag to pick several · right-click to delete` : 'Add drums or an instrument with +')
     : 'Click steps to toggle drums · click a melody row to open it';
   $('#chs').hidden = UI.tab === 'mixer'; $('#pats').hidden = UI.tab === 'mixer'; toolState();
   if (UI.tab === 'mixer') { $('#prHint').textContent = 'Drag knobs and faders · double-click to reset'; renderMixer(); }
@@ -49,7 +49,7 @@ function renderRoll() {
     }
     box.innerHTML = `<div class="pr-wrap" style="--kh:${PR.kh}px">
       <div class="keys"><div style="height:20px;position:sticky;top:0;background:#fff;z-index:4;border-bottom:1px solid #cfcfcf;cursor:default"></div><div class="kbd" style="height:${H}px">${whites}${blacks}</div><div class="vel-l">Vel</div></div>
-      <div><div id="prRuler"></div><div class="pr-grid gridbg" id="prGrid" style="--sw:${PR.sw}px;--kh:${PR.kh}px">${rows}<div id="prNotes"></div><div class="marq" id="prMarq" hidden></div><div class="ph" id="prPh" hidden></div></div><div class="pr-vel gridbg" id="prVel" style="--sw:${PR.sw}px" title="Velocity — drag to draw"></div></div></div>`;
+      <div><div id="prRuler"></div><div class="pr-grid gridbg" id="prGrid" style="--sw:${PR.sw}px;--kh:${PR.kh}px">${rows}<div id="prNotes"></div><div class="marq" id="prMarq" hidden></div><div class="cutl" id="prCut" hidden></div><div class="ph" id="prPh" hidden></div></div><div class="pr-vel gridbg" id="prVel" style="--sw:${PR.sw}px" title="Velocity — drag to draw"></div></div></div>`;
     if (!PR.scrolled) { PR.scrolled = true; requestAnimationFrame(() => { box.scrollTop = Math.max(0, keyY(60) + 20 - box.clientHeight / 2); }); }
   }
   $('#prRuler').innerHTML = rulerHTML(W, steps);
@@ -61,84 +61,135 @@ function renderNotes() {
   const ch = curCh(), pt = curPat(); IDX = null;
   const vl = $('#prVel'); if (vl) vl.innerHTML = velLaneHTML(ch);
   if (!ch) { el.innerHTML = ''; return; }
-  // other pitched channels' notes in this pattern, faint and not clickable, so chords line up
-  const ghosts = P.channels.filter((c) => c.id !== ch.id && c.tonal).flatMap((c) => (pt.notes[c.id] || []).map((n) =>
+  // other pitched channels' notes in this pattern, faint and not clickable, so chords line up (Alt+V hides them)
+  const ghosts = UI.ghost === false ? '' : P.channels.filter((c) => c.id !== ch.id && c.tonal).flatMap((c) => (pt.notes[c.id] || []).map((n) =>
     `<div class="note ghost" style="left:${n.t * PR.sw + 1}px;top:${keyY(n.key) + 1}px;width:${n.len * PR.sw - 2}px;background:${c.color}"></div>`)).join('');
-  el.innerHTML = ghosts + (pt.notes[ch.id] || []).map((n, i) => `<div class="note${S.sel.has(i) ? ' sel' : ''}" data-n="${i}" style="left:${n.t * PR.sw + 1}px;top:${keyY(n.key) + 1}px;width:${n.len * PR.sw - 2}px;background:${ch.color};opacity:${(0.4 + 0.6 * (n.vel ?? 100) / 127).toFixed(2)}" title="${noteName(n.key)} · velocity ${n.vel ?? 100} (Alt+wheel)"><i class="ls"></i><i class="rs"></i></div>`).join('');
-  drawPlayhead(); phoneCtx();
+  el.innerHTML = ghosts + (pt.notes[ch.id] || []).map((n, i) => { const w = noteW(n); return `<div class="note${noteCls(n, i, w)}" data-n="${i}" style="left:${n.t * PR.sw + 1}px;top:${keyY(n.key) + 1}px;width:${w}px;background:${ch.color};opacity:${(0.4 + 0.6 * (n.vel ?? 100) / 127).toFixed(2)}" title="${noteName(n.key)} · velocity ${n.vel ?? 100} (Alt+wheel)"><i class="ls"></i><i class="rs"></i></div>`; }).join('');
+  NEL = null; drawPlayhead(); phoneCtx();
 }
+/* The ends of a note resize it, but only when there is room: a short note is all grip, and its end sticks out on the right while the mouse is on it. */
+const noteW = (n) => Math.max(3, n.len * PR.sw - 2);
+const noteCls = (n, i, w) => `${S.sel.has(i) ? ' sel' : ''}${w < 26 ? ' sm' : w < 48 ? ' md' : ''}${n.mute ? ' mut' : ''}`;
+/* While dragging only what changed is touched. Drawing everything again on every move is what made big songs stutter. */
+let NEL = null; // { n: note elements, v: velocity bars }
+const noteEls = () => NEL || (NEL = { n: $$('#prNotes [data-n]'), v: $$('#prVel .vb') });
+function placeNotes(ns, list) {
+  IDX = null; const { n: els, v } = noteEls();
+  for (const i of list) { const n = ns[i], el = els[i]; if (!n || !el) continue; const w = noteW(n); el.style.left = `${n.t * PR.sw + 1}px`; el.style.top = `${keyY(n.key) + 1}px`; el.style.width = `${w}px`; el.className = `note${noteCls(n, i, w)}`; if (v[i]) v[i].style.left = `${n.t * PR.sw}px`; }
+}
+function markSel() { const { n, v } = noteEls(); n.forEach((el, i) => el.classList.toggle('sel', S.sel.has(i))); v.forEach((el, i) => el.classList.toggle('sel', S.sel.has(i))); }
 function notesOf(ch) { const pt = curPat(); return pt.notes[ch.id] || (pt.notes[ch.id] = []); }
 function rollPoint(e) {
   const r = $('#prGrid').getBoundingClientRect();
   return { step: Math.max(0, (e.clientX - r.left) / PR.sw), key: clamp(PR.hi - 1 - Math.floor((e.clientY - r.top) / PR.kh), PR.lo, PR.hi - 1) };
 }
+/* Notes grouped with Shift+G are picked together. */
+function pickNotes(ns, list) { const out = new Set(list), g = new Set([...out].map((i) => ns[i]?.g).filter(Boolean)); if (g.size) ns.forEach((n, i) => { if (g.has(n.g)) out.add(i); }); return out; }
 function rollDown(e) {
   if (e.button !== 0) return;
   const ch = curCh(); if (!ch) { toast('Add a channel first.'); return; }
-  const ns = notesOf(ch), el = e.target.closest('[data-n]');
-  if (stBar.finger(e) && !(el && S.sel.has(+el.dataset.n))) { // a finger scrolls the grid; a tap adds a note, picks one, or lets go of the picked ones
+  const ns = notesOf(ch), el = e.target.closest('[data-n]'), t = tool(), mod = e.ctrlKey || e.metaKey, finger = stBar.finger(e);
+  if (finger && !(el && S.sel.has(+el.dataset.n))) { // a finger scrolls the grid; a tap adds a note, picks one, or lets go of the picked ones
     stBar.tap(e, () => {
-      if (el) { S.sel = new Set([+el.dataset.n]); S.clips = new Set(); S.clip = null; const n = ns[+el.dataset.n]; if (n) { dbl('note' + el.dataset.n); preview(ch, n.key, n.len); } renderNotes(); }
-      else if (S.sel.size) { S.sel.clear(); renderNotes(); }
+      if (el && TOUCHY[t]) { const n = ns[+el.dataset.n]; if (n) edit(() => (t === 'delete' ? (S.sel.clear(), ns.splice(ns.indexOf(n), 1)) : t === 'mute' ? flipMute([n]) : cutNote(ns, n, toGrid(rollPoint(e).step, prSnap())))); return; }
+      if (el) { S.sel = pickNotes(ns, [+el.dataset.n]); S.clips = new Set(); S.clip = null; const n = ns[+el.dataset.n]; if (n) { dbl('note' + el.dataset.n); preview(ch, n.key, n.len); } renderNotes(); }
+      else if (S.sel.size || t === 'select') { S.sel.clear(); renderNotes(); }
       else { S.focus = 'pr'; addNoteAt(e, ch, ns); }
     });
     return;
   }
   e.preventDefault(); // no text caret / selection in the grid
-  if (!el) return marquee(e, ch, ns);
-  const i = +el.dataset.n, n = ns[i]; if (!n) return;
-  const finger = stBar.finger(e); // with a finger the second tap counts when it lifts, so tap-then-drag moves the note
-  if (!finger && dbl('note' + i)) { deleteNotes([i]); return; }
+  if (!finger && (t === 'delete' || t === 'mute')) { S.sel.clear(); return sweepNotes(e, ch, t); }
+  if (!finger && t === 'slice') return sliceNotes(e, ch, ns);
+  if (!el || mod) return !el && !mod && !e.shiftKey && t !== 'select' ? (t === 'paint' ? paintNotes : drawNote)(e, ch, ns) : marquee(e, ns, el && +el.dataset.n);
+  const i = +el.dataset.n; if (!ns[i]) return;
   const was = S.sel.has(i), edge = e.target.classList.contains('rs') ? 'end' : e.target.classList.contains('ls') ? 'start' : '';
-  if (e.shiftKey) S.sel.add(i); // Shift+click picks or lets go, Shift+drag copies
-  if (!S.sel.has(i)) { S.sel.clear(); S.sel.add(i); }
-  S.clip = null;
-  const group = [...S.sel].map((j) => ns[j]).filter(Boolean), orig = group.map((x) => ({ t: x.t, key: x.key, len: x.len }));
-  beginEdit(); if (!e.shiftKey) preview(ch, n.key, n.len); if (!finger) renderNotes(); // a finger only gets here on a picked note
-  const roll = scroller($('#prScroll')), me = orig[group.indexOf(n)], grid = (ev) => (ev.altKey ? TICK : prSnap());
-  if (edge) {
-    drag(e, (dx, dy, ev) => {
-      const g = grid(ev), m = clamp(g, 0.125, 1), at = (dx + roll(ev)[0]) / PR.sw;
-      if (edge === 'end') { const d = toGrid(me.t + me.len + at, g) - me.t - me.len; group.forEach((x, j) => { x.len = tk(Math.max(m, orig[j].len + d)); }); }
-      else { const d = toGrid(me.t + at, g) - me.t; group.forEach((x, j) => { const o = orig[j], k = clamp(d, -o.t, Math.max(0, o.len - m)); x.t = tk(o.t + k); x.len = tk(o.len - k); }); }
-      PR.lastLen[ch.id] = n.len; renderNotes();
-    }, () => { endEdit(); renderAll(); });
-    return;
-  }
-  const minT = Math.min(...orig.map((o) => o.t)), minK = Math.min(...orig.map((o) => o.key)), maxK = Math.max(...orig.map((o) => o.key));
-  let lastK = n.key, copied = !e.shiftKey;
+  if (e.shiftKey) S.sel = pickNotes(ns, [...S.sel, i]); else if (!was) S.sel = pickNotes(ns, [i]); // Shift+click picks or lets go, Shift+drag copies
+  S.clip = null; beginEdit(); if (!e.shiftKey) preview(ch, ns[i].key, ns[i].len);
+  if (finger) markSel(); else renderNotes(); // a finger only gets here on a picked note
+  dragNotes(e, ch, ns, i, { edge, copy: e.shiftKey && !edge, click() {
+    if (e.shiftKey) { if (was) { const off = pickNotes(ns, [i]); S.sel = new Set([...S.sel].filter((x) => !off.has(x))); } }
+    else if (dbl('note' + i)) { deleteNotes([i]); return true; } // the second click counts when it is let go, so click-then-drag moves the note
+  } });
+}
+/* Moves (or resizes by one end) the picked notes; note i is the one held. The edit has begun already. */
+function dragNotes(e, ch, ns, i, o) {
+  const n = ns[i], list = [...S.sel].filter((j) => ns[j]), group = list.map((j) => ns[j]), orig = group.map((x) => ({ ...x })), me = orig[group.indexOf(n)];
+  const roll = scroller($('#prScroll'), e), grid = (ev) => (ev.altKey ? TICK : prSnap()), minT = Math.min(...orig.map((x) => x.t)), minK = Math.min(...orig.map((x) => x.key)), maxK = Math.max(...orig.map((x) => x.key));
+  let lastK = n.key, copied = !o.copy;
   drag(e, (dx, dy, ev) => {
-    if (!copied) { copied = true; ns.push(...orig.map((o, j) => ({ ...group[j], ...o }))); } // what you hold is the copy
-    const [sx, sy] = roll(ev), dt = Math.max(-minT, toGrid(me.t + (dx + sx) / PR.sw, grid(ev)) - me.t), dk = clamp(-Math.round((dy + sy) / PR.kh), PR.lo - minK, PR.hi - 1 - maxK);
+    const g = grid(ev), [sx, sy] = roll(ev), at = (dx + sx) / PR.sw;
+    if (o.edge) {
+      const m = clamp(g, 0.125, 1);
+      if (o.edge === 'end') { const d = toGrid(me.t + me.len + at, g) - me.t - me.len; group.forEach((x, j) => { x.len = tk(Math.max(m, orig[j].len + d)); }); }
+      else { const d = toGrid(me.t + at, g) - me.t; group.forEach((x, j) => { const q = orig[j], k = clamp(d, -q.t, Math.max(0, q.len - m)); x.t = tk(q.t + k); x.len = tk(q.len - k); }); }
+      PR.lastLen[ch.id] = n.len; placeNotes(ns, list); return;
+    }
+    if (!copied) { copied = true; ns.push(...orig.map((x) => ({ ...x }))); renderNotes(); } // what you hold is the copy
+    const dt = Math.max(-minT, toGrid(me.t + at, g) - me.t), dk = clamp(-Math.round((dy + sy) / PR.kh), PR.lo - minK, PR.hi - 1 - maxK);
     group.forEach((x, j) => { x.t = tk(orig[j].t + dt); x.key = snapActive() ? toScale(orig[j].key + dk) : orig[j].key + dk; });
     if (n.key !== lastK) { lastK = n.key; preview(ch, n.key, n.len); }
-    renderNotes();
-  }, (moved) => { endEdit(); if (!moved && e.shiftKey && was) S.sel.delete(i); if (finger && !moved && dbl('note' + i)) deleteNotes([i]); else renderAll(); });
+    placeNotes(ns, list);
+  }, (moved) => { endEdit(); if (!moved && o.click && o.click()) return; renderAll(); });
 }
-/* Click on empty grid: add a note. Drag: select the notes inside the rectangle (Shift adds). */
-function marquee(e, ch, ns) {
+/* Press on empty grid: the note is there at once and stays in the hand until you let go. */
+function drawNote(e, ch, ns) {
+  const pt = rollPoint(e), step = snapStep(pt.step), keys = newKeys(ch, pt.key), len = newLen(ch), from = ns.length;
+  beginEdit(); for (const k of keys) ns.push(N(step, len, k)); S.sel = new Set(keys.map((_, j) => from + j)); S.clip = null;
+  for (const k of keys) preview(ch, k, len);
+  renderNotes(); dragNotes(e, ch, ns, from, {});
+}
+const newKeys = (ch, k) => { if (snapActive()) k = toScale(k); return ch.tonal ? stampKeys(k) : [k]; };
+const newLen = (ch) => PR.lastLen[ch.id] || (ch.tonal ? Math.max(2, prSnap()) : 1);
+/* Paint: a row of notes, one after another, as far as you drag. */
+function paintNotes(e, ch, ns) {
+  const p0 = rollPoint(e), len = newLen(ch), t0 = snapStep(p0.step); let last = null; S.sel.clear(); beginEdit();
+  const put = (ev) => {
+    const p = rollPoint(ev), a = Math.max(0, tk(t0 + Math.floor((p.step - t0) / len + EPS) * len)), from = last == null ? a : Math.min(a, last), to = last == null ? a : Math.max(a, last), add = [];
+    for (let t = from; t <= to + EPS; t = tk(t + len)) for (const k of newKeys(ch, p.key)) if (!ns.some((n) => n.key === k && n.t < t + len - EPS && t < n.t + n.len - EPS)) add.push(N(t, len, k));
+    last = a; if (!add.length) return; ns.push(...add); preview(ch, add[0].key, len); renderNotes();
+  };
+  put(e); drag(e, (dx, dy, ev) => put(ev), () => { endEdit(); renderAll(); });
+}
+/* Delete / Mute tool: every note the mouse is dragged over. */
+function sweepNotes(e, ch, t) {
+  const seen = new Set();
+  rubOut(e, '#prNotes [data-n]', (el) => { const ns = notesOf(ch), n = ns[+el.dataset.n]; if (!n || seen.has(n)) return; seen.add(n); if (t === 'mute') { flipMute([n]); placeNotes(ns, [+el.dataset.n]); } else { ns.splice(+el.dataset.n, 1); renderNotes(); } });
+}
+const flipMute = (list, on = !list.every((n) => n.mute)) => list.forEach((n) => { if (on) n.mute = true; else delete n.mute; });
+/* Slice: a line across notes cuts them where it crosses; a click cuts the note under it. */
+function cutNote(ns, n, at) { if (!(n.t + EPS < at && at < n.t + n.len - EPS)) return false; ns.push({ ...n, t: at, len: tk(n.t + n.len - at) }); n.len = tk(at - n.t); return true; }
+function sliceLine(e, grid, line, done) {
+  const r = grid.getBoundingClientRect(), a = { x: e.clientX - r.left, y: e.clientY - r.top }; let b = a;
+  drag(e, (dx, dy) => { b = { x: a.x + dx, y: a.y + dy }; Object.assign(line.style, { left: `${a.x}px`, top: `${a.y}px`, width: `${Math.hypot(dx, dy)}px`, transform: `rotate(${Math.atan2(dy, dx)}rad)` }); line.hidden = false; }, (moved, ev) => {
+    line.hidden = true; const lo = Math.min(a.y, b.y), hi = Math.max(a.y, b.y); // where the line is at the middle of a row (top, height), or null
+    done((top, h) => (hi < top || lo > top + h ? null : hi - lo < 1 ? a.x : a.x + (b.x - a.x) * clamp((top + h / 2 - a.y) / (b.y - a.y), 0, 1)), ev);
+  });
+}
+function sliceNotes(e, ch, ns) {
+  sliceLine(e, $('#prGrid'), $('#prCut'), (xAt, ev) => {
+    const cuts = ns.map((n) => { const x = xAt(keyY(n.key), PR.kh); return x == null ? null : [n, toGrid(x / PR.sw, ev.altKey ? TICK : prSnap())]; }).filter((c) => c && c[0].t + EPS < c[1] && c[1] < c[0].t + c[0].len - EPS);
+    if (cuts.length) edit(() => { S.sel.clear(); for (const [n, at] of cuts) cutNote(ns, n, at); });
+  });
+}
+/* Ctrl+drag (or the Select tool): pick the notes inside the rectangle (Shift adds). Ctrl+click on a note picks it or lets it go. */
+function marquee(e, ns, on) {
   const g = $('#prGrid'), r = g.getBoundingClientRect(), x0 = e.clientX - r.left, y0 = e.clientY - r.top, box = $('#prMarq');
   const base = e.shiftKey ? new Set(S.sel) : new Set();
   drag(e, (dx, dy) => {
-    const x1 = x0 + dx, y1 = y0 + dy, L = Math.min(x0, x1), T = Math.min(y0, y1), W = Math.abs(dx), Hh = Math.abs(dy);
+    const L = Math.min(x0, x0 + dx), T = Math.min(y0, y0 + dy), W = Math.abs(dx), Hh = Math.abs(dy);
     Object.assign(box.style, { left: L + 'px', top: T + 'px', width: W + 'px', height: Hh + 'px' }); box.hidden = false;
-    S.sel = new Set(base);
-    ns.forEach((n, i) => { const nx = n.t * PR.sw, ny = keyY(n.key), nw = n.len * PR.sw; if (nx < L + W && nx + nw > L && ny < T + Hh && ny + PR.kh > T) S.sel.add(i); });
-    renderNotes();
+    const hit = []; ns.forEach((n, i) => { const nx = n.t * PR.sw, ny = keyY(n.key), nw = n.len * PR.sw; if (nx < L + W && nx + nw > L && ny < T + Hh && ny + PR.kh > T) hit.push(i); });
+    S.sel = pickNotes(ns, [...base, ...hit]); markSel();
   }, (moved) => {
     box.hidden = true;
-    if (!moved) addNoteAt(e, ch, ns);
+    if (!moved) { if (on == null) S.sel.clear(); else { const g2 = pickNotes(ns, [on]), off = S.sel.has(on); for (const i of g2) if (off) S.sel.delete(i); else S.sel.add(i); } }
+    renderNotes();
   });
 }
 function addNoteAt(e, ch, ns) {
-  const pt = rollPoint(e), step = snapStep(pt.step), key = snapActive() ? toScale(pt.key) : pt.key;
-  const len = PR.lastLen[ch.id] || (ch.tonal ? Math.max(2, prSnap()) : 1), keys = ch.tonal ? stampKeys(key) : [key];
-  edit(() => {
-    const from = ns.length;
-    for (const k of keys) ns.push(N(step, len, k));
-    S.sel = new Set(stBar.finger(e) ? [] : keys.map((_, j) => from + j)); S.clip = null;
-    for (const k of keys) preview(ch, k, len);
-  });
+  const pt = rollPoint(e), step = snapStep(pt.step), len = newLen(ch), keys = newKeys(ch, pt.key);
+  edit(() => { for (const k of keys) { ns.push(N(step, len, k)); preview(ch, k, len); } S.sel.clear(); S.clip = null; });
 }
 function deleteNotes(idx) {
   const ch = curCh(); if (!ch || !idx.length) return;
@@ -148,49 +199,58 @@ function deleteNotes(idx) {
 function deleteNote(i) { deleteNotes([i]); }
 
 /* ---------- selection keys: copy / paste / move ---------- */
-let CLIP = null; // [{t,len,key,vel}] with t relative to the first note
+let CLIP = null; // { notes: [{ t, len, key, vel }] with t relative to the first, from, span, ch, pat }
 function selNotes() { const ch = curCh(); if (!ch) return []; const ns = notesOf(ch); return [...S.sel].sort((a, b) => a - b).map((i) => ns[i]).filter(Boolean); }
+/* Only ever notes: the picked ones, or all of this instrument in this pattern. The instrument itself is copied from its menu. */
 function copySel() {
-  const sel = selNotes(); if (!sel.length) return false;
+  const ch = curCh(), sel = S.sel.size ? selNotes() : ch ? notesOf(ch) : []; if (!sel.length) return false;
   const t0 = Math.min(...sel.map((n) => n.t)), t1 = Math.max(...sel.map((n) => n.t + n.len));
   CLIPKIND = 'notes';
-  CLIP = { notes: sel.map((n) => ({ t: n.t - t0, len: n.len, key: n.key, vel: n.vel ?? 100 })), from: t0, span: t1 - t0 };
+  CLIP = { notes: sel.map((n) => ({ ...n, t: tk(n.t - t0), vel: n.vel ?? 100 })), from: t0, span: tk(t1 - t0), ch: ch.id, pat: curPat().id };
   return true;
 }
 function pasteAt(t) {
   const ch = curCh(); if (!ch || !CLIP) return;
   edit(() => {
-    const ns = notesOf(ch), start = ns.length;
-    for (const n of CLIP.notes) ns.push({ t: tk(t + n.t), len: n.len, key: n.key, vel: n.vel });
+    const ns = notesOf(ch), start = ns.length, g = new Map(), id = (x) => { if (!g.has(x)) g.set(x, uid()); return g.get(x); };
+    for (const n of CLIP.notes) ns.push({ ...n, t: tk(t + n.t), ...(n.g && { g: id(n.g) }) });
     S.sel = new Set(Array.from({ length: CLIP.notes.length }, (_, j) => start + j));
   });
 }
+const behind = (g) => tk(CLIP.from + Math.ceil(CLIP.span / g - EPS) * g);
+/* Where Ctrl+V puts them: under the mouse; in another instrument or pattern at the same place; otherwise (or when they are there already) right behind. */
+function pasteNotes() {
+  if (!CLIP || !curCh()) return;
+  const other = CLIP.ch !== curCh().id || CLIP.pat !== curPat().id, ns = notesOf(curCh()), there = (t) => CLIP.notes.every((c) => ns.some((n) => n.key === c.key && Math.abs(n.t - t - c.t) < EPS));
+  let at = !other && PR.mouse != null && S.focus !== 'ch' ? gridDown(PR.mouse, prSnap() < 4 && prSnap() !== 1 ? prSnap() : 4) : CLIP.from;
+  while (there(at)) at = tk(at + Math.max(1, behind(4) - CLIP.from));
+  pasteAt(at);
+}
+const NMOVE = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 function pianoKey(e) {
-  if (UI.tab !== 'piano' || !UI.pr) return false;
-  const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), ch = curCh(); if (!ch) return false;
+  if (UI.tab === 'mixer' || !UI.pr) return false;
+  const mod = e.ctrlKey || e.metaKey, k = keyOf(e), ch = curCh(); if (!ch) return false;
   const ns = notesOf(ch);
-  if (mod && k === 'a') { S.sel = new Set(ns.map((_, i) => i)); renderNotes(); return true; }
-  if (mod && k === 'c') { if (copySel()) toast(`Copied ${CLIP.notes.length} note${CLIP.notes.length > 1 ? 's' : ''}.`); return true; }
-  if (mod && k === 'x') { if (copySel()) deleteNotes([...S.sel]); return true; }
-  if (mod && k === 'v') {
-    if (!CLIP) return true;
-    const at = PR.mouse != null ? gridDown(PR.mouse, prSnap() < 4 && prSnap() !== 1 ? prSnap() : 4) : CLIP.from + Math.ceil(CLIP.span / 4) * 4;
-    pasteAt(at); return true;
+  if (mod && !e.shiftKey && !e.altKey) { // also with the channel list or Each in front: always the notes, never the instrument
+    if (k === 'c') { if (copySel()) toast(`Copied ${CLIP.notes.length} note${CLIP.notes.length > 1 ? 's' : ''}.`); else toast('No notes to copy.'); return true; }
+    if (k === 'x') { if (copySel()) deleteNotes(S.sel.size ? [...S.sel] : ns.map((_, i) => i)); return true; }
+    if (k === 'v') { pasteNotes(); return true; }
+    if (k === 'd') { if (copySel()) pasteAt(behind(4)); return true; }
+    if (k === 'b') { if (copySel()) pasteAt(behind(S.sel.size ? prSnap() < 1 ? prSnap() : 1 : 16)); return true; }
   }
-  if (mod && k === 'd') { if (copySel()) pasteAt(CLIP.from + Math.ceil(CLIP.span / 4) * 4); return true; }
-  if (mod && k === 'b') { if (copySel()) pasteAt(tk(CLIP.from + CLIP.span)); return true; }
-  if (mod && k === 'l') { noteTool('legato'); return true; }
-  if (mod && k === 'g') { noteTool('glue'); return true; }
-  if (mod && k === 'e') { splitNotes(); return true; }
-  if (mod && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && S.sel.size) return pianoKey({ key: e.key, shiftKey: true });
-  if (mod) return false;
+  if (UI.tab !== 'piano') return false;
+  if (mod && k === 'a') { S.sel = new Set(ns.map((_, i) => i)); renderNotes(); return true; }
+  if (mod && !e.shiftKey && !e.altKey) { const t = { l: 'legato', g: 'glue', q: 'quantize', u: 'chop' }[k]; if (t) { noteTool(t); return true; } if (k === 'e') { splitNotes(); return true; } }
+  if (mod && !(NMOVE[e.key] && S.sel.size)) return false;
+  if (e.shiftKey && k === 'i') { S.sel = new Set(ns.map((_, i) => i).filter((i) => !S.sel.has(i))); renderNotes(); return true; }
+  if (e.shiftKey && k === 'g') { groupNotes(true); return true; }
   if (k === 'q' && !e.shiftKey && !e.altKey) { noteTool('quantize'); return true; }
   if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel.size) { deleteNotes([...S.sel]); return true; }
   if (e.key === 'Escape' && S.sel.size) { S.sel.clear(); renderNotes(); return true; }
-  const mv = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
-  if (mv && S.sel.size) {
-    const sel = selNotes(), dt = mv[0] * Math.min(1, prSnap()), dk = mv[1] * (e.shiftKey ? 12 : 1);
-    const nk = (k) => (mv[1] && !e.shiftKey && snapActive() ? scaleStep(k, mv[1]) : k + dk);
+  const mv = NMOVE[e.key];
+  if (mv && S.sel.size) { // ↑↓ a scale step or semitone, Shift+↑↓ always a semitone, Ctrl+↑↓ an octave, ←→ one step of the snap
+    const sel = selNotes(), dt = mv[0] * Math.min(1, prSnap()) * (mod ? 4 : 1), dk = mv[1] * (mod ? 12 : 1);
+    const nk = (x) => (mv[1] && !mod && !e.shiftKey && snapActive() ? scaleStep(x, mv[1]) : x + dk);
     if (sel.some((n) => n.t + dt < 0 || nk(n.key) < PR.lo || nk(n.key) >= PR.hi)) return true;
     edit(() => sel.forEach((n) => { n.t = tk(n.t + dt); n.key = nk(n.key); }));
     if (dk) preview(ch, sel[0].key, 2);
@@ -198,6 +258,7 @@ function pianoKey(e) {
   }
   return false;
 }
+function groupNotes(on) { const sel = selNotes(); if (!sel.length || (on && sel.length < 2)) { toast('Pick the notes first.'); return; } const g = uid(); edit(() => sel.forEach((n) => { if (on) n.g = g; else delete n.g; })); toast(on ? `Grouped ${sel.length} notes.` : 'Ungrouped.'); }
 
 /* ---------- zoom (Ctrl+wheel: width, Ctrl+Shift+wheel: key height) ---------- */
 function zoomRoll(e) {
@@ -321,6 +382,12 @@ function togglePlugMenu(btn) {
 addEventListener('pointerdown', (e) => { if ($('#plugMenu') && !e.target.closest('#plugMenu, #bAddPlug, [data-fxadd]') && !menuBtn?.el.contains(e.target)) closePlugMenu(); }, true);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#plugMenu')) { e.stopPropagation(); closePlugMenu(); } }, true);
 
+/* The keys on the left sound as long as they are held; sliding over them plays each one. */
+function keyboardDrag(e, k) {
+  let on = k; midiOn(k, 100);
+  drag(e, (dx, dy, ev) => { const x = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.keys [data-key]'), n = x && +x.dataset.key; if (n && n !== on) { midiOff(on); on = n; midiOn(n, 100); } }, () => midiOff(on));
+}
+
 function initPiano() {
   $('#pr').addEventListener('click', (e) => {
     const t = e.target.closest('[data-tab]'); if (!t || t.disabled) return;
@@ -359,10 +426,11 @@ function initPiano() {
   $('#prScroll').addEventListener('pointerdown', (e) => {
     if (UI.tab === 'mixer') return;
     if (UI.tab === 'each') { if (!stBar.finger(e)) e.preventDefault(); return eachDown(e); }
-    const key = e.target.closest('.keys [data-key]'); if (key) { preview(curCh(), +key.dataset.key); return; }
+    const key = e.target.closest('.keys [data-key]'); if (key) { e.preventDefault(); keyboardDrag(e, +key.dataset.key); return; }
     if (e.target.closest('#prGrid')) rollDown(e);
   });
   $('#prScroll').addEventListener('contextmenu', (e) => { if (e.target.closest('#prGrid')) e.preventDefault(); });
+  $('#prScroll').addEventListener('dragstart', (e) => e.preventDefault());
   // right button: delete the note, or every note it is dragged over
   $('#prScroll').addEventListener('pointerdown', (e) => {
     const ch = curCh(); if (e.button !== 2 || stBar.finger(e) || UI.tab !== 'piano' || !ch || !e.target.closest('#prGrid')) return;

@@ -54,6 +54,7 @@ function phoneMore() {
     null,
     { t: '격자 · 안전 영역', ic: IC.grid, on: UI.guides, run: () => { UI.guides = !UI.guides; saveUI(); renderPvTools(); requestRender(); } },
     ...(document.fullscreenEnabled ? [{ t: '전체 화면', ic: IC.expand, run: toggleFullscreen }] : []),
+    ...(stAI.allowed ? [{ t: 'AI 채팅', ic: stAI.icon, on: stAI.on, run: () => stAI.toggle() }] : []),
     { t: '설정', ic: IC.gear, run: () => $('#bSettings').click() },
   ];
 }

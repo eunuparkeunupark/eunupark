@@ -41,6 +41,7 @@ function phoneSplit() {
 function phoneMore() {
   const click = (id) => () => $(id).click(), piano = UI.tab === 'piano', mix = UI.tab === 'mixer';
   return [
+    { t: 'Tool', ic: TOOLS.find((x) => x.id === tool()).ic, on: tool() !== 'draw', dis: mix, run: click('#bTool') },
     { t: 'Sounds', ic: IC.folder, on: UI.files, run: () => showFiles(!UI.files) },
     { t: 'Keyboard and scale', ic: IC.piano, dis: mix, run: click('#bKeys') },
     { t: 'Playlist snap', ic: IC.wave, run: click('#bPlSnap') },
@@ -50,6 +51,7 @@ function phoneMore() {
     { t: 'Copy melody', ic: IC.copy, dis: mix, run: click('#bCopyMel') },
     { t: 'Download melody', ic: IC.notes, dis: mix, run: click('#bSaveMel') },
     null,
+    ...(stAI.allowed ? [{ t: 'AI chat', ic: stAI.icon, on: stAI.on, run: () => stAI.toggle() }] : []),
     { t: 'Settings', ic: IC.gear, run: click('#bSettings') },
     { t: 'Tutorial', ic: IC.help, run: click('#bTour') },
   ];

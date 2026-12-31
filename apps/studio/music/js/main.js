@@ -193,18 +193,6 @@ function initTopBar() {
 }
 function openSettings(bpm) { $('#sName').value = P.name; $('#sBpm').value = P.bpm; $('#sSwing').value = P.swing || 0; $('#sSwingV').textContent = `${P.swing || 0}%`; $('#dlgSettings').showModal(); if (bpm) { $('#sBpm').focus(); $('#sBpm').select(); } }
 
-addEventListener('keydown', (e) => {
-  if (!P || $('#editor').hidden || document.querySelector('dialog[open]')) return;
-  if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
-  if (typingKey(e)) { e.preventDefault(); return; }
-  const mod = e.ctrlKey || e.metaKey;
-  if (!(mod && /^[zy]$/i.test(e.key)) && (playlistKey(e) || toolsKey(e) || (S.focus !== 'pl' && pianoKey(e)))) { e.preventDefault(); return; }
-  if (e.code === 'Space') { e.preventDefault(); PB.on ? stop() : play(); }
-  else if (e.key === '?') { e.preventDefault(); $('#dlgHelp').showModal(); }
-  else if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
-  else if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
-});
-
 /* ---------- home ---------- */
 function renderHome() {
   // EP Studio 공용 홈 모양(studio.css 의 sh-*): Design 과 같은 카드
@@ -235,14 +223,14 @@ function initHome() {
 function openEditor(p) {
   P = normalize(JSON.parse(JSON.stringify(p)));
   S.pat = P.patterns[0].id; S.ch = P.channels[0]?.id || null; S.clip = null; S.sel.clear();
-  undoS = []; redoS = []; pendingSnap = null; PB.cursor = 0; PB.mode = 'song'; PR.scrolled = false;
+  undoS = []; redoS = []; pendingSnap = null; BNC.jobs = []; PB.cursor = 0; PB.mode = 'song'; PR.scrolled = false;
   $('#prScroll').dataset.view = '';
   if (!P.channels.some((c) => c.sample || c.plugin)) { if (!stBar.phone) { UI.files = true; saveUI(); } } // start by bringing sounds in
   $('#home').hidden = true; $('#editor').hidden = false;
   stBar.name(P.name); stBar.state('');
-  applyLayout(); renderAll(); ensureSamples();
+  applyLayout(); renderAll(); ensureSamples().then(() => bounceSoon());
 }
-function closeEditor() { tourEnd(); stop(); stopListen(); closePlugMenu(); if ($('#dlgPlug').open) $('#dlgPlug').close(); if (saveT) saveNow(); P = null; $('#editor').hidden = true; }
+function closeEditor() { closeNoteWin(true); tourEnd(); stop(); stopListen(); closePlugMenu(); if ($('#dlgPlug').open) $('#dlgPlug').close(); if (saveT) saveNow(); P = null; $('#editor').hidden = true; }
 function route() {
   const m = location.hash.match(/^#\/p\/([\w-]+)/);
   const p = m && store.list.find((x) => x.id === m[1]);
@@ -252,7 +240,7 @@ function route() {
   $('#editor').hidden = true; $('#home').hidden = false; renderHome();
 }
 
-initTopBar(); initItemDialog(); initHome(); initPlaylist(); initPiano(); initNoteTools(); initFiles(); initPlugWin(); initPresets(); initDrums(); initMixer(); initTools(); initTutorial(); initGutters(); initPhone();
+initTopBar(); initItemDialog(); initHome(); initPlaylist(); initPiano(); initNoteTools(); initNoteWin(); initKeys(); initFiles(); initPlugWin(); initPresets(); initDrums(); initMixer(); initTools(); initTutorial(); initGutters(); initPhone();
 addEventListener('hashchange', route);
 window.__epm = { get P() { return P; }, S, PB, AU, UI, store, play, stop, exportWav, exportStems, exportMidi, midiFile, parseMidi, importMidiFile, wavBlob, songEnd, splitClips, noteTool, fireStep, buildIndex };
 /* ---------- Connect (../studio-link.js) ---------- */

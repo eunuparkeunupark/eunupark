@@ -88,7 +88,9 @@ function driveCurve(d) {
 /* Read a moving knob once per 128 samples (3 ms) instead of for every sample: the same to the ear, several times less work. */
 const kr = (...ps) => { for (const p of ps) try { p.automationRate = 'k-rate'; } catch {} };
 const VOX = { max: matchMedia('(pointer: coarse)').matches ? 120 : 230, list: [] }, LASTV = new WeakMap();
+let LASTREC = null; // the voice made last (bounce.js reads when it ends)
 function trackVoice(ctx, v) {
+  LASTREC = v;
   if (ctx !== AU.ctx) return;
   const now = ctx.currentTime; VOX.list = VOX.list.filter((x) => x.end > now);
   let n = v.cost; for (const x of VOX.list) n += x.cost;

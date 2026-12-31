@@ -4,10 +4,11 @@
 const AU = { ctx: null, master: null, bufs: new Map(), missing: new Set(), loading: new Map() };
 function actx() {
   if (!AU.ctx) {
-    AU.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    AU.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'balanced' }); // a little more room than 'interactive', so a busy moment doesn't tear the sound
     AU.master = AU.ctx.createGain(); AU.master.gain.value = 0.85;
     const comp = AU.ctx.createDynamicsCompressor(); comp.threshold.value = -6; comp.ratio.value = 4;
-    AU.master.connect(comp); comp.connect(AU.ctx.destination);
+    AU.out = AU.ctx.createGain(); AU.master.connect(comp); comp.connect(AU.out); AU.out.connect(AU.ctx.destination);
+    if (AU.ctx.audioWorklet) AU.ctx.audioWorklet.addModule('js/limiter.js').then(() => { const l = new AudioWorkletNode(AU.ctx, 'ep-limiter', { outputChannelCount: [2] }); AU.out.connect(l); l.connect(AU.ctx.destination); AU.out.disconnect(AU.ctx.destination); AU.lim = l; }).catch((e) => console.warn('limiter', e));
     AU.an = AU.ctx.createAnalyser(); AU.an.fftSize = 512; comp.connect(AU.an);
   }
   if (AU.ctx.state === 'suspended') AU.ctx.resume();
@@ -44,7 +45,7 @@ async function ensureSamples(wait) {
 function voice(ctx, out, ch, n, t, dur) {
   if (ch.plugin) {
     const pl = plugDef(ch.plugin); if (!pl) return;
-    pl.voice(ctx, out, n.key, t, dur, (n.vel ?? 100) / 127, plugParams(ch)); return;
+    if (!playBounced(ctx, out, ch, n, t, dur)) pl.voice(ctx, out, n.key, t, dur, (n.vel ?? 100) / 127, plugParams(ch)); return;
   }
   const buf = ch.sample && AU.bufs.get(ch.sample.key); if (!buf) return;
   const g = ctx.createGain(); g.gain.value = ((n.vel ?? 100) / 127) * 1.2; g.connect(out);
@@ -68,7 +69,7 @@ function buildIndex() {
   IDX = new Map();
   for (const pt of P.patterns) {
     const at = new Map();
-    for (const ch of P.channels) for (const n of pt.notes[ch.id] || []) { const k = Math.floor(n.t + EPS), a = at.get(k) || []; a.push([ch, n]); at.set(k, a); }
+    for (const ch of P.channels) for (const n of pt.notes[ch.id] || []) { if (n.mute) continue; const k = Math.floor(n.t + EPS), a = at.get(k) || []; a.push([ch, n]); at.set(k, a); }
     IDX.set(pt.id, { len: patLen(pt), at });
   }
   const solo = P.tracks.some((t) => t.solo);
@@ -150,7 +151,7 @@ function click(ctx, t, accent) {
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.frequency.value = accent ? 1760 : 1175; o.type = 'sine';
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(accent ? 0.5 : 0.32, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
-  o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.07);
+  o.connect(g); g.connect(AU.out); o.start(t); o.stop(t + 0.07);
 }
 /* countIn: one bar of clicks before the first step (used when recording with the metronome on). */
 async function play(opts = {}) {
@@ -163,19 +164,22 @@ async function play(opts = {}) {
   PB.on = true; PB.bus = ctx.createGain(); PB.bus.connect(AU.master); syncMixer();
   const a = loopStart(), b = loopEnd();
   PB.step = PB.pm === 'song' ? (PB.cursor >= a && PB.cursor < b ? PB.cursor : a) : 0;
-  PB.next = ctx.currentTime + 0.06;
+  for (const c of P.channels) chanIn(ctx, PB.bus, c); // the strips and their effects take a moment to build: before the clock is read, or the first notes come late
+  PB.next = ctx.currentTime + 0.1;
   if (opts.countIn) { const sd = stepSec(); for (let i = 0; i < 4; i++) click(ctx, PB.next + i * 4 * sd, i === 0); PB.next += 16 * sd; }
   PB.t0 = PB.next; PB.first = true; PB.anchors = [];
-  tick(); PB.timer = setInterval(tick, 25);
+  tick(); bounceSoon(0); PB.timer = setInterval(tick, 25);
   const frame = () => { if (!PB.on) return; drawPlayhead(); PB.raf = requestAnimationFrame(frame); };
   frame(); renderTransport();
 }
+const AHEAD = 0.3; // seconds handed over in advance: the page may be busy that long (a big redraw) before anything is heard
 function tick() {
-  const ctx = AU.ctx, sd = stepSec();
-  while (PB.next < ctx.currentTime + 0.12) {
+  const ctx = AU.ctx, sd = stepSec(); BNC.sig.clear();
+  while (PB.next < ctx.currentTime + AHEAD) {
+    const past = PB.next + sd < ctx.currentTime; // the page hung longer than that: skip what should already have sounded instead of playing it all at once
     if (PB.step >= loopEnd() || PB.step < loopStart() && loopOn()) { PB.step = loopStart(); PB.first = true; }
-    fireStep(ctx, PB.bus, PB.pm, PB.step, PB.next, sd, PB.first); PB.first = false;
-    if (UI.metro && PB.step % 4 === 0) click(ctx, PB.next, PB.step % 16 === 0);
+    if (past) PB.first = true; else { fireStep(ctx, PB.bus, PB.pm, PB.step, PB.next, sd, PB.first); PB.first = false; }
+    if (!past && UI.metro && PB.step % 4 === 0) click(ctx, PB.next, PB.step % 16 === 0);
     PB.anchors.push({ step: PB.step, time: PB.next, sd }); if (PB.anchors.length > 48) PB.anchors.shift();
     PB.next += sd; PB.step++;
   }
@@ -214,7 +218,7 @@ async function renderSong(only, prog) {
   // progress: pause the render at checkpoints
   const dur = len / sr, K = 40;
   if (prog) for (let i = 1; i < K; i++) { const t = Math.floor((dur * i / K) * sr / 128) * 128 / sr; off.suspend(t).then(() => { prog(i / K); off.resume(); }).catch(() => {}); }
-  return off.startRendering();
+  return limitBuffer(await off.startRendering());
 }
 async function exportWav() {
   if (!songEnd()) { toast('Put a pattern in the playlist first.'); return; }

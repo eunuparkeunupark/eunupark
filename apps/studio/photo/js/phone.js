@@ -43,6 +43,7 @@ function initPhone() {
     more: () => [
       { t: '히스토그램', ic: IC.hist, on: UI.phist, run: () => { UI.phist = !UI.phist; applyLayout(true); } },
       { t: '클리핑 표시', ic: IC.clip, on: V.clip, run: toggleClip },
+      ...(stAI.allowed ? [{ t: 'AI 채팅', ic: stAI.icon, on: stAI.on, run: () => stAI.toggle() }] : []),
       null,
       { t: '설정', ic: IC.gear, run: openSettings },
     ],

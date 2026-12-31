@@ -3,6 +3,7 @@
    reverse, double / half), and the velocity lane under the roll. */
 
 const SNAPS = [
+  { id: -1, letter: 'A', name: 'Auto', desc: 'A step, finer when you zoom in' },
   { id: 16, letter: '1', name: 'Bar', desc: 'Whole bar (16 steps)' },
   { id: 4, letter: '¼', name: 'Beat', desc: 'Quarter note (4 steps)' },
   { id: 2, letter: '⅛', name: '1/8', desc: 'Eighth note (2 steps)' },
@@ -26,8 +27,8 @@ const CHORDS = {
   pow: { name: 'Power', iv: [0, 7, 12], desc: '1 · 5 · 8' },
 };
 const CHORD_ORDER = ['off', 'maj', 'min', 'dom7', 'maj7', 'min7', 'sus2', 'sus4', 'dim', 'pow'];
-const prSnapId = () => (UI.prSnap != null && SNAPS.some((x) => x.id === +UI.prSnap) ? +UI.prSnap : 1);
-const prSnap = () => prSnapId() || TICK;
+const prSnapId = () => (UI.prSnap != null && SNAPS.some((x) => x.id === +UI.prSnap) ? +UI.prSnap : -1);
+const prSnap = () => { const v = prSnapId(); return v < 0 ? [0.25, 0.5].find((g) => g * PR.sw >= 16) || 1 : v || TICK; };
 const prStamp = () => (CHORDS[UI.prStamp] ? UI.prStamp : 'off');
 const snapStep = (s) => gridDown(s, prSnap());
 /* Keys of the chord to stamp at root k (in the scale when Snap to scale is on). */
@@ -41,7 +42,7 @@ function stampKeys(k) {
 /* ---------- note tools (selection, or every note of the channel when nothing is selected) ---------- */
 function toolNotes() { const ch = curCh(); if (!ch) return []; const ns = notesOf(ch); return S.sel.size ? selNotes() : ns.slice(); }
 const NOTE_TOOLS = [
-  { id: 'quantize', letter: 'Q', name: 'Quantize', desc: 'Move starts to the snap grid (Q)' },
+  { id: 'quantize', letter: 'Q', name: 'Quantize', desc: 'Move starts to the snap grid (Ctrl+Q)' },
   { id: 'legato', letter: 'L', name: 'Legato', desc: 'Stretch each note to the next (Ctrl+L)' },
   { id: 'humanize', letter: 'H', name: 'Humanize', desc: 'Vary velocities a little' },
   { id: 'reverse', letter: 'R', name: 'Reverse', desc: 'Play the notes backwards' },
@@ -111,7 +112,7 @@ function initNoteTools() {
   });
   $('#bNoteTools').addEventListener('click', (e) => {
     if ($('#plugMenu')) { closePlugMenu(); return; }
-    popMenu(e.currentTarget, S.sel.size ? `Tools · ${S.sel.size} selected` : 'Tools · all notes', NOTE_TOOLS, noteTool);
+    popMenu(e.currentTarget, S.sel.size ? `Tools · ${S.sel.size} selected` : 'Tools · all notes', [...Object.entries(NWIN).map(([id, w]) => ({ id: `w:${id}`, letter: w.key.slice(-1), name: w.name, desc: `${w.desc}${stBar.phone ? '' : ` (${w.key.replace(' ', '+')})`}` })), ...NOTE_TOOLS.filter((x) => !['quantize', 'chop'].includes(x.id))], (id) => (id.startsWith('w:') ? openNoteWin(id.slice(2)) : noteTool(id)));
   });
   // velocity lane: drag to draw velocities (only the selected notes when there is a selection)
   $('#prScroll').addEventListener('pointerdown', (e) => {

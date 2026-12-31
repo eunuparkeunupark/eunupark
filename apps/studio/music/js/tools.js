@@ -16,12 +16,12 @@ function uniqueName(base, list) {
   const names = new Set(list.map((x) => x.name)); if (!names.has(base)) return base;
   const stem = base.replace(/ \d+$/, ''); for (let n = 2; ; n++) if (!names.has(`${stem} ${n}`)) return `${stem} ${n}`;
 }
+/* The same instrument once more, without notes (as in FL). */
 function cloneChannel(id) {
   const i = P.channels.findIndex((c) => c.id === id); if (i < 0) return;
   edit(() => {
     const c = JSON.parse(JSON.stringify(P.channels[i])); c.id = uid(); c.name = uniqueName(c.name, P.channels);
     P.channels.splice(i + 1, 0, c);
-    for (const pt of P.patterns) if (pt.notes[id]) pt.notes[c.id] = JSON.parse(JSON.stringify(pt.notes[id]));
     S.ch = c.id; S.sel.clear();
   });
 }
@@ -32,9 +32,9 @@ function channelMenu(btn, id) {
   popMenu(btn, c.name, [
     { id: 'open', letter: 'O', name: c.plugin ? 'Open plugin' : c.drum ? 'Open drums' : 'Open', desc: 'Sound and settings' },
     { id: 'rename', letter: 'R', name: 'Rename / color', desc: 'Name and color' },
-    { id: 'copy', letter: 'C', name: 'Copy', desc: 'Ctrl+C' },
-    ...(CHCLIP ? [{ id: 'paste', letter: 'V', name: `Paste ${CHCLIP.ch.name}`, desc: 'Ctrl+V' }] : []),
-    { id: 'clone', letter: 'D', name: 'Clone', desc: 'Ctrl+D' },
+    { id: 'copy', letter: 'C', name: 'Copy instrument', desc: 'With its notes, also to another project' },
+    ...(CHCLIP ? [{ id: 'paste', letter: 'V', name: `Paste ${CHCLIP.ch.name}`, desc: 'As a new channel' }] : []),
+    { id: 'clone', letter: 'D', name: 'Clone', desc: 'Same sound, no notes (Alt+C)' },
     { id: 'mute', letter: 'M', name: c.mute ? 'Unmute' : 'Mute', desc: 'Silence this channel' },
     { id: 'up', letter: '↑', name: 'Move up', desc: 'Alt+↑' }, { id: 'down', letter: '↓', name: 'Move down', desc: 'Alt+↓' },
     { id: 'delete', letter: 'X', name: 'Delete', desc: 'Delete key' },
@@ -56,7 +56,7 @@ function copyChannel(id) {
   const c = chById(id); if (!c) return false;
   const notes = {}; for (const pt of P.patterns) if ((pt.notes[id] || []).length) notes[pt.id] = JSON.parse(JSON.stringify(pt.notes[id]));
   CHCLIP = { ch: JSON.parse(JSON.stringify(c)), notes, cur: S.pat }; CLIPKIND = 'ch';
-  toast(`Copied ${c.name}. Ctrl+V pastes it.`); return true;
+  toast(`Copied ${c.name}. Paste it from a channel’s menu, or with Ctrl+V.`); return true;
 }
 function pasteChannel() {
   const src = CHCLIP; if (!src) return;
@@ -155,14 +155,14 @@ function melData(kind) {
   const chans = kind === 'melody' ? (ch ? [ch] : []) : P.channels.filter((c) => (pt.notes[c.id] || []).length);
   return {
     app: 'ep-music', v: 1, kind, bpm: P.bpm, name: kind === 'melody' && ch ? ch.name : pt.name, len: patLen(pt),
-    channels: chans.map((c) => ({ ...chInfo(c), notes: (pt.notes[c.id] || []).map((n) => ({ t: n.t, len: n.len, key: n.key, vel: n.vel ?? 100 })) })),
+    channels: chans.map((c) => ({ ...chInfo(c), notes: (pt.notes[c.id] || []).map((n) => ({ t: n.t, len: n.len, key: n.key, vel: n.vel ?? 100, ...(n.mute && { mute: true }) })) })),
   };
 }
 function parseMel(text) {
   try { const o = JSON.parse(text, (k, v) => (typeof v === 'string' ? v.replace(/[<>"`]/g, '') : v)); return o && o.app === 'ep-music' && Array.isArray(o.channels) ? o : null; } catch { return null; }
 }
 const cleanNotes = (ns) => (Array.isArray(ns) ? ns : []).filter((n) => n && isFinite(n.t) && isFinite(n.len) && isFinite(n.key))
-  .map((n) => ({ t: Math.max(0, tk(+n.t)), len: Math.max(0.125, tk(+n.len)), key: clamp(Math.round(n.key), 0, 127), vel: clamp(Math.round(n.vel ?? 100), 1, 127) }));
+  .map((n) => ({ t: Math.max(0, tk(+n.t)), len: Math.max(0.125, tk(+n.len)), key: clamp(Math.round(n.key), 0, 127), vel: clamp(Math.round(n.vel ?? 100), 1, 127), ...(n.mute && { mute: true }) }));
 /* Find a channel for a file's channel: same name and same sound, then same plugin with the same preset, else make one. */
 function chanFor(info) {
   const same = (c) => (info.plugin ? c.plugin && c.plugin.id === info.plugin.id : info.sample ? c.sample && c.sample.key === info.sample.key : !c.plugin && !c.sample);
@@ -176,11 +176,12 @@ function chanFor(info) {
   P.channels.push(c);
   return c;
 }
-function importMel(o) {
+/* asPattern: a single melody becomes a pattern of its own instead of going into the open one. */
+function importMel(o, asPattern) {
   if (!P || !o) return;
   const list = o.channels.filter((x) => x && typeof x === 'object'); if (!list.length) { toast('That file has no notes.'); return; }
   edit(() => {
-    if (o.kind === 'melody') {
+    if (o.kind === 'melody' && !asPattern) {
       const info = list[0], ch = curCh() || chanFor(info), pt = curPat(), ns = pt.notes[ch.id] || (pt.notes[ch.id] = []);
       const start = ns.length; for (const n of cleanNotes(info.notes)) ns.push(n);
       S.ch = ch.id; S.sel = new Set(Array.from({ length: ns.length - start }, (_, j) => start + j));
@@ -226,19 +227,19 @@ async function melFromDrop(dt) {
   for (const f of dt.files || []) if (isMelName(f.name)) files.push(f);
   return files;
 }
-async function importMelFiles(files) {
+async function importMelFiles(files, asPattern) {
   for (const f of files) {
     if (isMidiName(f.name)) { await importMidiFile(f); continue; }
-    const o = parseMel(await f.text()); if (o) importMel(o); else toast(`${f.name} isn’t an EP Music melody file.`);
+    const o = parseMel(await f.text()); if (o) importMel(o, asPattern); else toast(`${f.name} isn’t an EP Music melody file.`);
   }
 }
 
 /* Keys: Delete on a selected channel/pattern, Ctrl+V of a copied melody. Returns true when handled. */
 function toolsKey(e) {
   const mod = e.ctrlKey || e.metaKey;
-  const k = e.key.toLowerCase(), list = (S.focus === 'ch' || S.focus === 'pat') && UI.pr && UI.tab !== 'mixer';
-  if (mod && list && (k === 'c' || k === 'x')) { if (S.focus === 'ch') { if (copyChannel(S.ch) && k === 'x') deleteChannel(S.ch); } else if (copyPattern(S.pat) && k === 'x') deletePattern(S.pat); return true; }
-  if (mod && list && k === 'd') { if (S.focus === 'ch') cloneChannel(S.ch); else clonePattern(S.pat); return true; }
+  const k = keyOf(e), list = (S.focus === 'ch' || S.focus === 'pat') && UI.pr && UI.tab !== 'mixer' && !S.sel.size, pat = list && S.focus === 'pat'; // picked notes always come first
+  if (mod && pat && (k === 'c' || k === 'x')) { if (copyPattern(S.pat) && k === 'x') deletePattern(S.pat); return true; }
+  if (mod && pat && k === 'd') { clonePattern(S.pat); return true; }
   if (mod && k === 'v' && S.focus !== 'pl' && UI.pr && UI.tab !== 'mixer') {
     if (CLIPKIND === 'ch' && CHCLIP) { pasteChannel(); return true; }
     if (CLIPKIND === 'pat' && PATCLIP) { pastePattern(); return true; }
@@ -252,30 +253,34 @@ function toolsKey(e) {
     return true;
   }
   if (mod || !(e.key === 'Delete' || e.key === 'Backspace')) return false;
-  if (S.focus === 'ch' && S.ch && UI.pr && UI.tab !== 'mixer') { deleteChannel(S.ch); return true; }
-  if (S.focus === 'pat' && S.pat && UI.pr && UI.tab !== 'mixer') { deletePattern(S.pat); return true; }
+  if (list && !pat && S.ch) { deleteChannel(S.ch); return true; }
+  if (pat && S.pat) { deletePattern(S.pat); return true; }
   return false;
 }
 
-/* ---------- computer keyboard as a piano (FL layout) + scale ---------- */
-// each row is a list of positions; with no scale a position is a semitone, with a scale it is a scale degree
-const KEYROWS = (() => {
-  const m = new Map();
-  'zsxdcvgbhnjm,l.;/'.split('').forEach((c, i) => m.set(c, [0, i]));   // starts at C4 (or the scale root)
-  'q2w3er5t6y7ui9o0p'.split('').forEach((c, i) => m.set(c, [1, i]));   // one octave higher
-  return m;
-})();
-const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] };
-const keysCfg = () => (UI.keys = { on: false, root: 0, mode: 'none', snap: false, ...(UI.keys || {}) });
+/* ---------- computer keyboard as a piano + scale, laid out like FL Studio's typing keyboard ----------
+   No scale: a piano, Z row and the row above it (white and black keys), Q row an octave up.
+   With a scale every row starts on the root: Z X C V … are its notes one after another, A S D F … the same an octave up, then Q, then 1.
+   Keys are read by their place, so it plays the same while the keyboard types Hangul. */
+const PIANO_KEYS = [['KeyZ', 'KeyS', 'KeyX', 'KeyD', 'KeyC', 'KeyV', 'KeyG', 'KeyB', 'KeyH', 'KeyN', 'KeyJ', 'KeyM', 'Comma', 'KeyL', 'Period', 'Semicolon', 'Slash'], ['KeyQ', 'Digit2', 'KeyW', 'Digit3', 'KeyE', 'KeyR', 'Digit5', 'KeyT', 'Digit6', 'KeyY', 'Digit7', 'KeyU', 'KeyI', 'Digit9', 'KeyO', 'Digit0', 'KeyP', 'BracketLeft', 'BracketRight']];
+const SCALE_KEYS = [['KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM', 'Comma', 'Period', 'Slash'], ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Quote'], ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP', 'BracketLeft', 'BracketRight'], ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0']];
+const KEYCAP = { Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Quote: "'", BracketLeft: '[', BracketRight: ']' }, keyCap = (c) => KEYCAP[c] || c.replace(/^(Key|Digit)/, '');
+const SC = (name, ...iv) => ({ name, iv });
+const SCALES = {
+  major: SC('Major', 0, 2, 4, 5, 7, 9, 11), minor: SC('Minor', 0, 2, 3, 5, 7, 8, 10), harmonic: SC('Harmonic minor', 0, 2, 3, 5, 7, 8, 11), melodic: SC('Melodic minor', 0, 2, 3, 5, 7, 9, 11),
+  majPent: SC('Major pentatonic', 0, 2, 4, 7, 9), minPent: SC('Minor pentatonic', 0, 3, 5, 7, 10), blues: SC('Blues', 0, 3, 5, 6, 7, 10),
+  dorian: SC('Dorian', 0, 2, 3, 5, 7, 9, 10), phrygian: SC('Phrygian', 0, 1, 3, 5, 7, 8, 10), lydian: SC('Lydian', 0, 2, 4, 6, 7, 9, 11), mixolydian: SC('Mixolydian', 0, 2, 4, 5, 7, 9, 10), locrian: SC('Locrian', 0, 1, 3, 5, 6, 8, 10),
+  phryDom: SC('Phrygian dominant', 0, 1, 4, 5, 7, 8, 10), hungarian: SC('Hungarian minor', 0, 2, 3, 6, 7, 8, 11), arabic: SC('Arabic', 0, 1, 4, 5, 7, 8, 11), japanese: SC('In-sen', 0, 1, 5, 7, 10), whole: SC('Whole tone', 0, 2, 4, 6, 8, 10),
+};
+const keysCfg = () => (UI.keys = { on: false, root: 0, mode: 'none', snap: false, oct: 0, ...(UI.keys || {}) });
 const scaleOn = () => !!SCALES[keysCfg().mode];
 const snapActive = () => scaleOn() && !!keysCfg().snap;
-function inScale(k) { const c = keysCfg(), sc = SCALES[c.mode]; return !!sc && sc.includes(((k - c.root) % 12 + 12) % 12); }
-function typedKey(ch) {
-  const p = KEYROWS.get(ch); if (!p) return null;
-  const [row, i] = p, c = keysCfg(), sc = SCALES[c.mode];
-  if (!sc) return 60 + row * 12 + i;
-  const d = i + row * 7;
-  return 60 + c.root + 12 * Math.floor(d / 7) + sc[d % 7];
+function inScale(k) { const c = keysCfg(), sc = SCALES[c.mode]; return !!sc && sc.iv.includes(((k - c.root) % 12 + 12) % 12); }
+/* The note of a key, by its code. In a scale the A row is the octave around middle C. */
+function typedKey(code) {
+  const c = keysCfg(), sc = SCALES[c.mode]?.iv, rows = sc ? SCALE_KEYS : PIANO_KEYS, r = rows.findIndex((x) => x.includes(code)); if (r < 0) return null;
+  const i = rows[r].indexOf(code), k = c.oct * 12 + r * 12 + (sc ? 48 + c.root - (c.root > 6 ? 12 : 0) + 12 * Math.floor(i / sc.length) + sc[i % sc.length] : 60 + i);
+  return k >= 0 && k < 128 ? k : null;
 }
 /* nearest scale note (the lower one on a tie), kept in the roll's range */
 function toScale(k) {
@@ -287,51 +292,61 @@ function toScale(k) {
   return k;
 }
 function scaleStep(k, dir) { let j = k + dir; while (j >= PR.lo && j < PR.hi && !inScale(j)) j += dir; return j; }
-const TYPING = new Set();
-function litKey(k) {
+const TYPING = new Map(); // key held down -> the note it started
+function litKey(k, held) {
   const el = $(`#prScroll .kbd [data-key="${k}"]`); if (!el) return;
-  el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 160);
+  el.classList.add('on'); clearTimeout(el._t); if (!held) el._t = setTimeout(() => el.classList.remove('on'), 160);
 }
-/* Called first by the editor's keydown: plays the current channel while typing is on. */
+const dimKey = (k) => { const el = $(`#prScroll .kbd [data-key="${k}"]`); if (el) el.classList.remove('on'); };
+const letGo = (code) => { const k = TYPING.get(code); if (k == null) return; TYPING.delete(code); if (![...TYPING.values()].includes(k)) midiOff(k); };
+/* Called first by the editor's keydown: while typing is on, keys play the current channel for as long as they are held. − and = change the octave. */
 function typingKey(e) {
   if (!keysCfg().on || e.ctrlKey || e.metaKey || e.altKey) return false;
-  const k = typedKey(e.key.toLowerCase()); if (k == null) return false;
-  if (!e.repeat && !TYPING.has(e.code)) { TYPING.add(e.code); const ch = curCh(); if (ch) preview(ch, k, 4); litKey(k); }
+  if (e.code === 'Minus' || e.code === 'Equal') { const c = keysCfg(); c.oct = clamp(c.oct + (e.code === 'Equal' ? 1 : -1), -3, 3); saveUI(); toast(`Octave ${c.oct > 0 ? '+' : ''}${c.oct}`); if ($('#keysMenu')) $('#keysMenu').draw(); return true; }
+  const k = typedKey(e.code); if (k == null) return /^(Key[A-Z]|Digit\d)$/.test(e.code || '');
+  if (!e.repeat && !TYPING.has(e.code)) { TYPING.set(e.code, k); midiOn(k, 100); }
   return true;
 }
-addEventListener('keyup', (e) => TYPING.delete(e.code));
-addEventListener('blur', () => TYPING.clear());
+addEventListener('keyup', (e) => { letGo(e.code); if (e.key === 'Alt') e.preventDefault(); });
+addEventListener('blur', () => { for (const c of [...TYPING.keys()]) letGo(c); });
 function renderKeysBtn() { const b = $('#bKeys'); if (b) { b.classList.toggle('on', !!keysCfg().on); b.setAttribute('aria-pressed', String(!!keysCfg().on)); } }
 function closeKeysMenu() { const m = $('#keysMenu'); if (m) m.remove(); }
 function keysMenu(btn) {
   if ($('#keysMenu')) { closeKeysMenu(); return; }
   closePlugMenu();
   const m = document.createElement('div'); m.id = 'keysMenu'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Keyboard and scale');
-  const draw = () => {
+  /* what each key plays, laid out like the keyboard */
+  const board = (c) => {
+    const rows = SCALES[c.mode] ? SCALE_KEYS.map((x) => [...x]).reverse() : [['Digit2', 'Digit3', null, 'Digit5', 'Digit6', 'Digit7', null, 'Digit9', 'Digit0'], PIANO_KEYS[1].filter((x) => !/Digit/.test(x)), ['KeyS', 'KeyD', null, 'KeyG', 'KeyH', 'KeyJ', null, 'KeyL', 'Semicolon'], PIANO_KEYS[0].filter((x) => /[ZXCVBNM]$|Comma|Period|Slash/.test(x))];
+    return `<div class="km-kb pc">${rows.map((r, i) => `<div style="padding-left:${(SCALES[c.mode] ? [0, 10, 16, 26] : [15, 10, 31, 26])[i]}px">${r.map((x) => { if (!x) return '<i class="no"></i>'; const k = typedKey(x); return `<i class="${k == null ? 'no' : SCALES[c.mode] && k % 12 === c.root ? 'root' : ''}"><b>${esc(keyCap(x))}</b>${k == null ? '' : NOTE_NAMES[k % 12]}</i>`; }).join('')}</div>`).join('')}</div>`;
+  };
+  const draw = m.draw = () => {
     const c = keysCfg();
     m.innerHTML = `<label class="km-row pc"><span>Play with computer keyboard</span><button class="km-sw${c.on ? ' on' : ''}" data-km="on" role="switch" aria-checked="${c.on}"><i></i></button></label>`
-      + `<p class="km-hint">${c.mode === 'none' ? 'Z–/ and Q–P rows, starting at C4' : `Every key plays a note of ${NOTE_NAMES[c.root]} ${c.mode === 'major' ? 'Major' : 'Minor'}`}</p>`
-      + `<h4>Scale</h4><div class="km-seg">${['none', 'major', 'minor'].map((x) => `<button data-mode="${x}" class="${c.mode === x ? 'on' : ''}">${x[0].toUpperCase() + x.slice(1)}</button>`).join('')}</div>`
+      + board(c)
+      + `<div class="km-row pc"><span>Octave</span><span class="km-oct"><button data-oct="-1" title="Octave down (−)" aria-label="Octave down">−</button><b>${c.oct > 0 ? '+' : ''}${c.oct}</b><button data-oct="1" title="Octave up (=)" aria-label="Octave up">+</button></span></div>`
+      + `<h4>Scale</h4><select class="km-sel" data-scale aria-label="Scale"><option value="none">None</option>${Object.entries(SCALES).map(([id, x]) => `<option value="${id}"${c.mode === id ? ' selected' : ''}>${x.name}</option>`).join('')}</select>`
       + `<h4>Key</h4><div class="km-roots">${NOTE_NAMES.map((n, i) => `<button data-root="${i}" class="${c.root === i && c.mode !== 'none' ? 'on' : ''}${n.includes('#') ? ' b' : ''}"${c.mode === 'none' ? ' disabled' : ''}>${n}</button>`).join('')}</div>`
       + `<label class="km-row km-snap${c.mode === 'none' ? ' off' : ''}"><span>Snap notes to scale</span><button class="km-sw${c.snap && c.mode !== 'none' ? ' on' : ''}" data-km="snap" role="switch" aria-checked="${!!c.snap}"${c.mode === 'none' ? ' disabled' : ''}><i></i></button></label>`
       + (midiSupported() ? `<label class="km-row km-snap"><span>MIDI keyboard</span><button class="km-sw${UI.midi ? ' on' : ''}" data-km="midi" role="switch" aria-checked="${!!UI.midi}"><i></i></button></label><p class="km-hint">A connected MIDI keyboard plays the selected channel.</p>` : '');
   };
+  const done = (roll) => { saveUI(); draw(); renderKeysBtn(); if (roll) { $('#prScroll').dataset.view = ''; if (UI.tab === 'piano') renderPiano(); } };
   draw(); document.body.appendChild(m);
   const r = stBar.at(btn).getBoundingClientRect();
   m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px';
   m.style.top = (r.bottom + 6 + m.offsetHeight > innerHeight - 8 ? Math.max(8, r.top - m.offsetHeight - 6) : r.bottom + 6) + 'px';
   m.addEventListener('click', (e) => {
-    const c = keysCfg(), t = e.target.closest('[data-km], [data-mode], [data-root]'); if (!t) return;
+    const c = keysCfg(), t = e.target.closest('[data-km], [data-oct], [data-root]'); if (!t) return;
     e.preventDefault();
     if (t.disabled) return;
     if (t.dataset.km === 'midi') { setMidiInput(!UI.midi).then(draw); return; }
     if (t.dataset.km === 'on') c.on = !c.on;
     else if (t.dataset.km === 'snap') c.snap = !c.snap;
-    else if (t.dataset.mode) c.mode = t.dataset.mode;
+    else if (t.dataset.oct) c.oct = clamp(c.oct + +t.dataset.oct, -3, 3);
     else c.root = +t.dataset.root;
-    saveUI(); draw(); renderKeysBtn();
-    if (t.dataset.km !== 'on') { const box = $('#prScroll'); box.dataset.view = ''; if (UI.tab === 'piano') renderPiano(); }
+    done(t.dataset.km !== 'on' && !t.dataset.oct);
   });
+  m.addEventListener('change', (e) => { if (!e.target.matches('[data-scale]')) return; keysCfg().mode = e.target.value; done(true); });
 }
 addEventListener('pointerdown', (e) => { if ($('#keysMenu') && !e.target.closest('#keysMenu, #bKeys')) closeKeysMenu(); }, true);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#keysMenu')) { e.stopPropagation(); closeKeysMenu(); } }, true);
@@ -341,7 +356,7 @@ function initTools() {
   // where the last click was decides what Delete / Ctrl+V act on
   chs.addEventListener('pointerdown', (e) => { S.focus = 'ch'; if (!stBar.finger(e) && !e.target.closest('[data-mute]')) listDrag(e, 'ch', P.channels); });
   pats.addEventListener('pointerdown', (e) => { S.focus = 'pat'; if (!stBar.finger(e)) listDrag(e, 'pat', P.patterns); });
-  $('#prScroll').addEventListener('pointerdown', () => { S.focus = 'notes'; });
+  $('#prScroll').addEventListener('pointerdown', () => { S.focus = 'notes'; }, true);
   // a drag that just reordered, or a mute LED, should not also select/open the channel
   chs.addEventListener('click', (e) => {
     const m = e.target.closest('[data-mute]');

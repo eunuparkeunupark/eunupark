@@ -110,6 +110,13 @@ svg.f{fill:currentColor;stroke:none}
 #pl.drop{box-shadow:0 0 0 2px var(--w-app)}
 .clip .rs,.clip .ls{position:absolute;right:0;top:0;bottom:0;width:min(8px,30%);cursor:ew-resize}
 .clip .ls{right:auto;left:0}
+.clip.sm .rs,.clip.sm .ls,.clip.md .ls,.clip.sm .cm,.clip.md .cm,.clip.lg .cm{display:none!important} /* too short: the whole clip is for moving, zoom in for its ends */
+.clip.md .rs{width:min(7px,25%)}
+.cutl{position:absolute;height:0;border-top:2px solid #111;transform-origin:0 0;pointer-events:none;z-index:6}
+#editor[data-tool=select] #plGrid,#editor[data-tool=select] #prGrid{cursor:default}
+#editor[data-tool=delete] :is(#plGrid,#prGrid,.clip,.note,.rs,.ls),#editor[data-tool=mute] :is(#plGrid,#prGrid,.clip,.note,.rs,.ls){cursor:pointer}
+#editor[data-tool=slice] :is(#plGrid,#prGrid,.clip,.note,.rs,.ls){cursor:crosshair}
+#editor[data-tool=slip] .clip{cursor:ew-resize}
 .clip .rs:hover,.clip .ls:hover{background:rgba(22,24,29,.35)}
 .clip .cm{position:absolute;right:9px;top:0;width:16px;height:14px;display:none;place-items:center;color:#fff;background:rgba(0,0,0,.35);border-radius:0 0 4px 4px}
 .clip .cm svg.i{position:static;width:12px;height:12px;stroke-width:3}
@@ -322,16 +329,25 @@ dialog.pbd{width:min(560px,calc(100vw - 24px));padding:8px 8px 14px}
 #tourCard .tc-b button{height:30px;padding:0 12px;border-radius:8px;font-size:12px;font-weight:600;color:#55555c;background:#f1f1f3}
 #tourCard .tc-b button.pri{background:var(--w-app);color:#fff}
 #tourCard .tc-b .tc-skip{background:none;padding:0 4px;color:var(--muted)}
-#keysMenu{position:fixed;z-index:40;width:260px;background:#fff;border-radius:12px;box-shadow:var(--w-sh-pop);padding:12px;font-size:13px}
+#keysMenu{position:fixed;z-index:40;width:392px;max-width:calc(100vw - 16px);box-sizing:border-box;max-height:calc(100vh - 16px);overflow-y:auto;background:#fff;border-radius:12px;box-shadow:var(--w-sh-pop);padding:12px;font-size:13px}
 #keysMenu h4{margin:12px 0 6px;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 .km-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:600;cursor:pointer}
 .km-sw{width:36px;height:20px;border-radius:99px;background:#d6d6db;position:relative;flex:none;transition:background .15s}
 .km-sw i{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s}
 .km-sw.on{background:var(--w-app)}.km-sw.on i{left:18px}
 .km-hint{margin:4px 0 0;font-size:11px;color:var(--muted)}
-.km-seg{display:flex;background:#f1f1f3;border-radius:8px;padding:2px}
-.km-seg button{flex:1;height:26px;border-radius:6px;font-size:12px;font-weight:600;color:#666}
-.km-seg button.on{background:#fff;color:#111;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.km-sel{width:100%;height:32px;font-weight:600}
+.km-kb{margin:10px 0 12px;padding:8px;border-radius:10px;background:#f5f5f5;overflow:hidden}
+.km-kb div{display:flex;gap:3px;margin-bottom:3px}
+.km-kb div:last-child{margin-bottom:0}
+.km-kb i{flex:none;box-sizing:border-box;width:26px;height:30px;border:1px solid var(--w-border);border-radius:6px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font:500 9.5px/1.15 Inter,sans-serif;color:#50545c}
+.km-kb i b{font-size:11px;color:#16181d}
+.km-kb i.root{background:#16181d;border-color:#16181d;color:#fff}
+.km-kb i.root b{color:#fff}
+.km-kb i.no{visibility:hidden}
+.km-oct{display:flex;align-items:center;gap:6px}
+.km-oct b{min-width:22px;text-align:center}
+.km-oct button{width:28px;height:28px;border:1px solid var(--w-border);border-radius:8px;background:#fff;font-size:16px;line-height:1}
 .km-roots{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
 .km-roots button{height:28px;border-radius:6px;border:1px solid #e0e0e4;font-size:12px;font-weight:600;color:#333;background:#fff}
 .km-roots button.b{background:#f4f4f6}
@@ -441,6 +457,11 @@ kbd{font:600 11px Inter,sans-serif;background:#f3f3f5;border:1px solid #dcdce1;b
 .note.ghost{opacity:.3;pointer-events:none;box-shadow:none;cursor:default}
 .note .rs,.note .ls{position:absolute;right:0;top:0;bottom:0;width:min(7px,30%);cursor:ew-resize}
 .note .ls{right:auto;left:0}
+.note.md .ls,.note.sm .ls{display:none}
+.note.md .rs{width:min(6px,25%)}
+.note.sm .rs{right:-7px;width:6px;pointer-events:none}
+.note.sm:hover .rs{pointer-events:auto}
+.note.mut{background:#c9c9cf!important;opacity:.6!important}
 .each{position:relative;--sw:20px;cursor:pointer;touch-action:none;min-width:max-content}
 .each .row{height:28px;border-bottom:1px solid #e2e2e2;box-sizing:border-box;position:relative}
 .each .row:nth-child(even){background:rgba(0,0,0,.025)}
@@ -467,6 +488,22 @@ dialog h3{margin:0 0 14px;font-size:18px}
 .lib button.on{background:#ece8fb;font-weight:600}
 input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
 .lib .none{padding:8px 10px;font-size:12px;color:var(--muted)}
+/* note tool window (notewin.js) */
+#nw{position:fixed;z-index:70;width:300px;box-sizing:border-box;padding:12px 14px 14px;background:#fff;border-radius:16px;box-shadow:var(--w-sh-pop);font-size:13px;outline:0;animation:var(--w-a-pop)}
+.nw-h{display:flex;align-items:center;gap:8px;margin:-4px -4px 6px 0;height:32px;cursor:move;touch-action:none}
+.nw-h b{flex:1;font-size:15px}
+.nw-x{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#50545c}
+.nw-x:hover{background:#f2f2ef}
+.nw-x svg{width:16px;height:16px}
+.nw-r{display:flex;align-items:center;gap:10px;height:32px}
+.nw-r span{flex:0 0 76px;color:#50545c}
+.nw-r input{flex:1;min-width:0}
+.nw-r output{flex:0 0 62px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.nw-r select,.km-sel{flex:1;min-width:0;height:28px;border:1px solid var(--w-border);border-radius:8px;background:#fff;padding:0 8px;font:inherit}
+.nw-b{display:flex;gap:6px;margin-top:10px}
+.nw-b i{flex:1}
+body.phone #nw{left:8px;right:8px;top:calc(100px + env(safe-area-inset-top,0px));width:auto;max-height:calc(100% - 116px);overflow-y:auto} /* over the PlayTable, so the notes stay in sight */
+@media (max-width:1300px){#bTool span:not(.caret){display:none}}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:99px;font-size:13px;z-index:4000;opacity:0;translate:0 var(--w-rise-y);transition:var(--w-t-in);pointer-events:none;max-width:calc(100vw - 40px);text-align:center}
 #toast.on{opacity:1;translate:0 0}
 #gutHint{position:fixed;z-index:60;pointer-events:none;border-radius:99px;background:#c4c4ca;transform:translate(-50%,-50%);transition:background .12s}
@@ -499,6 +536,8 @@ body.phone .note.sel{z-index:2}
 body.phone .note.sel .rs,body.phone .note.sel .ls{right:-16px;width:16px;top:-6px;bottom:-6px;background:#111;border-radius:0 5px 5px 0}
 body.phone .note.sel .ls{right:auto;left:-16px;border-radius:5px 0 0 5px}
 body.phone .note .rs,body.phone .note .ls{pointer-events:none}
+body.phone .note.sel .ls{display:block}
+body.phone .note.sel.sm .rs,body.phone .note.sel.md .rs{right:-16px;width:16px}
 body.phone .note.sel .rs,body.phone .note.sel .ls{pointer-events:auto}
 body.phone #pr{padding:0}
 body.phone .pr-head{gap:4px;margin:0;height:46px;padding:0 8px;border-bottom:1px solid #cfcfcf}
@@ -586,6 +625,8 @@ body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
       <button class="tb" id="bMetro" title="Metronome (with a one-bar count-in when recording)" aria-label="Metronome" aria-pressed="false"></button>
       <button class="tb" id="bLoop" title="Loop: drag the playlist ruler to set the range" aria-label="Loop" aria-pressed="false"></button>
       <span class="sep"></span>
+      <button class="tb wide" id="bTool" title="Mouse tool: draw P, paint B, delete D, mute T, slip S, slice C, select E" aria-label="Mouse tool" aria-haspopup="menu"></button>
+      <span class="sep"></span>
       <div class="grp" id="plTools">
         <button class="tb wide" id="bPlSnap" title="Playlist snap: how freely clips move and resize (hold Alt to ignore it)" aria-label="Playlist snap" aria-haspopup="menu"></button>
         <button class="tb" id="bPlOut" title="Zoom the playlist out (Ctrl+wheel)" aria-label="Zoom out"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
@@ -601,7 +642,7 @@ body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
       <div class="grp" id="noteTools">
         <button class="tb wide" id="bSnap" title="Snap grid for new, moved and resized notes" aria-label="Snap" aria-haspopup="menu"></button>
         <button class="tb wide" id="bStamp" title="Chord stamp: one click adds a whole chord" aria-label="Chord stamp" aria-haspopup="menu"></button>
-        <button class="tb" id="bNoteTools" title="Note tools: quantize, legato, humanize…" aria-label="Note tools" aria-haspopup="menu"></button>
+        <button class="tb" id="bNoteTools" title="Note tools: strum, arpeggiate, articulate, chop…" aria-label="Note tools" aria-haspopup="menu"></button>
       </div>
       <span class="grow"></span>
       <button class="tb" id="bTour" title="Tutorial" aria-label="Tutorial"></button>
@@ -704,38 +745,71 @@ body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
     <h4>Transport</h4>
     <p><kbd>Space</kbd><span>Play / stop</span></p>
     <p><kbd>Ctrl Z</kbd> <kbd>Ctrl Y</kbd><span>Undo / redo</span></p>
+    <p><kbd>L</kbd> <kbd>R</kbd><span>Pattern / song, record</span></p>
+    <p><kbd>Ctrl M</kbd><span>Metronome</span></p>
+    <p><kbd>Home</kbd> <kbd>Num / *</kbd><span>To the start, one bar</span></p>
+    <p><kbd>Ctrl S</kbd> <kbd>Ctrl Shift M</kbd><span>Save, MIDI file</span></p>
     <p><kbd>?</kbd><span>This list</span></p>
+    <h4>Panels</h4>
+    <p><kbd>F5</kbd> <kbd>F6</kbd> <kbd>F7</kbd> <kbd>F9</kbd><span>Playlist, Each, Piano, Mixer</span></p>
+    <p><kbd>F8</kbd><span>Add an instrument</span></p>
+    <p><kbd>Alt F8</kbd><span>Files</span></p>
+    <p><kbd>F2</kbd> <kbd>F4</kbd><span>Rename, new pattern</span></p>
+    <p><kbd>F10</kbd><span>Project settings</span></p>
+    <h4>Mouse tools</h4>
+    <p><kbd>P</kbd> <kbd>B</kbd><span>Draw, paint</span></p>
+    <p><kbd>D</kbd> <kbd>T</kbd><span>Delete, mute</span></p>
+    <p><kbd>S</kbd> <kbd>C</kbd><span>Slip, slice</span></p>
+    <p><kbd>E</kbd><span>Select</span></p>
+    <p><kbd>Ctrl drag</kbd><span>Pick several, with any tool</span></p>
+    <p><kbd>Ctrl click</kbd><span>Add to the pick</span></p>
+    <p><kbd>Shift drag</kbd><span>Copy</span></p>
+    <p><kbd>Alt drag</kbd><span>Ignore the snap</span></p>
+    <p><kbd>Right-drag</kbd><span>Delete</span></p>
+    <h4>Notes and clips</h4>
+    <p><kbd>Ctrl A C X V</kbd><span>All, copy, cut, paste</span></p>
+    <p><kbd>Ctrl B</kbd> <kbd>Ctrl D</kbd><span>Repeat right behind, at the next beat or bar</span></p>
+    <p><kbd>Ctrl E</kbd><span>Split at the mouse</span></p>
+    <p><kbd>Alt M</kbd> <kbd>Alt Shift M</kbd><span>Mute, unmute</span></p>
+    <p><kbd>Page Up</kbd> <kbd>Page Down</kbd><span>Zoom</span></p>
+    <p><kbd>Ctrl wheel</kbd><span>Zoom at the mouse</span></p>
+    <h4>Piano roll</h4>
+    <p><kbd>↑ ↓</kbd> <kbd>← →</kbd><span>Move the notes</span></p>
+    <p><kbd>Shift ↑ ↓</kbd> <kbd>Ctrl ↑ ↓</kbd><span>Semitone, octave</span></p>
+    <p><kbd>Alt E</kbd><span>Riff machine</span></p>
+    <p><kbd>Alt A</kbd><span>Arpeggiate</span></p>
+    <p><kbd>Alt S</kbd><span>Strum</span></p>
+    <p><kbd>Alt F</kbd><span>Flam</span></p>
+    <p><kbd>Alt L</kbd><span>Articulate</span></p>
+    <p><kbd>Alt Q</kbd> <kbd>Ctrl Q</kbd><span>Quantize, at once</span></p>
+    <p><kbd>Alt U</kbd> <kbd>Ctrl U</kbd><span>Chop, at once</span></p>
+    <p><kbd>Alt W</kbd><span>Claw machine</span></p>
+    <p><kbd>Alt K</kbd><span>Limit</span></p>
+    <p><kbd>Alt Y</kbd><span>Flip</span></p>
+    <p><kbd>Alt R</kbd><span>Randomize</span></p>
+    <p><kbd>Alt X</kbd><span>Scale levels</span></p>
+    <p><kbd>Alt O</kbd><span>LFO</span></p>
+    <p><kbd>Ctrl L</kbd> <kbd>Ctrl G</kbd><span>Legato, glue</span></p>
+    <p><kbd>Shift G</kbd> <kbd>Alt G</kbd><span>Group, ungroup</span></p>
+    <p><kbd>Shift I</kbd><span>Invert the pick</span></p>
+    <p><kbd>Alt V</kbd><span>Ghost notes</span></p>
+    <p><kbd>Alt wheel</kbd><span>Velocity of a note</span></p>
+    <p><kbd>Ctrl Shift wheel</kbd><span>Key height</span></p>
     <h4>Playlist</h4>
     <p><kbd>Drag ruler</kbd><span>Set the loop range</span></p>
     <p><kbd>Drag an end</kbd><span>Longer or shorter, left or right</span></p>
-    <p><kbd>Alt drag</kbd><span>Ignore the snap</span></p>
-    <p><kbd>Shift drag</kbd><span>Copy</span></p>
     <p><kbd>Shift drag end</kbd><span>Stretch a sound, same pitch</span></p>
     <p><kbd>Ctrl Shift drag</kbd><span>Slide what is inside the clip</span></p>
-    <p><kbd>Right-drag</kbd><span>Delete clips</span></p>
-    <p><kbd>Ctrl E</kbd><span>Split clips at the mouse</span></p>
-    <p><kbd>Ctrl B</kbd><span>Repeat right behind</span></p>
-    <p><kbd>M</kbd><span>Mute clips</span></p>
-    <p><kbd>Ctrl A C X V D</kbd><span>Select all, copy, cut, paste, duplicate</span></p>
     <p><kbd>Drag a track name</kbd><span>Move the track</span></p>
     <p><kbd>Alt wheel</kbd><span>Track height</span></p>
-    <p><kbd>Ctrl wheel</kbd><span>Zoom</span></p>
-    <h4>Piano roll</h4>
-    <p><kbd>Q</kbd><span>Quantize to the snap grid</span></p>
-    <p><kbd>Ctrl L</kbd><span>Legato</span></p>
-    <p><kbd>↑ ↓</kbd><span>Semitone (Shift: octave)</span></p>
-    <p><kbd>← →</kbd><span>One step</span></p>
-    <p><kbd>Alt drag</kbd> <kbd>Shift drag</kbd><span>Ignore the snap, copy</span></p>
-    <p><kbd>Right-drag</kbd><span>Delete notes</span></p>
-    <p><kbd>Alt wheel</kbd><span>Velocity of a note</span></p>
-    <p><kbd>Ctrl E</kbd> <kbd>Ctrl G</kbd><span>Split a note, join notes</span></p>
-    <p><kbd>Ctrl B</kbd><span>Repeat right behind</span></p>
-    <p><kbd>Ctrl A C X V D</kbd><span>Select all, copy, cut, paste, duplicate</span></p>
-    <p><kbd>Delete</kbd><span>Delete notes</span></p>
-    <p><kbd>Ctrl Shift wheel</kbd><span>Key height</span></p>
     <h4>Channels and patterns</h4>
+    <p><kbd>Alt C</kbd><span>Clone the instrument, no notes</span></p>
+    <p><kbd>Alt Delete</kbd><span>Delete the channel</span></p>
     <p><kbd>Drag</kbd> <kbd>Alt ↑ ↓</kbd><span>Move up or down the list</span></p>
     <p><kbd>Drag a pattern</kbd><span>Onto the playlist</span></p>
+    <p><kbd>Num + −</kbd><span>Next, previous pattern</span></p>
+    <h4>Computer keyboard</h4>
+    <p><kbd>−</kbd> <kbd>=</kbd><span>Octave down, up</span></p>
     <h4>Instruments</h4>
     <p><kbd>↑ ↓</kbd><span>Next preset (in the list)</span></p>
     <h4>Recordings</h4>
@@ -753,15 +827,18 @@ body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 <script defer src="../studio-link.js"></script>
 <script defer src="js/core.js"></script>
 <script defer src="js/gutter.js"></script>
+<script defer src="js/limiter.js"></script>
 <script defer src="js/plugins.js"></script>
 <script defer src="js/fx.js"></script>
 <script defer src="js/synth.js"></script>
 <script defer src="js/sampler.js"></script>
+<script defer src="js/bounce.js"></script>
 <script defer src="js/presets.js"></script>
 <script defer src="js/audio.js"></script>
 <script defer src="js/playlist.js"></script>
 <script defer src="js/piano.js"></script>
 <script defer src="js/notetools.js"></script>
+<script defer src="js/notewin.js"></script>
 <script defer src="js/midi.js"></script>
 <script defer src="js/cloud.js"></script>
 <script defer src="js/drums.js"></script>
@@ -773,6 +850,7 @@ body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 <script defer src="js/record.js"></script>
 <script defer src="js/tutorial.js"></script>
 <script defer src="js/phone.js"></script>
+<script defer src="js/keys.js"></script>
 <script defer src="js/main.js"></script>
 <script defer src="js/assist.js"></script>
 

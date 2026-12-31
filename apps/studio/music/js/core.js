@@ -24,7 +24,8 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 /* Drag helper: calls move(dx, dy, ev) while the pointer is down, then up(moved). */
 function drag(e, move, up) {
   const x0 = e.clientX, y0 = e.clientY; let moved = false;
-  const mv = (ev) => { if (stBar.multi()) return; const dx = ev.clientX - x0, dy = ev.clientY - y0; if (!moved && Math.abs(dx) + Math.abs(dy) < 3) return; moved = true; DBL.k = ''; move(dx, dy, ev); }; // two quick drags are not a double-click
+  const mv = (ev) => { if (stBar.multi()) return; if (ev.pointerType === 'mouse' && ev.buttons === 0) { end(ev); return; } // let go outside the window
+    const dx = ev.clientX - x0, dy = ev.clientY - y0; if (!moved && Math.abs(dx) + Math.abs(dy) < 3) return; moved = true; DBL.k = ''; move(dx, dy, ev); }; // two quick drags are not a double-click
   const end = (ev) => { removeEventListener('pointermove', mv); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); up && up(moved, ev); };
   addEventListener('pointermove', mv); addEventListener('pointerup', end); addEventListener('pointercancel', end);
   // what was touched may be redrawn during the drag; the box around it keeps getting the events
@@ -224,10 +225,10 @@ function edit(fn) { pushUndo(snap()); fn(); changed(); }
 function beginEdit() { if (!pendingSnap) pendingSnap = snap(); }
 function endEdit() { if (pendingSnap) { if (pendingSnap !== snap()) { pushUndo(pendingSnap); changed(); } pendingSnap = null; } }
 function restore(s) { const o = JSON.parse(s); Object.assign(P, o); S.sel.clear(); changed(); syncMixer(); }
-function undo() { endEdit(); if (!undoS.length) return; redoS.push(snap()); restore(undoS.pop()); }
+function undo() { if (typeof NW !== 'undefined') closeNoteWin(true); endEdit(); if (!undoS.length) return; redoS.push(snap()); restore(undoS.pop()); }
 function redo() { if (!redoS.length) return; undoS.push(snap()); restore(redoS.pop()); }
 /* changed() re-renders (renderAll lives in main.js) and queues a save. */
-function changed() { if (!patById(S.pat)) S.pat = P.patterns[0]?.id; if (!chById(S.ch)) S.ch = P.channels[0]?.id || null; renderAll(); scheduleSave(); }
+function changed() { if (!patById(S.pat)) S.pat = P.patterns[0]?.id; if (!chById(S.ch)) S.ch = P.channels[0]?.id || null; renderAll(); scheduleSave(); bounceSoon(); }
 function scheduleSave() { stBar.state('saving'); clearTimeout(saveT); saveT = setTimeout(saveNow, 700); }
 function saveNow() {
   clearTimeout(saveT); saveT = null; if (!P) return;

@@ -36,7 +36,7 @@
     channels: P.channels.map((c) => ({ id: c.id, name: c.name, ...(c.plugin ? { instrument: c.plugin.id, ...(c.plugin.preset && { preset: c.plugin.preset.id }) } : { sound: c.sample ? c.sample.name : null }), volume: c.vol, ...(c.pan && { pan: c.pan }), ...(c.rev && { reverb: c.rev }), ...(c.mute && { mute: true }), ...(c.solo && { solo: true }), ...((c.eq.lo || c.eq.mid || c.eq.hi) && { eq: [c.eq.lo, c.eq.mid, c.eq.hi] }) })),
     patterns: P.patterns.map((p) => ({ id: p.id, name: p.name, length: patLen(p), notes: Object.fromEntries(P.channels.filter((c) => (p.notes[c.id] || []).length).map((c) => {
       const ns = [...p.notes[c.id]].sort((a, b) => a.t - b.t || a.key - b.key);
-      return [c.id, lite && p.id !== curPat().id ? `${ns.length} notes` : ns.slice(0, 1500).map((n) => [n.t, n.len, n.key, n.vel ?? 100])];
+      return [c.id, lite && p.id !== curPat().id ? `${ns.length} notes` : ns.slice(0, 1500).map((n) => [n.t, n.len, n.key, n.vel ?? 100, ...(n.mute ? [1] : [])])];
     })) })),
     tracks: P.tracks.map((t, i) => ({ track: i + 1, name: t.name, ...(t.mute && { mute: true }) })),
     playlist: P.clips.slice(0, lite ? 150 : 600).map((c) => ({ id: c.id, ...(c.audio ? { sound_of_channel: c.audio } : { pattern: c.pattern }), track: trackNo(c), start: c.start, length: c.len, ...(c.off && { offset: c.off }), ...(c.mute && { mute: true }) })),
@@ -49,7 +49,7 @@
       const ch = chOf(i.channel), given = str(i.pattern, 60).trim(), old = given ? find(P.patterns, given) : curPat();
       const from = Math.round(num(i.from, 0, 1e5, 0)), to = Math.round(num(i.to, 0, 1e5, 1e6));
       const ns = arr(i.notes, 4000).map((n) => (Array.isArray(n) ? n : n && typeof n === 'object' ? [n.start, n.length, n.midi, n.velocity] : []))
-        .map(([t, l, k, v]) => ({ t: tk(num(t, -1, 4095, -1)), len: Math.max(0.125, tk(num(l, 0.125, 1024, 1))), key: Math.round(num(k, 0, 127, 60)), vel: Math.round(num(v, 1, 127, 100)) })).filter((n) => n.t >= 0);
+        .map(([t, l, k, v, m]) => ({ ...(m === 1 && { mute: true }), t: tk(num(t, -1, 4095, -1)), len: Math.max(0.125, tk(num(l, 0.125, 1024, 1))), key: Math.round(num(k, 0, 127, 60)), vel: Math.round(num(v, 1, 127, 100)) })).filter((n) => n.t >= 0);
       let p;
       step(() => {
         p = old || newPat(given); S.sel.clear();
@@ -60,6 +60,17 @@
       });
       PR.scrolled = false; if (UI.tab === 'mixer') { UI.tab = 'piano'; saveUI(); } renderPiano();
       return { pattern: p.id, notes: p.notes[ch.id].length, pattern_length: patLen(p), ...(!ch.plugin && !ch.sample && { warning: 'This channel has no sound yet, so it is silent. Give it one with set_channel.' }) };
+    },
+    transform_notes(i) {
+      const ch = chOf(i.channel), p = patOf(i.pattern), id = { strum: 'strum', arpeggiate: 'arp', articulate: 'artic', quantize: 'quant', chop: 'chop', flam: 'flam', randomize: 'random' }[i.tool] || bad('No such tool.');
+      const from = num(i.from, 0, 1e5, 0), to = num(i.to, 0, 1e5, 1e6), all = p.notes[ch.id] || [], use = all.filter((n) => n.t >= from && n.t < to); if (!use.length) bad('There are no notes there.');
+      const w = NWIN[id], o = Object.fromEntries(w.params().map((d) => [d.key, d.def])), a = i.amount == null ? null : num(i.amount, 0, 400, 0), g = i.grid == null ? 0 : num(i.grid, 0.25, 16, 1), d = str(i.direction);
+      if (g && 'time' in o && id !== 'strum' && id !== 'flam') o.time = g;
+      if (a != null) { if (id === 'strum') o.time = Math.min(400, a * 100); else if (id === 'flam') o.time = clamp(a * 100, 4, 100); else if (id === 'artic') o.len = clamp(a, 5, 150); else if (id === 'quant') o.amt = Math.min(100, a); else if (id === 'random') o.vel = Math.min(100, a); }
+      if (id === 'arp' && ARPS.some(([x]) => x === d)) o.mode = d; if (id === 'strum' && d) o.dir = d === 'down' ? 'down' : d === 'alternate' ? 'alt' : 'up';
+      const out = w.run(use.map((n) => ({ ...n, vel: n.vel ?? 100 })).sort((x, y) => x.t - y.t || x.key - y.key), o).slice(0, 4000);
+      step(() => { p.notes[ch.id] = [...all.filter((n) => !use.includes(n)), ...out]; S.pat = p.id; S.ch = ch.id; S.sel.clear(); });
+      return { pattern: p.id, notes: p.notes[ch.id].length };
     },
     async add_channel(i) {
       const smp = i.sound_id ? await sampleOf(i.sound_id) : null, inst = smp ? null : soundOf(i) || 'piano';

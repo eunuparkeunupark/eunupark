@@ -19,14 +19,14 @@
    Changes must go through stAI.stepper (one undo step per message) or the tool's own version of it. */
 window.stAI = (() => {
   const API = '/api/assist', ROUNDS = 16, MAX_TURNS = 12, FRESH_AT = 6e5, FULL_AT = 3.2e6, LITE_AT = 60000;
-  const EN = { think: 'Thinking…', work: 'Working…', undo: 'Undo', undone: 'Undone', send: 'Send', stop: 'Stop', close: 'Close', chat: 'Ask AI', stopped: 'Stopped.', done: 'Done.', no: 'I can’t help with that.', long: 'That was too much at once. Try it in smaller steps.', many: 'I stopped here because it took many steps. Tell me to go on if something is missing.', net: 'Couldn’t reach the server. Check your connection and try again.', fail: 'AI couldn’t answer. Try again.', sign: 'Sign in first.', later: 'You changed something after that. Use undo in the toolbar.' };
-  const KO = { think: '생각하는 중…', work: '작업하는 중…', undo: '되돌리기', undone: '되돌렸어요', send: '보내기', stop: '멈추기', close: '닫기', chat: 'AI 에게 말하기', stopped: '멈췄어요.', done: '다 됐어요.', no: '그건 도와줄 수 없어요.', long: '한 번에 하기에는 너무 많아요. 나눠서 말해 주세요.', many: '단계가 많아서 여기서 멈췄어요. 더 할 게 있으면 말해 주세요.', net: '서버에 연결하지 못했어요. 인터넷을 확인하고 다시 해 주세요.', fail: 'AI 가 답하지 못했어요. 다시 해 주세요.', sign: '먼저 로그인해 주세요.', later: '그 뒤에 바뀐 게 있어요. 위의 되돌리기를 써 주세요.' };
+  const EN = { sw: 'AI chat', think: 'Thinking…', work: 'Working…', undo: 'Undo', undone: 'Undone', send: 'Send', stop: 'Stop', close: 'Close', chat: 'Ask AI', stopped: 'Stopped.', done: 'Done.', no: 'I can’t help with that.', long: 'That was too much at once. Try it in smaller steps.', many: 'I stopped here because it took many steps. Tell me to go on if something is missing.', net: 'Couldn’t reach the server. Check your connection and try again.', fail: 'AI couldn’t answer. Try again.', sign: 'Sign in first.', later: 'You changed something after that. Use undo in the toolbar.' };
+  const KO = { sw: 'AI 채팅', think: '생각하는 중…', work: '작업하는 중…', undo: '되돌리기', undone: '되돌렸어요', send: '보내기', stop: '멈추기', close: '닫기', chat: 'AI 에게 말하기', stopped: '멈췄어요.', done: '다 됐어요.', no: '그건 도와줄 수 없어요.', long: '한 번에 하기에는 너무 많아요. 나눠서 말해 주세요.', many: '단계가 많아서 여기서 멈췄어요. 더 할 게 있으면 말해 주세요.', net: '서버에 연결하지 못했어요. 인터넷을 확인하고 다시 해 주세요.', fail: 'AI 가 답하지 못했어요. 다시 해 주세요.', sign: '먼저 로그인해 주세요.', later: '그 뒤에 바뀐 게 있어요. 위의 되돌리기를 써 주세요.' };
   const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
   const IC = {
     chat: svg('<path d="M20 11.5a7.5 7.5 0 0 1-7.8 7.5c-1.2 0-2.3-.2-3.3-.7L4 20l1.5-4.3A7.2 7.2 0 0 1 4.5 11.5 7.5 7.5 0 0 1 12.2 4 7.5 7.5 0 0 1 20 11.5z"/>'),
     up: svg('<path d="M12 19V5.5M6 11.5l6-6 6 6"/>'), stop: svg('<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/>'), x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
   };
-  let C, W, bar, card, list, box, btn, token = null;
+  let C, W, bar, card, list, box, btn, sw, token = null;
   let msgs = [], log = [], turns = 0, seen = '', pid = null, ctl = null, status = '';
 
   const mk = (tag, cls, label) => { const n = document.createElement(tag); n.className = cls; if (label) { n.setAttribute('aria-label', label); n.title = label; } if (tag === 'button') n.type = 'button'; return n; };
@@ -69,6 +69,20 @@ window.stAI = (() => {
     const v = window.visualViewport, up = v && document.activeElement === box ? Math.max(0, innerHeight - v.height - v.offsetTop) : 0;
     bar.style.transform = up > 60 ? `translateY(${-up}px)` : '';
     bar.classList.toggle('up', up > 60);
+  }
+  /* The switch next to the panel switches at the top right: the chat row can be put away, in every tool alike. */
+  const away = () => { try { return localStorage.getItem('studio-ai-off') === '1'; } catch { return false; } };
+  const allowed = () => mem.get() !== '0';
+  function place() {
+    const was = bar.hidden; bar.hidden = !allowed() || away();
+    sw.hidden = !allowed(); sw.classList.toggle('on', !away()); sw.setAttribute('aria-pressed', String(!away()));
+    if (bar.hidden) { show(false); if (document.activeElement === box) box.blur(); }
+    if (was !== bar.hidden) dispatchEvent(new Event('resize'));
+  }
+  function toggle(on = away()) { try { localStorage.setItem('studio-ai-off', on ? '0' : '1'); } catch {} place(); if (on) box.focus(); }
+  function makeSwitch() {
+    sw = mk('button', 'tb st-ai-sw', W.sw); sw.innerHTML = IC.chat; sw.firstChild.classList.add('i'); sw.onclick = () => toggle();
+    const group = document.querySelector('#editor .st-panels'), row = document.querySelector('#editor .title-row'); if (group) group.append(sw); else if (row) row.append(sw);
   }
   function show(on) { card.hidden = !on || !log.length; if (!card.hidden) list.scrollTop = list.scrollHeight; }
   function paint() {
@@ -190,7 +204,7 @@ window.stAI = (() => {
 
   /* ---------- who may use it ---------- */
   const mem = { get: () => { try { return localStorage.getItem('studio-ai'); } catch { return null; } }, set: (v) => { try { localStorage.setItem('studio-ai', v); } catch {} } };
-  function access(on) { mem.set(on ? '1' : '0'); if (bar.hidden === !on) return; bar.hidden = !on; dispatchEvent(new Event('resize')); }
+  function access(on) { mem.set(on ? '1' : '0'); place(); }
   async function check() {
     const a = await C.auth; if (!a || !a.token) return;
     token = a.token; if (mem.get() === '1') return;
@@ -225,9 +239,8 @@ window.stAI = (() => {
     };
   }
   function init(cfg) {
-    C = cfg; W = cfg.ko ? KO : EN; build();
-    if (mem.get() === '0') bar.hidden = true;
+    C = cfg; W = cfg.ko ? KO : EN; build(); makeSwitch(); place();
     check();
   }
-  return { init, stepper, bad, num, str, hex, arr, r2, send, get busy() { return !!ctl; }, get messages() { return msgs; } };
+  return { init, toggle, get allowed() { return !!bar && allowed(); }, get on() { return !!bar && !bar.hidden; }, get icon() { return IC.chat.replace('<svg', '<svg class="i"'); }, stepper, bad, num, str, hex, arr, r2, send, get busy() { return !!ctl; }, get messages() { return msgs; } };
 })();
