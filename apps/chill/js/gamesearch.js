@@ -7,7 +7,7 @@ export const WORDS = {
   dub: '더빙 게임,성우,목소리 연기,녹음,만화 더빙,애니,대사,dubbing,voice acting,voice over',
   iron: '철인 3종,철인삼종,트라이애슬론,허들,수영,자전거,장애물 달리기,올림픽,점프,triathlon,running,hurdles,olympics',
   land: '땅따먹기,땅 먹기,영역 싸움,색칠,종이 땅,스플래툰,land grab,paper io,splix,territory,splatoon',
-  tele: '텔레스트레이션,그림 이어 그리기,그림 전달,갈틱폰,릴레이 그림,말 전하기,그림,sketch and pass,gartic phone,telestrations,telephone,drawing',
+  tele: '텔레스트레이션,그림 이어 그리기,그림 전달,갈틱폰,릴레이 그림,말 전하기,그림,sketch and pass,gartic phone,telestrations,telephone,drawing,따라 그리기,애니메이션,깜깜이,친구 그리기,이야기 그리기,배경과 주인공,빠진 조각,머리 몸통 다리,샌드위치,다 같이 한 장,명작 대결,animation,masterpiece,exquisite corpse',
   face: '표정 따라하기,표정,얼굴 흉내,이모지 따라하기,윙크,copy the face,expression,emoji,mimic',
   orange: '오렌지 게임,오렌지,손 크기,점점 크게,orange game,bigger',
   stare: '눈싸움,눈 깜빡임,눈 안 감기,눈 크게 뜨기,staring contest,blink',

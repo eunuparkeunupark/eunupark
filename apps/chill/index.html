@@ -880,7 +880,7 @@ button.dv-t{cursor:pointer}@media (hover:hover){button.dv-t:hover{translate:0 -3
 .g-main .ld-slot{width:100%}.ld{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;-webkit-user-select:none;user-select:none}.ld [hidden]{display:none!important}
 .ld-top{display:flex;align-items:center;gap:12px;width:min(100%,620px);min-height:32px}.ld-top b{min-width:2.4em;font-size:22px;font-weight:900;font-variant-numeric:tabular-nums}.ld-top .dr-sec{text-align:right}.ld-bar{flex:1;display:flex;height:14px;border-radius:999px;background:#e6e6e0;overflow:hidden}.ld-bar i{height:100%;transition:width .2s}
 .ld-cv{flex:none;border-radius:16px;overflow:hidden;box-shadow:var(--w-sh-1)}.ld-cv canvas{display:block;width:100%;height:100%}
-.ld-pad{flex:1;width:min(100%,620px);min-height:80px;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent;container-type:size}.ld-pad.on{cursor:grabbing}
+.ld-pad{flex:1;width:min(100%,620px);min-height:88px;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent;container-type:size}.ld-pad.on{cursor:grabbing}
 .ld-j{flex:none;width:min(150px,94cqh);aspect-ratio:1;border-radius:50%;background:#fff;box-shadow:var(--w-sh-1);display:flex;align-items:center;justify-content:center;pointer-events:none}.ld-j i{width:44%;height:44%;border-radius:50%;background:#16181d;box-shadow:0 4px 10px rgba(0,0,0,.25)}
 /* 얼굴 레이스·한 줄 탈출(js/raceui.js·ropeui.js) */
 .g-main .rc-slot,.g-main .rp-slot{width:100%}.ld.rc,.ld.rp{gap:10px;touch-action:none}
@@ -892,6 +892,7 @@ button.dv-t{cursor:pointer}@media (hover:hover){button.dv-t:hover{translate:0 -3
 .rc-pad i,.rp-pad i{width:0;height:0;border:13px solid transparent;border-right:20px solid currentColor;border-left:0}.rc-pad [data-k=r] i,.rp-pad [data-k=r] i{transform:scaleX(-1)}
 .rp-top{position:relative;flex:none;width:calc(100% - 44px);height:8px;margin:14px 0 12px;border-radius:9px;background:#deded8}.rp-top canvas{position:absolute;top:50%;width:30px;height:30px;border-radius:50%;border:3px solid;transform:translate(-50%,-50%);transition:left .2s linear;background:#fff}.rp-exit{position:absolute;right:-16px;top:50%;width:16px;height:22px;transform:translateY(-50%);border-radius:5px 5px 0 0;background:#2f9e44}
 @media (max-width:430px){.rc-pad i,.rp-pad i{border-width:11px;border-right-width:17px;border-left-width:0}}
+@media (hover:hover) and (pointer:fine){.ld{position:relative}.ld-pad{position:absolute;inset:40px 0 0;width:auto;min-height:0}.ld-j{width:120px;visibility:hidden;opacity:.85}.ld-pad.on .ld-j{visibility:visible}}
 .ld-dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px}.dr-rank .win .ld-dot{box-shadow:0 0 0 2px #fff}
 /* 오렌지 게임: 두 손 사이 오렌지 */
 .cb[data-g=orange]:not(.over) .cb-sub{display:flex;min-height:36px}.cb[data-g=orange]:not(.over) .cb-top{min-height:clamp(44px,8vh,72px)}

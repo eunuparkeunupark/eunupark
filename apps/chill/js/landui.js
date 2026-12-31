@@ -1,7 +1,8 @@
 // 땅따먹기(js/games/land.js) 화면: 땅 전체를 캔버스 한 장에, 사람은 캠 얼굴(꺼져 있으면 프사·이름 첫 글자) 동그라미.
-// 캔버스 아래 남는 자리(.ld-pad)가 조이스틱: 아무 데나 누르면 그 자리에 조이스틱이 오고 끄는 쪽으로 간다. PC 는 WASD·방향키도.
+// 캔버스 아래 남는 자리(.ld-pad)가 조이스틱: 아무 데나 누르면 그 자리에 조이스틱이 오고 끄는 쪽으로 간다. PC 는 WASD·방향키, 또는 판 위를 끌기(조이스틱은 누른 자리에만 잠깐, 판이 아래까지 참).
 // 내 자리는 여기서 바로 움직이고 칠해 보이며(0.2초마다 오는 호스트의 땅이 맞는 값), 남은 0.12초 늦춘 자리로 이어 그린다.
 import { esc } from './util.js';
+import { L } from './i18n.js';
 import { sound } from './sound.js';
 import { makeHeads } from './heads.js';
 import { N, V, move, line, count, unpack, spot } from './games/land.js';
@@ -16,6 +17,7 @@ const q = (s) => node.querySelector(s), top = q('.ld-top'), meEl = q('.ld-me'), 
 
 let P = null, names = {}, over = false, mounted = false, raf = 0, lastT = 0, W = 0, D = 1;
 const { head, dropHeads } = makeHeads(() => A, () => names);
+const fine = matchMedia('(hover:hover) and (pointer:fine)');
 const setT = (el, t) => { if (el.textContent !== t) el.textContent = t; };
 
 // ── 조이스틱·키 ──
@@ -67,7 +69,7 @@ function draw(now) {
     g.fillStyle = c; g.beginPath(); g.arc(X, Y, r, 0, 7); g.fill(); g.save(); g.beginPath(); g.arc(X, Y, r - ring, 0, 7); g.clip(); g.drawImage(head(u, now), X - r + ring, Y - r + ring, (r - ring) * 2, (r - ring) * 2); g.restore();
     if (!me) { const t = String(names[u] || A.nameOf(u)).slice(0, 8); g.font = `700 ${f}px Inter,"Asta Sans",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; const w = g.measureText(t).width / 2, x = Math.max(w + 3, Math.min(cv.width - w - 3, X)), y = Y > cv.height - r - f * 1.6 ? Y - r - f * 0.8 : Y + r + f * 0.8; g.lineWidth = f * 0.32; g.lineJoin = 'round'; g.strokeStyle = '#fff'; g.strokeText(t, x, y); g.fillStyle = '#16181d'; g.fillText(t, x, y); }
   }
-  if (P.ph === 'count') { const k = Math.min(3, Math.max(1, Math.ceil((P.until - Date.now()) / 1000))); g.font = `900 ${cv.width * 0.3}px Inter,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = cv.width * 0.03; g.lineJoin = 'round'; g.strokeStyle = '#fff'; g.strokeText(k, cv.width / 2, cv.height / 2); g.fillStyle = '#16181d'; g.fillText(k, cv.width / 2, cv.height / 2); if (P.cd !== k) { P.cd = k; sound.tick(k === 1, false); } }
+  if (P.ph === 'count') { const k = Math.min(3, Math.max(1, Math.ceil((P.until - Date.now()) / 1000))); g.font = `900 ${cv.width * 0.3}px Inter,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = cv.width * 0.03; g.lineJoin = 'round'; g.strokeStyle = '#fff'; g.strokeText(k, cv.width / 2, cv.height / 2); g.fillStyle = '#16181d'; g.fillText(k, cv.width / 2, cv.height / 2); if (fine.matches) { const t = L('방향키나 WASD 로 움직여요', 'Move with arrow keys or WASD'); g.font = `700 ${cv.width * 0.036}px Inter,"Asta Sans",sans-serif`; g.lineWidth = cv.width * 0.012; g.strokeText(t, cv.width / 2, cv.height * 0.7); g.fillText(t, cv.width / 2, cv.height * 0.7); } if (P.cd !== k) { P.cd = k; sound.tick(k === 1, false); } }
 }
 function frame(t) {
   raf = 0; if (!P || over || !mounted) return; raf = requestAnimationFrame(frame);
@@ -85,7 +87,7 @@ function frame(t) {
 function fit() {
   const st = node.closest('.stage'); if (!st || over) return;
   const w = node.clientWidth, room = Math.max(320, st.clientHeight - (node.getBoundingClientRect().top - st.getBoundingClientRect().top + st.scrollTop) - 62);
-  node.style.height = `${room}px`; const h = Math.floor(Math.min(w, (room - top.offsetHeight - 20) * (w < 600 ? 0.72 : 0.78))), d = Math.min(2, devicePixelRatio || 1); if (!w || (W === h && D === d)) return;
+  node.style.height = `${room}px`; const h = Math.floor(Math.min(w, fine.matches ? room - top.offsetHeight - 12 : (room - top.offsetHeight - 20) * (w < 600 ? 0.68 : 0.8))), d = Math.min(2, devicePixelRatio || 1); if (!w || (W === h && D === d)) return;
   W = h; D = d; box.style.width = box.style.height = `${h}px`; cv.width = cv.height = Math.round(h * d);
 }
 const pct = (n) => `${Math.round(n / (N * N) * 100)}%`;
