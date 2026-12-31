@@ -115,6 +115,7 @@
 <link rel="modulepreload" href="./js/city.js">
 <link rel="modulepreload" href="./js/cafe.js">
 <link rel="modulepreload" href="./js/studio.js">
+<link rel="modulepreload" href="./js/shared.js">
 <link rel="modulepreload" href="./js/panel.js">
 <link rel="modulepreload" href="./js/restaurant.js">
 <link rel="modulepreload" href="./js/statehouse.js">
@@ -141,6 +142,7 @@
 <link rel="modulepreload" href="./js/faceicon.js">
 <link rel="modulepreload" href="./js/minimap.js">
 <link rel="modulepreload" href="./js/bots.js">
+<link rel="modulepreload" href="./js/homepad.js">
 <link rel="modulepreload" href="./js/radio.js">
 <link rel="modulepreload" href="./js/notice.js">
 <link rel="modulepreload" href="./js/bubbles.js">
@@ -195,6 +197,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #people{position:fixed;left:20px;top:calc(var(--w-header-h) + env(safe-area-inset-top,0px) + 6px);width:200px;z-index:4;pointer-events:none;color:#fff;font-size:13px;font-weight:700;text-shadow:0 1px 4px rgba(0,0,0,.55)}
 #people .pp{display:flex;align-items:center;gap:7px;height:30px;white-space:nowrap}
 #people .pp span{overflow:hidden;text-overflow:ellipsis}
+#people .pp small{font-size:11px;font-weight:500;opacity:.8;margin-left:5px}
 #people .pp.me span::after{content:" (you)";font-weight:500;opacity:.8}
 #people .face{flex:none;width:26px;height:26px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
 #people .more{padding-left:30px;font-size:12px;font-weight:600;opacity:.85;height:22px;line-height:22px}
@@ -203,9 +206,9 @@ html.lobby #people::before{content:"Online " attr(data-n);display:block;font-siz
 #people.open .list{max-height:calc(28px * 8);overflow-y:auto;overscroll-behavior:contain}
 #people.open .more{display:none}
 .tr{display:flex;align-items:center;gap:8px;pointer-events:auto}
-.tbtn{width:36px;height:36px;padding:0;border-radius:50%;border:0;box-shadow:var(--w-sh-1);background:#fff;color:#16181d;display:grid;place-items:center;cursor:pointer;flex:none;box-sizing:border-box;}
+.tbtn{width:36px;height:36px;padding:0;border-radius:50%;border:0;box-shadow:var(--w-sh-1);background:#fff;color:#16181d;display:grid;place-items:center;cursor:pointer;flex:none;box-sizing:border-box;transition:var(--w-t-press)}
 .tbtn[hidden]{display:none}
-.tbtn:active{transform:scale(.95)}
+.tbtn:active{scale:.9;transition:var(--w-t-down)}
 .tbtn svg{width:18px;height:18px}
 /* 미니맵(오른쪽 아래) */
 #minimap{position:fixed;right:calc(20px + env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));width:200px;height:200px;border-radius:50%;box-shadow:0 0 0 3px rgba(255,255,255,.9),0 4px 16px rgba(0,0,0,.3);z-index:4;pointer-events:none;overflow:hidden}
@@ -270,7 +273,8 @@ html[data-view=first] #xhair,html.chalkaim #xhair{display:block}
 .joy{position:fixed;left:calc(22px + env(safe-area-inset-left,0px));bottom:calc(22px + env(safe-area-inset-bottom,0px));width:112px;height:112px;border-radius:50%;background:rgba(255,255,255,.4);box-shadow:inset 0 0 0 2px rgba(255,255,255,.7),0 2px 10px rgba(0,0,0,.12);touch-action:none;z-index:4}
 .knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.95);box-shadow:0 2px 8px rgba(0,0,0,.22);pointer-events:none}
 .tb{position:fixed;border:0;border-radius:50%;background:rgba(255,255,255,.82);box-shadow:var(--sh);font-weight:700;color:#111;touch-action:none;z-index:4;display:flex;align-items:center;justify-content:center;padding:0}
-.tb:active{transform:scale(.94);background:#fff}
+.tb{transition:var(--w-t-press)}
+.tb:active{scale:.92;background:#fff;transition:var(--w-t-down)}
 /* 오른쪽 아래 엄지 호: View(모서리) · Hit(위) · Jump(왼쪽) · Sit(대각선) */
 .tb.view{right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));width:48px;height:48px;font-size:12px}
 .tb.hit{right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(76px + env(safe-area-inset-bottom,0px));width:66px;height:66px;font-size:17px}
@@ -435,8 +439,8 @@ html.lobby #chat,html.lobby #touch,html.lobby #hint,html.lobby #tags,html.lobby 
 @keyframes lbNeed{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 .lb-name input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-weight:600;color:#000;-webkit-user-select:text;user-select:text}
 .lb-acts{position:absolute;left:0;right:0;bottom:8vh;display:flex;justify-content:center;gap:22px}
-.lb-btn{border:0;background:#fff;color:#000;border-radius:20px;padding:0 34px;height:clamp(52px,7.2vh,78px);font:800 clamp(18px,2.6vh,28px) Inter,"Asta Sans",sans-serif;box-shadow:var(--w-sh-2);transition:transform .08s}
-.lb-btn:active{transform:scale(.97)}
+.lb-btn{border:0;background:#fff;color:#000;border-radius:20px;padding:0 34px;height:clamp(52px,7.2vh,78px);font:800 clamp(18px,2.6vh,28px) Inter,"Asta Sans",sans-serif;box-shadow:var(--w-sh-2);transition:var(--w-t-press)}
+.lb-btn:active{scale:var(--w-press-s);transition:var(--w-t-down)}
 .lb-msg{position:absolute;left:50%;bottom:calc(100% + 14px);transform:translateX(-50%);width:max-content;max-width:88vw;margin:0;padding:11px 18px;border-radius:999px;background:#16181d;color:#fff;font-weight:600;font-size:15px;text-align:center}
 .lb-btn.go{background:#16181d;color:#fff;box-shadow:var(--w-soft-2)}
 #lobby.editing .lb-title,#lobby.editing .lb-name,#lobby.editing .lb-dim,#lobby.editing .lb-acts{display:none}
@@ -444,7 +448,7 @@ html.lobby #chat,html.lobby #touch,html.lobby #hint,html.lobby #tags,html.lobby 
 #lbEditor>*{pointer-events:auto}
 #lbBack{position:absolute;left:calc(24px + env(safe-area-inset-left,0px));top:calc(var(--w-header-h) + 18px);width:56px;height:56px;border-radius:16px;border:0;background:#fff;box-shadow:var(--w-sh-2);font:800 26px Inter,sans-serif}
 #lbReset{position:absolute;right:calc(4vw + min(46vw,760px) + 18px);top:calc(var(--w-header-h) + 18px);height:56px;padding:0 20px;border-radius:16px;border:0;background:#fff;box-shadow:var(--w-sh-2);font:800 18px Inter,'Asta Sans',sans-serif;cursor:pointer}
-#lbReset:active{transform:scale(.97)}
+#lbReset,#lbBack{transition:var(--w-t-press)}#lbReset:active,#lbBack:active{scale:var(--w-press-s);transition:var(--w-t-down)}
 .lk-panel{position:absolute;right:4vw;top:calc(var(--w-header-h) + 12px);bottom:5vh;width:min(46vw,760px);overflow:auto;padding:6px 10px 20px 6px}
 .lk-tabs{display:flex;gap:10px;margin-bottom:18px}
 .lk-tab{white-space:nowrap;border:0;background:#fff;border-radius:14px;padding:10px 18px;font-weight:800;font-size:16px;box-shadow:var(--w-sh-2)}
@@ -471,10 +475,10 @@ html.lobby #chat,html.lobby #touch,html.lobby #hint,html.lobby #tags,html.lobby 
 }
 /* 설정 창(Tab) */
 html.notags #tags{display:none}
-#settings[hidden]{display:none}
+#settings[hidden]{display:none;opacity:0;pointer-events:none;transition:var(--w-t-out)}
 /* 콘서트 메뉴(무대 마이크): BEAT 카드 4개, AUTOTUNE Strength 1~10 */
 #cc{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.18);font-family:Inter,"Asta Sans",system-ui,sans-serif;text-shadow:none}
-#cc[hidden]{display:none}
+#cc[hidden]{display:none;opacity:0;pointer-events:none;transition:var(--w-t-out)}
 .cc-card{background:#fff;color:#000;border-radius:44px;box-shadow:0 6px 26px rgba(0,0,0,.18);padding:34px 30px 40px;width:min(560px,calc(100vw - 24px));box-sizing:border-box;max-height:calc(100vh - 24px);overflow:auto}
 .cc-card h2{margin:0 0 18px;font-size:clamp(34px,6vw,46px);font-weight:800;letter-spacing:-.01em;line-height:1}
 .cc-card h2+.cc-lb{margin-top:-4px}
@@ -655,7 +659,7 @@ html.lobby #cc{display:none!important}
 .sn-rat button{height:36px;min-width:70px;padding:0 14px;border:0;border-radius:999px;background:#fff;color:#333;font:600 19px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .sn-rat button.on{font-weight:900;color:#000}
 .sn-dl{height:58px;padding:0 24px;border:0;border-radius:12px;background:#fff;color:#000;font:900 26px "Asta Sans",Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.3)}
-.sn-dl:active,.sn-rat button:active{transform:scale(.96)}
+.sn-dl,.sn-rat button{transition:var(--w-t-press)}.sn-dl:active,.sn-rat button:active{scale:var(--w-press-s);transition:var(--w-t-down)}
 .touch .sn-dl{height:50px;font-size:22px}
 /* 이모트·댄스 휠(js/emote.js): 흰 팔각형 8조각 */
 .wp-wheel{width:min(440px,calc(100vw - 24px),calc(100vh - 24px));aspect-ratio:1;filter:drop-shadow(0 6px 14px rgba(0,0,0,.28))}
@@ -734,6 +738,16 @@ html.lobby:has(#lobby.editing) #people{display:none}
 .ld-txt span:nth-child(2){animation-delay:.2s}
 .ld-txt span:nth-child(3){animation-delay:.4s}
 @keyframes ldDot{0%,20%{opacity:.15}40%,100%{opacity:1}}
+/* ---------- 모션(규격은 wae.css) ----------
+   3D 를 그리는 중이라 흐린 유리는 쓰지 않고, 창은 흐려지기 + 가운데 카드만 자라난다 */
+#settings,#cc{transition:var(--w-t-in)}
+#settings>*,#cc>*{scale:1;transition:var(--w-t-in)}
+#settings[hidden]>*,#cc[hidden]>*{scale:var(--w-pop-s);transition:var(--w-t-out)}
+@starting-style{#settings,#cc{opacity:0}#settings>*,#cc>*{scale:var(--w-pop-s)}}
+#wpanel,#bigmap{animation:var(--w-a-fade)}
+.wp-card{animation:var(--w-a-pop)}
+.lb-dim a{transition:var(--w-t-press)}
+@media (prefers-reduced-motion:reduce){.tbtn:active,.tb:active{scale:1}}
 </style>
 <!-- Vercel Web Analytics (방문자·페이지뷰, 대시보드 Analytics 탭). 프로젝트에서 Web Analytics 를 켜야 /_vercel/insights 가 생김 -->
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
@@ -873,7 +887,7 @@ mainMod?.then((m) => setTimeout(() => m.prewarm?.(), 0)).catch(() => {});
 const PROFILE_KEY = 'wae_sso_profile';
 const loadP = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { return null; } };
 const saveP = (p) => { try { p ? localStorage.setItem(PROFILE_KEY, JSON.stringify(p)) : localStorage.removeItem(PROFILE_KEY); } catch {} };
-const handleOf = (email, name) => String((email && email.split('@')[0]) || name || 'guest').toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 30);
+const handleOf = (name) => String(name || 'guest').toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 30);
 let sso = null;
 // 예전에 손님으로 들어왔던 브라우저(guest_* 또는 익명): 이제 회원만 들어오므로 로그아웃시킨다
 const isGuest = (u) => !!u && (u.isAnonymous || /^guest_/.test(u.uid));
@@ -899,7 +913,7 @@ async function startLocal() {
   if (!uid) { uid = 'g' + Math.random().toString(36).slice(2, 10); sessionStorage.setItem('epworld:uid', uid); }
   const name = q.get('name') || 'Guest ' + uid.slice(1, 5).toUpperCase();
   mountProfile(document.getElementById('account'), { user: { name }, fullscreen: false, onSignOut: () => location.reload() });
-  start(localStore({ uid, name, handle: handleOf(null, name), photo: '' }));
+  start(localStore({ uid, name, handle: handleOf(name), epId: handleOf(name), photo: '' }));
 }
 
 async function boot(cfg) {
@@ -923,8 +937,8 @@ async function boot(cfg) {
   const u = auth.currentUser;
   if (!u) { gate.login(); return; }
   const p = profile && profile.uid === u.uid ? profile : {};
-  const name = u.displayName || p.name || (p.email ? p.email.split('@')[0] : '') || 'Me';
-  const me = { uid: u.uid, name, handle: handleOf(u.email || p.email, name), photo: u.photoURL || p.picture || '', email: u.email || p.email || '' };
+  const name = p.name || u.displayName || 'Me';
+  const me = { uid: u.uid, name, handle: p.handle || handleOf(name) /* EP 아이디 */, epId: p.handle || '', photo: u.photoURL || p.picture || '', email: u.email || p.email || '' };
   const acct = document.getElementById('account');
   mountProfile(acct, {
     fullscreen: false, // 위 줄에 #fs 가 이미 있음

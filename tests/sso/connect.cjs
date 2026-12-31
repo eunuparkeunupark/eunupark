@@ -1,106 +1,9 @@
 // Connect(옛 Diary + 옛 Connect 통합) SSO + 공통 셸(오른쪽 위 프로필·알림, + 버튼) + 작성기 브라우저 테스트
 const { chromium } = require('playwright');
-const fs = require('fs');
-const CLIENT = fs.readFileSync(require('path').join(__dirname, '../../apps/auth/public/client.js'), 'utf8');
 const { avatarInitial, gateShown, signOut } = require('./ui.cjs');
-const base = 'http://whyconnect.eunupark.com:8771';
-// Connect 는 (옛 Diary 처럼) 로그인 전에도 피드를 보여 준다(게이트 대신 오른쪽 위 Sign in 버튼). 더 읽기·좋아요·댓글·쓰기에서 로그인 창.
-// Connect: 위 탭(Ancestry·Today·Lists·Recommendation)은 로그인 게이트, 프로필(#/u/…)·글(#/e/…)·검색은 로그인 없이 보이고 오른쪽 위 Sign in 버튼.
-const loggedOutView = async (page) => (await gateShown(page)) && (await page.locator('.w-avatar').count()) === 0;
-const profileLoggedOut = async (page) => !(await gateShown(page)) && (await page.locator('#account button', { hasText: 'Sign in' }).count()) === 1 && (await page.locator('.w-avatar').count()) === 0;
-// 가짜 데이터: 아는 사람 한 명(Johnson David, 52일 21시간 함께)
-const SEED = {
-  'diary_usernames/jdavid': { uid: 'u2' },
-  'diary_users/u2': { username: 'jdavid', name: 'Johnson David', bio: '', avatar: null, accountType: 'anyone', commentPolicy: 'allowed', entryCount: 0, postCount: 0, listPublic: true },
-  // 홈 피드: 공개 글 하나 + 친구공개 글 하나(아는 사람이라 보임) + 나만 보기(안 보임)
-  'diary_entries/8000000000001a': { uid: 'u2', type: 'post', seq: 2, date: '2026-12-27', title: 'Morning walk', body: 'Coffee by the river', thumbs: [], mood: 0, visibility: 'anyone', likes: 3, views: 5, comments: 0, createdAt: Date.now() - 3600e3 },
-  'diary_entries/8000000000002a': { uid: 'u2', type: 'post', seq: 1, date: '2026-12-26', title: 'Friends only note', body: 'Dinner', thumbs: [], mood: 0, visibility: 'friends', likes: 0, views: 0, comments: 0, createdAt: Date.now() - 86400e3 },
-  'diary_entries/8000000000003a': { uid: 'u2', type: 'post', seq: 3, date: '2026-12-28', title: 'Secret', body: '', thumbs: [], mood: 0, visibility: 'only', likes: 0, views: 0, comments: 0, createdAt: Date.now() },
-  'connect_friends/u2/u/u1': { at: 1 }, // David 가 나를 친구로 넣어 둠 → 친구공개 글이 보임
-  'connect_lists/u1': { people: { u2: { secs: 52 * 86400 + 21 * 3600, days: 40, last: Date.now() - 3 * 86400e3 } } },
-};
-const RECS = { recs: [{ user: { id: 'u2', username: 'jdavid', name: 'Johnson David', avatar: null }, reason: { kind: 'seen', days: 4 } }] };
-const FAKE = {
-  'firebase-app.js': `export const initializeApp=c=>{(window.__fb=window.__fb||{calls:[],writes:[],reads:[]}).cfg=c;return{c}}`,
-  'firebase-auth.js': `
-    const st=()=>(window.__fb=window.__fb||{calls:[],writes:[],reads:[]});
-    const subs=[]; const saved=(()=>{try{return JSON.parse(localStorage.getItem('__fakeuser')||'null')}catch{return null}})();
-    const tok=u=>u&&Object.assign(u,{getIdToken:async()=>'IDT'});
-    const auth={currentUser:tok(saved), authStateReady: async()=>{}};
-    const persist=()=>{try{auth.currentUser?localStorage.setItem('__fakeuser',JSON.stringify(auth.currentUser)):localStorage.removeItem('__fakeuser')}catch{}};
-    const fire=()=>subs.forEach(f=>f(auth.currentUser));
-    export const getAuth=()=>auth; export const connectAuthEmulator=()=>{};
-    export const onAuthStateChanged=(a,cb)=>{subs.push(cb);Promise.resolve().then(()=>cb(auth.currentUser));return()=>{}};
-    export const signInWithCustomToken=async(a,t)=>{st().calls.push('customToken:'+t);auth.currentUser=tok({uid:'u1',displayName:null,email:null,photoURL:null});persist();fire();return{}};
-    export const signOut=async()=>{st().calls.push('signOut');auth.currentUser=null;persist();fire()};
-    export class GoogleAuthProvider{ static credential(){return{}} }
-    export const signInWithPopup=async()=>{st().calls.push('popup');throw Object.assign(new Error('popup'),{code:'auth/popup-closed-by-user'})};
-    export const signInWithCredential=async()=>({});`,
-  'firebase-firestore.js': `
-    const st=()=>(window.__fb=window.__fb||{calls:[],writes:[],reads:[]});
-    const mem=(()=>{try{return JSON.parse(localStorage.getItem('__fakedb')||'{}')}catch{return{}}})();
-    const save=()=>{try{localStorage.setItem('__fakedb',JSON.stringify(mem))}catch{}};
-    const subs2=new Set(); // onSnapshot 구독
-    const db={}; export const getFirestore=()=>db; export const connectFirestoreEmulator=()=>{};
-    export const doc=(d,...p)=>({path:(d.path?d.path+'/':'')+p.join('/'),id:p[p.length-1]});
-    export const collection=(d,...p)=>({path:(d.path?d.path+'/':'')+p.join('/')});
-    export const getDoc=async(r)=>{st().reads.push(r.path);const v=mem[r.path];return{exists:()=>!!v,data:()=>v||{},id:r.id}};
-    // where(==, array-contains)·orderBy·limit·startAfter 만 흉내 낸다. 값이 없는 옛 시험은 그대로 빈 목록.
-    const run=(q)=>{const base=q.path||'';const n=base.split('/').length;const at=(o,k)=>k.split('.').reduce((v,x)=>v==null?v:v[x],o);
-      let ks=Object.keys(mem).filter(k=>k.startsWith(base+'/')&&k.split('/').length===n+1).sort();
-      let lim=Infinity;
-      for(const c of q.cs||[]){if(c.t==='w')ks=ks.filter(k=>{const v=at(mem[k],c.f);return c.op==='=='?v===c.v:c.op==='array-contains'?Array.isArray(v)&&v.includes(c.v):true});
-        if(c.t==='o')ks.sort((a,b)=>(at(mem[a],c.f)-at(mem[b],c.f))*(c.d==='desc'?-1:1));
-        if(c.t==='s')ks=ks.slice(ks.indexOf(c.p)+1);
-        if(c.t==='l')lim=c.n}
-      const docs=ks.slice(0,lim).map(k=>({id:k.split('/').pop(),ref:{path:k},data:()=>mem[k],exists:()=>true}));return{docs,forEach:(f)=>docs.forEach(f),empty:!docs.length,size:docs.length}};
-    export const getDocs=async(q)=>{st().reads.push('list:'+(q.path||''));return run(q)};
-    export const query=(c,...cs)=>({path:c.path,cs}); export const where=(f,op,v)=>({t:'w',f,op,v}); export const orderBy=(f,d)=>({t:'o',f,d}); export const limit=(n)=>({t:'l',n}); export const startAfter=(d)=>({t:'s',p:d.ref.path});
-    export const onSnapshot=(q,cb)=>{const f=()=>cb(run(q));subs2.add(f);Promise.resolve().then(()=>subs2.has(f)&&f());return()=>subs2.delete(f)};
-    const TS={__ts:1}; const real=(v)=>v===TS?Date.now():v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,real(x)])):v;
-    const put=(o,d)=>{for(const[k,v]of Object.entries(d)){const ks=k.split('.');let t=o;while(ks.length>1){const x=ks.shift();t=t[x]={...(t[x]||{})}}t[ks[0]]=real(v)}return o};
-    const mix=(o,d)=>{const r={...(o||{})};for(const[k,v]of Object.entries(d))r[k]=v&&typeof v==='object'&&!Array.isArray(v)?mix(r[k],v):v;return r};
-    // 시험에서 남이 쓴 것처럼 넣기
-    window.__put=(path,d)=>{mem[path]=mix(mem[path],d);save();subs2.forEach(f=>f())};
-    export const writeBatch=()=>{const ops=[];return{set:(r,d,o)=>ops.push(['set',r,d,o]),update:(r,d)=>ops.push(['update',r,d]),delete:(r)=>ops.push(['delete',r]),commit:async()=>{ops.forEach(([k,r,d,o])=>{st().writes.push(k+':'+r.path);if(k==='set')mem[r.path]=o&&o.merge?mix(mem[r.path],real(d)):real({...d});if(k==='update')mem[r.path]=put({...(mem[r.path]||{})},d);if(k==='delete')delete mem[r.path]});save();subs2.forEach(f=>f())}}};
-    export const increment=(n)=>n; export const serverTimestamp=()=>TS; export const deleteField=()=>null;`,
-};
-async function setup(ctx, { session, authDown, seed }) {
-  const page = await ctx.newPage(); const errors = [], reqs = [], api = [];
-  if (seed) await page.addInitScript((d) => { if (!localStorage.getItem('__fakedb')) localStorage.setItem('__fakedb', JSON.stringify(d)); }, seed);
-  // 테스트 서버는 http 라 crypto.randomUUID 가 없다(실제는 https)
-  await page.addInitScript(() => { if (!crypto.randomUUID) crypto.randomUUID = () => '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (Math.random() * 16 >> c / 4)).toString(16)); });
-  page.on('pageerror', e => errors.push(e.message));
-  await page.route('**/*', r => {
-    const u = new URL(r.request().url());
-    if (['whyconnect.eunupark.com', '127.0.0.1'].includes(u.hostname)) {
-      if (u.pathname.startsWith('/api/')) {
-        api.push(r.request().method() + ' ' + u.pathname);
-        if (u.pathname === '/api/share' && !/agree/.test(r.request().postData() || '')) return r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'location_consent', version: 'V1' }) });
-        const body = u.pathname === '/api/recs' ? RECS : { ok: true };
-        return r.fulfill({ status: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-      }
-      return r.continue();
-    }
-    if (u.hostname === 'www.gstatic.com') return r.fulfill({ status: 200, headers: { 'content-type': 'text/javascript', 'access-control-allow-origin': '*' }, body: FAKE[u.pathname.split('/').pop()] || '' });
-    if (u.hostname === 'auth.eunupark.com') {
-      reqs.push(r.request().method() + ' ' + u.pathname);
-      if (authDown && u.pathname !== '/client.js') return r.abort();
-      const cors = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'cache-control': 'no-store' };
-      const J = b => r.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(b) });
-      if (u.pathname === '/client.js') return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'text/javascript' }, body: CLIENT });
-      if (u.pathname === '/api/session') return J(session.value);
-      if (u.pathname === '/api/logout') { session.value = { user: null }; return J({ ok: true }); }
-      if (u.pathname === '/login') return r.fulfill({ status: 200, headers: { 'content-type': 'text/html' }, body: '<h1>login</h1>' });
-    }
-    if (process.env.SHOT && /^fonts\.(googleapis|gstatic)\.com$/.test(new URL(r.request().url()).hostname)) return r.continue();
-    return r.abort();
-  });
-  return { page, errors, reqs, api };
-}
-const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: null }, customToken: 'CT' };
+const { base, setup, U, SEED, loggedOutView, profileLoggedOut } = require('./connect-kit.cjs')(8771);
 (async () => {
-  const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP whyconnect.eunupark.com 127.0.0.1'] }); const out = []; const rec = (n, ok, d) => out.push([n, ok, d]);
+  const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP whyconnect.eunupark.com 127.0.0.1'] }); const out = []; const rec = (n, ok, d) => out.push([n, ok, d]); let F; // 올려 볼 파일들(C7 에서 만듦)
   { const ctx = await browser.newContext(); const { page, errors, reqs } = await setup(ctx, { session: { value: U } });
     await page.goto(base + '/#/'); await page.waitForTimeout(3000);
     await require('./ui.cjs').shot(page, 'connect');
@@ -140,49 +43,65 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
   { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U } });
     const shot = require('./ui.cjs').shot;
     const entries = () => page.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('__fakedb') || '{}')).filter(([k]) => /^diary_entries\/[^/]+$/.test(k)).map(([k, v]) => ({ id: k.split('/')[1], ...v })));
-    const post = async () => { await page.locator('.composer button[type=submit]').click(); await page.waitForURL(/#\/e\/[^/]+$/, { timeout: 8000 }).catch(() => {}); await page.waitForTimeout(700); };
+    const post = async () => { const ti = page.locator('.c-title'); if (await ti.count() && !(await ti.inputValue())) await ti.fill('제목'); await page.locator('.composer button[type=submit]').click(); await page.waitForURL(/#\/e\/[^/]+$/, { timeout: 8000 }).catch(() => {}); await page.waitForTimeout(700); };
     await page.goto(base + '/#/'); await page.waitForTimeout(2500);
     await page.goto(base + '/#/new'); await page.waitForTimeout(1200);
-    const form = await page.evaluate(() => ({ kids: [...document.querySelector('.c-fields').children].map((x) => x.className), add: document.querySelector('.c-addfile span:not(.ico)')?.textContent, any: !document.querySelector('.c-fields input[type=file]').accept && document.querySelector('.c-fields input[type=file]').multiple, picks: document.querySelectorAll('.composer .seg, .composer [role=radio], .c-title').length }));
+    const form = await page.evaluate(() => ({ kids: [...document.querySelector('.c-fields').children].map((x) => x.className), add: document.querySelector('.c-addfile span:not(.ico)')?.textContent, any: !document.querySelector('.c-fields input[type=file]').accept && document.querySelector('.c-fields input[type=file]').multiple, picks: document.querySelectorAll('.composer .seg, .composer [role=radio]:not(.vis-row)').length }));
     await shot(page, 'connect-new');
-    rec('C7 + 작성기 = Add file(아무 파일, 여러 개) + 글 칸, 종류 고르기·제목 없음', form.kids.join() === 'c-tiles-wrap,c-body' && form.add === 'Add file' && form.any && !form.picks, form);
+    rec('C7 + 작성기 = 제목 + Add file(아무 파일, 여러 개) + 글 칸, 종류 고르기 없음', form.kids.join() === 'c-title,c-tiles-wrap,c-body' && form.add === 'Add file' && form.any && !form.picks, form);
     await page.locator('.composer button[type=submit]').click(); await page.waitForTimeout(200);
     const empty = await page.locator('.composer .form-error').textContent();
-    await page.locator('textarea.c-body').fill('제목 없는 글'); await post();
+    await page.locator('textarea.c-body').fill('짧은 글'); await page.locator('.composer button[type=submit]').click(); await page.waitForTimeout(200); const still = page.url().endsWith('#/new');
+    await page.locator('.c-title').fill('첫 글'); await page.locator('.c-title').press('Enter'); const toBody = await page.evaluate(() => document.activeElement.className === 'c-body' && location.hash === '#/new'); await post();
     const [t] = await entries();
-    rec('C8 글만 쓰면 짧은 글(post, 제목 빈 값, 기분 0), 빈 글은 안 올라감', /Write something/.test(empty) && t.type === 'post' && t.title === '' && t.mood === 0 && t.body === '제목 없는 글' && !t.items && (await page.locator('.entry .badge').count()) === 0 && !errors.length, { empty, t, errors });
+    rec('C8 제목이 없으면 안 올라감, 제목에서 Enter 는 글 칸으로, 글만 쓰면 짧은 글(post)', /Add a title/.test(empty) && still && toBody && t.type === 'post' && t.title === '첫 글' && t.mood === 0 && t.body === '짧은 글' && !t.items && (await page.locator('.entry .badge').count()) === 0 && !errors.length, { empty, still, toBody, t, errors });
 
     // 사진 둘 + 음악 + PDF 를 한 글에
     const png = async (c) => Buffer.from((await page.evaluate((c) => { const k = document.createElement('canvas'); k.width = 640; k.height = 480; const x = k.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 640, 480); x.fillStyle = '#fff'; x.beginPath(); x.arc(320, 240, 120, 0, 7); x.fill(); return k.toDataURL('image/png'); }, c)).split(',')[1], 'base64');
     const wav = Buffer.alloc(44 + 8000 * 2); wav.write('RIFF', 0); wav.writeUInt32LE(36 + 16000, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(16000, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(16000, 40);
-    const F = { red: { name: 'red.png', mimeType: 'image/png', buffer: await png('#c96a5b') }, blue: { name: 'blue.png', mimeType: 'image/png', buffer: await png('#5b86c9') },
+    F = { red: { name: 'red.png', mimeType: 'image/png', buffer: await png('#c96a5b') }, blue: { name: 'blue.png', mimeType: 'image/png', buffer: await png('#5b86c9') },
       song: { name: 'My song.wav', mimeType: 'audio/wav', buffer: wav }, pdf: { name: 'notes.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') } };
     await page.goto(base + '/#/new'); await page.waitForTimeout(800);
     await page.locator('.c-fields input[type=file]').setInputFiles([F.red, F.song, F.pdf]);
     await page.locator('.c-tile .c-remove').nth(2).waitFor(); await page.locator('.c-fields input[type=file]').setInputFiles([F.blue]);
     await page.locator('.c-tile .c-remove').nth(3).waitFor(); await page.waitForTimeout(300);
-    await page.locator('textarea.c-body').fill('오늘 찍은 사진이랑 노래'); await shot(page, 'connect-new-files'); await post();
+    await page.locator('.c-title').fill('산책'); await page.locator('.c-itemcap').nth(0).fill('붉은 원\n두 번째 줄\n세 번째 줄'); await page.locator('.c-itemcap').nth(1).fill('돌아오며 들은 노래'); await page.locator('textarea.c-body').fill('오늘 찍은 사진이랑 노래'); await shot(page, 'connect-new-files'); await post();
     const m = (await entries()).find((e) => e.type === 'mixed');
-    const shown = { photos: await page.locator('.entry .e-photo').count(), music: await page.locator('.entry .e-music').count(), file: await page.locator('.entry .e-file', { hasText: 'notes.pdf' }).count(), body: await page.locator('.entry .e-body').innerText().catch(() => '') };
+    const shown = { photos: await page.locator('.entry .e-photo').count(), music: await page.locator('.entry .e-music').count(), file: await page.locator('.entry .e-file', { hasText: 'notes.pdf' }).count(), body: await page.locator('.entry .e-body').innerText().catch(() => ''), title: await page.locator('.entry .e-title').innerText(), caps: (await page.locator('.entry figcaption').allInnerTexts()).join('|'), order: await page.evaluate(() => { const y = (s) => document.querySelector('.entry ' + s).getBoundingClientRect().top; return y('.e-title') < y('.e-body') && y('.e-body') < y('.e-photo') && y('.e-photo') < y('figcaption') && y('.e-car figcaption') < y('.e-stats') && y('.e-music') < y('.e-stats'); }) };
     await shot(page, 'connect-entry');
-    rec('C9 사진·음악·PDF 를 한 글에 섞어 올림(mixed, 순서대로)', !!m && m.items.map((x) => x.k).join('') === 'pafp' && m.thumbs.length === 4 && m.items[2].p0 === 1 && m.title === '' && shown.photos === 2 && shown.music === 1 && shown.file === 1 && /노래/.test(shown.body) && !errors.length, { items: m?.items, shown, errors });
+    rec('C9 사진·음악·PDF 를 한 글에 섞어 올림(mixed, 순서대로), 파일마다 캡션과 본문·제목이 따로', !!m && m.items.map((x) => x.k).join('') === 'pafp' && m.thumbs.length === 4 && m.items[2].p0 === 1 && m.title === '산책' && m.caps?.length === 4 && m.caps[1] === '돌아오며 들은 노래' && m.body === '오늘 찍은 사진이랑 노래' && shown.title === '산책' && /^붉은 원\n두 번째 줄\n세 번째 줄\|돌아오며 들은 노래$/.test(shown.caps) && shown.order && shown.photos === 2 && shown.music === 1 && shown.file === 1 && /노래/.test(shown.body) && !errors.length, { items: m?.items, shown, errors });
 
     // 프로필: 종류만 뽑아 보기
     const uname = await page.evaluate(() => JSON.parse(localStorage.getItem('__fakedb'))['diary_users/u1'].username);
     await page.goto(base + '/#/u/' + uname); await page.waitForTimeout(1200); await shot(page, 'connect-all');
-    const chips = await page.locator('.chips .chip').allInnerTexts(); const all = await page.locator('.grid .card').count();
+    const cardEl = page.locator('.grid a.media-card').first(), overAt = () => cardEl.locator('.over').evaluate((e) => { const c = getComputedStyle(e), n = c.backgroundColor.match(/[\d.]+/g); return { op: +c.opacity, text: e.innerText, grey: n[0] === n[1] && n[1] === n[2], blur: /blur/.test(c.backdropFilter) }; });
+    await page.mouse.move(2, 2); await page.waitForTimeout(300); const off = await overAt(); await cardEl.hover(); await page.waitForTimeout(400); const on = await overAt(); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/connect-hover.png` });
+    rec('C9a 사진 카드에 마우스를 대면 흐린 회색 위에 제목만', off.op === 0 && on.op === 1 && on.text.trim() === '산책' && on.grey && on.blur, { off, on });
+    const film = await page.locator('.grid .card').evaluateAll((els) => els.map((c) => { const k = c.getBoundingClientRect(), p = c.querySelector('.film-pic').getBoundingClientRect(); return { t: c.querySelector('.film-title').textContent, d: c.querySelector('.film-date').textContent, n: [...c.querySelectorAll('.film-n')].map((x) => x.textContent).join(), side: Math.round(p.left - k.left), foot: Math.round(k.bottom - p.bottom), sq: Math.abs(p.width - p.height) < 1, bg: getComputedStyle(c).backgroundColor }; }));
+    rec('C9q 카드 = 필름 사진: 흰 테두리, 굵은 아래쪽에 제목·날짜·좋아요·댓글 수', film.length === 2 && film.every((f) => f.t && /^[A-Z][a-z]{2} \d+, \d{4}$/.test(f.d) && f.n === '0,0' && f.side >= 8 && f.foot >= f.side * 4 && f.sq && f.bg === 'rgb(255, 255, 255)') && film[0].t === '산책', film);
+    const chips = await page.locator('.chips .chip').evaluateAll((els) => els.map((e) => (e.innerText.trim() || !e.querySelector('svg') ? '글자' : e.getAttribute('aria-label')))); const all = await page.locator('.grid .card').count();
     const tap = async (k) => { await page.locator(`.chip[data-k="${k}"]`).click(); await page.waitForTimeout(250); };
     await tap('p'); const photos = await page.locator('.grid button.card img').count(); await shot(page, 'connect-photos');
     await page.locator('.grid button.card').first().click(); await page.waitForTimeout(500);
     const count1 = await page.locator('.viewer-count').textContent(); await shot(page, 'connect-photo-view');
+    // 사진 뒤는 거의 검정, 캡처하려는 낌새(단축키·창이 초점을 잃음·앱을 벗어남)면 사진이 까맣게
+    const black = () => page.evaluate(() => /brightness\(0\)/.test(getComputedStyle(document.querySelector('.viewer img')).filter));
+    const fire = (type, init) => page.evaluate(([t, i]) => { window.dispatchEvent(i ? new KeyboardEvent(t, i) : new Event(t)); }, [type, init]);
+    const guard = { dim: await page.evaluate(() => getComputedStyle(document.querySelector('.overlay')).backgroundColor), plain: await black() };
+    await fire('blur'); guard.blur = await black(); await shot(page, 'connect-nocap'); await fire('focus'); guard.focus = await black();
+    await fire('keydown', { key: 'Shift', shiftKey: true, metaKey: true }); guard.keys = await black(); await fire('pointerdown'); guard.click = await black();
+    await fire('keyup', { key: 'PrintScreen' }); guard.prt = await black(); await fire('pointerdown');
+    guard.menu = await page.evaluate(() => !document.querySelector('.viewer img').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+    await page.emulateMedia({ media: 'print' }); guard.print = await page.evaluate(() => getComputedStyle(document.querySelector('.viewer img')).visibility); await page.emulateMedia({ media: null });
+    rec('C9h 사진을 크게 보면 뒤가 검고, 캡처하려 하면 사진이 까맣게(돌아오면 다시 보임), 우클릭 저장·인쇄 막음', guard.dim === 'rgba(0, 0, 0, 0.92)' && !guard.plain && guard.blur && !guard.focus && guard.keys && !guard.click && guard.prt && guard.menu && guard.print === 'hidden' && !errors.length, { guard, errors });
     await page.keyboard.press('ArrowRight'); const count2 = await page.locator('.viewer-count').textContent();
     await page.locator('.viewer .post-link').click(); await page.waitForTimeout(700); const toPost = page.url().endsWith('#/e/' + m.id) && !(await page.locator('.viewer').count());
     await page.goto(base + '/#/u/' + uname); await page.waitForTimeout(1000);
     await tap('a'); const songs = await page.locator('.media-row .e-music', { hasText: 'My song' }).count(); await shot(page, 'connect-music');
     await page.locator('.media-row .e-play').click(); await page.waitForTimeout(600); const plays = await page.evaluate(() => /^blob:/.test(document.querySelector('.media-row audio')?.src || ''));
     await tap('f'); const files = await page.locator('.media-row .e-file').count();
-    await tap('v'); const none = await page.locator('.empty').innerText(); await tap('');
-    rec('C9b 프로필 All·Photo·Video·Music·File: 글에서 그 파일만 뽑아 봄, 사진은 이어 넘기고 View post 로 그 글', chips.join() === 'All,Photo,Video,Music,File' && all === 2 && photos === 2 && count1 === '1 / 2' && count2 === '2 / 2' && toPost && songs === 1 && plays && files === 1 && none === 'No videos yet' && !errors.length, { chips, all, photos, count1, count2, toPost, songs, plays, files, none, errors });
+    await tap('v'); const none = await page.locator('.empty').innerText(); await tap('t'); const texts = await page.locator('.grid .card').evaluateAll((els) => els.map((e) => e.getAttribute('href')).join()); await shot(page, 'connect-text'); await tap('');
+    rec('C9b 프로필 아이콘 All·Photo·Video·Music·File·Text: 글에서 그 파일만 뽑아 봄, Text 는 글만 있는 글, 사진은 이어 넘기고 View post 로 그 글', chips.join() === 'All,Photo,Video,Music,File,Text' && texts === '#/e/' + t.id && all === 2 && photos === 2 && count1 === '1 / 2' && count2 === '2 / 2' && toPost && songs === 1 && plays && files === 1 && none === 'No videos yet' && !errors.length, { chips, all, photos, count1, count2, toPost, songs, plays, files, none, texts, errors });
 
     // 고치기: 글에 파일을 더하면 mixed, 섞은 글에서 음악을 빼면 그 조각만 지움
     await page.goto(base + '/#/e/' + t.id + '/edit'); await page.waitForTimeout(900);
@@ -190,7 +109,21 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     await page.goto(base + '/#/e/' + m.id + '/edit'); await page.waitForTimeout(900);
     await page.locator('.c-tile .c-remove').nth(1).click(); await post();
     const after = await page.evaluate(([a, b]) => { const d = JSON.parse(localStorage.getItem('__fakedb')); return { t: d['diary_entries/' + a], m: d['diary_entries/' + b], song: `diary_entries/${b}/media/0` in d, pdf: `diary_entries/${b}/media/1` in d, ph: [0, 1, 2, 3].filter((i) => `diary_entries/${b}/photos/${i}` in d).join('') }; }, [t.id, m.id]);
-    rec('C9c 고치기: 글에 파일 더하기 → mixed, 음악 빼기 → 그 조각만 지우고 사진 자리 맞춤', after.t.type === 'mixed' && after.t.items[0].k === 'f' && after.t.body === '제목 없는 글' && after.m.items.map((x) => x.k).join('') === 'pfp' && !after.song && after.pdf && after.ph === '02' && !errors.length, { after: { ...after, t: { ...after.t, thumbs: 0 }, m: { ...after.m, thumbs: 0 } }, errors });
+    rec('C9c 고치기: 글에 파일 더하기 → mixed, 음악 빼기 → 그 조각만 지우고 사진 자리 맞춤', after.t.type === 'mixed' && after.t.items[0].k === 'f' && after.t.body === '짧은 글' && after.m.caps.length === 3 && !after.m.caps[1] && after.m.items.map((x) => x.k).join('') === 'pfp' && !after.song && after.pdf && after.ph === '02' && !errors.length, { after: { ...after, t: { ...after.t, thumbs: 0 }, m: { ...after.m, thumbs: 0 } }, errors });
+
+    // 날짜 따로 정하기: 보이는 날짜만 바뀌고 진짜 올린 때는 Original date 버튼으로
+    const today = await page.evaluate(() => new Date().toLocaleDateString('en-CA'));
+    await page.goto(base + '/#/e/' + t.id); await page.waitForTimeout(800); const plain = await page.locator('.orig-btn').count();
+    await page.goto(base + '/#/new'); await page.waitForTimeout(900); const d0 = await page.locator('.c-date').inputValue();
+    await page.locator('.c-title').fill('작년 여름'); await page.locator('textarea.c-body').fill('바다에 갔던 날'); await page.locator('.c-date').fill(''); await page.locator('.composer button[type=submit]').click(); await page.waitForTimeout(200); const noDate = await page.locator('.composer .form-error').textContent();
+    await page.locator('.c-date').fill('2025-07-15'); await shot(page, 'connect-date'); await post();
+    const dated = (await entries()).find((e) => e.title === '작년 여름');
+    const label = await page.locator('.entry .e-date').innerText(); const ob = page.locator('.orig-btn'); const closed = await ob.innerText(); await ob.click(); const open = await ob.innerText(); await shot(page, 'connect-date-original');
+    await page.goto(base + '/#/e/' + dated.id + '/edit'); await page.waitForTimeout(900); const kept = await page.locator('.c-date').inputValue(); await page.locator('.c-date').fill('2024-02-29'); await post();
+    const re = (await entries()).find((e) => e.id === dated.id);
+    const year = new Date().getFullYear();
+    rec('C9p 글 날짜 정하기(기본 오늘, 고칠 때도), 진짜 올린 때는 그대로 · Original date 버튼으로 보임', !plain && d0 === today && /Check the date/.test(noDate) && dated.date === '2025-07-15' && Date.now() - dated.createdAt < 60000 && label === 'Jul 15, 2025' && closed === 'Original date' && new RegExp('^Posted .*' + year + '.*[AP]M$').test(open) && kept === '2025-07-15' && re.date === '2024-02-29' && re.createdAt === dated.createdAt && !errors.length, { plain, d0, today, noDate, dated, label, closed, open, kept, re: re.date, errors });
+    await page.locator('.e-more .icon-btn').click(); page.once('dialog', (d) => d.accept()); await page.locator('.e-menu .danger').click(); await page.waitForTimeout(900);
 
     // 옛 종류 글도 같은 화면: 사진마다 캡션 있는 Photo, 제목 있는 Music, Video, Article
     await page.evaluate((ids) => { const d = JSON.parse(localStorage.getItem('__fakedb')); const th = d['diary_entries/' + ids].thumbs[0]; const u = 'u1'; const base = { uid: u, date: '2026-01-02', mood: 0, visibility: 'anyone', likes: 0, views: 0, comments: 0, body: '' };
@@ -203,11 +136,74 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     const n = {}; for (const k of ['p', 'v', 'a', 'f']) { await tap(k); n[k] = await page.locator('.grid button.card, .media-row').count(); }
     await tap('v'); await page.locator('.grid button.card').click(); await page.waitForTimeout(400); const vbox = await page.locator('.viewer .e-video').boundingBox(); await page.keyboard.press('Escape'); await tap('');
     await page.goto(base + '/#/e/9100000000001a'); await page.waitForTimeout(700); const cap = await page.locator('.entry figcaption').allInnerTexts();
-    await page.goto(base + '/#/e/9100000000001a/edit'); await page.waitForTimeout(700); const oldForm = [await page.locator('.c-title').inputValue(), await page.locator('.c-itemcap').count(), await page.locator('textarea.c-body').count()].join();
+    await page.goto(base + '/#/e/9100000000001a/edit'); await page.waitForTimeout(700); const oldForm = [await page.locator('.c-title').inputValue(), await page.locator('.c-itemcap').count(), await page.locator('textarea.c-body').count()].join(), oldBody = await page.locator('textarea.c-body').inputValue();
     await page.locator('.c-title').fill('Old photos 2'); await post();
     await page.goto(base + '/#/e/9100000000004a/edit'); await page.waitForTimeout(700); const art = await page.locator('.is-article .rt').count(); await page.locator('.title-big').fill('Old article 2'); await post();
     const old = Object.fromEntries((await entries()).map((e) => [e.id, e]));
-    rec('C9d 옛 Photo·Music·Video·Article 글도 뽑아 보기·고치기(제목·캡션 그대로)', JSON.stringify(n) === JSON.stringify({ p: 5, v: 1, a: 1, f: 2 }) && vbox.width > 500 && cap.join() === 'first' && oldForm === 'Old photos,2,0' && old['9100000000001a'].title === 'Old photos 2' && old['9100000000001a'].type === 'photo' && old['9100000000001a'].caps[0] === 'first' && art === 1 && old['9100000000004a'].title === 'Old article 2' && old['9100000000004a'].blocks[0].photo === 0 && !errors.length, { n, vbox, cap, oldForm, art, errors });
+    rec('C9d 옛 Photo·Music·Video·Article 글도 뽑아 보기·고치기(제목·캡션 그대로)', JSON.stringify(n) === JSON.stringify({ p: 5, v: 1, a: 1, f: 2 }) && vbox.width > 500 && cap.join() === 'first' && oldForm === 'Old photos,2,1' && oldBody === '' && old['9100000000001a'].title === 'Old photos 2' && old['9100000000001a'].type === 'photo' && old['9100000000001a'].caps[0] === 'first' && art === 1 && old['9100000000004a'].title === 'Old article 2' && old['9100000000004a'].blocks[0].photo === 0 && !errors.length, { n, vbox, cap, oldForm, art, errors });
+
+    // 사진 20장까지. 큰 썸네일이 많아도 글 문서(1MiB)에 들어가게 줄인다
+    await page.goto(base + '/#/new'); await page.waitForTimeout(800);
+    await page.locator('.c-fields input[type=file]').setInputFiles(Array.from({ length: 21 }, (_, i) => ({ ...(i % 2 ? F.blue : F.red), name: `p${i}.png` })));
+    await page.locator('#toast', { hasText: 'Up to 20 in one post' }).waitFor({ timeout: 15000 }).catch(() => {}); const over = await page.locator('#toast', { hasText: 'Up to 20 in one post' }).count();
+    await page.waitForTimeout(300); const full = [await page.locator('.c-tile .c-remove').count(), await page.locator('.c-add').count()].join(); await shot(page, 'connect-new-20'); await post();
+    const big = (await entries()).find((e) => e.thumbs.length === 20); const bigPh = await page.evaluate((id) => Object.keys(JSON.parse(localStorage.getItem('__fakedb'))).filter((k) => k.startsWith(`diary_entries/${id}/photos/`)).length, big?.id);
+    const grid = await page.locator('.entry .e-photo').count(); await shot(page, 'connect-entry-20');
+    // 사진은 한 장씩: 첫 장 + 그 캡션, 버튼·키·밀기로 넘기면 캡션과 번호가 따라간다
+    await page.evaluate((id) => { const d = JSON.parse(localStorage.getItem('__fakedb')); const e = d['diary_entries/' + id]; e.caps = e.thumbs.map((_, i) => (i === 2 ? '' : `cap ${i + 1}`)); e.body = '소개 글'; localStorage.setItem('__fakedb', JSON.stringify(d)); }, big?.id);
+    await page.reload(); await page.locator('.entry .e-stage').waitFor(); await page.waitForTimeout(600);
+    const car = () => page.evaluate(() => { const q = (s) => document.querySelector('.entry ' + s); const st = q('.e-stage').getBoundingClientRect(); const c = q('.e-car figcaption');
+      const inView = [...document.querySelectorAll('.entry .e-slide')].map((s, i) => [i + 1, s.getBoundingClientRect()]).filter(([, b]) => b.right > st.left + 2 && b.left < st.right - 2).map(([i]) => i).join();
+      return { inView, n: q('.e-count').textContent, cap: c.hidden ? '' : c.textContent, prev: !q('.e-nav.prev').hidden, next: !q('.e-nav.next').hidden, dot: [...document.querySelectorAll('.entry .e-dots i')].findIndex((x) => x.classList.contains('on')) + 1, y: Math.round(scrollY),
+        order: q('.e-title').getBoundingClientRect().top < q('.e-body').getBoundingClientRect().top && q('.e-body').getBoundingClientRect().top < st.top && st.bottom <= c.getBoundingClientRect().top + (c.hidden ? 1e9 : 0) && c.getBoundingClientRect().bottom <= q('.e-stats').getBoundingClientRect().top }; });
+    const c1 = await car(); await page.locator('.entry .e-nav.next').click(); await page.waitForTimeout(700); const c2 = await car(); await shot(page, 'connect-entry-swipe');
+    await page.keyboard.press('ArrowRight'); await page.waitForTimeout(700); const c3 = await car();
+    await page.evaluate(() => { const t = document.querySelector('.entry .e-track-x'); t.dispatchEvent(new Event('pointerdown')); t.scrollTo({ left: t.clientWidth * 19, behavior: 'instant' }); }); await page.waitForTimeout(500); const c20 = await car();
+    await page.locator('.entry .e-slide').nth(19).locator('.e-photo').click(); await page.waitForTimeout(300); const vc = await page.locator('.viewer-count').innerText(); await page.keyboard.press('Escape');
+    const vp = page.viewportSize(); await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(500); const cm = await car(); await page.setViewportSize(vp); await page.waitForTimeout(300);
+    await page.locator('.entry .e-stats button[aria-label=Comments]').click(); await page.waitForTimeout(300); const cmt = await page.locator('.entry .compose input').isVisible();
+    rec('C9g 사진은 한 장씩 넘겨 봄: 제목·소개 글 → 첫 사진 → 그 사진의 글 → 좋아요·댓글, 버튼·키·밀기로 넘김', c1.inView === '1' && c1.n === '1 / 20' && c1.cap === 'cap 1' && !c1.prev && c1.next && c1.order && c2.inView === '2' && c2.n === '2 / 20' && c2.cap === 'cap 2' && c2.dot === 2 && c2.order && c2.y === c1.y && c3.inView === '3' && c3.cap === '' && c20.inView === '20' && c20.n === '20 / 20' && c20.cap === 'cap 20' && !c20.next && vc === '20 / 20' && cm.inView === '20' && cmt && !errors.length, { c1, c2, c3, c20, vc, cm, cmt, errors });
+    await page.goto(base + `/#/e/${big?.id}/edit`); await page.waitForTimeout(1200); await page.evaluate(() => { window.__fb.writes.length = 0; }); await page.locator('.c-tile .c-remove').nth(19).click(); await post();
+    const cut = await page.evaluate((id) => { const d = JSON.parse(localStorage.getItem('__fakedb')); return { n: d['diary_entries/' + id].thumbs.length, last: `diary_entries/${id}/photos/19` in d, eighteen: `diary_entries/${id}/photos/18` in d, wrote: window.__fb.writes.filter((w) => /^set:.*photos/.test(w)).length }; }, big?.id);
+    const slim = await page.evaluate(async () => { const { slimThumbs } = await import('/image.js'); const k = document.createElement('canvas'); k.width = 520; k.height = 390; const x = k.getContext('2d'); const im = x.createImageData(520, 390); for (let i = 0; i < im.data.length; i++) im.data[i] = i % 4 === 3 ? 255 : Math.random() * 130 + 60; x.putImageData(im, 0, 0);
+      const t = k.toDataURL('image/jpeg', 0.6); const out = await slimThumbs(Array(20).fill(t)); return { before: t.length * 20, after: out.reduce((n, y) => n + y.length, 0), jpeg: out.every((y) => y.startsWith('data:image/jpeg')), same: (await slimThumbs(['a', 'b'])).join('') === 'ab' }; });
+    rec('C9e 사진 20장까지(21번째는 안내), 고칠 때는 바뀐 사진만, 썸네일 합은 문서 한도 안', over >= 1 && full === '20,0' && bigPh === 20 && grid === 20 && cut.n === 19 && !cut.last && cut.eighteen && cut.wrote === 0 && slim.before > 900000 && slim.after <= 900000 && slim.jpeg && slim.same && !errors.length, { over, full, bigPh, grid, cut, slim, errors });
+
+    // 끌어서 순서 바꾸기(마우스): 새 글과 고치기
+    await page.goto(base + '/#/new'); await page.waitForTimeout(800);
+    await page.locator('.c-fields input[type=file]').setInputFiles([F.red, F.song, F.pdf, F.blue]); await page.locator('.c-tile .c-remove').nth(3).waitFor(); await page.waitForTimeout(300);
+    const kinds = () => page.locator('.c-tile.item .c-slot').evaluateAll((els) => els.map((x) => x.className.slice(-1)).join(''));
+    const mid = async (i) => { const b = await page.locator('.c-tile.item').nth(i).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    const pull = async (from, to) => { await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move(...to, { steps: 6 }); };
+    const start = await kinds(); const p0 = await mid(0), p2 = await mid(2);
+    await pull(p0, p2); await page.waitForTimeout(250); const lifted = await page.locator('.c-tiles.sorting .c-tile.drag').count(); await shot(page, 'connect-reorder'); await page.mouse.up(); await page.waitForTimeout(250); const dragged = await kinds();
+    const x3 = await page.locator('.c-tile .c-remove').nth(3).boundingBox(); await pull([x3.x + 14, x3.y + 14], p0); await page.mouse.up(); await page.waitForTimeout(250); const byX = await kinds();
+    await pull(p0, p2); await page.keyboard.press('Escape'); await page.mouse.up(); const esc = await kinds();
+    await post(); const so = (await entries()).find((e) => e.items?.map((x) => x.k).join('') === 'pafp');
+    await page.goto(base + `/#/e/${so?.id}/edit`); await page.waitForTimeout(1000);
+    await pull(await mid(3), await mid(0)); await page.mouse.up(); await page.waitForTimeout(250); await post();
+    const so2 = (await entries()).find((e) => e.id === so?.id);
+    rec('C9f 칸을 끌어 순서 바꾸기(마우스): 새 글·고치기 모두 저장, ✕ 를 잡고 끌어도 안 지움, Esc 취소', start === 'pafp' && lifted === 1 && dragged === 'afpp' && byX === 'pafp' && esc === 'pafp' && so2?.items.map((x) => x.k).join('') === 'ppaf' && so.thumbs[0] !== so.thumbs[3] && so2.thumbs[0] === so.thumbs[3] && so2.thumbs[1] === so.thumbs[0] && !errors.length, { start, lifted, dragged, byX, esc, so2: so2?.items, errors });
+    await ctx.close(); }
+  // 휴대폰: 진짜 터치(CDP)로 꾹 눌러 끌기, 그냥 밀면 화면이 넘어감, 아래 끝으로 끌면 저절로 넘어감
+  { const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); const { page, errors } = await setup(ctx, { session: { value: U } });
+    const cdp = await ctx.newCDPSession(page);
+    const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    const slide = async (a, b) => { for (let i = 1; i <= 8; i++) { await touch('touchMove', a[0] + (b[0] - a[0]) * i / 8, a[1] + (b[1] - a[1]) * i / 8); await page.waitForTimeout(16); } };
+    await page.goto(base + '/#/new'); await page.waitForTimeout(2500);
+    await page.locator('.c-fields input[type=file]').setInputFiles([F.red, ...Array.from({ length: 17 }, (_, i) => ({ ...F.blue, name: `b${i}.png` }))]); await page.locator('.c-tile .c-remove').nth(17).waitFor(); await page.waitForTimeout(400);
+    const red = await page.locator('.c-tile.item img').first().getAttribute('src');
+    const where = () => page.locator('.c-tile.item img').evaluateAll((els, r) => els.findIndex((x) => x.getAttribute('src') === r), red);
+    const mid = async (i) => { const b = await page.locator('.c-tile.item').nth(i).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    const top = () => page.evaluate(() => scrollY); const toTop = async () => { await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' })); await page.waitForTimeout(200); };
+    await toTop();
+    const s = await mid(4); await touch('touchStart', ...s); await slide(s, [s[0], s[1] - 160]); const none = await page.locator('.sorting').count(); await touch('touchEnd'); await page.waitForTimeout(600); const swiped = await top(), still = await where();
+    await toTop(); const a = await mid(0), b = await mid(2);
+    await touch('touchStart', ...a); await page.waitForTimeout(400); const held = await page.locator('.c-tile.drag').count(); await slide(a, b); await page.waitForTimeout(250); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/connect-reorder-phone.png` }); const fixed = await top(); await touch('touchEnd'); await page.waitForTimeout(300); const at4 = await where();
+    // 끄는 중에 화면을 돌리면 취소하고 그대로 둔다
+    const t = await mid(2); await touch('touchStart', ...t); await page.waitForTimeout(400); await page.setViewportSize({ width: 700, height: 390 }); await page.waitForTimeout(300); await touch('touchMove', t[0], t[1] + 5); await page.waitForTimeout(100); const turned = await page.locator('.sorting').count(); await touch('touchEnd'); await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(400); await toTop(); const kept = await where();
+    const c = await mid(2); await touch('touchStart', ...c); await page.waitForTimeout(400); await slide(c, [c[0], 834]); await page.waitForTimeout(1500); const auto = await top(); await touch('touchEnd'); await page.waitForTimeout(300); const far = await where();
+    rec('C9g 휴대폰: 꾹 눌러 끌면 순서 이동(화면은 그대로), 그냥 밀면 화면이 넘어감, 아래 끝으로 끌면 저절로 넘어가 멀리도 옮김', swiped > 60 && !none && still === 0 && held === 1 && fixed === 0 && at4 === 2 && !turned && kept === 2 && auto > 60 && far > 10 && !errors.length, { swiped, none, still, held, fixed, at4, turned, kept, auto, far, errors });
     await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, errors, api } = await setup(ctx, { session: { value: U }, seed: SEED });
     const shot = require('./ui.cjs').shot;
@@ -252,6 +248,27 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     const quiet = (await page.locator('#bar a.unread').count()) === 0;
     await shot(page, 'connect-chat');
     rec('C13 프로필의 Chat → 대화창, 보내기(HTML 은 글자로)·받기 실시간, 보고 있으면 읽음', room && mine.join() === '안녕 <b>hi</b>\n둘째 줄' && !bold && chatDoc.uids.join() === 'u1,u2' && got.join() === 'Hey! Lunch tomorrow?' && quiet, { room, mine, bold, chatDoc, got, quiet });
+    // 첨부: + → 사진·음악·파일을 글과 함께, 새 말이 와도 재생은 이어짐, 원본은 조각, 지우면 조각도
+    const wav = Buffer.concat([Buffer.from('RIFF'), Buffer.from([0x24, 0x7d, 0, 0]), Buffer.from('WAVEfmt '), Buffer.from([16, 0, 0, 0, 1, 0, 1, 0, 0x40, 0x1f, 0, 0, 0x80, 0x3e, 0, 0, 2, 0, 16, 0]), Buffer.from('data'), Buffer.from([0, 0x7d, 0, 0]), Buffer.alloc(32000)]);
+    const png = Buffer.from(await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 640; c.height = 420; const g = c.getContext('2d'); g.fillStyle = '#7aa6c2'; g.fillRect(0, 0, 640, 420); g.fillStyle = '#f2c14e'; g.fillRect(80, 90, 260, 200); return c.toDataURL('image/png').split(',')[1]; }), 'base64');
+    const left = await page.evaluate(() => document.querySelector('.chat-add').getBoundingClientRect().right <= document.querySelector('.chat-form textarea').getBoundingClientRect().left);
+    const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.locator('.chat-add').click()]);
+    await fc.setFiles([{ name: 'pic.png', mimeType: 'image/png', buffer: png }, { name: 'My song.wav', mimeType: 'audio/wav', buffer: wav }, { name: 'notes.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') }]);
+    await page.locator('.tray-x').nth(2).waitFor(); await page.locator('.chat-form textarea').fill('이거 들어봐'); await shot(page, 'connect-chat-tray');
+    await page.locator('.chat-form [aria-label="Send"]:not([disabled])').click(); await page.locator('.msg.mine .bubble', { hasText: '이거 들어봐' }).waitFor({ timeout: 8000 }); await page.waitForTimeout(300);
+    const sent = await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('__fakedb')); const ks = Object.keys(d).filter((k) => /^connect_chats\/u1_u2\/messages\//.test(k)); return { kinds: ks.filter((k) => !k.includes('/media/') && d[k].file).map((k) => d[k].file.k).sort().join(''), parts: ks.filter((k) => /\/media\/0$/.test(k) && d[k].from === 'u1').length }; });
+    const tray = await page.locator('.tray-item').count();
+    await page.locator('.bubble-file.k-a .e-play').click(); await page.locator('.bubble-file audio').waitFor(); await page.evaluate(() => { const a = document.querySelector('.bubble-file audio'); a.loop = true; window.__a = a; return a.play(); });
+    await page.evaluate(() => { const at = Date.now(); window.__put('connect_chats/u1_u2/messages/r1f', { from: 'u2', text: '', at, file: { k: 'p', mime: 'image/jpeg', size: 5, parts: 1, thumb: 'https://evil.example/x.png' } }); }); await reply('r1b', 'Nice!'); await page.waitForTimeout(500);
+    const still = await page.evaluate(() => window.__a.isConnected && !window.__a.paused);
+    const evil = await page.locator('.chat-body img[src^="http"]').count();
+    await shot(page, 'connect-chat-files');
+    await page.locator('.msg.mine .bubble-file.k-p').click(); await page.waitForTimeout(400); const big = /^data:image\/jpeg/.test(await page.locator('.viewer img').getAttribute('src')); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    const before = await page.locator('.msg.mine .bubble-file').count();
+    for (let i = before; i > 0; i--) { await page.locator('.msg.mine .msg-more').first().click(); page.once('dialog', (d) => d.accept()); await page.locator('.msg.picked .msg-del').click(); await page.waitForTimeout(250); }
+    const rest = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('__fakedb'))).filter((k) => /^connect_chats\/.*\/media\//.test(k)).length);
+    page.once('dialog', (d) => d.accept()); await page.locator('.msg.mine .bubble', { hasText: '이거 들어봐' }).click(); await page.locator('.msg.picked .msg-del').click(); await page.waitForTimeout(300);
+    rec('C13a 채팅 첨부: 입력칸 왼쪽 + → 사진·음악·파일, 새 말이 와도 재생 이어짐, 크게 보기, 지우면 조각도, 바깥 그림 주소는 안 불러옴', left && sent.kinds === 'afp' && sent.parts === 3 && tray === 0 && still && !evil && big && before === 3 && rest === 0 && !errors.length, { left, sent, tray, still, evil, big, before, rest, errors });
     await page.locator('.msg.mine .bubble').click(); page.once('dialog', (d) => d.accept()); await page.locator('.msg.picked .msg-del').click(); await page.waitForTimeout(400);
     const gone = (await page.locator('.msg.mine').count()) === 0;
     page.once('dialog', (d) => d.accept()); await page.locator('.chat-more .icon-btn').click(); await page.locator('.chat-more .menu button', { hasText: 'Block' }).click(); await page.waitForTimeout(400);
@@ -298,19 +315,122 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     await page.goto(base + '/#/recs'); await page.waitForTimeout(800);
     rec('C14b Lists 는 내 프로필 안(Public 토글), 옛 #/lists·#/recs 주소도 이어짐', listOk && pub && await cur() === 'home' && /#\/$/.test(page.url()), { listOk, pub, url: page.url() });
 
+    // 위 줄: 글자 로고 대신 C 하나, 검색창은 가운데(PC 는 화면 한가운데, 휴대폰은 C 와 오른쪽 버튼 사이를 채움)
+    const top = () => page.evaluate(() => { const b = (q) => document.querySelector(q).getBoundingClientRect(); const s = b('#search'), l = b('.topbar .w-logo'), r = b('.w-header-right');
+      const right = Math.min(...[...document.querySelectorAll('.w-header-right button')].map((e) => e.getBoundingClientRect()).filter((x) => x.width).map((x) => x.left));
+      return { off: Math.round(s.left + s.width / 2 - innerWidth / 2), w: Math.round(s.width), gapL: Math.round(s.left - l.right), gapR: Math.round(right - s.right), logo: Math.round(l.width), word: getComputedStyle(document.querySelector('.topbar .w-logo-name')).display, over: document.documentElement.scrollWidth > innerWidth, r: r.width > 0 }; });
+    const pc = await top(); await shot(page, 'connect-top'); await page.setViewportSize({ width: 360, height: 740 }); await page.waitForTimeout(300); const ph = await top(); await shot(page, 'connect-top-phone'); await page.setViewportSize({ width: 1280, height: 720 });
+    rec('C15a 위 줄: C 로고만, 검색창 가운데(PC·휴대폰)', pc.word === 'none' && pc.logo === 40 && Math.abs(pc.off) <= 1 && pc.w >= 400 && !pc.over && ph.logo === 36 && ph.w >= 120 && ph.gapL >= 8 && Math.abs(ph.gapL - ph.gapR) <= 1 && !ph.over, { pc, ph });
+
     await page.locator('#search-q').click(); await page.locator('#search-q').fill('park'); await page.locator('#search-q').press('Enter'); await page.waitForTimeout(800);
     const stabs = await page.locator('.chips .chip').evaluateAll((els) => els.map((e) => e.firstChild.textContent));
-    rec('C15 오른쪽 위 검색창 → #/search, 탭 All/Users/Title/Content', /#\/search\?q=park$/.test(page.url()) && stabs.join(',') === 'All,Users,Title,Content' && !(await gateShown(page)) && !/\bnull\b/.test(await page.locator('.search-body').innerText()), { url: page.url(), stabs });
+    rec('C15 위 가운데 검색창 → #/search, 탭 All/Users/Title/Content', /#\/search\?q=park$/.test(page.url()) && stabs.join(',') === 'All,Users,Title,Content' && !(await gateShown(page)) && !/\bnull\b/.test(await page.locator('.search-body').innerText()), { url: page.url(), stabs });
 
     await page.locator('.w-avatar').click(); await page.getByRole('menuitem', { name: 'Edit profile' }).first().click(); await page.waitForTimeout(400);
     const settings = (await page.locator('.settings h2', { hasText: 'Edit profile' }).count()) === 1 && (await page.getByRole('button', { name: 'Change photo' }).count()) === 1 && (await page.getByRole('button', { name: 'Delete my location history' }).count()) === 1;
     rec('C16 프로필 수정(사진·이름·소개·공개범위·댓글 + 위치 기록 지우기)', settings, {}); await ctx.close(); }
-  { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U } });
+  { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U }, seed: SEED });
     await page.goto(base + '/#/'); await page.waitForTimeout(2500);
     const uname = await page.evaluate(() => JSON.parse(localStorage.getItem('__fakedb') || '{}')['diary_users/u1']?.username);
     await page.goto(base + '/#/u/' + uname); await page.waitForTimeout(1200);
     const view = await page.evaluate(() => [...document.querySelectorAll('.view-tabs .view-btn')].map((b) => ({ k: b.dataset.k, text: b.textContent.trim(), svg: !!b.querySelector('svg'), bg: getComputedStyle(b).backgroundColor })));
-    rec('C17 내 프로필 보기 전환 = 배경 없는 아이콘(글자 없음): 그리드·달력·Lists', view.map((v) => v.k).join(',') === 'grid,calendar,lists' && view.every((v) => !v.text && v.svg && v.bg === 'rgba(0, 0, 0, 0)') && !errors.length, { view, errors }); await ctx.close(); }
+    rec('C17 내 프로필 보기 전환 = 배경 없는 아이콘(글자 없음): 그리드·달력·Lists', view.map((v) => v.k).join(',') === 'grid,calendar,lists' && view.every((v) => !v.text && v.svg && v.bg === 'rgba(0, 0, 0, 0)') && !errors.length, { view, errors });
+    // 오늘 칸이 Today 탭의 .today 스타일을 물려받아 화면만큼 커진 적이 있다
+    await page.goto(base + '/#/u/jdavid'); await page.waitForTimeout(1200); // 글이 있어야 달력이 뜬다
+    await page.locator('.view-btn[data-k=calendar]').click({ timeout: 5000 }); await page.waitForTimeout(400);
+    const cal = await page.evaluate(() => { const r = (e) => { const b = e.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; }; const t = document.querySelector('.cal-cell.is-today'); const o = document.querySelector('.cal-cell:not(.blank):not(.is-today)'); return t && o && { today: r(t), other: r(o) }; });
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/connect-calendar.png' });
+    rec('C17b 달력의 오늘 칸은 다른 날과 같은 크기', !!cal && Math.abs(cal.today[0] - cal.other[0]) <= 1 && Math.abs(cal.today[1] - cal.other[1]) <= 1, cal); await ctx.close(); }
+  { const ctx = await browser.newContext(); const { page, errors, reqs } = await setup(ctx, { session: { value: { ...U, user: { ...U.user, handle: 'eunu.k' } } } });
+    await page.goto(base + '/#/'); await page.waitForTimeout(2500); await page.locator('.w-avatar').click(); await page.getByRole('menuitem', { name: 'Edit profile' }).first().click();
+    const row = await page.locator('.set-id').textContent(), link = await page.getAttribute('.set-id a', 'href'); if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/connect-edit.png' });
+    await page.locator('.settings .field input').first().fill('은우'); await page.locator('.settings .field textarea').fill('안녕'); await page.locator('.settings [type=submit]').click(); await page.waitForTimeout(800);
+    const db = await page.evaluate(() => JSON.parse(localStorage.getItem('__fakedb') || '{}')['diary_users/u1']), sent = reqs.filter((x) => x.profile);
+    rec('C18 프로필 수정: 이름은 EP 프로필(auth)로 보내고 소개는 Connect 에, 아이디는 보여 주고 바꾸기는 공통 설정으로', /^@.+Change$/.test(row) && link === 'https://eunupark.com/settings' && sent.length === 1 && sent[0].profile.name === '은우' && !('picture' in sent[0].profile) && db.bio === '안녕' && !errors.length, { row, link, sent, db, errors }); await ctx.close(); }
+  // 지운 글은 세지 않음 · 지운 옛 글이 되살아나지 않음
+  { const P = (id, seq, days) => ({ [`diary_entries/${id}`]: { uid: 'u1', type: 'post', seq, date: '2026-12-20', title: `글 ${seq}`, body: 'b', thumbs: [], mood: 0, visibility: 'anyone', likes: 0, views: 0, comments: 0, createdAt: Date.now() - days * 86400e3 } });
+    const prof = { 'diary_users/u1': { username: 'eunu', name: '박은우', bio: '', avatar: null, accountType: 'anyone', commentPolicy: 'allowed', entryCount: 0, postCount: 8 }, 'diary_usernames/eunu': { uid: 'u1' } };
+    const old = (id) => ({ [`connect_posts/${id}`]: { uid: 'u1', type: 'post', title: 'Old one', excerpt: 'x', blocks: [{ side: 'left', html: 'x' }], createdAt: Date.now() - 90 * 86400e3 } });
+    const nums = (page) => page.evaluate(() => { const d = JSON.parse(localStorage.getItem('__fakedb')); return Object.entries(d).filter(([k, v]) => /^diary_entries\/[^/]+$/.test(k) && v.uid === 'u1').map(([, v]) => [v.seq, v.title]).sort((a, b) => a[0] - b[0]).map((x) => x.join(' ')).join('|') + ' /' + d['diary_users/u1'].postCount; });
+    const add = async (page, t) => { await page.goto(base + '/#/new'); await page.waitForTimeout(900); const no = await page.locator('.c-day b').innerText(); await page.locator('.c-title').fill(t); await page.locator('textarea.c-body').fill('b'); await page.locator('.composer [type=submit]').click(); await page.waitForURL(/#\/e\/[^/]+$/, { timeout: 8000 }).catch(() => {}); await page.waitForTimeout(500); return no; };
+    const del = async (page, id) => { await page.goto(base + '/#/e/' + id); await page.locator('.e-more > button').click(); await page.locator('.e-menu .danger').click(); await page.waitForURL(/#\/u\//, { timeout: 8000 }).catch(() => {}); await page.waitForTimeout(900); };
+    const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U }, seed: { ...SEED, ...prof, ...old('zz1'), ...P('8100000000001a', 8, 1), ...P('8100000000009a', 1, 20) } }); page.on('dialog', (d) => d.accept());
+    await page.goto(base + '/#/'); await page.waitForTimeout(2500); const kept = await nums(page), home = (await page.locator('.home-feed').innerText()).match(/#\d+(?=\s)/g)?.join(); // 옛 글(zz1)은 전에 지운 것 → 안 가져옴. 홈에도 바로 새 번호
+    const no3 = await add(page, '새 글'), a1 = await nums(page);
+    await del(page, '8100000000001a'); const a2 = await nums(page); const no4 = await add(page, '그다음'), a3 = await nums(page);
+    rec('C18b 지운 글은 번호에 안 셈: #1·#8 만 남으면 #1·#2, 가운데를 지우면 뒤가 당겨지고 다음 글은 이어서', no3 === '#3' && /#2/.test(home) && !/#8/.test(home) && a1 === '1 글 1|2 글 8|3 새 글 /3' && a2 === '1 글 1|2 새 글 /2' && no4 === '#3' && a3 === '1 글 1|2 새 글|3 그다음 /3' && !errors.length, { kept, home, no3, a1, a2, no4, a3, errors }); await ctx.close();
+    const c2 = await browser.newContext(); const s2 = await setup(c2, { session: { value: U }, seed: { ...SEED, ...prof, 'diary_users/u1': { ...prof['diary_users/u1'], postCount: 0 }, ...old('zz1') } }), p2 = s2.page; p2.on('dialog', (d) => d.accept());
+    await p2.goto(base + '/#/'); await p2.waitForTimeout(2500); const got = await nums(p2); await del(p2, 'cn_zz1'); const gone = await nums(p2); await p2.goto(base + '/#/'); await p2.reload(); await p2.waitForTimeout(2500); const later = await nums(p2);
+    rec('C18c 옛 글 가져오기는 처음 온 사람만 한 번, 지우면 다시 안 옴(#1·#8 이던 사람에게도 안 옴)', kept === '1 글 1|2 글 8 /2' && got === '1 Old one /1' && gone === ' /0' && later === ' /0' && !s2.errors.length, { kept, got, gone, later, errors: s2.errors }); await c2.close(); }
+  // 공개범위 다섯 단계: 글마다 · 프로필 · 친한 친구
+  { const E = (id, v, x = {}) => ({ [`diary_entries/80000000000${id}`]: { uid: 'u2', type: 'post', seq: 9, date: '2026-12-20', title: '', body: `David ${v}`, thumbs: [], mood: 0, visibility: v, likes: 0, views: 0, comments: 0, createdAt: Date.now() - 3 * 86400e3, ...x } });
+    const seed = { ...SEED, ...E('11a', 'members'), ...E('12a', 'close') };
+    const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U }, seed });
+    const shot = require('./ui.cjs').shot; const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('__fakedb')));
+    const mine = async () => Object.entries(await db()).filter(([k, v]) => /^diary_entries\/[^/]+$/.test(k) && v.uid === 'u1').map(([k, v]) => ({ id: k.split('/')[1], ...v }));
+    const feed = async () => { await page.goto(base + '/#/'); await page.reload(); await page.waitForTimeout(1800); return page.locator('#app').innerText(); };
+    const f1 = await feed(); // David 의 회원 공개 글은 보이고, 친한 친구 글은 별을 받기 전이라 안 보임
+    await page.evaluate(() => window.__put('connect_friends/u2/u/u1', { close: true })); const f2 = await feed();
+    await page.goto(base + '/#/u/jdavid'); await page.waitForTimeout(1200); const p2 = await page.locator('.profile-body').innerText();
+    rec('C19 홈·프로필: Members 글은 로그인하면, Close friends 글은 나를 친한 친구로 넣은 사람 것만', /David members/.test(f1) && !/David close/.test(f1) && /David close/.test(f2) && /David members/.test(p2) && /David close/.test(p2) && !/Secret/.test(f2 + p2), { f1, f2, p2 });
+
+    const write = async (text, v) => { await page.goto(base + '/#/new'); await page.waitForTimeout(700); await page.locator('.c-title').fill('제목'); await page.locator('textarea.c-body').fill(text);
+      if (v) { await page.locator('.vis-pick').click(); if (v === 'close') await shot(page, 'connect-vis-pick'); await page.locator(`.vis-menu [data-v=${v}]`).click(); }
+      const label = await page.locator('.vis-pick').innerText(); await page.locator('.composer [type=submit]').click(); await page.waitForURL(/#\/e\/[^/]+$/, { timeout: 8000 }).catch(() => {}); await page.waitForTimeout(600); return label.trim(); };
+    const l1 = await write('follows profile'), l2 = await write('for close', 'close'); await shot(page, 'connect-vis-entry');
+    const [w2, w1] = [(await mine()).find((e) => e.body === 'for close'), (await mine()).find((e) => e.body === 'follows profile')];
+    rec('C20 글쓰기: 그대로 두면 프로필대로, 고르면 이 글만(own)', l1 === 'Anyone' && l2 === 'Close friends' && w1.visibility === 'anyone' && !('own' in w1) && w2.visibility === 'close' && w2.own === true, { l1, l2, w1, w2 });
+
+    await page.locator('.vis-btn').click(); await page.waitForTimeout(200); await shot(page, 'connect-vis-post'); await page.locator('.modal [data-v=only]').click(); await page.waitForTimeout(400);
+    const quick = (await mine()).find((e) => e.id === w2.id).visibility === 'only' && /Only me/.test(await page.locator('.vis-btn').getAttribute('aria-label')) && (await page.locator('.modal').count()) === 0;
+    await page.locator('.w-avatar').click(); await page.getByRole('menuitem', { name: 'Edit profile' }).first().click(); await page.waitForTimeout(300);
+    await page.locator('.settings [data-v=members]').click(); await shot(page, 'connect-vis-profile'); await page.locator('.settings [type=submit]').click(); await page.waitForTimeout(900);
+    const a = await mine(); const u1 = (await db())['diary_users/u1'];
+    rec('C21 글 카드의 아이콘으로 바로 바꿈, 프로필을 바꾸면 따로 정한 글만 그대로', quick && u1.accountType === 'members' && a.find((e) => e.id === w1.id).visibility === 'members' && a.find((e) => e.id === w2.id).visibility === 'only', { quick, a, t: u1.accountType });
+
+    await page.goto(base + `/#/e/${w2.id}/edit`); await page.waitForTimeout(900); const el = await page.locator('.vis-pick').innerText(); // 고치기: 지금 값이 보이고, 프로필과 같게로 되돌리기
+    await page.locator('.vis-pick').click(); await page.locator('.vis-menu [data-v=profile]').click(); await page.locator('.composer [type=submit]').click(); await page.waitForTimeout(1000);
+    const back = (await mine()).find((e) => e.id === w2.id);
+    rec('C22 고치기에서 Same as profile 로 되돌리기', el.trim() === 'Only me' && back.visibility === 'members' && !back.own, { el, back });
+
+    await page.goto(base + '/#/lists'); await page.waitForTimeout(1300); const star = page.locator('.list-row .close-btn');
+    const before = await star.isVisible(); await page.locator('.friend-btn').click(); await page.waitForTimeout(200); await star.click(); await page.waitForTimeout(300);
+    const st = (await db())['connect_friends/u1/u/u2']; await shot(page, 'connect-vis-lists'); await star.click(); await page.waitForTimeout(300); const st2 = (await db())['connect_friends/u1/u/u2'];
+    rec('C23 Lists: 친구로 넣으면 별이 나오고, 별 = 친한 친구(다시 누르면 친구)', !before && st?.close === true && !!st2 && !st2.close && !errors.length, { before, st, st2, errors }); await ctx.close();
+
+    // 로그인 안 함: 회원 공개 프로필·글은 로그인 버튼
+    const c2 = await browser.newContext(); const s2 = await setup(c2, { session: { value: { user: null } }, seed: { ...SEED, 'diary_users/u2': { ...SEED['diary_users/u2'], accountType: 'members' }, ...E('11a', 'members'), 'diary_entries/8000000000001a': { ...SEED['diary_entries/8000000000001a'], visibility: 'members' } } });
+    await s2.page.goto(base + '/#/u/jdavid'); await s2.page.waitForTimeout(2500); const out2 = await s2.page.locator('.profile-body').innerText(); await shot(s2.page, 'connect-vis-out');
+    rec('C24 로그인 전에는 Members 글이 안 보이고 Sign in 버튼', /Sign in to see posts/.test(out2) && !/David members/.test(out2) && !s2.errors.length, { out2, e: s2.errors }); await c2.close(); }
+  // 프로필 공유: 왼쪽 위 버튼 → 누가 볼 수 있는 링크인지 고르고 복사
+  { const seed = { ...SEED, 'diary_entries/8000000000013a': { uid: 'u2', type: 'post', seq: 4, date: '2026-12-20', title: 'Close note', body: 'x', thumbs: [], mood: 0, visibility: 'close', likes: 0, views: 0, comments: 0, createdAt: Date.now() - 4 * 86400e3 } };
+    delete seed['connect_friends/u2/u/u1'];
+    const shot = require('./ui.cjs').shot; const ctx = await browser.newContext(); const { page, errors, api } = await setup(ctx, { session: { value: U }, seed });
+    await page.addInitScript(() => { window.__copied = []; window.__shared = []; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.__copied.push(t); } }, configurable: true }); navigator.share = async (d) => { window.__shared.push(d.url); }; });
+    await page.goto(base + '/#/'); await page.waitForTimeout(1800); await page.locator('#bar [data-k=me]').click(); await page.locator('.p-share').waitFor(); const myUrl = page.url();
+    const at = await page.evaluate(() => { const b = document.querySelector('.p-share').getBoundingClientRect(), p = document.querySelector('.topbar .c-mark, .topbar .w-logo').getBoundingClientRect(), a = document.querySelector('.p-avatar').getBoundingClientRect(); return { left: b.left - p.left, w: b.width, h: b.height, above: b.top <= a.top + 2 && b.right < a.left }; });
+    await shot(page, 'connect-share-button'); await page.locator('.p-share').click();
+    const opts = await page.locator('.share-box .vis-row b').allInnerTexts(); const copy = page.locator('.share-btns .btn', { hasText: 'Copy link' });
+    await copy.click(); const quiet = api.filter((x) => x === 'POST /api/link').length === 0;
+    await page.locator('.share-box [data-v=friends]').click(); await page.waitForTimeout(300); await shot(page, 'connect-share'); await copy.click();
+    await page.locator('.share-box [data-v=close]').click(); await page.waitForTimeout(300); await page.locator('.share-btns .btn', { hasText: 'Share' }).last().click();
+    await page.locator('.share-box .link-btn').click(); await page.waitForTimeout(300); await copy.click(); await page.waitForTimeout(100);
+    const got = await page.evaluate(() => ({ c: window.__copied, s: window.__shared })); const k = (s) => `${myUrl}?k=${s.padEnd(22, '0')}`;
+    rec('C25 내 프로필 왼쪽 위 공유 버튼 → Everyone·Friends·Close friends 링크를 골라 복사·공유, Reset link 로 새 링크', Math.abs(at.left) < 1 && at.w === 36 && at.h === 36 && at.above && opts.join() === 'Everyone,Friends,Close friends' && quiet && JSON.stringify(got) === JSON.stringify({ c: [myUrl, k('Fold'), k('Cnew')], s: [k('Cold')] }), { at, opts, quiet, got, myUrl });
+    await page.setViewportSize({ width: 360, height: 740 }); await page.waitForTimeout(200); await shot(page, 'connect-share-phone'); const over = await page.evaluate(() => { const m = document.querySelector('.modal'); return m.scrollWidth > m.clientWidth || document.documentElement.scrollWidth > innerWidth; });
+    await page.keyboard.press('Escape'); await page.setViewportSize({ width: 1280, height: 720 });
+
+    await page.goto(base + '/#/u/jdavid'); await page.waitForTimeout(1200); const before = await page.locator('.profile-body').innerText();
+    await page.goto(base + '/#/u/jdavid?k=' + 'bad'.padEnd(22, '0')); await page.locator('.p-invite', { hasText: 'no longer works' }).waitFor(); await page.waitForTimeout(500); const bad = [page.url(), await page.locator('.profile-body').innerText()];
+    await page.goto(base + '/#/u/jdavid?k=' + 'K2'.padEnd(22, '0')); await page.waitForTimeout(1500); const after = await page.locator('.profile-body').innerText(); const said = await page.locator('#toast').innerText();
+    await page.locator('.p-share').click(); const theirs = (await page.locator('.share-box .vis-row').count()) === 0 && /#\/u\/jdavid$/.test(await page.locator('.share-url').inputValue()); await shot(page, 'connect-share-theirs'); const at2 = page.url();
+    await page.keyboard.press('Escape'); await page.goto(base + '/#/'); await page.waitForTimeout(1200); const home = /Close note/.test(await page.locator('#app').innerText());
+    rec('C26 남의 공유 링크를 열면 그 단계 글이 프로필과 홈에 보이고 주소에서 열쇠가 사라짐, 끊긴 링크는 안내, 남의 프로필은 주소만 공유', !over && !/Close note/.test(before + bad[1]) && bad[0].endsWith('#/u/jdavid') && /Close note/.test(after) && /Close friends posts/.test(said) && at2.endsWith('#/u/jdavid') && theirs && home && !errors.length, { over, before, bad, after, said, url: at2, theirs, home, errors }); await ctx.close();
+
+    const c2 = await browser.newContext(); const s2 = await setup(c2, { session: { value: { user: null } }, seed }); const link = base + '/#/u/jdavid?k=' + 'K2'.padEnd(22, '0'); let to = '';
+    s2.page.on('request', (r) => { if (r.url().includes('/login')) to = new URL(r.url()).searchParams.get('return') || ''; });
+    await s2.page.goto(link); await s2.page.locator('.p-invite').waitFor(); await shot(s2.page, 'connect-share-out'); const kept = s2.page.url() === link; await s2.page.locator('.p-invite .btn').click(); await s2.page.waitForTimeout(800);
+    rec('C27 로그인 전에 공유 링크를 열면 Sign in 안내, 로그인하고 같은 링크로 돌아옴', kept && to === link && !s2.api.includes('POST /api/link'), { kept, to, api: s2.api }); await c2.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();

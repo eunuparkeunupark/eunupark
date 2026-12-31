@@ -88,7 +88,7 @@ function wireFx(ctx, from, to, list, h) {
   cur.connect(to); h.sig = sig;
 }
 function setStrip(s, ch, now, ctx) {
-  wireFx(ctx, s.inp, s.lo, ch.fx || [], s.fxh);
+  wireFx(ctx, s.inp, s.lo, [...plugFx(ch), ...(ch.fx || [])], s.fxh); // the instrument's own effects come first
   const set = (p, v) => { if (now) p.value = v; else p.setTargetAtTime(v, ctx.currentTime, 0.02); };
   set(s.lo.gain, ch.eq.lo); set(s.mid.gain, ch.eq.mid); set(s.hi.gain, ch.eq.hi);
   set(s.pan.pan, (ch.pan ?? 0) / 100); set(s.fader.gain, chGain(ch)); set(s.send.gain, (ch.rev ?? 0) / 100);

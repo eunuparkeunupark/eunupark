@@ -9,15 +9,25 @@
 
 export const AUTH_ORIGIN = 'https://auth.eunupark.com'
 
+let firstSession = true
+
 /**
- * @returns {Promise<{user: null | {uid:string,email:string|null,name:string|null,picture:string|null}, customToken?: string, error?: true}>}
+ * user.handle = EP 아이디(모든 서비스 공통, 겹치지 않음), name·picture = EP 프로필. 바꾸는 곳은 eunupark.com/settings.
+ * 아이디를 아직 안 정한 사람은 페이지를 열 때 auth 의 프로필 화면으로 보냈다가 돌아오게 한다(보고 있는 도중에는 안 보냄: 하던 일이 날아간다).
+ * @returns {Promise<{user: null | {uid:string,email:string|null,name:string|null,picture:string|null,handle:string|null}, customToken?: string, error?: true}>}
  *   error:true 는 "서버에 못 닿음/서버 오류"다. 로그아웃(user:null)과 구분해서, 이때는 기존 로그인 상태를 건드리지 말 것.
  */
 export async function fetchSession(authOrigin = AUTH_ORIGIN) {
+  const first = firstSession
+  firstSession = false
   try {
     const res = await fetch(`${authOrigin}/api/session`, { credentials: 'include' })
     if (!res.ok) return { user: null, error: true }
     const s = await res.json()
+    if (first && s && s.user && s.user.setup && typeof window !== 'undefined' && window.top === window) {
+      location.replace(loginUrl(location.href, authOrigin))
+      return new Promise(() => {}) // 옮겨 가는 동안 로그인 전·후 화면이 번쩍이지 않게
+    }
     // 정지·밴된 계정: 어느 서비스에서든 사유를 보여 주는 안내 화면을 덮어 띄운다
     if (s && s.blocked) showBlocked(s.blocked)
     // 공통 프로필 메뉴(Admin·Settings)가 읽는다
@@ -28,6 +38,15 @@ export async function fetchSession(authOrigin = AUTH_ORIGIN) {
   } catch {
     return { user: null, error: true }
   }
+}
+
+/** EP 프로필 저장. { id?, name?, picture? } 바꿀 것만(picture: null = 없앰, data URL = 새 사진). 실패하면 Error(code) */
+export async function saveProfile(profile, authOrigin = AUTH_ORIGIN) {
+  const res = await fetch(`${authOrigin}/api/prefs`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ profile }) })
+  const d = await res.json().catch(() => ({}))
+  if (!res.ok) throw Object.assign(new Error(d.error || `http_${res.status}`), { code: d.error, nextIdAt: d.nextIdAt })
+  if (window.__waeUser) Object.assign(window.__waeUser, { name: d.profile.name, picture: d.profile.picture, handle: d.profile.id })
+  return d.profile // { id, name, picture }
 }
 
 // ───────────── 이용 기록(관리자 화면의 Record) ─────────────

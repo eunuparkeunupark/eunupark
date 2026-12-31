@@ -9,16 +9,16 @@ import { getBlock, isAdminClaims } from './members.js'
 export const BY_ID = [
   'users', 'invest_users', 'pin_users', 'connect_users', 'diary_users', 'design_users', 'video_users', 'music_users', 'imageedit_users',
   'house_users', 'world_homes', 'fitness_users', 'fitness_photos', 'games_users', 'connect_here', 'connect_seen', 'connect_days', 'connect_lists', 'connect_family',
-  'connect_blocks', 'connect_friends', 'chill_plus', 'chill_packs', 'chill_users', 'chill_rings', 'world_players', 'lightworld_players', 'wae_prefs',
+  'connect_blocks', 'connect_friends', 'connect_links', 'chill_plus', 'chill_packs', 'chill_users', 'chill_rings', 'connect_rings', 'world_players', 'lightworld_players', 'wae_prefs', 'wae_avatars',
 ]
 // 필드가 uid 인 것: [컬렉션, 필드, 'array' = 배열에 들어 있음]. 하위 컬렉션까지 지운다
 export const BY_FIELD = [
   ['connect_usernames', 'uid'], ['connect_posts', 'uid'], ['diary_usernames', 'uid'], ['diary_entries', 'uid'], ['daily_entries', 'uid'],
   ['diary_follows', 'follower'], ['diary_follows', 'followee'], ['diary_notifs', 'to'], ['diary_notifs', 'from'],
-  ['connect_famreq', 'from'], ['connect_famreq', 'to'], ['connect_chats', 'uids', 'array'],
-  ['chill_rooms', 'owner'], ['chill_pals', 'u', 'array'], ['chill_push', 'uid'], ['games_parties', 'hostUid'],
+  ['connect_famreq', 'from'], ['connect_famreq', 'to'], ['connect_chats', 'uids', 'array'], ['connect_calls', 'uids', 'array'],
+  ['chill_rooms', 'owner'], ['chill_pals', 'u', 'array'], ['chill_push', 'uid'], ['connect_push', 'uid'], ['games_parties', 'hostUid'],
   ['world_chat', 'uid'], ['world_chat_log', 'uid'], ['world_visits', 'uid'], ['world_suggestions', 'uid'], ['world_boards', 'uid'], ['world_screens', 'uid'],
-  ['world_signals', 'from'], ['world_signals', 'to'],
+  ['world_ids', 'uid'] /* 옛 집 아이디(이제 EP 아이디로 합침) */, ['world_signals', 'from'], ['world_signals', 'to'],
   ['lightworld_chat', 'uid'], ['lightworld_chat_log', 'uid'], ['lightworld_visits', 'uid'], ['lightworld_signals', 'from'], ['lightworld_signals', 'to'],
 ]
 // 문서 id 가 `<uid>_…` 인 것
@@ -88,6 +88,7 @@ export async function deleteAccountData(db, uid) {
     await db.collection('connect_lists').doc(other).update(new FieldPath('people', uid), FieldValue.delete()).then(() => n++, () => {})
     await db.collection('connect_seen').doc(other).update(new FieldPath('people', uid), FieldValue.delete()).catch(() => {})
     await db.collection('connect_friends').doc(other).collection('u').doc(uid).delete()
+    await db.collection('connect_links').doc(other).collection('in').doc(uid).delete()
   }
 
   await Promise.all(BY_FIELD.map(([c, f, kind]) => drain(db.collection(c).where(f, kind === 'array' ? 'array-contains' : '==', uid), wipeDoc)))

@@ -65,8 +65,17 @@ async function servers() {
   return [];
 }
 
+// Connect 의 채팅 통화도 같은 TURN 을 쓴다(apps/connect/public/data.js 의 callStore)
+const ORIGINS = ['https://connect.eunupark.com', 'https://whyconnect.eunupark.com'];
+
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Vary', 'Origin');
+  if (ORIGINS.includes(req.headers.origin)) {
+    res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization');
+    if (req.method === 'OPTIONS') { res.setHeader('Access-Control-Max-Age', '86400'); res.statusCode = 204; return res.end(); }
+  }
   if (req.method !== 'GET' && req.method !== 'POST') { res.statusCode = 405; return res.end(); }
   try {
     const token = await verify(req);

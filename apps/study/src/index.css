@@ -100,10 +100,10 @@ code { background: var(--surface-2); padding: 1px 6px; border-radius: 4px; font-
   min-height: 40px; padding: 8px 16px; border-radius: var(--r-pill);
   background: var(--surface); border: 1px solid var(--border); color: var(--text);
   font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; box-shadow: var(--w-soft-1);
-  transition: background .12s, border-color .12s, color .12s;
+  transition: var(--w-t-press);
 }
 .btn:hover:not(:disabled), .pill:hover:not(:disabled) { background: var(--surface-2); }
-.btn:active:not(:disabled), .pill:active:not(:disabled) { transform: translateY(1px); }
+.btn:active:not(:disabled), .pill:active:not(:disabled) { scale: var(--w-press-s); transition: var(--w-t-down); }
 .pill.on, .btn.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 .pill.on:hover:not(:disabled), .btn.primary:hover:not(:disabled) { background: var(--primary-hover); }
 .btn.ghost, .pill.ghost { background: transparent; box-shadow: none; border-color: transparent; }
@@ -197,8 +197,9 @@ code { background: var(--surface-2); padding: 1px 6px; border-radius: 4px; font-
 .home { min-height: 100vh; display: flex; align-items: center; justify-content: center; position: relative; padding: 24px; }
 .home-center { display: flex; flex-direction: column; align-items: center; gap: 40px; margin-top: -40px; }
 .home-buttons { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
-.home-card { width: 260px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--w-soft-1); padding: 20px; transition: box-shadow .15s, transform .15s, border-color .15s; }
-.home-card:hover { box-shadow: var(--w-soft-2); border-color: var(--border-strong); transform: translateY(-2px); }
+.home-card { width: 260px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--w-soft-1); padding: 20px; transition: var(--w-t-press); }
+.home-card:active { scale: var(--w-press-l); transition: var(--w-t-down); }
+.home-card:hover { box-shadow: var(--w-soft-2); border-color: var(--border-strong); translate: 0 var(--w-lift-y); }
 .home-card b { font-size: var(--fs-lg); }
 .home-card span:last-child { color: var(--text-3); font-size: var(--fs-sm); }
 .hc-ico { width: 40px; height: 40px; border-radius: var(--r-md); background: var(--accent); display: grid; place-items: center; font-weight: 800; font-size: var(--fs-md); margin-bottom: 8px; }
@@ -320,7 +321,8 @@ code { background: var(--surface-2); padding: 1px 6px; border-radius: 4px; font-
 /* =========================== records list =========================== */
 .rec-list { display: flex; flex-direction: column; gap: 8px; }
 .rec-row-wrap { position: relative; }
-.rec-row { width: 100%; display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 16px; text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--w-soft-1); padding: 12px 64px 12px 12px; transition: border-color .12s, box-shadow .12s; }
+.rec-row { width: 100%; display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 16px; text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--w-soft-1); padding: 12px 64px 12px 12px; transition: var(--w-t-press); }
+.rec-row:active { scale: var(--w-press-l); transition: var(--w-t-down); }
 .rec-row:hover { border-color: var(--border-strong); box-shadow: var(--w-soft-2); }
 .rec-no { width: 48px; height: 48px; border-radius: var(--r-md); background: var(--surface-2); display: grid; place-items: center; font-weight: 700; font-size: var(--fs-md); color: var(--text-2); }
 .rec-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -1216,3 +1218,12 @@ body:has(.plan-badge) .home :is(.fs-home, .account) { margin-top: 30px; }
 .doc-edit { display: flex; flex-direction: column; gap: 6px; width: 100%; }
 .doc-list { outline: none; border: 1.5px solid var(--primary); border-radius: var(--r-md); padding: 8px 10px 8px 26px; background: var(--surface); min-height: 60px; }
 .doc-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+/* =========================== 모션(규격은 wae.css) ===========================
+   시험 보는 화면(Bluebook)은 실제 시험처럼 조용하게 두고, 메뉴·창만 움직인다 */
+.seg { --w-on-bg: var(--surface); --w-on-sh: var(--sh-1); }
+.seg button, .tab { transition: color .2s var(--w-ease), background-color .2s var(--w-ease); }
+.tabs { --w-on-bg: var(--primary); --w-on-sh: none; }
+.modal-bg { animation: var(--w-a-fade); }
+.modal-bg > .modal { animation: var(--w-a-pop); }
+.more-pop { transform-origin: calc(100% - 16px) top; animation: w-pop .28s var(--w-ease-out) backwards; }

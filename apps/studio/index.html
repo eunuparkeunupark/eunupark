@@ -72,12 +72,16 @@ function card(tool, id, d) {
   }
   if (tool === 'music') { n.big = `${d.bpm || 140} BPM`; n.small = mmss(d.duration); }
   if (tool === 'house') n.big = 'House';
+  if (tool === 'photo') { const m = d.set || (/"set":(\{"id":"[\w-]+","i":\d+)/.exec(String(d.data || '').slice(-200)) || [])[1]; if (m) n.set = typeof m === 'string' ? JSON.parse(m + '}') : m; }
   if (tool === 'photo' || tool === 'design') { n.big = n.w && n.h ? `${n.w}×${n.h}` : TOOLS[tool].name; }
   return n;
 }
 
 function render(list, note) {
   const box = document.getElementById('recent');
+  const sets = new Map(); // 같이 연 사진들(photo/js/set.js)은 첫 사진 카드 하나로
+  for (const p of list) if (p.set) { const f = sets.get(p.set.id); if (!f) sets.set(p.set.id, { p, n: 1, updated: p.updated }); else { f.n++; f.updated = Math.max(f.updated, p.updated); if (p.set.i < f.p.set.i) f.p = p; } }
+  list = list.filter((p) => !p.set || sets.get(p.set.id).p === p); for (const { p, n, updated } of sets.values()) { p.updated = updated; if (n > 1) p.len = `${n} photos`; }
   list.sort((a, b) => b.updated - a.updated);
   if (!list.length) { box.innerHTML = '<div class="sh-empty">No projects yet. Pick a tool above to start one.</div>'; }
   else box.innerHTML = list.map((p) => {

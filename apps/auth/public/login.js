@@ -47,11 +47,24 @@ function askAgree() {
   })
 }
 
+// 아이디·이름·사진을 정하는 화면. 저장해야 끝난다(닫아도 다음에 어느 서비스든 열면 다시 나온다, client.js)
+async function setupProfile() {
+  btn.hidden = true; say('')
+  const { mountProfileForm } = await import('./profile.js')
+  const box = document.getElementById('setup')
+  box.hidden = false
+  await new Promise((ok) => mountProfileForm(box, {
+    setup: true, authOrigin: '', lang: getPrefs().lang || (/^ko/i.test(navigator.language) ? 'ko' : 'en'), onSaved: ok,
+    onSignOut: async () => { await fetch('/api/logout', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {}); location.reload() },
+  }))
+}
+
 async function finish(user, agree) {
   say('로그인 중…')
   const idToken = await user.getIdToken(true)
   try {
-    const { redirect } = await post('/api/sessionLogin', { idToken, returnUrl, agree })
+    const { redirect, setup } = await post('/api/sessionLogin', { idToken, returnUrl, agree })
+    if (setup) await setupProfile()
     location.replace(redirect)
   } catch (e) {
     if (e.code === 'consent_required' && !agree) {
@@ -82,7 +95,10 @@ async function boot() {
   try {
     const q = new URLSearchParams({ return: returnUrl })
     const s = await (await fetch(`/api/session?${q}`, { credentials: 'include' })).json()
-    if (s.user && s.redirect) return location.replace(s.redirect)
+    if (s.user && s.redirect) {
+      if (s.user.setup) await setupProfile()
+      return location.replace(s.redirect)
+    }
   } catch { /* 세션 확인 실패는 로그인 화면으로 진행 */ }
 
   const cfgRes = await fetch('/api/config')

@@ -79,7 +79,11 @@ async function photo(browser) {
   const at = () => page.evaluate(() => ({ h: P.hi, e: S.exposure, t: S.temp, p: S.profile, look: S.look && S.look.id })), a = await at(), pre = await page.evaluate(() => PRESETS[1].id);
   const r = await ask(s, '따뜻하게', [use('set_values', { values: { exposure: 0.4, temp: 999, zzz: 1 } }), use('apply_preset', { id: pre, amount: 50 }), use('set_values', { values: { mono: 1 } }), use('look', {}), use('apply_preset', { id: 'nope' })]), b = await at();
   rec('AI10 사진: 값·프리셋·흑백이 기록 한 줄, 넘친 값은 끝값, 첫 메시지에 사진', b.h === a.h + 1 && b.t === 100 && b.p === 'mono' && r[1].v.preset?.id === pre && r[3].img === 1 && r[4].bad && s.asks[0].messages[0].content.some((c) => c.type === 'image'), { a, b, r });
-  await undo(page); const c = await at(); rec('AI11 사진: 되돌리기', JSON.stringify(c) === JSON.stringify(a) && !s.errors.length, { c, e: s.errors }); await s.ctx.close();
+  await undo(page); const c = await at(); rec('AI11 사진: 되돌리기', JSON.stringify(c) === JSON.stringify(a) && !s.errors.length, { c, e: s.errors });
+  const k = await ask(s, '위쪽만 어둡게', [use('set_mask', { area: 'linear', values: { exposure: -99, zzz: 1 } }), use('set_mask', { area: 'nope' }), use('set_mask', { id: 'none', remove: true })]), d = await page.evaluate(() => ({ h: P.hi, m: S.masks.map((x) => [x.parts[0].t, x.adj]), lo: LROWS.exposure[2] }));
+  rec('AI11b 사진: 마스크를 만들고 넘친 값은 끝값, 모르는 영역·없는 마스크는 거절', d.m.length === 1 && d.m[0][0] === 'linear' && d.m[0][1].exposure === d.lo && Object.keys(d.m[0][1]).length === 1 && k[1].bad && k[2].bad && !s.errors.length, { d, k, e: s.errors });
+  const h0 = (await at()).h, q = await ask(s, '알아서 예쁘게', [use('auto', { look: 'best' }), use('auto', { look: 'a:clean' }), use('auto', { look: 'nope' })]), g = await at();
+  rec('AI11c 사진: 자동 느낌(가장 어울리는 것·이름으로)이 기록 한 줄, 모르는 이름은 거절', /^a:/.test(q[0].v.preset?.id) && q[1].v.preset?.id === 'a:clean' && q[2].bad && g.look === 'a:clean' && g.h === h0 + 1 && !s.errors.length, { q, g, h0, e: s.errors }); await s.ctx.close();
 }
 async function design(browser) {
   const s = await open(browser, `${LOCAL}/design/`), { page } = s; await page.waitForTimeout(700); await page.locator('#newRow button, #newRow .card').first().click(); await page.waitForSelector('.st-ai-pill', { state: 'visible' });

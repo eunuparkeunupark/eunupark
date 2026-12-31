@@ -19,6 +19,7 @@ export function createControls({ canvas, touchRoot, on }) {
 
   const isTyping = () => I.typing || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '');
   addEventListener('keydown', (e) => {
+    if (api.off) return;
     if (e.key === 'Tab') { e.preventDefault(); if (!e.repeat && !isTyping()) fire('view'); return; } // 시점 전환
     if (isTyping()) return;
     if (e.key === 'Alt') { e.preventDefault(); return; }
@@ -50,6 +51,7 @@ export function createControls({ canvas, touchRoot, on }) {
   // 마우스/손가락 드래그로 시점. 거의 안 움직인 클릭은 Hit(마우스만).
   const drags = new Map();
   canvas.addEventListener('pointerdown', (e) => {
+    if (api.off) return;
     I.px = e.clientX; I.py = e.clientY;
     const tch = e.pointerType === 'touch' || e.pointerType === 'pen';
     if (tch && I.touch && e.clientX < innerWidth * 0.4 && !(on.noJoy && on.noJoy())) return; // 왼쪽은 조이스틱 자리(책상 게임 중엔 판을 톡 할 수 있게 비움)
@@ -114,7 +116,7 @@ export function createControls({ canvas, touchRoot, on }) {
   addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && !I.touch) setTouch(true); }, true);
 
   const api = {
-    I, unlocking: false,
+    I, unlocking: false, off: false, // off: 집에 가 있는 동안 공원 조작을 멈춘다
     held: (k) => keys.has(k),
     // 클릭 창(콘서트 메뉴·설정·채팅)을 닫을 때: 그 클릭·키 안에서 바로 다시 마우스를 잠근다(가운데 + 조준으로)
     relock() { const was = api.wasLocked; api.wasLocked = false; if (!was || I.locked || !lockable || I.touch || (on.noLock && on.noLock())) return; try { const r = canvas.requestPointerLock(); r && r.catch && r.catch(() => {}); } catch {} },

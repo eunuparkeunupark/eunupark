@@ -100,6 +100,27 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     await page.goto('http://127.0.0.1:8775/video/'); await page.waitForTimeout(2500);
     const local = await page.evaluate(async () => { document.querySelector('#newRow [data-new="0"]').click(); await new Promise((r) => setTimeout(r, 500)); return JSON.parse(localStorage.getItem('epvideo-projects') || '[]').map((p) => p.w + 'x' + p.h); });
     rec('E6 *.eunupark.com 이 아닌 호스트 → SSO 꺼짐(인증 서버 요청 0건), 이 브라우저 저장', reqs.length === 0 && !(await gateShown(page)) && !errors.length && local.includes('2560x1440'), { reqs, errors, local }); await ctx.close(); }
+  { const ctx = await browser.newContext({ viewport: { width: 1400, height: 860 } }); const { page, errors } = await setup(ctx, { session: { value: U } }); const films = []; page.on('request', (r) => { if (/\.bin$/.test(r.url())) films.push(r.url().split('/').pop()); });
+    await page.goto('http://127.0.0.1:8775/video/'); await page.waitForTimeout(1500); await page.click('#newRow [data-new="1"]'); await page.waitForTimeout(500);
+    const r = await page.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms)), E = __epv, o = {};
+      const cv = document.createElement('canvas'); cv.width = 320; cv.height = 180; const x = cv.getContext('2d'), g = x.createLinearGradient(0, 0, 320, 0); g.addColorStop(0, '#111'); g.addColorStop(1, '#eee'); x.fillStyle = g; x.fillRect(0, 0, 320, 180); x.fillStyle = '#4a78b0'; x.fillRect(0, 0, 320, 60);
+      const m = await E.probe(new File([await new Promise((r) => cv.toBlob(r))], 'a.png', { type: 'image/png' })), c = E.placeMedia(m, 2, 0); E.setSel([c.id]); E.setT(0.5);
+      const clip = () => E.P.clips.find((k) => k.id === c.id), px = () => { const v = document.createElement('canvas'); v.width = 192; v.height = 108; const y = v.getContext('2d'); E.drawScene(y, 0.5, 0.1); return [...y.getImageData(96, 80, 1, 1).data.slice(0, 3)]; };
+      o.gl = E.GR.ok; o.before = px();
+      document.querySelector('[data-rail="filter"]').click(); document.querySelector('#props [data-tab="preset"]').click(); await wait(300);
+      o.tabs = [...document.querySelectorAll('#props [data-lookg]')].map((b) => b.textContent); document.querySelector('#props [data-lookg="movie"]').click(); o.rail = document.querySelector('#fpBody [data-lookg].on').dataset.lookg;
+      document.querySelector('#props [data-look="bladerunner"]').click(); for (let i = 0; i < 100; i++) { await wait(150); o.after = px(); if (Math.max(...o.after.map((v, k) => Math.abs(v - o.before[k]))) > 25) break; } /* 색 표를 다 받을 때까지(느린 CI 는 1초를 넘김) */ o.now = document.querySelector('.lk-now b').textContent; o.fx = clip().fx.map((f) => f.type);
+      E.edit(() => { clip().grade.exposure = 20; }); document.querySelector('#props [data-look="dune"]').click(); await wait(300); const d = clip().grade; o.keep = [d.film, d.exposure, d._p];
+      const b = document.querySelector('#props [data-look="matrix"]'); b.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })); await wait(300); o.tried = [clip().grade.film, clip().fx.some((f) => f._look === 'matrix')]; document.body.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+      E.applyLook('original'); await wait(100); o.off = [clip().grade.film, clip().fx.length]; o.back = px();
+      // 옛 프로젝트: 이름은 같지만 색 표가 없던 룩, 그리고 없는 색 표 이름
+      E.edit(() => { clip().grade = { shA: 58, contrast: 30, mix: 100, _p: 'bladerunner' }; }); E.applyLook('joker'); o.old = [clip().grade.film, clip().grade.shA];
+      return o; });
+    const far = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+    rec('E7 프리셋: 종류 칩이 양쪽 패널에 같이 바뀌고, 누르면 색 표를 받아 색이 바뀌고(파랑이 빠진 주황), 내가 만진 노출은 남고, 마우스만 대면 저장되지 않고, 원본은 되돌림', r.gl && r.tabs.length === 6 && r.rail === 'movie' && far(r.before, r.after) > 25 && r.after[0] - r.after[2] > 30 && r.now === 'Blade Runner 2049' && r.fx.includes('filmgrain') && r.keep.join() === 'dune,20,dune' && r.tried.join() === 'dune,false' && r.off[0] === undefined && r.off[1] === 0 && far(r.before, r.back) < 3 && r.old.join() === 'joker,' && films.includes('bladerunner.bin') && !errors.length, { r, errors });
+    await page.route('**/*.bin', (q) => q.abort()); const x = await page.evaluate(async () => { const l = __epv.LOOKS.find((k) => k.g.film && !performance.getEntriesByType('resource').some((e) => e.name.endsWith('/' + k.g.film.replace('p-', '') + '.bin'))); if (!l) return 'no unloaded film'; __epv.applyLook(l.id); try { await __epv.exportMP4({ status() {}, progress() {} }, {}); return 'ok'; } catch (e) { return e.message; } });
+    rec('E8 색 표를 못 받으면 프리셋 빠진 영상을 내보내지 않고 알려 줌', /프리셋 색/.test(x), { x }); await ctx.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();

@@ -1,17 +1,29 @@
 // Lists: 아는 사람(함께 10분 이상)을 함께 보낸 시간순으로. 프로필 안의 보기: 내 것은 Public 토글과 함께, 남의 것은 공개했을 때.
-import { h, avatarEl, fmtSpent, levelOf, switchEl, timeAgo, toast } from './ui.js';
+import { h, icon, avatarEl, fmtSpent, levelOf, switchEl, timeAgo, toast } from './ui.js';
 
-/** 친구로 넣기/빼기: 넣은 사람만 내 친구공개 글을 본다. 함께 보낸 시간만으로 열지 않는 것은 위치를 속일 수 있어서다. */
-export function friendBtn(on, save) {
+/**
+ * 친구로 넣기/빼기 + 별(친한 친구). level 0 아님 · 1 친구 · 2 친한 친구. 넣은 사람만 내 친구공개 글을 본다.
+ * 함께 보낸 시간만으로 열지 않는 것은 위치를 속일 수 있어서다. mutual(옛 맞팔)은 이미 친구라 별만 보인다.
+ */
+export function friendBtn(level, save, mutual = false) {
   const b = h('button', { type: 'button', class: 'btn sm friend-btn' });
-  const paint = () => { b.textContent = on ? 'Friend' : 'Add friend'; b.classList.toggle('secondary', on); b.setAttribute('aria-pressed', String(on)); b.title = on ? 'Can see your Friends posts' : 'Let them see your Friends posts'; };
-  b.addEventListener('click', async (e) => {
-    e.preventDefault(); e.stopPropagation(); b.disabled = true;
-    try { await save(!on); on = !on; paint(); } catch (ex) { toast(ex.message); }
-    b.disabled = false;
+  const star = h('button', { type: 'button', class: 'icon-btn sm close-btn' }, icon('v_close'));
+  const paint = () => {
+    const on = level > 0; const close = level === 2;
+    b.textContent = on ? 'Friend' : 'Add friend'; b.classList.toggle('secondary', on); b.setAttribute('aria-pressed', String(on)); b.title = on ? 'Can see your Friends posts' : 'Let them see your Friends posts';
+    star.hidden = !on && !mutual;
+    star.setAttribute('aria-pressed', String(close)); star.setAttribute('aria-label', 'Close friend'); star.title = close ? 'Close friend' : 'Make a close friend';
+  };
+  const act = (btn, next) => btn.addEventListener('click', async (e) => {
+    e.preventDefault(); e.stopPropagation(); b.disabled = true; star.disabled = true;
+    const to = next();
+    try { await save(to); level = to; paint(); } catch (ex) { toast(ex.message); }
+    b.disabled = false; star.disabled = false;
   });
+  act(b, () => (level ? 0 : 1));
+  act(star, () => (level === 2 ? (mutual ? 0 : 1) : 2));
   paint();
-  return b;
+  return h('span', { class: 'friend-btns' }, star, !mutual && b);
 }
 
 function rowEl(r, setFriend) {
@@ -23,7 +35,7 @@ function rowEl(r, setFriend) {
       h('span', { class: 'list-spent' }, `Spent ${fmtSpent(r.secs)} together`),
       h('small', {}, [`${r.days} ${r.days === 1 ? 'day' : 'days'}`, r.last ? `last seen ${timeAgo(r.last)}` : null].filter(Boolean).join(' · '))),
     h('span', { class: `level lv-${lv.toLowerCase()}`, title: 'Closeness' }, lv),
-    setFriend && friendBtn(r.friend, async (on) => { await setFriend(r.user.id, on); r.friend = on; }));
+    setFriend && friendBtn(r.friend, async (lv2) => { await setFriend(r.user.id, lv2); r.friend = lv2; }));
 }
 
 /** 목록 본문(검색 + 줄). rows = data.getList() 결과 */

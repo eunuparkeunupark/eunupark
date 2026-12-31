@@ -4,7 +4,7 @@ FL Studio를 단순화한 웹 작곡 앱. 정적 단일 HTML + 클래식 스크�
 
 - 로그인: SSO(`auth.eunupark.com`) → Firestore `music_users/{uid}/projects/{id}` = `{ name, bpm, duration, updated, data }`. `data` 는 `{ channels, patterns, tracks, clips }` JSON 문자열. `*.eunupark.com` 이 아니면 localStorage(`epmusic-projects`).
 - 시간 단위는 스텝(16분음표). 패턴 = 채널별 노트 `{ t, len, key, vel }`, 플레이리스트 클립 = `{ track, pattern, start, len }`.
-- 플러그인: 채널 목록 아래 `+` → EP Music 공식 플러그인 목록(`js/plugins.js` 의 `PLUGINS`, 순서는 `PLUGIN_ORDER`: Piano, E. Piano(FM), Organ(드로바), Synth, Strings, Choir(포먼트), Guitar·Bass Guitar(Karplus-Strong 버퍼를 JS로 계산해 캐시), Brass). 목록에 있는 것만 넣을 수 있다. 채널 `{plugin:{id, params}}`, 소리는 Web Audio 합성(파일 없음). 플러그인 채널을 더블클릭하면 플러그인 창(`js/plugwin.js`: Serum 풍 어두운 패널, 노브는 드래그·휠·화살표·더블클릭=기본값, Synth 는 파형·필터 응답·엔벌로프 그림, 아래 미니 건반·PC 키 A–K)이 열리고, 창 하나의 조작이 undo 한 번이다. 레이아웃은 플러그인의 `ui` 섹션 목록, 예전 Synth 값은 `migrate()` 가 새 키로 옮긴다. 프리셋의 멜로디 채널은 Piano.
+- 플러그인: 채널 목록 아래 `+` → EP Music 공식 플러그인 목록(`js/plugins.js` 의 `PLUGINS`, 순서는 `PLUGIN_ORDER`: Synth, Piano, E. Piano, Organ, Strings, Flute & Mallets, Choir, Guitar, Bass Guitar, Brass). 목록에 있는 것만 넣을 수 있다. 채널 `{plugin:{id, params, preset}}`. 새 엔진은 아래 "프리셋과 악기 엔진". 플러그인 채널을 더블클릭하면 플러그인 창(`js/plugwin.js`: 노브는 드래그·휠·화살표·더블클릭=기본값, Synth 는 파형·필터 응답·엔벌로프 그림, 아래 미니 건반·PC 키 A–K)이 열리고, 창 하나의 조작이 undo 한 번이다. 레이아웃은 플러그인의 `ui` 섹션 목록, 예전 Synth 값은 `migrate()` 가 새 키로 옮긴다. 새 노래 Preset 1·2 의 멜로디 채널은 Piano.
 - 믹서: Piano/Each 옆 Mixer 탭(`js/mixer.js`). 채널마다 3밴드 EQ(Lo 200Hz 셸프·Mid 1kHz·Hi 5kHz 셸프)·Rev(공용 리버브 보내기)·Pan·Mute/Solo·페이더(`vol`)·레벨 미터, Master 는 볼륨·리버브 크기(빈 칸을 둬서 페이더·FX 줄이 채널 스트립과 같은 높이). 오디오 경로는 출력 노드마다 만든 그래프(`chanIn`)라 재생·미리듣기·WAV 내보내기가 같다. 값은 채널(`pan, rev, mute, solo, eq`)과 프로젝트 `master` 에 저장.
 - FX 슬롯: 스트립마다(Master 포함) 페이더 아래 10칸. 마지막 이펙트 다음 칸의 `+` 로 추가(`js/fx.js`: EQ(4밴드, 곡선)·Compressor·Reverb·Delay(템포 동기, 핑퐁)·Distortion·Chorus·Filter·Limiter), 누르면 플러그인 창과 같은 창에서 노브 조절, LED 로 켜고 끄기, × 로 삭제, 위아래로 끌어 순서 변경. 채널 FX 는 스트립 EQ 앞, Master FX 는 모든 스트립·리버브 합 뒤. 저장은 채널 `fx` 와 `master.fx`(`[{type, on, p}]`).
 - EQ 는 점 편집: 곡선(또는 빈 곳)을 누르면 점이 생기고, 끌면 주파수·게인, 점 위 휠은 폭(Q, 위로 굴리면 넓게), 더블클릭·Delete 는 삭제, 최대 24개. 아래 노브는 고른 점의 Type(Bell·Low/High shelf·Low/High cut)·Freq·Gain·Q. 저장은 `p.pts = [{t,f,g,q}]`, 옛 4밴드 값은 점으로 옮겨진다. 이펙트 창은 흰 톤(`#dlgPlug.light`), 악기 창은 어두운 톤.
@@ -43,5 +43,13 @@ FL Studio를 단순화한 웹 작곡 앱. 정적 단일 HTML + 클래식 스크�
   - 손님·정지 계정·Storage 를 안 켰거나 규칙 미게시(503, 이유를 토스트로)·로컬에서는 이 브라우저에 저장된 소리만 보인다. Cloud 가 될 때 브라우저에만 있는 소리는 `This browser` 분류에 따로.
 - 다음 후보: 오토메이션 클립, 사이드체인, 아르페지에이터·1/32, 박자·템포 변화, 마커, MIDI/키보드 녹음.
 - 디버그: `window.__epm`.
+
+## 프리셋과 악기 엔진
+- **엔진 두 벌**: `params.v`(2) 가 있으면 새 엔진(`js/synth.js`·`js/sampler.js`), 없으면(프리셋 전에 만든 곡) `plugins.js` 의 옛 엔진 `classic`. 고르는 곳은 `plugDef(channel.plugin)` 하나이니 `PLUGINS[id]` 를 바로 쓰지 말 것. **옛 곡의 소리가 바뀌면 안 된다**: `plugins.js` 의 옛 음색 코드는 고치지 않는다. 옛 채널은 창에 `Classic` 으로 보이고, 프리셋을 고르면 새 엔진으로 바뀐다.
+- **Synth**(`js/synth.js`): 파형 `WAVES` 19개(저장된 번호라 맨 끝에만 더할 것), 오실레이터 둘(스테레오 유니즌 9), B→A FM, 서브, 노이즈, 필터 엔벌로프, 피치 엔벌로프(808), Mono·Glide, LFO 둘. 악기에 딸린 이펙트(`x*` 노브)와 Level 은 음마다가 아니라 채널에 한 번(`plugFx` → `mixer.js` `setStrip`, 채널 FX 앞). 한꺼번에 울리는 오실레이터가 `VOX.max` 를 넘으면 오래된 음부터 끈다(재생할 때만, WAV 는 그대로). LFO·필터 값은 3ms 마다 읽는다(`kr`).
+- **녹음 악기**(`js/sampler.js`, `data/inst/<이름>.bin`): 채널이 쓸 때만 받고(`instFor`), 받는 동안과 못 받았을 때는 옛 합성음. 재생은 4초까지, WAV·Stems 는 끝까지 기다린다(`ensureSamples`). 만들기 `tools/make-inst.py`, 출처 `data/inst/CREDITS.md` + `?` 단축키 창(**지우지 말 것**). 다시 나눠 줘도 되는 라이선스(CC0·CC BY)만 넣는다. E. Piano·Organ(드로바)·Choir 는 합성음.
+- **프리셋**(`js/presets.js`): 한 줄 = `[이름, 종류, '장르,장르', {기본값과 다른 값}]`, 첫 줄이 그 악기의 기본 소리. id 가 이름에서 나와 곡에 저장되니 이름을 바꾸지 말고 새로 더할 것. 더하거나 고치면 `node tools/level-presets.cjs --write`(모두 렌더해서 소리 크기를 같게 `LEVELS`, 무음·클리핑·음정·너무 비슷한 것도 알려 줌, 약 1분) 뒤 `node --test tests/unit/music-presets.test.mjs`. 상용 프리셋의 이름·값과 아티스트 이름은 쓰지 않는다.
+- **고르는 화면**(`js/presetui.js` 의 `presetBrowser`): 악기 창 왼쪽 목록(폭 1000px 이하·휴대폰은 창을 덮음)과 `+` › Search presets(모든 악기, 누르면 들리고 Add channel) 두 곳이 같이 쓴다. 검색은 이름·종류·장르·악기 이름(한글로도 됨, `KO`), 장르·종류 칩은 여러 개, ↑↓ 다음 소리, Enter 닫기/추가. 재생 중이면 미리듣기 없이 노래에서 바로 바뀐다.
+- **내 프리셋**: `music_users/{uid}/presets/{id}` = `{name, plugin, cat, tags, updated, data}`(`data` = 노브 값 JSON). 규칙이 게시되지 않았거나 `*.eunupark.com` 밖이면 localStorage `epmusic-presets` 에 두었다가 다음에 계정으로 올린다. 별표는 `epmusic-ui` 의 `fav`.
 
 `js/assist.js` is what the AI chat at the bottom can do here (see `../README.md`, AI chat).

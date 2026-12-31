@@ -512,7 +512,7 @@ function dropAsset(a, ti, t, onClip) {
     else addAdjust(ti, t, (c) => { c.fx = [newEffect(a.id)]; });
   } else if (a.asset === 'look') {
     const l = LOOKS.find((x) => x.id === a.id); if (!l) return;
-    const set = (c) => { c.grade = { ...clone(l.g), mix: 100 }; if (a.id !== 'original') c.grade._p = a.id; };
+    const set = (c) => putLook(c, l, 100);
     if (vis) { edit(() => set(vis)); select(vis.id); ppTab = 'preset'; renderProps(); } else addAdjust(ti, t, set);
   }
 }

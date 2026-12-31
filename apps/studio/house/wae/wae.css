@@ -38,6 +38,34 @@
   --w-flag-pad: 0 calc(var(--w-tip) + .07em) .028em; /* K 로 끝나는 EUNU PARK 용. 다른 글자로 끝나면 오른쪽을 +.17em 으로 */
   --w-grad: linear-gradient(to top, rgba(0,0,0,.118), rgba(255,255,255,.118));
   --w-app: #16181d; /* 앱 색. 각 앱이 덮어쓴다 */
+
+  /* ---------- 모션 ----------
+     애플(WWDC18 Designing Fluid Interfaces, WWDC23 Animate with springs)과 구글(Material 3 motion)의 값을 따른다.
+       1. 누르면 그 자리에서 바로 반응하고(--w-t-down), 떼면 스프링으로 돌아온다(--w-t-press).
+       2. 열린 곳에서 자라나고 그 자리로 돌아간다(메뉴 = 버튼 쪽 모서리). 여는 것은 길게, 닫는 것은 짧게(--w-t-in / --w-t-out).
+       3. 기본은 안 튀는 스프링(--w-spring). 손으로 누른 것만 살짝 튄다(--w-snap). 크게 튀는 것(--w-bounce)은 좋아요·알림 같은 작은 것만.
+       4. 움직이는 것은 scale·translate·opacity 만(transform 과 따로라 앱의 transform 과 안 부딪히고 화면이 안 끊긴다).
+       5. 편집기 도구·건반·끌기처럼 자주·정확히 쓰는 것에는 넣지 않는다. '동작 줄이기'를 켠 사람은 흐려지기만 한다(맨 아래 @media).
+     스프링 값은 scripts/make-springs.mjs 가 계산한다(손으로 고치지 말 것). */
+  --w-ease: cubic-bezier(.2, 0, 0, 1);        /* 화면 안에서 움직임 (Material standard) */
+  --w-ease-out: cubic-bezier(.05, .7, .1, 1); /* 들어옴 (emphasized decelerate) */
+  --w-ease-in: cubic-bezier(.3, 0, 1, 1);     /* 나감 (standard accelerate) */
+  --w-spring-t: .59s;
+  --w-spring: linear(0, .058, .181, .322, .457, .575, .673, .752, .814, .861, .898, .925, .945, .96, .971, .979, .985, .989, .992, .995, .996, .997, .998, .999, 1);
+  --w-snap-t: .49s;
+  --w-snap: linear(0, .055, .177, .324, .47, .601, .71, .798, .864, .914, .949, .972, .988, .997, 1.003, 1.005, 1.006, 1.006, 1.005, 1.005, 1.004, 1.003, 1.002, 1.001, 1);
+  --w-bounce-t: .66s;
+  --w-bounce: linear(0, .076, .245, .441, .625, .778, .892, .969, 1.015, 1.038, 1.046, 1.044, 1.036, 1.027, 1.019, 1.011, 1.006, 1.002, 1, .998, .998, .998, .998, .999, 1);
+  --w-press-s: .96; --w-press-l: .985; /* 눌렸을 때 크기: 버튼 / 카드처럼 넓은 것 */
+  --w-pop-s: .94; --w-rise-y: 12px; --w-lift-y: -3px; /* 창이 열리기 전 크기 / 올라오는 거리 / 카드에 마우스를 댔을 때 */
+  --w-t-press: background-color .2s var(--w-ease), color .2s var(--w-ease), border-color .2s var(--w-ease), box-shadow .3s var(--w-ease), opacity .2s var(--w-ease), scale var(--w-snap-t) var(--w-snap), translate var(--w-snap-t) var(--w-snap);
+  --w-t-down: background-color .08s, color .08s, border-color .08s, box-shadow .08s, scale .1s var(--w-ease-out), translate .1s var(--w-ease-out);
+  --w-t-in: opacity .2s var(--w-ease-out), scale var(--w-snap-t) var(--w-snap), translate var(--w-spring-t) var(--w-spring);
+  --w-t-out: opacity .14s var(--w-ease-in), scale .14s var(--w-ease-in), translate .14s var(--w-ease-in), display .14s allow-discrete, overlay .14s allow-discrete;
+  --w-a-fade: w-fade .25s var(--w-ease-out) backwards;
+  --w-a-pop: w-pop var(--w-snap-t) var(--w-snap) backwards;
+  --w-sheet-t: .45s; --w-sheet: cubic-bezier(.32, .72, 0, 1); /* 화면 끝에서 밀려 나오는 큰 판(아래 시트·서랍): iOS 시트 곡선 */
+  --w-a-rise: w-rise var(--w-spring-t) var(--w-spring) backwards;
 }
 @media (max-width: 720px) { :root { --w-header-h: 56px; --w-gutter: 16px; } }
 
@@ -66,9 +94,9 @@ a.w-logo, button.w-logo { cursor: pointer; border: 0; background: none; }
 .w-header-right { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
 
 /* ---------- 버튼 ---------- */
-.w-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: var(--w-r-pill); border: 0; background: var(--w-surface); color: var(--w-text); font: 600 var(--w-fs-sm)/1 var(--w-font); box-shadow: var(--w-sh-1); cursor: pointer; white-space: nowrap; text-decoration: none; transition: background .15s, box-shadow .15s; }
+.w-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: var(--w-r-pill); border: 0; background: var(--w-surface); color: var(--w-text); font: 600 var(--w-fs-sm)/1 var(--w-font); box-shadow: var(--w-sh-1); cursor: pointer; white-space: nowrap; text-decoration: none; transition: var(--w-t-press); }
 .w-btn:hover { box-shadow: var(--w-sh-2); }
-.w-btn:active { transform: translateY(1px); }
+.w-btn:active:not(:disabled) { scale: var(--w-press-s); transition: var(--w-t-down); }
 .w-btn:disabled { opacity: .45; cursor: default; }
 .w-btn.w-in:hover { background: var(--w-surface-2); }
 .w-btn.w-primary { background: var(--w-primary); color: #fff; box-shadow: var(--w-soft-1); }
@@ -78,55 +106,103 @@ a.w-logo, button.w-logo { cursor: pointer; border: 0; background: none; }
 .w-btn.w-sm { height: 32px; padding: 0 12px; font-size: var(--w-fs-xs); }
 .w-btn.w-sm, .w-btn.w-lg { width: auto; } /* Tailwind 의 w-sm·w-lg(폭)와 이름이 겹친다 */
 .w-btn.w-lg { height: 48px; padding: 0 32px; font-size: var(--w-fs-md); }
-.w-icon-btn { display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border-radius: 50%; border: 0; background: var(--w-surface); color: var(--w-text-2); box-shadow: var(--w-sh-1); cursor: pointer; position: relative; flex: none; }
+.w-icon-btn { display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border-radius: 50%; border: 0; background: var(--w-surface); color: var(--w-text-2); box-shadow: var(--w-sh-1); cursor: pointer; position: relative; flex: none; transition: var(--w-t-press); }
+.w-icon-btn:active { scale: .9; transition: var(--w-t-down); }
 .w-icon-btn:hover { box-shadow: var(--w-sh-2); color: var(--w-text); }
 .w-icon-btn svg { width: 18px; height: 18px; }
 
 /* ---------- 회색 스위치 (Study Test/Words) ---------- */
 .w-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--w-r-pill); background: var(--w-surface-2); border: 1px solid var(--w-border); }
-.w-seg > button { height: 28px; padding: 0 12px; border: 0; border-radius: var(--w-r-pill); background: transparent; color: var(--w-text-2); font: 600 var(--w-fs-xs)/1 var(--w-font); cursor: pointer; white-space: nowrap; }
+.w-seg > button { height: 28px; padding: 0 12px; border: 0; border-radius: var(--w-r-pill); background: transparent; color: var(--w-text-2); font: 600 var(--w-fs-xs)/1 var(--w-font); cursor: pointer; white-space: nowrap; transition: color .2s var(--w-ease); }
 .w-seg > button:hover { color: var(--w-text); }
 .w-seg > button.on, .w-seg > button[aria-pressed="true"] { background: var(--w-surface); color: var(--w-text); box-shadow: var(--w-sh-1); }
 
 /* ---------- 검정 탭 (Study New/Records/Analysis) ---------- */
 .w-tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: var(--w-r-pill); background: var(--w-surface); box-shadow: var(--w-sh-1); }
-.w-tabs > button, .w-tabs > a { height: 32px; padding: 0 20px; border: 0; border-radius: var(--w-r-pill); background: transparent; color: var(--w-text-2); font: 600 var(--w-fs-sm)/32px var(--w-font); cursor: pointer; text-decoration: none; white-space: nowrap; }
+.w-tabs > button, .w-tabs > a { height: 32px; padding: 0 20px; border: 0; border-radius: var(--w-r-pill); background: transparent; color: var(--w-text-2); font: 600 var(--w-fs-sm)/32px var(--w-font); cursor: pointer; text-decoration: none; white-space: nowrap; transition: color .2s var(--w-ease), background-color .2s var(--w-ease); }
 .w-tabs > button:hover, .w-tabs > a:hover { background: var(--w-surface-2); }
 .w-tabs > .on, .w-tabs > [aria-selected="true"] { background: var(--w-primary); color: #fff; }
 .w-tabs > .on:hover, .w-tabs > [aria-selected="true"]:hover { background: var(--w-primary); }
 
 /* ---------- 카드 / 입력 ---------- */
 .w-card { background: var(--w-surface); border-radius: var(--w-r-lg); box-shadow: var(--w-sh-1); padding: 16px; }
-.w-search { width: 100%; height: 48px; padding: 0 24px; border: 0; border-radius: var(--w-r-pill); background: var(--w-surface); box-shadow: var(--w-sh-1); font: 400 var(--w-fs-md)/1 var(--w-font); color: var(--w-text); outline: none; box-sizing: border-box; transition: box-shadow .15s; }
+.w-search { width: 100%; height: 48px; padding: 0 24px; border: 0; border-radius: var(--w-r-pill); background: var(--w-surface); box-shadow: var(--w-sh-1); font: 400 var(--w-fs-md)/1 var(--w-font); color: var(--w-text); outline: none; box-sizing: border-box; transition: box-shadow .25s var(--w-ease); }
 .w-search:focus { box-shadow: var(--w-sh-2); }
 .w-search::placeholder { color: var(--w-text-3); }
-.w-input { height: 40px; padding: 0 12px; border: 1px solid var(--w-border); border-radius: var(--w-r-sm); background: var(--w-surface); font: 400 var(--w-fs-sm)/1 var(--w-font); color: var(--w-text); box-sizing: border-box; }
+.w-input { height: 40px; padding: 0 12px; border: 1px solid var(--w-border); border-radius: var(--w-r-sm); background: var(--w-surface); font: 400 var(--w-fs-sm)/1 var(--w-font); color: var(--w-text); box-sizing: border-box; transition: border-color .2s var(--w-ease), box-shadow .2s var(--w-ease); }
 
 /* ---------- 프로필 ---------- */
 .w-profile { position: relative; display: inline-flex; align-items: center; gap: 8px; }
 .w-fs { flex: none; }
-.w-avatar { width: 36px; height: 36px; padding: 0; border-radius: 50%; border: 0; box-shadow: var(--w-sh-1); background: var(--w-surface); color: var(--w-text); font: 700 var(--w-fs-sm)/1 var(--w-font); display: grid; place-items: center; overflow: hidden; cursor: pointer; flex: none; box-sizing: border-box; }
+.w-avatar { width: 36px; height: 36px; padding: 0; border-radius: 50%; border: 0; box-shadow: var(--w-sh-1); background: var(--w-surface); color: var(--w-text); font: 700 var(--w-fs-sm)/1 var(--w-font); display: grid; place-items: center; overflow: hidden; cursor: pointer; flex: none; box-sizing: border-box; transition: var(--w-t-press); }
+.w-avatar:active { scale: .9; transition: var(--w-t-down); }
 .w-avatar:hover { box-shadow: var(--w-sh-2); }
 .w-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.w-menu { position: absolute; top: calc(100% + 8px); right: 0; z-index: 1000; min-width: 200px; padding: 6px; background: var(--w-surface); border: 1px solid var(--w-border); border-radius: var(--w-r-md); box-shadow: var(--w-soft-pop); display: flex; flex-direction: column; gap: 2px; box-sizing: border-box; font-family: var(--w-font); }
-.w-menu[hidden] { display: none; }
-.w-menu > button, .w-menu > a { display: flex; align-items: center; height: 36px; padding: 0 12px; border: 0; border-radius: var(--w-r-sm); background: transparent; color: var(--w-text); font: 500 var(--w-fs-sm)/1 var(--w-font); text-align: left; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.w-menu { position: absolute; top: calc(100% + 8px); right: 0; z-index: 1000; min-width: 200px; padding: 6px; background: var(--w-surface); border: 1px solid var(--w-border); border-radius: var(--w-r-md); box-shadow: var(--w-soft-pop); display: flex; flex-direction: column; gap: 2px; box-sizing: border-box; font-family: var(--w-font); transform-origin: calc(100% - 18px) top; transition: var(--w-t-in); }
+.w-menu[hidden] { display: none; opacity: 0; scale: var(--w-pop-s); pointer-events: none; transition: var(--w-t-out); }
+@starting-style { .w-menu { opacity: 0; scale: .85; } }
+.w-menu > button, .w-menu > a { display: flex; align-items: center; height: 36px; padding: 0 12px; border: 0; border-radius: var(--w-r-sm); background: transparent; color: var(--w-text); font: 500 var(--w-fs-sm)/1 var(--w-font); text-align: left; text-decoration: none; cursor: pointer; white-space: nowrap; transition: background-color .15s var(--w-ease); }
 .w-menu > button:hover, .w-menu > a:hover { background: var(--w-surface-2); }
 .w-menu > a.w-admin, .w-menu > a.w-admin:hover { color: #d92d20; font-weight: 600; }
 .w-menu > hr { border: 0; border-top: 1px solid var(--w-border); margin: 4px 0; }
 
 /* ---------- + 버튼 ---------- */
-.w-fab { position: fixed; right: 24px; bottom: 24px; z-index: 900; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: var(--w-primary); color: #fff; box-shadow: var(--w-soft-2); display: grid; place-items: center; cursor: pointer; transition: background .15s, transform .15s; }
+.w-fab { position: fixed; right: 24px; bottom: 24px; z-index: 900; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: var(--w-primary); color: #fff; box-shadow: var(--w-soft-2); display: grid; place-items: center; cursor: pointer; transition: var(--w-t-press), scale var(--w-bounce-t) var(--w-bounce); }
 .w-fab:hover { background: var(--w-primary-hover); }
-.w-fab:active { transform: scale(.96); }
+.w-fab:active { scale: .9; transition: var(--w-t-down); }
 .w-fab svg { width: 24px; height: 24px; }
 @media (max-width: 720px) { .w-fab { right: 16px; bottom: 16px; } }
 
 /* ---------- 로그인 게이트 ---------- */
 .w-gate { position: fixed; inset: 0; z-index: 2000; background: var(--w-bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 32px; padding: 24px; box-sizing: border-box; font-family: var(--w-font); }
-.w-gate[hidden] { display: none; }
+.w-gate[hidden] { display: none; opacity: 0; pointer-events: none; transition: opacity .3s var(--w-ease), display .3s allow-discrete; }
 .w-gate .w-gate-btn[hidden] { display: none; }
 
 /* ---------- 기타 ---------- */
 .w-spin { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--w-surface-3); border-top-color: var(--w-text-2); animation: w-spin .8s linear infinite; }
 @keyframes w-spin { to { transform: rotate(360deg); } }
+
+/* ---------- 모션 부품 ---------- */
+:where(body) { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+:where(a, button, label, summary, [role="button"]) { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+@keyframes w-fade { from { opacity: 0; } }
+@keyframes w-pop { from { opacity: 0; scale: var(--w-pop-s); } }
+.w-leave { opacity: 0 !important; pointer-events: none; transition: var(--w-t-out); } /* 지울 창에 붙이고 .15초 뒤에 없앤다 */
+.w-leave > * { scale: var(--w-pop-s); transition: var(--w-t-out); }
+@keyframes w-rise { from { opacity: 0; translate: 0 var(--w-rise-y); } }
+
+/* <dialog> 는 앱이 따로 하지 않아도 자라나며 열리고 짧게 흐려지며 닫힌다. 안에서 크기를 재는 창은 class w-still(흐려지기만) */
+:where(dialog) { opacity: 0; scale: var(--w-pop-s); transition: var(--w-t-out); }
+:where(dialog[open]) { opacity: 1; scale: 1; transition: var(--w-t-in); }
+:where(dialog)::backdrop { opacity: 0; transition: var(--w-t-out); }
+:where(dialog[open])::backdrop { opacity: 1; transition: opacity .25s var(--w-ease-out); }
+dialog.w-still { scale: 1; }
+@starting-style { :where(dialog[open]) { opacity: 0; scale: var(--w-pop-s); } :where(dialog[open])::backdrop { opacity: 0; } }
+
+/* 고른 칸의 알약이 옮겨 간 자리로 미끄러진다(.w-seg·.w-tabs, 앱의 다른 스위치는 class w-slide 를 더한다).
+   고른 칸은 하나여야 하고 .on 이나 aria-pressed/checked/selected 로 표시한다. 알약 모양은 --w-on-bg·--w-on-sh·--w-on-r.
+   anchor 를 모르는 브라우저에서는 예전처럼 고른 칸이 바로 칠해진다 */
+.w-tabs { --w-on-bg: var(--w-primary); --w-on-sh: none; }
+@supports (anchor-scope: --w-on) and (top: anchor(top)) {
+  .w-slide, .w-seg, .w-tabs { position: relative; isolation: isolate; anchor-scope: --w-on; }
+  :is(.w-slide, .w-seg, .w-tabs) > :is(.on, [aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]) { anchor-name: --w-on; background: none !important; box-shadow: none !important; }
+  :is(.w-slide, .w-seg, .w-tabs)::before { content: ''; position: absolute; z-index: -1; position-anchor: --w-on; left: anchor(left); right: anchor(right); top: anchor(top); bottom: anchor(bottom);
+    border-radius: var(--w-on-r, var(--w-r-pill)); background: var(--w-on-bg, var(--w-surface)); box-shadow: var(--w-on-sh, var(--w-sh-1)); pointer-events: none;
+    transition: left var(--w-snap-t) var(--w-snap), right var(--w-snap-t) var(--w-snap), top var(--w-snap-t) var(--w-snap), bottom var(--w-snap-t) var(--w-snap); }
+  :is(.w-slide, .w-seg, .w-tabs):not(:has(> :is(.on, [aria-pressed="true"], [aria-checked="true"], [aria-selected="true"])))::before { display: none; }
+}
+
+/* 스크롤하면 밑으로 내용이 비치는 머리 막대(sticky·fixed 인 것에). 유리는 ::before 라 안에 있는 fixed 창이 안 밀린다 */
+.w-glass { background: none; }
+.w-glass::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: color-mix(in srgb, var(--w-bg) 80%, transparent); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); }
+
+/* 같은 도메인 안에서 쪽을 넘길 때(앱이 @view-transition 을 켠 곳만): 옛 화면은 빨리 흐려지고 새 화면이 이어서 나온다(Material fade through) */
+::view-transition-old(root) { animation-duration: .12s; animation-timing-function: var(--w-ease-in); }
+::view-transition-new(root) { animation-duration: .25s; animation-timing-function: var(--w-ease-out); }
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --w-press-s: 1; --w-press-l: 1; --w-pop-s: 1; --w-rise-y: 0px; --w-lift-y: 0px; }
+  .w-icon-btn:active, .w-avatar:active, .w-fab:active { scale: 1; }
+  .w-slide::before, .w-seg::before, .w-tabs::before { transition: none !important; }
+  @starting-style { .w-menu { scale: 1; } }
+}

@@ -27,8 +27,11 @@ async function loadSample(key) {
   })();
   AU.loading.set(key, pr); return pr;
 }
-async function ensureSamples() {
+/* Loads what the song needs: sound files and recorded instruments. wait (ms): start without the instruments after that long. */
+async function ensureSamples(wait) {
   if (!P) return;
+  const inst = Promise.all(P.channels.map(instFor));
+  await (wait ? Promise.race([inst, new Promise((r) => { setTimeout(r, wait); })]) : inst); if (!P) return;
   const keys = [...new Set(P.channels.map((c) => c.sample && c.sample.key).filter(Boolean))];
   const before = AU.missing.size;
   await Promise.all(keys.map(loadSample));
@@ -39,7 +42,7 @@ async function ensureSamples() {
    Key 60 (C4) plays the file at its own pitch. Pitched channels stop at the end of the note. */
 function voice(ctx, out, ch, n, t, dur) {
   if (ch.plugin) {
-    const pl = PLUGINS[ch.plugin.id]; if (!pl) return;
+    const pl = plugDef(ch.plugin); if (!pl) return;
     pl.voice(ctx, out, n.key, t, dur, (n.vel ?? 100) / 127, plugParams(ch)); return;
   }
   const buf = ch.sample && AU.bufs.get(ch.sample.key); if (!buf) return;
@@ -107,8 +110,10 @@ function click(ctx, t, accent) {
 }
 /* countIn: one bar of clicks before the first step (used when recording with the metronome on). */
 async function play(opts = {}) {
-  if (PB.on) return;
-  const ctx = actx(); await ensureSamples(); buildIndex();
+  if (PB.on || PB.wait) return;
+  const ctx = actx(); PB.wait = true;
+  try { await ensureSamples(4000); } finally { PB.wait = false; }
+  if (!P || PB.on) return; buildIndex();
   if (!hasSound()) toast(NO_SOUND);
   PB.pm = PB.mode === 'song' && !songEnd() ? 'pattern' : PB.mode; // nothing in the playlist yet → loop the pattern
   PB.on = true; PB.bus = ctx.createGain(); PB.bus.connect(AU.master); syncMixer();
@@ -181,6 +186,26 @@ async function exportWav() {
     toast('Downloaded WAV.');
     return blob;
   } finally { setTimeout(() => btnProg(btn, null), 250); }
+}
+/* AudioBuffer → .m4a with WebCodecs (the muxer is Video's). null = this browser can't encode that codec. */
+async function encodeAudio(buf, mux, codec, prog) {
+  if (!('AudioEncoder' in window)) return null;
+  if (mux === 'opus' && buf.sampleRate !== 48000) { const o = new OfflineAudioContext(2, Math.ceil(buf.duration * 48000), 48000), s = o.createBufferSource(); s.buffer = buf; s.connect(o.destination); s.start(); buf = await o.startRendering(); }
+  const sr = buf.sampleRate, cfg = { codec, sampleRate: sr, numberOfChannels: 2, bitrate: 192000 };
+  try { if (!(await AudioEncoder.isConfigSupported(cfg)).supported) return null; } catch { return null; }
+  const { Muxer, ArrayBufferTarget } = await import('../../video/vendor/mp4-muxer.js');
+  const m = new Muxer({ target: new ArrayBufferTarget(), audio: { codec: mux, numberOfChannels: 2, sampleRate: sr }, fastStart: 'in-memory', firstTimestampBehavior: 'offset' });
+  let err = null; const enc = new AudioEncoder({ output: (c, meta) => m.addAudioChunk(c, meta), error: (e) => { err = e; } }); enc.configure(cfg);
+  const L = buf.getChannelData(0), R = buf.getChannelData(1), N = 4800;
+  for (let i = 0; i < buf.length && !err; i += N) {
+    const fr = Math.min(N, buf.length - i), data = new Float32Array(fr * 2); data.set(L.subarray(i, i + fr), 0); data.set(R.subarray(i, i + fr), fr);
+    const ad = new AudioData({ format: 'f32-planar', sampleRate: sr, numberOfFrames: fr, numberOfChannels: 2, timestamp: Math.round((i / sr) * 1e6), data }); enc.encode(ad); ad.close();
+    if (enc.encodeQueueSize > 40) await new Promise((r) => setTimeout(r)); prog && prog(i / buf.length);
+  }
+  if (!err) await enc.flush().catch((e) => { err = e; });
+  try { enc.close(); } catch {}
+  if (err) { console.warn('encode', codec, err); return null; }
+  m.finalize(); return new Blob([m.target.buffer], { type: 'audio/mp4' });
 }
 /* Stems: one WAV per channel that sounds in the song, together in a .zip. */
 async function exportStems() {

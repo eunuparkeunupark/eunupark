@@ -17,6 +17,9 @@ const APPS = {
   invest: { port: 8769, dir: 'apps/invest/public' },
   pin: { port: 8770, dir: 'apps/pin/dist', build: true },
   connect: { port: 8771, dir: 'apps/connect/public' },
+  connectcall: { port: 8791, dir: 'apps/connect/public' }, // 채팅의 전화·영상 통화
+  connectpush: { port: 8793, dir: 'apps/connect/public' }, // 닫아 둔 Connect 로 오는 전화 알림
+  studiolink: { port: 8792, dir: 'apps/connect/public' }, // Connect 의 사진·영상·음악을 EP Studio 에서 고쳐 오기
   games: { port: 8772, dir: 'apps/games' },
   studio: { port: 8773, dir: 'apps/studio' },
   design: { port: 8774, dir: 'apps/studio' },
@@ -28,6 +31,8 @@ const APPS = {
   group: { port: 8779, dir: 'apps/group' },
   home: { port: 8780, dir: 'apps/home' },
   world: { port: 8782, dir: 'apps/world' },
+  worldhome: { port: 8782, dir: 'apps/world' }, // EP World 의 집
+  worldmeet: { port: 8782, dir: 'apps/world' }, // 집에서 두 사람이 만나기
   lightworld: { port: 8783, dir: 'apps/world' }, // EP World 2D(/light/)
   chill: { port: 8784, dir: 'apps/chill' },
   tbh: { port: 8785, dir: 'apps/tbh' },
@@ -56,7 +61,7 @@ function serve(dir, port) {
 }
 
 // world(3D 장면)·studio(House 3D)는 무겁고 chill 은 시나리오가 많아 CI 러너에서 3분을 넘긴다
-const LIMIT = { world: 420000, studio: 420000, chill: 300000 };
+const LIMIT = { world: 420000, worldhome: 420000, worldmeet: 420000, studio: 420000, chill: 300000, connect: 300000 };
 
 function run(file) {
   return new Promise((ok) => {

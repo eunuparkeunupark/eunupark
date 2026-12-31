@@ -37,21 +37,23 @@ diary_users/{uid}            + share(서버만), listPublic, familyPublic, recHi
 Firestore 는 배열 안 배열을 못 넣어서 `pts` 는 평평한 배열, 부부는 `'a|b'` 문자열이다.
 
 ## 프로필·글
-- 화면은 1:1 정사각 카드 그리드(그라데이션 없음, 흰 글 카드), 마우스를 올리면 반투명 덮개(#번호·날짜·제목·좋아요·조회·댓글).
-- **검색** `#/search?q=` – 오른쪽 위 검색창(좁으면 돋보기). 탭 `All · Users · Title · Content`. 서버 검색이 없어 사용자(최대 1000명)와 볼 수 있는 글(홈 피드 + 공개 글 400개)을 받아 브라우저에서 거른다.
+- 화면은 1:1 정사각 카드 그리드(그라데이션 없음, 흰 글 카드), 마우스를 올리면 사진이 회색으로 흐려지고 **제목만** 가운데(사용자가 정함. 제목 없는 옛 글은 덮개 없음).
+- **검색** `#/search?q=` – 위 가운데 검색창(휴대폰은 C 로고와 오른쪽 버튼 사이를 채움). 탭 `All · Users · Title · Content`. 서버 검색이 없어 사용자(최대 1000명)와 볼 수 있는 글(홈 피드 + 공개 글 400개)을 받아 브라우저에서 거른다.
 - **프로필** `#/u/:username` – 아바타, 이름, @아이디, 소개, posts, 나와 함께한 시간(있으면) + Chat 버튼 / Edit profile, 보기 아이콘(배경 없음) 그리드 · 달력 + 공개했으면 Lists. Follow·팔로워 숫자는 없앴다(옛 `diary_follows` 데이터·규칙은 남김). 칩 `All · Photo · Video · Music · File`: All 은 글 카드, 나머지는 모든 글에서 **그 파일만 뽑아** 보여 준다(사진·영상은 격자 → 누르면 크게, 사진은 글을 넘어 이어서 넘김 / 음악·파일은 목록에서 바로 재생·받기). `View post` 로 원래 글.
-- **글** `#/e/:id` – #N · 날짜 · (옛 글이면 제목) · 파일들(올린 순서, 이어진 사진은 한 묶음) · 글 · 좋아요 · 조회 · 댓글/답글. 아래 "More from <이름>".
-- **쓰기** `#/new`, `#/e/:id/edit` – 오른쪽 아래 `+`. 종류를 고르지 않는다. `Add file` 칸 하나(여러 개, 끌어 놓기, ‹ › 순서 바꾸기) + 글 칸 하나.
-  - 글만 쓰면 짧은 글, 사진만 올리면 사진 글, 사진·영상·음악·아무 파일을 섞어 10개까지(사진을 뺀 파일 합계 ≤30MB). 브라우저가 못 여는 사진·영상은 받기 버튼이 있는 파일로 올라간다.
-  - 옛 글(Photo·Video·Music·Post)도 같은 칸으로 고친다. 옛 글에 제목·사진마다 캡션이 있었으면 그 칸도 보인다. 옛 Article 은 옛 편집기(`article.js`)로.
-- **Edit profile** – 프로필 사진, 이름/소개, Account Type(Anyone / Friends / Only Me), Comment(Allowed / Friends / Banned), Delete my location history(`/api/forget`). Friends = 서로 팔로우했던 사이 **또는** 함께 10분 이상(규칙 `diaryFriends`).
+- **글** `#/e/:id` – #N · 날짜 · 제목 · 소개 글 · 사진·영상 한 장씩 넘겨 보기(`carousel`: 밀기·버튼·←/→, 누르면 크게) · 지금 장의 캡션 · 음악·파일(올린 순서, 캡션은 바로 밑) · 좋아요 · 조회 · 댓글/답글. 아래 "More from <이름>". 사진·영상 캡처 막기는 `guard.js`(막는 것·못 막는 것은 파일 머리).
+- **쓰기** `#/new`, `#/e/:id/edit` – 오른쪽 아래 `+`. 종류를 고르지 않는다. `Add file` 칸 하나(여러 개, 끌어 놓기, 칸을 꾹 눌러(마우스는 바로) 끌거나 ‹ › 로 순서 바꾸기 `reorder.js`) + 글 칸 하나.
+  - 글만 쓰면 짧은 글, 사진만 올리면 사진 글, 사진·영상·음악·아무 파일을 섞어 20개까지(사진을 뺀 파일 합계 ≤30MB). 브라우저가 못 여는 사진·영상은 받기 버튼이 있는 파일로 올라간다.
+  - 옛 글(Photo·Video·Music·Post)도 같은 칸으로 고친다. 제목이 없던 옛 글은 고칠 때 제목을 넣어야 저장된다. 옛 Article 은 옛 편집기(`article.js`)로.
+- **Edit profile** – 프로필 사진, 이름/소개, Who can see my posts(글의 기본 공개범위), Comment(Allowed / Friends / Banned), Delete my location history(`/api/forget`). Friends = 서로 팔로우했던 사이 **또는** 내가 친구로 넣은 사람(규칙 `diaryFriends`, 넣기 버튼은 함께 10분 이상인 사람에게만 보임).
+- **프로필 공유**(`share.js`, 프로필 왼쪽 위 버튼): 내 프로필은 Everyone·Friends·Close friends 중 고르고 Copy link / Share(기기 공유창). Everyone 은 그냥 주소(글마다 공개범위 그대로), Friends·Close friends 는 `#/u/<아이디>?k=<열쇠 22자>` 라 **그 링크를 연 회원이 내 `connect_friends` 에 그 단계로 들어간다**(`/api/link` → `api/_lib/link.js`, 규칙은 그대로). 올리기만 하고 내리지 않음, 내가 뺀 사람은 같은 링크로 다시 못 들어옴, 차단한 사람·틀린 열쇠는 같은 답(`link_off`), Reset link = 새 열쇠(옛 링크는 끊김, 이미 들어온 사람은 그대로). 들어오면 나에게 알림(`diary_notifs` `link`·`link_close`), 연 사람에게도 알림 `shared` 하나: **홈 피드(`privateEntries`)가 이것으로 나를 친구로 넣은 사람을 안다**(없으면 그 글이 프로필에서만 보였음). 못 열면 까닭이 프로필에 남음. 열쇠는 `connect_links/{uid}` + `in/{연 사람}`(서버만). 로그인 전에 열면 Sign in 안내 → 돌아와서 적용. 남의 프로필은 주소만 공유. 테스트 `firebase/test/link.test.js`.
+- **공개범위 다섯 단계**(`vis.js`, 막는 것은 규칙 `diaryCanSee`): `anyone` 로그인 안 해도 · `members` 로그인한 회원 · `friends` 친구 · `close` 친한 친구(Lists·프로필의 별, `connect_friends/{나}/u/{상대}.close`) · `only` 나만. 프로필 값이 기본이고, 글쓰기·고치기의 버튼이나 내 글 카드의 작은 아이콘으로 글마다 따로 정하면 `own: true` 가 붙는다. 프로필 값을 바꾸면 `own` 이 아닌 글만 따라 바뀐다. 홈 피드는 `anyone`·`members` 두 줄기를 시간순으로 합친다.
 - **알림** – 좋아요·댓글 + 가족 연결 요청(오른쪽 위 종).
 
 ```
 public/   index.html, styles.css, app.js(라우터·탭·프로필·검색·알림), chat.js, today.js(+today-calc.js, tracker.js), lists.js, recs.js,
           family.js(+family-graph.js: 관계·배치 순수 함수, 서버도 씀), composer.js(쓰기), article.js(옛 Article 고치기), richtext.js(Article 편집기·HTML 정리),
           ui.js(DOM 헬퍼·아이콘), image.js(사진 압축·영상 포스터·길이), data.js(Firebase + /api), firebase-config.js, vendor/leaflet
-api/      here.js, share.js, forget.js, recs.js, _lib/(admin.js·serviceAccount.js = apps/auth/lib 복사, http.js, meet.js)
+api/      here.js, share.js(위치 공유), link.js(프로필 공유 링크), forget.js, recs.js, _lib/(admin.js·serviceAccount.js = apps/auth/lib 복사, http.js, meet.js)
 test/     node --test (meet·family·today) — scripts/check.sh 가 돌린다
 ```
 
@@ -60,10 +62,10 @@ test/     node --test (meet·family·today) — scripts/check.sh 가 돌린다
 diary_users/{uid}            username, name, bio, avatar, accountType, commentPolicy, postCount, createdAt, notifSeenAt
 diary_usernames/{username}   { uid }
 diary_follows/{a_b}          follower, followee, createdAt
-diary_entries/{id}           uid, seq, date, type(새 글: 파일이 있으면 mixed, 글만이면 post. 옛 글: photo|video|music|article, 없으면 post), title(새 글은 빈 값), mood(옛 일기만 1~5, 새 글 0),
+diary_entries/{id}           uid, seq, date(보이는 날짜, 글쓴이가 정함. 진짜 올린 때는 createdAt), type(새 글: 파일이 있으면 mixed, 글만이면 post. 옛 글: photo|video|music|article, 없으면 post), title(새 글은 빈 값), mood(옛 일기만 1~5, 새 글 0),
                              thumbs[], w, h, body, items(mixed: [{k:'p'}|{k:'v'|'a'|'f',mime,size,p0,parts,dur,w,h,name}], thumbs 와 같은 길이),
-                             옛 글만: caps(항목별 캡션), blocks(article), media(파일 하나: mime,size,parts,dur,name),
-                             visibility, likes, views, comments, createdAt      ← 화면은 늘 data.filesOf(entry) 로 읽는다
+                             caps(항목별 캡션). 옛 글만: blocks(article), media(파일 하나: mime,size,parts,dur,name),
+                             visibility(anyone|members|friends|close|only), own(true = 이 글만 따로 정함), likes, views, comments, createdAt      ← 화면은 늘 data.filesOf(entry) 로 읽는다
   /photos/{0..9}             { data }   원본(압축) 사진
   /media/{0..99}             { data }   영상·음원·파일 base64 조각(조각당 원본 700KB, mixed 는 항목마다 p0 부터 이어서)
   /likes/{uid}  /comments/{id}  /views/{uid}
@@ -77,7 +79,8 @@ diary_notifs/{id}            to, from, kind(like|comment|follow), entryId, creat
 규칙은 저장소 루트 `firebase/firestore.rules` 의 Connect(`diary_*`) 블록. **게시해야 새 종류가 동작한다**(Firebase 콘솔 → Firestore → 규칙에 파일 전체 붙여넣기 → 게시).
 옛 `connect_*` 컬렉션 규칙은 가져오기 때문에 남겨 둔다.
 
-## 옛 데이터 가져오기 (로그인할 때 한 번씩)
+## 옛 데이터 가져오기 (`importOld`, 한 사람에게 딱 한 번)
+- 끝나면 `diary_users.lastSub = 99` 로 표시하고 다시 안 한다. 이미 글을 올렸거나 가져온 적 있는 사람(`postCount > 0`)은 표시만. 예전에는 로그인할 때마다 없는 글을 다시 가져와서 **지운 글이 되살아났다**. 되돌리지 말 것.
 - `importFromDaily`: Diary 의 옛 이름(Daily) `daily_entries` 의 내 글.
 - `importFromConnect`: 옛 Connect `connect_posts` 의 내 글(type `post`) → Article(`cn_<옛 id>`). 사진·영상은 Storage 를 못 써서 원래 없었다.
 - 나머지 Daily 데이터는 `apps/diary/scripts/migrate-from-daily.mjs`(Actions → diary-migrate).

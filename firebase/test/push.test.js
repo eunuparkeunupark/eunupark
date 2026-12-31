@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash, randomBytes, createECDH } from 'node:crypto'
 import { createRequire } from 'node:module'
-import { handlePush, OPEN_GAP, CALL_GAP } from '../../apps/auth/lib/push.js'
+import { handlePush, OPEN_GAP, CALL_GAP, REDIAL_GAP } from '../../apps/auth/lib/push.js'
 
 const need = createRequire(new URL('../../apps/auth/package.json', import.meta.url))
 const { initializeApp } = need('firebase-admin/app')
@@ -50,4 +50,28 @@ test('푸시: 방에 있는 사람이 수락한 친구에게만, 차단·이미 
   now += CALL_GAP; sent = []; await say('a', { a: 'call', rid, to: 'c' }); assert.deepEqual(sent.map((x) => x.id), ['shared'])
   for (let i = 0; i < 13; i++) { now++; await say('b', { a: 'on', sub: sub('n' + i) }) }
   assert.equal((await db.collection('chill_push').where('uid', '==', 'b').get()).size, 10)
+})
+
+test('Connect 전화 알림: 울리는 내 전화만 받을 사람 기기에, 부재중은 한 번, 차단·남의 전화·오래된 전화는 안 보냄, Chill 기기와 섞이지 않음', async () => {
+  let now = 1.8e12, sent = []
+  const say = async (uid, push, app = 'connect') => {
+    const res = { setHeader() {}, status(c) { this.code = c; return this }, json(b) { this.body = b } }
+    await handlePush({ headers: {}, body: { push, idToken: 'x'.repeat(30) } }, res, { db: () => db, secret, app, now: () => now, auth: () => ({ verifyIdToken: async () => ({ uid }) }), send: async (s, body, o) => { sent.push({ ...JSON.parse(body), id: s.endpoint.split('/').pop(), ttl: o.TTL, topic: o.topic }) } })
+    return { code: res.code, ...res.body }
+  }
+  const call = (o = {}) => db.doc('connect_calls/ca_cb').set({ uids: ['ca', 'cb'], by: 'ca', to: 'cb', kind: 'v', sid: 's', st: 'ring', at: new Date(now), ...o }), ring = { a: 'ring', call: 'ca_cb' }, miss = { a: 'miss', call: 'ca_cb' }
+  await db.doc('diary_users/ca').set({ username: 'eunu.k', name: '은우' }); await call()
+  await say('cb', { a: 'on', sub: sub('ko1'), lang: 'ko' }); await say('cb', { a: 'on', sub: sub('en1'), lang: 'en' }); await say('cb', { a: 'on', sub: sub('chill1') }, 'chill')
+  assert.equal((await say('ca', ring)).sent, 2)
+  assert.deepEqual([sent.map((x) => x.id).sort(), sent.find((x) => x.id === 'ko1').title, sent.find((x) => x.id === 'en1').title, sent[0].u, sent[0].t, sent[0].ttl], [['en1', 'ko1'], '은우님의 영상 통화', '은우 is calling', 'eunu.k', 'ring', 60])
+  assert.equal((await say('ca', ring)).code, 429) // 바로 또는 안 됨
+  const topic = sent[0].topic; sent = []; await db.doc('connect_calls/ca_cb').delete()
+  assert.equal((await say('cb', miss)).sent, 0); assert.equal((await say('ca', miss)).sent, 2); assert.deepEqual([sent.find((x) => x.id === 'ko1').title, sent[0].topic === topic], ['은우님의 부재중 전화', true])
+  assert.equal((await say('ca', miss)).sent, 0) // 전화 한 번에 한 번
+  now += REDIAL_GAP; assert.equal((await say('ca', ring)).code, 403) // 걸려 있는 전화가 없음
+  for (const o of [{ st: 'on' }, { by: 'cb', to: 'ca' }, { at: new Date(now - 90e3) }]) { await call(o); assert.equal((await say('ca', ring)).code, 403) }
+  await call(); await db.doc('connect_blocks/cb/u/ca').set({ at: 1 }); assert.equal((await say('ca', ring)).sent, 0); await db.doc('connect_blocks/cb/u/ca').delete()
+  assert.equal((await say('ca', ring)).sent, 2)
+  for (const bad of [{ a: 'ring', call: '../x' }, { a: 'ring' }, { a: 'open', rid: 'room2345abcd' }, { a: 'call', rid: 'room2345abcd', to: 'cb' }]) assert.equal((await say('ca', bad)).code, 400)
+  assert.equal((await say('ca', ring, 'chill')).code, 400)
 })

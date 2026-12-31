@@ -39,6 +39,7 @@ import { createMinimap } from './minimap.js';
 import { paintHead, PARTY_RING, faceicon } from './faceicon.js';
 import { createBots, isAdmin } from './bots.js';
 import { createPanel, h as hEl } from './panel.js';
+import { createHomePad, HOME_PAD } from './homepad.js';
 import { createBooks } from './books.js';
 import { createRadios } from './radio.js';
 import { buildNotice, createNotice, BOARD as NOTICE_AT } from './notice.js';
@@ -374,9 +375,9 @@ export async function start(store) {
     const shown = open || pick ? all : all.slice(0, 5), extra = all.length - shown.length;
     people.el.classList.toggle('open', !!(open || pick)); people.el.classList.toggle('picking', !!pick);
     const st = shown.map((p) => (pick ? pick(p.uid) : null));
-    const key = (open ? 'o' : 'c') + shown.map((p, i) => p.uid + p.name + p.look + (p.party ? 'P' : '') + (st[i] || '')).join('|') + extra + 'v' + faceicon.version;
+    const key = (open ? 'o' : 'c') + shown.map((p, i) => p.uid + p.name + (p.handle || '') + p.look + (p.party ? 'P' : '') + (st[i] || '')).join('|') + extra + 'v' + faceicon.version;
     if (key === people.key) return; people.key = key;
-    people.list.innerHTML = shown.map((p, i) => `<div class="pp${p.me ? ' me' : ''}"><canvas class="face"></canvas><span>${escH(p.name)}</span>${st[i] ? `<button type="button" class="pp-add ${st[i]}" data-s="${st[i]}" data-uid="${escH(p.uid)}" title="${st[i] === 'add' ? 'Invite to party' : st[i] === 'mem' ? 'In your party' : 'Invited'}">${PICK_TXT[st[i]]}</button>` : open && !p.me && store.safety && !String(p.uid).startsWith('bot:') ? `<button type="button" class="pp-rp" data-uid="${escH(p.uid)}" title="신고 · 차단" aria-label="신고 · 차단">⋯</button>` : ''}</div>`).join('');
+    people.list.innerHTML = shown.map((p, i) => `<div class="pp${p.me ? ' me' : ''}"><canvas class="face"></canvas><span>${escH(p.name)}${p.handle ? `<small>@${escH(p.handle)}</small>` : ''}</span>${st[i] ? `<button type="button" class="pp-add ${st[i]}" data-s="${st[i]}" data-uid="${escH(p.uid)}" title="${st[i] === 'add' ? 'Invite to party' : st[i] === 'mem' ? 'In your party' : 'Invited'}">${PICK_TXT[st[i]]}</button>` : open && !p.me && store.safety && !String(p.uid).startsWith('bot:') ? `<button type="button" class="pp-rp" data-uid="${escH(p.uid)}" title="신고 · 차단" aria-label="신고 · 차단">⋯</button>` : ''}</div>`).join('');
     // 얼굴은 미니맵과 같은 아이콘(faceicon.js): 머리 모양·머리색, 테두리 = 겉옷 색(나는 흰색, 파티원 초록)
     people.list.querySelectorAll('canvas.face').forEach((cv, i) => { const p = shown[i]; paintHead(cv, p.look, p.uid, { css: 26, ring: p.party ? PARTY_RING : p.me ? '#ffffff' : undefined }); });
     people.more.hidden = extra <= 0; people.more.textContent = `+${extra} more...`;
@@ -875,7 +876,7 @@ export async function start(store) {
 
   // ── 접속한 사람(왼쪽 위): 얼굴 + 이름, 5명까지(나머지는 +N more...). 채팅을 열면 전부, 스크롤 ──
   function paintPeople() {
-    const all = [{ uid: me.uid, name: me.name || 'Me', me: true, look: me.look }, ...[...net.remote].filter(([, r]) => !r.iv).map(([uid, r]) => ({ uid, name: r.name || 'Guest', look: r.look, party: !!party?.isMember(uid) })).sort((a, b) => a.name.localeCompare(b.name))];
+    const all = [{ uid: me.uid, name: me.name || 'Me', handle: me.handle, me: true, look: me.look }, ...[...net.remote].filter(([, r]) => !r.iv).map(([uid, r]) => ({ uid, name: r.name || 'Guest', handle: r.handle, look: r.look, party: !!party?.isMember(uid) })).sort((a, b) => a.name.localeCompare(b.name))];
     drawPeople(all, chat.open, party?.picking ? party.state : null);
   }
   paintPeople(); setInterval(paintPeople, 400);
@@ -910,10 +911,10 @@ export async function start(store) {
   });
   // ── 미니맵(오른쪽 아래, N) ──
   const mid = (r) => ({ x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2 }), fenceOf = (t) => map.rects.find((r) => r.tag === t);
-  const mmLabels = [{ n: '분수', ...map.fountain, z: map.fountain.z + 7 }, { n: '연못', x: map.pond.x, z: map.pond.z }, { n: '책상 광장', x: map.deskArea.x, z: map.deskArea.z + 9.5 }, { n: '공연장', x: 40, z: -65 },
+  const mmLabels = [{ n: '집 가기', x: HOME_PAD.x, z: HOME_PAD.z }, { n: '분수', ...map.fountain, z: map.fountain.z + 7 }, { n: '연못', x: map.pond.x, z: map.pond.z }, { n: '책상 광장', x: map.deskArea.x, z: map.deskArea.z + 9.5 }, { n: '공연장', x: 40, z: -65 },
     ...[['bb', '농구'], ['bd', '배드민턴'], ['bx', '복싱']].filter(([t]) => fenceOf(t)).map(([t, n]) => ({ n, ...mid(fenceOf(t)) }))];
   const minimap = createMinimap({ root: $('minimap'), btn: $('mapBtn'), map, renderer, scene, labels: mmLabels, streamer, ready: () => prep.all, onBig: (v) => (v ? controls.unlock() : controls.relock()), isAdmin, onTeleport: (x, z) => teleport(x, z), extra: [...pgBuilt.rigs.map((r) => ({ x: r.cx, z: r.cz, r: 1.3, c: r.kind === 'swing' ? '#c0392b' : '#8a5a32' })),
-    { x: NOTICE_AT.x, z: NOTICE_AT.z, r: 0.9, c: '#6b5236' }, ...BOARDS.map((b) => ({ x: b.x, z: b.z, r: 1, c: '#2f5a3e' }))] });
+    { x: NOTICE_AT.x, z: NOTICE_AT.z, r: 0.9, c: '#6b5236' }, { x: HOME_PAD.x, z: HOME_PAD.z, r: HOME_PAD.r, c: '#1fae55' }, ...BOARDS.map((b) => ({ x: b.x, z: b.z, r: 1, c: '#2f5a3e' }))] });
   for (const l of Object.values(L)) l.ready((r) => { if (r.label) mmLabels.push(r.label); if (r.labels) mmLabels.push(...r.labels); }); // 건물 이름은 지어지는 대로
   const mmDir = new THREE.Vector3();
   // 로비에서 정한 대로(기본 켬) 시작한다
@@ -1090,7 +1091,34 @@ export async function start(store) {
   }
   const smpTmp = { x: 0, y: 0, z: 0, ry: 0 };
   let shFrame = 0, nextAt = 0;
+  // ── 집 가기: 스폰 앞 초록 원 → 내 집 / 남의 집 고르는 창 → 같은 캔버스에 집(js/home/home.js). 그동안 공원은 멈추고 접속도 잠깐 나간다 ──
+  let away = false;
+  const homePad = createHomePad({ scene, onOpen: openDoor });
+  async function openDoor() {
+    try {
+      const [D, W] = await Promise.all([import('./home/door.js'), import('./home/who.js')]);
+      if (!W.canHome(store, me)) { ui.say(W.GUEST); return; }
+      await D.css(); if (away || panel.isOpen || P.sit) return;
+      panel.open(D.doorCard({ store, me, look: () => me.look, go: goHome }));
+    } catch (e) { console.warn('world: door', e); ui.say('집 가기 창을 열지 못했어요'); }
+  }
+  async function goHome(visit) {
+    if (away) return; controls.wasLocked = false; panel.close();
+    const off = () => { if (document.pointerLockElement) document.exitPointerLock(); };
+    away = true; controls.off = true; off(); document.addEventListener('pointerlockchange', off);
+    document.documentElement.classList.add('lobby', 'away'); if (view === 'first') hands.group.visible = false;
+    if (net.micOn) await net.setMic(false); net.pause(true); radios?.update(0, { x: 1e4, y: 0, z: 1e4 }, camera.position);
+    let ok = true;
+    try { const { runHome } = await import('./home/home.js'); await runHome({ renderer, scene, camera, gfx: look, mine, me, store, sound, prep, streamer, map, visit, from: 'park' }); }
+    catch (e) { ok = false; console.warn('world: home', e); document.documentElement.classList.remove('home'); document.getElementById('home')?.remove(); }
+    document.removeEventListener('pointerlockchange', off); document.documentElement.classList.remove('lobby', 'away'); controls.off = false;
+    P.x = HOME_PAD.x; P.z = HOME_PAD.z + HOME_PAD.r + 0.9; P.y = P.vy = 0; P.ry = 0; camYaw = Math.PI;
+    resize(); away = false; envK = null; last = performance.now(); requestAnimationFrame(frame);
+    net.pause(false); if (micPref()) net.setMic(true).finally(() => paintMic()); else paintMic(); // 집에서 바꾼 대로
+    if (!ok) ui.say('집을 불러오지 못했어요. 잠시 뒤 다시 해 주세요.');
+  }
   function frame(nowMs) {
+    if (away) return; // 집에 가 있음(goHome 이 돌아오면 다시 돌린다)
     const cap = fpsCap();
     if (cap) { // 화면이 그려질 차례가 아니면 건너뛴다(1.5ms 여유: 60Hz 화면에서 가끔 한 장씩 빠지지 않게)
       const gap = 1000 / cap;
@@ -1380,6 +1408,7 @@ export async function start(store) {
       const self = net.micOn && !concert.performing ? net.level : 0, dk = (x) => Math.max(0, Math.min(1, (x - 0.06) * 2.2));
       sound.duck(Math.max(dk(talk), dk(self)), dk(self) > dk(talk)); }
     if (radios) radios.update(dt, P, camera.position);
+    homePad.update(dt, t, P, !P.sit && !act && !perf && !P.ground && !P.fly && !P.flyMode && P.bike == null && P.back == null && P.y < 0.2 && !panel.isOpen && !chat.open);
     sound.setBgmNear(Math.max(concert.bgmK(P.x, P.z), aq.zoneK() * 0.6, radios ? radios.bgmK() * 0.9 : 0));
     concert.stageView = perf && view === 'stage'; if (!concert.stageView) stCam.on = false;
     concert.update(dt, perf && !controls.I.touch ? aimNdc() : perf ? { x: 0, y: 0 } : null);

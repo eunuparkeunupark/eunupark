@@ -1,6 +1,6 @@
 'use strict';
 // Video Edit — helpers, storage, media, project model, undo/save, media elements. Classic scripts share one global scope (loaded in order from index.html).
-const { Muxer, ArrayBufferTarget, createGrader, DEFAULT_GRADE, GRADE_SECTIONS, SECTION_KEYS, LOOKS, EFFECTS, EFFECT_INDEX, newEffect: newEffect0, curveFn, curvesIdentity, IDENTITY_CURVE, gradeIsDefault, needsGrade, needsMask, EFFECT_MODES, EFFECTS_UI, modeOf } = window.EPV_LIB;
+const { Muxer, ArrayBufferTarget, createGrader, DEFAULT_GRADE, GRADE_SECTIONS, SECTION_KEYS, LOOKS, LOOK_GROUPS, isFilm, onFilm, needFilms, EFFECTS, EFFECT_INDEX, newEffect: newEffect0, curveFn, curvesIdentity, IDENTITY_CURVE, gradeIsDefault, needsGrade, needsMask, EFFECT_MODES, EFFECTS_UI, modeOf } = window.EPV_LIB;
 
 /* ================= helpers ================= */
 const $ = (s, r = document) => r.querySelector(s);
@@ -298,7 +298,7 @@ function migrateClip(c) {
   c.props = c.props || {};
   if (c.kf && typeof c.kf === 'object') { for (const k in c.kf) if (!Array.isArray(c.kf[k]) || !c.kf[k].length) delete c.kf[k]; if (!Object.keys(c.kf).length) delete c.kf; } else delete c.kf;
   if (VISUAL(c)) {
-    c.grade = { ...(c.grade || {}) };
+    c.grade = { ...(c.grade || {}) }; if (!isFilm(c.grade.film)) delete c.grade.film;
     if (c.props.bright !== undefined && c.props.bright !== 100 && c.grade.bright === undefined) c.grade.bright = clamp(c.props.bright - 100, -100, 100);
     if (c.props.sat !== undefined && c.props.sat !== 100 && c.grade.sat === undefined) c.grade.sat = c.props.sat;
     if (!Array.isArray(c.fx)) c.fx = [];

@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <title>Connect</title>
   <meta name="description" content="Connect — see what people post, the places you went today and chat with them.">
@@ -11,17 +12,18 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;900&family=Inter:wght@400;500;600;700;800;900&family=Asta+Sans:wght@400;600;800&family=Playfair+Display:wght@700&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/wae/wae.css?v=3">
-  <link rel="stylesheet" href="/styles.css?v=7">
+  <link rel="stylesheet" href="/styles.css?v=19">
 </head>
 <body>
-  <header class="topbar w-header">
-    <div class="w-header-left"><a class="w-logo" href="#/" aria-label="Connect"><span class="w-logo-name">Connect</span></a></div>
-    <div class="w-header-center"></div>
-    <div class="w-header-right">
+  <header class="topbar w-header w-glass">
+    <div class="w-header-left"><a class="w-logo c-mark" href="#/" aria-label="Connect" title="Connect"><span class="w-logo-name">Connect</span></a></div>
+    <div class="w-header-center">
       <form id="search" class="search" role="search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input id="search-q" type="search" placeholder="Search" aria-label="Search people and posts" autocomplete="off" maxlength="80">
       </form>
+    </div>
+    <div class="w-header-right">
       <div class="bell-wrap">
         <button id="bell" class="w-icon-btn bell" aria-label="Notifications" title="Notifications" hidden>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
@@ -32,7 +34,7 @@
     </div>
   </header>
   <main id="app"></main>
-  <nav id="bar" class="bar" aria-label="Main" hidden></nav>
+  <nav id="bar" class="bar w-glass" aria-label="Main" hidden></nav>
   <button id="new-post" class="w-fab" type="button" aria-label="New post" title="New post"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
   <div id="modal-root"></div>
   <div id="toast" role="status" aria-live="polite"></div>

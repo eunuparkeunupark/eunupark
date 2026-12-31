@@ -26,8 +26,8 @@ function ctlHTML(x, v) {
 /* ---------- open / render ----------
    The window edits a "target": an instrument channel (plugTarget) or a mixer effect slot (fxTarget). */
 function plugTarget(ch) {
-  const pl = PLUGINS[ch.plugin.id];
-  return { params: ch.plugin.params, defs: pl.params, ui: pl.ui, title: pl.name, sub: ch.name, color: ch.color, keys: true, light: true, ch, draw: drawSynthDisp };
+  const pl = plugDef(ch.plugin);
+  return { params: ch.plugin.params, defs: pl.params, ui: pl.ui, title: pl.name, sub: ch.name, color: ch.color, keys: true, light: true, ch, draw: pl.draw || drawSynthDisp, onChange: () => { syncMixer(); instFor(ch); renderPreset(); } };
 }
 function fxTarget(id, i) {
   const list = fxList(id), s = list && list[i]; if (!s) return null;
@@ -49,7 +49,8 @@ function openTarget(t) {
   $('#dlgPlug .pw-keys').style.display = t.keys ? '' : 'none';
   renderPlugBody();
   if (t.keys) renderKeys();
-  if (!dlg.open) dlg.showModal();
+  if (!dlg.open) { dlg.showModal(); dlg.focus(); }
+  presetTarget(t);
   drawPlug();
 }
 function openPlug(id) {
@@ -123,14 +124,14 @@ function drawOsc(cv, wave, lvl, on) {
   g.lineTo(w, mid); g.lineTo(0, mid); g.closePath(); g.fillStyle = on ? th.fill : th.offFill; g.fill();
 }
 let FR = null; // { ctx, node }
-function drawFilter(cv, p) {
+function drawFilter(cv, p, hzOf = cutoffHz) {
   const c = canvasCtx(cv); if (!c) return; const [g, w, h] = c;
   grid(g, w, h, 6, 4);
   try {
     if (!FR) { const ctx = new OfflineAudioContext(1, 128, 44100); FR = { ctx, node: ctx.createBiquadFilter() }; }
     const n = FR.node, N = Math.max(2, Math.round(w)), fq = new Float32Array(N), mag = new Float32Array(N), ph = new Float32Array(N);
-    n.type = ['lowpass', 'lowpass', 'highpass', 'bandpass'][p.fType] || 'lowpass';
-    n.frequency.value = cutoffHz(p.cutoff); n.Q.value = p.fType === 3 ? 0.7 + p.reso / 2 : p.fType === 1 ? p.reso * 0.6 : p.reso;
+    n.type = ['lowpass', 'lowpass', 'highpass', 'bandpass', 'notch'][p.fType] || 'lowpass';
+    n.frequency.value = hzOf(p.cutoff); n.Q.value = p.fType >= 3 ? 0.7 + p.reso / 2 : p.fType === 1 ? p.reso * 0.6 : p.reso;
     for (let i = 0; i < N; i++) fq[i] = 20 * 1000 ** (i / (N - 1));
     n.getFrequencyResponse(fq, mag, ph);
     const yOf = (db) => h * (1 - (clamp(db, -36, 24) + 36) / 60);
@@ -392,7 +393,8 @@ function initPlugWin() {
   $('#pwUp').addEventListener('click', () => { PW.oct = Math.min(6, PW.oct + 1); renderKeys(); });
   dlg.addEventListener('keydown', (e) => {
     if (PW.t && PW.t.fx && PW.t.fx.type === 'eq' && PW.t.sel >= 0 && (e.key === 'Delete' || e.key === 'Backspace') && !e.target.closest('.pw-kn, input')) { e.preventDefault(); eqRemove(PW.t.sel); return; }
-    if (!PW.t || !PW.t.keys || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('.pw-kn')) return;
+    if (!PW.t || !PW.t.keys || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('.pw-kn, input')) return;
+    if (e.target === dlg && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); PBW.step(e.key === 'ArrowDown' ? 1 : -1); return; }
     const i = PC_KEYS.indexOf(e.key.toLowerCase());
     if (i >= 0) { e.preventDefault(); const k = PW.oct * 12 + 12 + i; PW.keys.set(e.key.toLowerCase(), k); hitKey(k, true); }
     else if (e.key === 'z') { PW.oct = Math.max(1, PW.oct - 1); renderKeys(); }

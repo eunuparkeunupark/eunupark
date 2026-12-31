@@ -1,6 +1,10 @@
 /* 집(js/home): 로비의 '집으로 가기' 를 눌렀을 때만 받는다 */
-html.home #lobby,html.home #people,html.home #mic{display:none!important}
-#home{position:fixed;inset:0;z-index:8;pointer-events:none;font-family:Inter,"Asta Sans",system-ui,sans-serif;color:#16181d;-webkit-user-select:none;user-select:none}
+html.home #lobby,html.home #people,html.away #people,html.away:not(.home) #mic,html.away #bbScore{display:none!important}
+/* 오른쪽 위 버튼: 로비에서는 숨기는 것(html.lobby …)을 집에서는 다시 보인다. 감정·댄스는 꾸미는 동안만 숨긴다 */
+html.home #snapBtn,html.home #emoBtn,html.home #danceBtn,html.home #setBtn,html.home #settings:not([hidden]),html.home #wpanel:not([hidden]){display:flex!important}
+html.home:has(#home.editing) #emoBtn,html.home:has(#home.editing) #danceBtn{display:none!important}
+html.home #settings .row.g,html.home #settings .gfx-note{display:none}
+#home{--top:calc(var(--w-header-h) + env(safe-area-inset-top,0px) + 6px);position:fixed;inset:0;z-index:8;pointer-events:none;font-family:Inter,"Asta Sans",system-ui,sans-serif;color:#16181d;-webkit-user-select:none;user-select:none}
 #home button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #home button,#home input,.hm-panel{pointer-events:auto}
 #home kbd{font:700 11px Inter,sans-serif;background:rgba(0,0,0,.07);border-radius:6px;padding:3px 6px;margin-left:8px}
@@ -12,23 +16,50 @@ html.home #lobby,html.home #people,html.home #mic{display:none!important}
 .hm-load i{width:200px;height:6px;border-radius:9px;background:#dcdcd6;overflow:hidden}
 .hm-load em{display:block;width:0;height:100%;background:#16181d;border-radius:9px;transition:width .15s}
 #home.ready .hm-load{opacity:0;pointer-events:none}
-.hm-top{position:absolute;left:calc(var(--w-gutter) + env(safe-area-inset-left,0px));top:calc(var(--w-header-h) + env(safe-area-inset-top,0px) + 6px);display:flex;gap:8px}
+.hm-top{position:absolute;left:calc(var(--w-gutter) + env(safe-area-inset-left,0px));top:var(--top);display:flex;gap:8px}
 .hm-b{display:inline-flex;align-items:center;justify-content:center;height:42px;padding:0 16px;border:0;border-radius:14px;background:#fff;box-shadow:var(--w-sh-2);font-weight:700!important;font-size:15px!important;white-space:nowrap}
 .hm-b.go{background:#16181d;color:#fff!important;box-shadow:var(--w-soft-2)}
-.hm-b:active{transform:scale(.97)}.hm-b:disabled{opacity:.4}
+.hm-b,.hm-act,.hm-card,.hd-card button{transition:var(--w-t-press)}.hm-b:active,.hm-act:active,.hd-card button:active:not(:disabled){scale:var(--w-press-s);transition:var(--w-t-down)}.hm-b:disabled{opacity:.4}
 #home.editing [data-h=view],#home.editing .hm-act{display:none}
 .hm-act{position:absolute;left:50%;bottom:calc(34px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);height:46px;padding:0 20px;border:0;border-radius:999px;background:#fff;box-shadow:var(--w-sh-2);font-weight:700!important;font-size:16px!important}
 .hm-act kbd{margin:0 8px 0 0!important}
 .hm-act[hidden],.hm-joy[hidden],.hm-sel[hidden],.hm-edit[hidden]{display:none!important}
 .hm-joy{position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;background:rgba(255,255,255,.4);box-shadow:inset 0 0 0 2px rgba(255,255,255,.7),0 2px 10px rgba(0,0,0,.12)}
 .hm-joy i{position:absolute;left:33px;top:33px;width:46px;height:46px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.22)}
-.hm-toast{position:absolute;left:50%;top:calc(var(--w-header-h) + 64px + env(safe-area-inset-top,0px));transform:translateX(-50%);max-width:88vw;padding:11px 18px;border-radius:999px;background:#16181d;color:#fff;font-weight:600;font-size:14px;text-align:center;opacity:0;transition:opacity .2s}
-.hm-toast.on{opacity:1}
+.hm-toast{position:absolute;left:50%;top:calc(var(--top) + 58px);transform:translateX(-50%);max-width:88vw;padding:11px 18px;border-radius:999px;background:#16181d;color:#fff;font-weight:600;font-size:14px;text-align:center;opacity:0;translate:0 calc(var(--w-rise-y) * -1);transition:var(--w-t-in)}
+.hm-toast.on{opacity:1;translate:0 0}
+/* 같은 집에 있는 사람(js/home/meet.js): 이름표·말풍선, 왼쪽 목록, 채팅 */
+.hm-tags{position:absolute;inset:0;overflow:hidden}
+.hm-bubs{position:absolute;left:0;top:0}
+#home .bub{font-size:18px;padding:10px 16px}
+.hm-side{position:absolute;left:calc(var(--w-gutter) + env(safe-area-inset-left,0px));top:calc(var(--top) + 52px);display:flex;flex-direction:column;align-items:flex-start;gap:8px;max-width:min(300px,calc(100vw - 2*var(--w-gutter)))}
+#home.visit .hm-side{top:calc(var(--top) + var(--who,86px) + 62px)}
+.hm-list2{display:flex;flex-direction:column;gap:6px;max-height:min(238px,30vh);overflow-y:auto;scrollbar-width:none;padding:2px;margin:-2px;pointer-events:auto}
+.hm-list2::-webkit-scrollbar{display:none}.hm-list2:empty{display:none}
+.hm-list2 button{flex:none;display:flex;align-items:center;gap:8px;max-width:210px;height:36px;padding:0 10px 0 5px;border:0;border-radius:999px;background:#fff;box-shadow:var(--w-sh-1);font-weight:700!important;font-size:14px!important}
+.hm-list2 canvas{flex:none;width:28px;height:28px}
+.hm-list2 span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hm-list2 .dots{flex:none;width:14px;height:3px;margin-left:2px;background:radial-gradient(circle,#8a8a84 1.5px,transparent 1.6px) 0 0/5px 3px}
+.hm-chat{position:fixed;left:calc(20px + env(safe-area-inset-left,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));box-sizing:border-box;width:min(340px,calc(100vw - 40px));padding:12px 16px;border-radius:22px;background:rgba(0,0,0,.5);color:#fff;opacity:0;pointer-events:none;transition:opacity .6s,background .2s;cursor:text}
+.hm-chat.lively,.hm-chat.open{opacity:1;pointer-events:auto}
+.hm-chat.open{background:rgba(0,0,0,.62)}
+.hm-chat:not(.open) .msg.old{display:none}.hm-chat:not(.open) .msg.fading{opacity:0}
+.hm-chat.open .chat-log{max-height:220px}
+.hm-chat .chat-log:empty::before{content:"같이 있는 사람에게 말해 보세요"}
+.hm-chat form{display:none;margin-top:8px}.hm-chat.open form{display:block}
+#home .hm-chat input{box-sizing:border-box;width:100%;padding:9px 12px;border:0;border-radius:12px;background:rgba(255,255,255,.16);color:#fff;font:inherit;font-size:16px;outline:0;-webkit-user-select:text;user-select:text}
+.hm-chat input::placeholder{color:rgba(255,255,255,.65)}
+#home.editing .hm-side,#home:not(.meet) .hm-chat{display:none}
+.touch #home .hm-chat{position:static;width:min(280px,calc(100vw - 2*var(--w-gutter)));padding:8px 12px;border-radius:14px;font-size:13px}
+.touch .hm-list2{max-height:122px}
+.touch .hm-chat .chat-log{max-height:80px;font-size:13px}.touch .hm-chat.open .chat-log{max-height:120px}
+.touch .hm-chat:not(.open):not(.lively){display:none}
+html.home.touch:has(#home.meet:not(.editing)) #chatBtn{display:grid!important}
 /* 꾸미기 */
 .hm-joy2{display:none;position:absolute;left:calc(16px + env(safe-area-inset-left,0px));bottom:calc(var(--ph,200px) + 14px);width:112px;height:112px;border-radius:50%;background:rgba(255,255,255,.7);box-shadow:var(--w-sh-2);touch-action:none;pointer-events:auto}
 .hm-joy2 i{position:absolute;left:33px;top:33px;width:46px;height:46px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.22);pointer-events:none}
 .touch #home.editing:not(.has) .hm-joy2{display:block}
-.hm-hist{position:absolute;right:calc(var(--w-gutter) + env(safe-area-inset-right,0px));top:calc(var(--w-header-h) + env(safe-area-inset-top,0px) + 6px);display:flex;gap:8px}
+.hm-hist{position:absolute;right:calc(var(--w-gutter) + env(safe-area-inset-right,0px));top:var(--top);display:flex;gap:8px}
 .hm-hist .hm-b{width:42px;padding:0}
 .hm-panel{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--w-border);box-shadow:var(--w-soft-2);padding:10px 0 calc(12px + env(safe-area-inset-bottom,0px))}
 .hm-cats,.hm-list,.hm-sw,.hm-cols,.hm-row{display:flex;overflow-x:auto;scrollbar-width:none;padding:0 var(--w-gutter)}
@@ -44,6 +75,12 @@ html.home #lobby,html.home #people,html.home #mic{display:none!important}
 .hm-card canvas{width:110px;height:82px;pointer-events:none}
 .hm-card span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:13px}
 .hm-card:hover{border-color:#16181d}
+.hm-card.on{box-shadow:0 0 0 2px #16181d;border-color:#16181d}
+#home .hm-card.big svg{width:34px;height:34px;margin:auto;stroke-width:1.7}
+.hm-list:has(.hm-card){padding-top:3px;padding-bottom:3px}
+.hm-len{position:absolute;left:0;top:0;padding:6px 11px;border-radius:999px;background:#2f6fed;color:#fff;font-weight:700;font-size:13px;white-space:nowrap}
+.hm-len[hidden]{display:none}
+.hm-sel small{font-weight:600;font-size:13px;color:#8a8a84;margin-left:4px}
 .hm-list.fin{flex-direction:column;gap:10px;padding:0;overflow:visible}
 .hm-row{gap:14px;align-items:center;flex:none}
 .hm-row .tx{border:1px solid var(--w-border);background:#fff;color:#16181d!important}.hm-row .tx:first-of-type{margin-left:auto}
@@ -64,7 +101,42 @@ html.home #lobby,html.home #people,html.home #mic{display:none!important}
 .hm-sel .c{display:flex;gap:9px;overflow-x:auto;scrollbar-width:none;padding:6px 4px 4px}
 .hm-sel .c::-webkit-scrollbar{display:none}
 .hm-sel .c button{width:24px;height:24px}
-@media (max-width:560px){.hm-b{height:38px;padding:0 13px;font-size:14px!important}.hm-hist .hm-b{width:38px}.hm-hist{top:calc(var(--w-header-h) + env(safe-area-inset-top,0px) + 6px)}}
+@media (max-width:560px){.hm-b{height:38px;padding:0 13px;font-size:14px!important}.hm-hist .hm-b{width:38px}.touch #home:not(.editing){--top:calc(env(safe-area-inset-top,0px) + 94px)}} /* 휴대폰은 오른쪽 위 버튼이 두 줄 */
 @media (max-height:500px){.hm-panel{padding-top:6px}.hm-cats{margin-bottom:6px}.hm-list{min-height:92px}.hm-card{height:92px;width:96px;padding:4px}.hm-card canvas{width:74px;height:56px}.hm-sw canvas{width:40px;height:40px}.hm-cols{display:none}.hm-top,.hm-hist{top:calc(var(--w-header-h) - 6px)}}
 @media (min-width:900px) and (min-height:501px){.hm-sel{left:auto;right:var(--w-gutter);bottom:auto;top:calc(var(--w-header-h) + 60px);transform:none;width:206px}.hm-sel .r{flex-wrap:wrap;gap:2px}.hm-sel .r b{width:100%;padding:4px 4px 6px}.hm-sel .r button{width:34px}.hm-sel .c{flex-wrap:wrap}}
 @media (hover:none){#home kbd{display:none}}
+/* 집 가기 창·집 설정(js/home/door.js) */
+.hd-over{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.28);animation:var(--w-a-fade)}
+.hd-card{animation:var(--w-a-pop);box-sizing:border-box;width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:22px;border-radius:22px;background:#fff;box-shadow:var(--w-sh-pop);display:flex;flex-direction:column;gap:14px;font:600 15px/1.4 Inter,"Asta Sans",system-ui,sans-serif;color:#16181d}
+.hd-card h2{margin:0;font-size:20px;font-weight:800}
+.hd-card button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.hd-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hd-pick{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:148px;padding:14px 8px;border:1px solid var(--w-border);border-radius:18px;background:#fff;box-shadow:var(--w-soft-1);font-weight:700!important;word-break:keep-all}
+.hd-pick:hover,.hd-pick:focus-visible{border-color:#16181d;outline:0}
+.hd-ic svg{width:44px;height:44px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;display:block}
+.hd-me{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px;font-size:14px;color:#6b6b66}
+.hd-me span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hd-me button,.hd-b,.hd-go{flex:none;height:44px;padding:0 20px;border:1px solid var(--w-border);border-radius:14px;background:#fff;font-weight:700!important}
+.hd-me button{height:36px;padding:0 14px;border-radius:12px;font-size:14px}
+.hd-card .hd-go{border-color:#16181d;background:#16181d;color:#fff}.hd-go:disabled{opacity:.5}
+.hd-in{flex:none;display:flex;align-items:center;gap:4px;height:52px;padding:0 16px;border:1px solid var(--w-border);border-radius:14px;font-size:18px}
+.hd-in:focus-within,.hd-f textarea:focus{border-color:#16181d}
+.hd-in b{color:#8a8a84;font-weight:600}.hd-in input{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;color:inherit}
+.hd-f{display:flex;flex-direction:column;gap:8px;font-size:14px;color:#6b6b66}
+.hd-f textarea{box-sizing:border-box;width:100%;padding:12px 16px;border:1px solid var(--w-border);border-radius:14px;outline:0;resize:none;font:500 16px/1.4 Inter,"Asta Sans",system-ui,sans-serif;color:#16181d}
+.hd-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.hd-seg button{height:44px;border:1px solid var(--w-border);border-radius:14px;background:#fff;font-weight:700;font-size:15px;color:#16181d}
+.hd-seg .on{border-color:#16181d;background:#16181d;color:#fff}
+.hd-note{margin:0;min-height:20px;font-weight:500}.hd-msg{margin:0;color:#d23b3b;font-size:14px}.hd-msg:empty{display:none}
+.hd-r{display:flex;justify-content:flex-end;gap:8px}
+/* 남의 집: 왼쪽 위 집주인 */
+.hm-who{position:absolute;left:calc(var(--w-gutter) + env(safe-area-inset-left,0px));top:var(--top);display:flex;align-items:flex-start;gap:12px;box-sizing:border-box;width:max-content;max-width:min(340px,calc(100vw - 2*var(--w-gutter)));padding:12px 10px 12px 12px;border-radius:20px;background:#fff;box-shadow:var(--w-sh-2);pointer-events:auto}
+.hm-who canvas{flex:none;width:58px;height:58px}
+.hm-who div{min-width:0;flex:1;padding-top:3px}
+.hm-who b,.hm-who small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hm-who b{font-size:17px;font-weight:800}.hm-who small{font-size:13px;font-weight:600;color:#8a8a84}
+.hm-who p{margin:6px 0 0;font-size:14px;line-height:1.4;overflow-wrap:anywhere}.hm-who p:empty{display:none}
+.hm-who button{flex:none;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:none;display:grid;place-items:center}
+.hm-who button:hover{background:#f1f1ee}
+#home.visit .hm-top{top:calc(var(--top) + var(--who,86px) + 10px)}
+@media (max-height:500px){.hm-who{top:calc(var(--w-header-h) - 6px)}#home.visit .hm-top{top:calc(var(--w-header-h) + var(--who,86px) + 2px)}.hd-card{padding:16px;gap:10px}.hd-pick{min-height:104px}}

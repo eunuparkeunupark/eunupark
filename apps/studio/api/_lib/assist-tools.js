@@ -52,7 +52,7 @@ Writing music
 
 Channels
 - If the open channel suits the request and is empty, write there. Otherwise use a channel that fits, or add one. Never overwrite notes the person didn't ask you to change; add a channel or a pattern instead.
-- Instruments you can always add: see "instruments" in <catalog>. Drums and other sounds are files: call find_sounds, then add_channel with sound_id. A channel with no sound is silent. If find_sounds finds nothing, say that they can add sounds in the Files panel.
+- Instruments you can always add: see "instruments" in <catalog>. Each has many sounds: "presets" lists their ids with kind and genres. Pick a preset that fits the genre and the part (an 808 preset for 808s, a lead for a melody), not only an instrument. Drums and other sounds are files: call find_sounds, then add_channel with sound_id. A channel with no sound is silent. If find_sounds finds nothing, say that they can add sounds in the Files panel.
 - When you wrote something new, also place it on the playlist if the song already uses the playlist, or if they asked for a song or an arrangement. For a single melody or beat the pattern is enough.
 - After writing notes call play with the pattern, so they hear it at once, unless they asked for something else.`,
   tools: [
@@ -65,7 +65,7 @@ Channels
       notes: A(A({ type: 'number' }), 'Notes as [start, length, midi, velocity], whole numbers, start in steps from the start of the pattern. Empty removes notes.'),
     }, ['channel', 'notes']),
     T('add_channel', 'Add a channel with an instrument, or with a sound from find_sounds. Returns its id.', {
-      name: S('Name to show, for example Lead or Kick.'), instrument: S('Instrument id from "instruments" in the catalog.'), sound_id: S('Id of a sound from find_sounds.'),
+      name: S('Name to show, for example Lead or Kick.'), instrument: S('Instrument id from "instruments" in the catalog.'), preset: S('Preset id from "presets" in the catalog. It decides the instrument too.'), sound_id: S('Id of a sound from find_sounds.'),
     }),
     T('find_sounds', 'Search the sound files the person can use. Returns ids and names.', {
       category: E(['Kick', '808', 'Bass', 'Snare', 'Clap', 'Hi Hat', 'Open Hat', 'Cymbal', 'Perc', 'FX', 'Vox', 'One Shot', 'Loop', 'Other'], 'Only this kind.'),
@@ -74,7 +74,7 @@ Channels
     T('set_channel', 'Change a channel\'s settings, its instrument or sound, or delete it.', {
       channel: S('Channel id or name.'), name: S('New name.'), volume: N('0 to 100, normal is 80.'), pan: N('-100 left to 100 right.'), reverb: N('0 to 100.'),
       eq_low: N('-12 to 12 dB.'), eq_mid: N('-12 to 12 dB.'), eq_high: N('-12 to 12 dB.'), mute: B('Mute.'), solo: B('Solo.'),
-      instrument: S('Change to this instrument id.'), sound_id: S('Change to this sound from find_sounds.'), delete: B('Delete the channel and its notes.'),
+      instrument: S('Change to this instrument id.'), preset: S('Change to this preset id.'), sound_id: S('Change to this sound from find_sounds.'), delete: B('Delete the channel and its notes.'),
     }, ['channel']),
     T('edit_patterns', 'Copy, rename or delete patterns. For a variation, copy a pattern and then change notes in the copy.', {
       copy: A(O({ pattern: S('Pattern id or name.'), name: S('Name of the copy.') }, ['pattern', 'name'])),
@@ -132,7 +132,7 @@ Text and picture
     }, ['texts']),
     T('place_media', 'Put files of the project ("media") on the timeline. Returns the clip ids.', { items: A(O({ media: S('Media id.'), start: N('Seconds. Default: after the last clip.'), in: N('Start in the file.'), len: N('Seconds. Default: the whole file, pictures 5.') }, ['media'])) }, ['items']),
     T('set_color', 'Color and effects for video, picture and adjust clips. Leave clips out to do every one.', {
-      clips: A(S('Clip id.')), look: S('Look id. original takes the look off.'), look_amount: N('0 to 100.'),
+      clips: A(S('Clip id.')), look: S('Look id from the catalog: movie and film looks. original takes the look off.'), look_amount: N('0 to 100.'),
       grade: O({ exposure: N('-100 to 100'), contrast: N('-100 to 100'), highlights: N('-100 to 100'), shadows: N('-100 to 100'), whites: N('-100 to 100'), blacks: N('-100 to 100'), bright: N('-100 to 100'), temp: N('-100 cool to 100 warm'), tint: N('-100 green to 100 magenta'), hue: N('-180 to 180'), sat: N('0 to 200, normal 100'), vibrance: N('-100 to 100'), sharpen: N('0 to 100'), blur: N('0 to 100'), fade: N('0 to 100'), vignette: N('-100 to 100') }),
       add_effects: A(O({ id: S('Effect id.'), amount: N('0 to 100.') }, ['id'])), remove_effects: A(S('Effect id, or all.')),
     }),
@@ -148,16 +148,23 @@ const photo = {
   app: 'EP Photo', effort: 'low',
   system: `The project is one photo with develop settings, like Lightroom. You get the photo as it looks now with the first message; call look to see it after changes.
 - "values" in <project> lists the settings that are not at their default. "ranges" in <catalog> gives every setting as [min, max, default].
-- "presets" in <catalog> are film and color looks. A preset and your own values work together: apply the preset first, then adjust.
+- "auto_looks" in <catalog> are finished looks that adapt to the light of this photo, for the auto tool; they are the safest way to a good result. "presets" are fixed film and color looks. A preset and your own values work together: apply the preset first, then adjust.
 - Look at the photo before you decide: what is too dark, too bright, too yellow, flat. Then set what this photo needs, not a standard recipe. Small numbers look natural; go beyond 40 only for a strong effect the person asked for.
 - After a larger change call look once and correct what is off, such as blown highlights, muddy shadows or skin that turned orange or green.
-- You can only change light and color of the whole photo. You can't remove, add or select things in it, crop, or retouch.`,
+- set_values changes the whole photo. set_mask changes one area only: the subject, the background, the sky, a gradient from one side (linear), an oval (radial), or everything in a range of brightness (luma). Use it when the person names a part of the photo, or when one part needs something the rest doesn't. "masks" in <project> lists the ones that are there; to change one, give its id.
+- When <project> has "set", the photo is one of several that belong together. "changes" says whether what you do goes to all of them or to this photo only; masks always stay on this photo. Use set_scope first when the person clearly means the other one.
+- You can't remove or add things in the photo, crop, or retouch.`,
   tools: [
     GET,
     LOOK('See the photo as it looks now.'),
     T('set_values', 'Set develop settings. Give only the ones to change.', { values: { type: 'object', description: 'Setting name and new value, for example {"exposure": 0.4, "highlights": -30}. Names and ranges are in the catalog.', additionalProperties: { type: 'number' } } }, ['values']),
     T('apply_preset', 'Apply a preset by id, or none to take it off.', { id: S('Preset id, or none.'), amount: N('0 to 200 percent. Default 100.') }, ['id']),
-    T('auto', 'Let the editor set light and color automatically. A good start for a plain "fix this photo".'),
+    T('set_mask', 'Change light and color in one area of the photo. Give area to make a new mask, or id to change or remove one. Settings and ranges are mask_ranges in the catalog; values are added to those of the whole photo.', {
+      id: S('A mask from the project.'), area: E(['subject', 'background', 'sky', 'linear', 'radial', 'luma'], 'What the new mask covers.'), values: { type: 'object', description: 'For example {"exposure": 0.5, "saturation": -20}.', additionalProperties: { type: 'number' } },
+      x0: N('0 to 1 from the left. linear: where it is full. radial: the center.'), y0: N('0 to 1 from the top.'), x1: N('linear: where it fades out.'), y1: N('linear: where it fades out.'), width: N('radial: 0 to 1 of the long side.'), height: N('radial: 0 to 1 of the long side.'),
+      low: N('luma: 0 to 100.'), high: N('luma: 0 to 100.'), invert: B('Everything except the area.'), on: B('Off keeps the mask but hides it.'), name: S('Name.'), remove: B('Remove the mask.') }),
+    T('set_scope', 'Only when the project has a "set": choose whether changes go to all photos of the set or to the open photo only.', { all: B('true for all photos, false for this one.') }, ['all']),
+    T('auto', 'Let the editor measure this photo and set its light, white balance and color, finished with a film look that suits it. The best start for a plain "make this photo look good". Without look it keeps the preset that is on and only corrects light and color under it.', { look: S('An id from "auto_looks" in the catalog (the most suitable for this photo comes first), or best for the first one.') }),
     T('reset', 'Put settings back to default.', { keys: A(S('Setting name.'), 'Only these. Default: everything, the preset too.') }),
   ],
 };

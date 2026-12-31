@@ -68,6 +68,12 @@ export function fireStore(F, db, me, idToken) {
       const t = await F.getDoc(R(rid)).catch(() => null);
       return t && t.exists() ? t.data() : d;
     },
+    // Connect 채팅 통화를 이 방으로 옮겨 온 것이 맞나: 내가 받은(건) 통화이고, 방금 이 방으로 바뀌었을 때만
+    async movedHere(callId, rid) {
+      if (!/^[A-Za-z0-9_-]{3,260}$/.test(callId)) return false;
+      const s = await F.getDoc(F.doc(db, 'connect_calls', callId)).catch(() => null), d = s && s.exists() ? s.data() : null;
+      return !!d && d.st === 'chill' && d.room === rid && Array.isArray(d.uids) && d.uids.includes(me.uid) && Date.now() - (d.at?.toMillis?.() ?? d.at) < 180_000;
+    },
     hasRoom: async (rid) => (await F.getDoc(R(rid))).exists(),
     watchRoom: (rid, cb) => listen((err) => F.onSnapshot(R(rid), (s) => cb(s.exists() ? cleanPeer(s.data()) : null), err)),
     updateRoom: (rid, patch) => F.updateDoc(R(rid), patch),

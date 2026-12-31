@@ -96,31 +96,22 @@ function parseMidi(buf) {
   }
   return { div, tracks };
 }
-/* General MIDI program → the nearest EP Music plugin. */
-function gmPlugin(prog, drum) {
-  if (drum) return 'synth';
-  if (prog == null) return 'piano';
-  if (prog >= 4 && prog <= 7) return 'epiano';
-  if (prog < 8) return 'piano';
-  if (prog >= 16 && prog <= 23) return 'organ';
-  if (prog >= 24 && prog <= 31) return 'guitar';
-  if (prog >= 32 && prog <= 39) return 'bass';
-  if (prog >= 40 && prog <= 51) return 'strings';
-  if (prog >= 52 && prog <= 54) return 'choir';
-  if (prog >= 56 && prog <= 71) return 'brass';
-  if (prog >= 80 && prog <= 103) return 'synth';
-  return 'piano';
-}
+/* General MIDI program → the nearest preset (js/presets.js). Each row: first program, last program, preset. */
+const GM = [[0, 1, 'piano.studio-grand'], [2, 3, 'piano.saloon'], [4, 4, 'epiano.warm-tines'], [5, 5, 'epiano.ballad-digital'], [6, 7, 'synth.garage-organ'], [8, 9, 'orch.glockenspiel'], [10, 10, 'orch.music-box'], [11, 13, 'orch.marimba'], [14, 15, 'synth.ice-bell'],
+  [16, 16, 'organ.soul-drawbars'], [17, 17, 'organ.jazz-percussion'], [18, 18, 'organ.rock-growl'], [19, 20, 'organ.church-pipes'], [21, 23, 'organ.soul-drawbars'], [24, 25, 'guitar.steel-strings'], [26, 28, 'guitar.clean-electric'], [29, 30, 'guitar.crunch-amp'], [31, 31, 'guitar.clean-electric'],
+  [32, 32, 'bass.upright-bass'], [33, 35, 'bass.finger-bass'], [36, 37, 'bass.bright-slap'], [38, 39, 'synth.rubber-bass'], [40, 40, 'strings.solo-violin'], [41, 43, 'strings.full-section'], [44, 44, 'strings.horror-tremolo'], [45, 45, 'strings.pizz-room'], [46, 46, 'orch.orchestra-harp'], [47, 51, 'strings.full-section'], [52, 54, 'choir.ah-choir'],
+  [56, 56, 'brass.solo-trumpet'], [57, 59, 'brass.big-section'], [60, 60, 'brass.heroic-horns'], [61, 61, 'brass.big-section'], [62, 63, 'synth.eighties-brass'], [64, 71, 'brass.solo-trumpet'], [72, 79, 'orch.concert-flute'], [80, 80, 'synth.grime-square'], [81, 87, 'synth.arena-saw'], [88, 95, 'synth.warm-dawn'], [96, 103, 'synth.space-dust'], [112, 113, 'synth.ice-bell']];
+function gmPreset(prog, drum) { const r = drum ? [0, 0, 'synth.punch-808'] : GM.find(([a, b]) => prog >= a && prog <= b); return presetById(r ? r[2] : 'piano.studio-grand'); }
 async function importMidiFile(f) {
   let m = null;
   try { m = parseMidi(await f.arrayBuffer()); } catch (e) { console.error(e); }
   if (!m) { toast(`${f.name} isn’t a MIDI file EP Music can read.`); return; }
   const spt = m.div / 4; // ticks per step
-  const groups = new Map(); // track+channel -> { name, plugin, notes }
+  const groups = new Map(); // track+channel -> { name, preset, notes }
   m.tracks.forEach((tr, ti) => {
     for (const n of tr.notes) {
       const id = `${ti}:${n.ch}`;
-      if (!groups.has(id)) groups.set(id, { name: tr.name.trim() || (n.ch === 9 ? 'Drums' : `MIDI ${groups.size + 1}`), plugin: gmPlugin(tr.prog[n.ch], n.ch === 9), notes: [] });
+      if (!groups.has(id)) groups.set(id, { name: tr.name.trim() || (n.ch === 9 ? 'Drums' : `MIDI ${groups.size + 1}`), preset: gmPreset(tr.prog[n.ch], n.ch === 9), notes: [] });
       groups.get(id).notes.push(n);
     }
   });
@@ -129,7 +120,7 @@ async function importMidiFile(f) {
   edit(() => {
     const pt = { id: uid(), name: uniqueName(baseName(f.name).slice(0, 40) || 'MIDI', P.patterns), color: PALETTE[(P.patterns.length + 3) % PALETTE.length], notes: {} };
     for (const g of list) {
-      const c = plugChan(PLUGINS[g.plugin] ? g.plugin : 'piano', uniqueName(g.name.slice(0, 40), P.channels), PALETTE[P.channels.length % PALETTE.length]);
+      const c = plugChan(g.preset.plugin, uniqueName(g.name.slice(0, 40), P.channels), PALETTE[P.channels.length % PALETTE.length]); c.plugin = withPreset(g.preset);
       P.channels.push(c);
       pt.notes[c.id] = g.notes.map((n) => ({ t: Math.max(0, Math.round(n.t / spt)), len: Math.max(1, Math.round((n.end - n.t) / spt)), key: clamp(n.key, 0, 127), vel: clamp(n.vel, 1, 127) }));
     }

@@ -22,3 +22,4 @@ export const ITEM = {
 };
 export const FLOOR = { oak: '밝은 오크', smoked: '짙은 오크', walnut: '월넛', ash: '회색 원목', parquet: '쪽마루', herring: '헤링본', tile: '흰 타일', gray_tile: '회색 타일', marble: '대리석', black_marble: '검은 대리석', checker: '체크 타일', terracotta: '테라코타', brick: '벽돌', slate: '슬레이트', concrete: '콘크리트', carpet: '카펫', carpet_blue: '남색 카펫' };
 export const WALL = { paint: '페인트', limewash: '라임워시', linen: '리넨', grass: '초직 벽지', stripe: '줄무늬', damask: '다마스크', leaves: '잎사귀', floral: '꽃무늬', deco: '아르데코', geo: '기하학', chevron: '셰브런', stars: '별밤', clouds: '구름', slats: '나무 살', planks: '나무 판', shiplap: '쉽랩', bead: '비드보드', brick: '붉은 벽돌', brick_white: '흰 벽돌', subway: '서브웨이 타일', zellige: '젤리지 타일', mosaic: '모자이크', marble: '대리석', concrete: '콘크리트' };
+export const DOOR = { door: '방문', door_six: '나무 문', door_glass: '유리 문', door_barn: '미닫이 문', door_double: '양문', door_french: '프렌치 도어', door_slide: '유리 미닫이', door_open: '문 없는 통로' };

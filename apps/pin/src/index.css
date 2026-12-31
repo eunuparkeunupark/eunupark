@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+/* 모션: 규격은 wae.css. Tailwind 의 transition-* 기본값도 같은 곡선을 쓴다 */
+@theme {
+  --default-transition-duration: 0.2s;
+  --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
 :root {
   color-scheme: light;
   --w-app: #ef7b45;
@@ -111,6 +117,7 @@ body {
   justify-content: center;
   padding: 16px;
   background: rgba(16, 18, 24, 0.35);
+  animation: var(--w-a-fade);
 }
 
 .pin-modal {
@@ -125,6 +132,7 @@ body {
   color: var(--w-text);
   box-shadow: var(--w-sh-pop);
   font-family: var(--w-font);
+  animation: var(--w-a-pop);
 }
 
 .pin-modal-head {
@@ -220,7 +228,7 @@ body {
   border-radius: var(--w-r-pill);
   background: var(--w-surface-3);
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background 0.2s var(--w-ease);
 }
 
 .pin-switch > span {
@@ -232,7 +240,7 @@ body {
   border-radius: 50%;
   background: var(--w-surface);
   box-shadow: var(--w-sh-1);
-  transition: transform 0.18s ease-out;
+  transition: transform var(--w-snap-t) var(--w-snap);
 }
 
 .pin-switch[aria-checked='true'] {

@@ -28,7 +28,7 @@ async function setup(browser, { docs = {}, user = ADMIN, rows = ROWS, size = {} 
     if (u.pathname === '/client.js') return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'text/javascript' }, body: CLIENT });
     if (u.pathname === '/api/session') return J({ user, customToken: 'CT' });
     if (u.pathname === '/api/config') return J({});
-    if (u.pathname === '/api/members') return J({ members: [{ ...P.d, services: ['memo.eunupark.com'] }], total: 1 });
+    if (u.pathname === '/api/members') return J({ members: [{ ...P.d, handle: 'dave', services: ['memo.eunupark.com'] }, { uid: 'guest_9', name: null, email: null, providers: [] }, { uid: 'anon', name: null, email: null, providers: [] }, { uid: 'guest_2', name: null, email: null, providers: [], status: 'banned', reason: 'x' }], total: 4 });
     if (u.pathname === '/api/record') {
       gets.push(r.request().method() + u.search);
       const uid = u.searchParams.get('uid'), svc = u.searchParams.get('svc'), before = Number(u.searchParams.get('before') || Infinity);
@@ -102,6 +102,10 @@ const shot = async (page, n) => { if (process.env.SHOT) await page.screenshot({ 
     await page.goto(base + 'world'); await page.waitForSelector('#vrows tr');
     rec('R10 World 는 Record 안에서 접속(손님까지)·온라인·채팅·2D, 옛 /world 주소도 여기로, 위 메뉴에는 없음', /Kid/.test(v) && /hello/.test(c) && wide === 375 && page.url() === base + 'record?s=world' && !(await page.locator('nav.tabs [data-v=world]').count()) && await page.isHidden('#recBox') && !errors.length, { v, c, wide, url: page.url(), errors, gets });
     await ctx.close(); }
+
+  { const { ctx, page, errors } = await setup(browser);
+    await page.goto(base + 'manage'); await page.waitForSelector('#rows tr'); const t = await page.locator('#rows tr').allInnerTexts();
+    rec('R11 Manage: 손님 임시 계정은 목록·인원수에서 빠지고, 밴한 손님만 해제할 수 있게 남는다', t.length === 2 && /David/.test(t[0]) && /손님/.test(t[1]) && /해제/.test(t[1]) && (await page.textContent('#count')) === '2명' && !errors.length, { t, errors }); await ctx.close(); }
 
   { const { ctx, page } = await setup(browser, { rows: [] });
     await page.goto(base + 'record'); await page.waitForSelector('.rec-none');

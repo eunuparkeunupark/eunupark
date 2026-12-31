@@ -32,6 +32,7 @@
   #agree a { color: inherit; }
   #agree .btns { display: flex; gap: 8px; }
   #agree .btns .w-btn { flex: 1; }
+  #setup { width: 100%; }
   [hidden] { display: none !important; }
   .brandflag { margin: 0 0 8px; align-self: center; display: flex; align-items: center; box-sizing: border-box; height: var(--w-flag-h); padding: var(--w-flag-pad); color: #fff; background: var(--w-grad), #000; font: 900 min(48px, 12.4vw)/1 'Outfit', 'Inter', sans-serif; white-space: nowrap; clip-path: var(--w-flag); }
 </style>
@@ -48,6 +49,7 @@
     <label><input type="checkbox" required><span data-t="age"></span></label>
     <div class="btns"><button type="button" class="w-btn" id="agNo" data-t="no"></button><button type="submit" class="w-btn w-primary" data-t="ok"></button></div>
   </form>
+  <div id="setup" hidden></div>
   <div id="status" role="status" aria-live="polite"></div>
 </main>
 <script type="module" src="/login.js"></script>

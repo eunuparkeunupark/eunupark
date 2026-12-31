@@ -6,6 +6,10 @@
 
 @theme {
   --animate-fade-in: fade-in 0.4s ease-out;
+  /* 모션: 규격은 wae.css. Tailwind 의 transition-* 기본값도 같은 곡선을 쓴다 */
+  --default-transition-duration: 0.2s;
+  --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.05, 0.7, 0.1, 1);
   --font-serif: 'Noto Serif', Georgia, 'Times New Roman', serif;
   --font-sans: 'Inter', 'Asta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
@@ -82,17 +86,6 @@
     to {
       opacity: 1;
       transform: translateY(0);
-    }
-  }
-
-  @keyframes wh-expand {
-    from {
-      opacity: 0;
-      transform: scaleY(0.7) translateY(-8px);
-    }
-    to {
-      opacity: 1;
-      transform: none;
     }
   }
 
@@ -211,3 +204,15 @@
     min-height: 100svh;
   }
 }
+
+/* ---------- 모션(규격은 wae.css) ---------- */
+button { transition: var(--w-t-press); }
+button:active:not(:disabled) { scale: var(--w-press-s); transition: var(--w-t-down); }
+li > button:active:not(:disabled) { scale: var(--w-press-l); }
+.w-icon-btn:active:not(:disabled), .w-avatar:active { scale: 0.9; }
+@media (prefers-reduced-motion: reduce) {
+  *:not(.animate-spin) { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+  .w-icon-btn:active:not(:disabled), .w-avatar:active { scale: 1; }
+}
+
+.w-slide { --w-on-bg: var(--color-wh-segment); --w-on-sh: inset 0 1px 3px rgba(16, 18, 24, 0.1); }

@@ -252,6 +252,9 @@ function drawScene(ctx, t, s, skip) {
   }
 }
 let thumbsStale = false;
+// 필름 색 표가 도착하면 화면과 카드 그림을 다시 그린다
+let filmT = 0;
+onFilm(() => { clearTimeout(filmT); filmT = setTimeout(() => { if (!P) return; if (ppTab !== 'basic') thumbsStale = true; requestRender(); if (!LAY.preview && LAY.props && ppTab !== 'basic') refreshThumbs(); $$('#fpBody canvas[data-th^="look:"]').forEach(paintAssetThumb); }, 40); });
 const pv = $('#pvCanvas'); const pctx = pv.getContext('2d');
 let rq = false;
 function requestRender() { if (rq) return; rq = true; requestAnimationFrame(() => { rq = false; renderPreview(); }); }
@@ -266,7 +269,7 @@ function handlePts(c) {
 }
 function renderPreview() {
   if (!P || !LAY.preview || $('#editor').hidden) return;
-  const s = pv.width / P.w; drawScene(pctx, T, s);
+  const s = pv.width / P.w; withTry(() => drawScene(pctx, T, s));
   pctx.setTransform(s, 0, 0, s, 0, 0); pctx.globalAlpha = 1;
   if (UI.guides) {
     pctx.lineWidth = 1 / s; pctx.strokeStyle = 'rgba(255,255,255,.35)'; pctx.beginPath();

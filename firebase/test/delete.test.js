@@ -18,7 +18,7 @@ test('계정 삭제: 내 문서·글·댓글·좋아요·채팅·기록이 사�
     'diary_entries/e2/comments/c1': { uid: 'u1' }, 'diary_entries/e2/comments/c2': { uid: 'u3' },
     'connect_chats/u1_u2': { uids: ['u1', 'u2'] }, 'connect_chats/u1_u2/messages/m': { from: 'u2' }, 'connect_chats/u2_u3': { uids: ['u2', 'u3'] },
     'connect_days/u1/d/2026-01-01': { pts: [] }, 'connect_lists/u1': { people: { u2: { ms: 1 } } }, 'connect_lists/u2': { people: { u1: { ms: 1 }, u3: { ms: 2 } } },
-    'connect_blocks/u1/u/u9': { at: 1 }, 'connect_friends/u2/u/u1': { at: 1 },
+    'connect_blocks/u1/u/u9': { at: 1 }, 'connect_friends/u2/u/u1': { at: 1 }, 'connect_links/u1': { close: { k: 'x' } }, 'connect_links/u1/in/u3': { close: 'x' }, 'connect_links/u2/in/u1': { friends: 'y' },
     'group_groups/solo': { ownerUid: 'u1', memberIds: ['u1'], members: { u1: { role: 'owner' } }, inviteCode: 'SOLO' }, 'group_invites/SOLO': { gid: 'solo' },
     'group_groups/g': { ownerUid: 'u1', memberIds: ['u1', 'u2'], members: { u1: { role: 'owner' }, u2: { role: 'member' } }, inviteCode: 'G' }, 'group_invites/G': { gid: 'g' },
     'group_groups/g/channels/c/messages/a': { uid: 'u1' }, 'group_groups/g/channels/c/messages/b': { uid: 'u2' },
@@ -27,7 +27,7 @@ test('계정 삭제: 내 문서·글·댓글·좋아요·채팅·기록이 사�
     'keywordReactions/k/votes/u1': { type: 'hot' }, 'keywordReactions/k/votes/u2': { type: 'hot' },
     'world_visits/v1': { uid: 'u1' }, 'world_visits/v2': { uid: 'u2' }, 'world_chat_log/l1': { uid: 'u1' },
     'wae_records/u1_1': { uid: 'u1' }, 'wae_records/u10_1': { uid: 'u10' },
-    'wae_reports/r1': { from: 'u1', target: 'u2' }, 'wae_reports/r2': { from: 'u2', target: 'u1' }, 'wae_members/u1': { email: 'x' }, 'wae_prefs/u1': { lang: 'ko' },
+    'wae_reports/r1': { from: 'u1', target: 'u2' }, 'wae_reports/r2': { from: 'u2', target: 'u1' }, 'wae_members/u1': { email: 'x' }, 'wae_prefs/u1': { lang: 'ko' }, 'wae_avatars/u1': { data: 'x' },
   }
   const b = db.batch(); for (const [p, d] of Object.entries(seed)) b.set(db.doc(p), d); await b.commit()
   await deleteAccountData(db, 'u1')

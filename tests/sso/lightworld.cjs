@@ -75,7 +75,7 @@ async function setup(ctx, { session, authDown, seed, noGuest }) {
   });
   return { page, errors, reqs };
 }
-const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: null }, customToken: 'CT' };
+const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: null, handle: 'eunu.k' }, customToken: 'CT' };
 const SEED = () => { const now = Date.now(); window.__seed = {
   'lightworld_players/u0': { sess: 'zz', name: 'James', handle: 'james', photo: '', x: 1400, z: 900, ry: 0, ts: now + 120000 },
   'lightworld_players/old': { sess: 'yy', name: 'Gone', handle: 'gone', photo: '', x: 1500, z: 950, ry: 0, ts: now - 50000 },
@@ -99,13 +99,14 @@ const docs = (page, re) => page.evaluate((re) => Object.entries(window.__fdb.doc
       fb.calls.includes('customToken:CT') && lb.shown && lb.name === '박은우' && !lb.pre && ini === '박' && !(await gateShown(page)) && (await page.title()) === 'World 2D' && !errors.length && !reqs.includes('POST /api/guest'), { lb, calls: fb.calls, ini, errors, reqs });
     const me = await page.evaluate(() => window.__fdb.docs['lightworld_players/u1']);
     const vis = await docs(page, '^lightworld_visits/');
-    rec('L2 접속 표시 lightworld_players/u1(이름·핸들·세션·위치, 3D 필드 없음) + 방문 기록 lightworld_visits',
-      me && me.name === '박은우' && me.handle === 'me' && typeof me.sess === 'string' && me.x > 0 && me.x < 3000 && me.z > 0 && me.z < 2000 && !('sit' in me) && !('look' in me)
+    rec('L2 접속 표시 lightworld_players/u1(이름·EP 아이디·세션·위치, 3D 필드 없음) + 방문 기록 lightworld_visits',
+      me && me.name === '박은우' && me.handle === 'eunu.k' && typeof me.sess === 'string' && me.x > 0 && me.x < 3000 && me.z > 0 && me.z < 2000 && !('sit' in me) && !('look' in me)
       && vis.length === 1 && vis[0].uid === 'u1' && vis[0].email === 'me@x.com' && vis[0].name === '박은우', { me, vis });
     await page.waitForFunction(() => window.__lw && window.__lw.others.size > 0, null, { timeout: 10000 }).catch(() => {});
+    const idShown = await page.locator('#people small', { hasText: '@james' }).waitFor({ timeout: 5000 }).then(() => true, () => false);
     const oth = await page.evaluate(() => [...window.__lw.others.values()].map((o) => o.name));
-    rec('L3 최근에 갱신한 접속자만 보임(35초 넘은 사람 안 보임), P2P 신호를 lightworld_signals 로',
-      JSON.stringify(oth) === '["James"]' && (await writes(page)).some((w) => /^set:lightworld_signals\/[^|]+\|data,from,to,ts$/.test(w)), { oth, w: await writes(page) });
+    rec('L3 최근에 갱신한 접속자만 보임(35초 넘은 사람 안 보임, 목록에 @아이디), P2P 신호를 lightworld_signals 로',
+      idShown && JSON.stringify(oth) === '["James"]' && (await writes(page)).some((w) => /^set:lightworld_signals\/[^|]+\|data,from,to,ts$/.test(w)), { idShown, oth, w: await writes(page) });
     await page.keyboard.press('Enter'); await page.keyboard.type('하이용'); await page.keyboard.press('Enter'); await page.waitForTimeout(600);
     const chat = await docs(page, '^lightworld_chat/'), clog = await docs(page, '^lightworld_chat_log/');
     const log = await page.evaluate(() => document.querySelector('.chat-log').textContent);

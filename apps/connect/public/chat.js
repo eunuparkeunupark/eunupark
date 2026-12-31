@@ -1,7 +1,12 @@
 // 채팅(1대1): 왼쪽 대화 목록 + 오른쪽 대화창(휴대폰은 한 화면씩). 데이터·규칙은 data.js 의 connect_chats / connect_blocks.
-import { h, icon, avatarEl, fmtClock, localDate, toast } from './ui.js';
+import { h, icon, avatarEl, fmtClock, localDate, toast, fmtDur, fmtSize } from './ui.js';
+import { readItem, KIND_ICON } from './attach.js';
+import { placeCall } from './call.js';
+import { pushRow } from './push.js';
+import { studioBtn } from './studio.js';
 
 const PAGE = 50;
+const MAX_ATTACH = 20; // 한 번에 고를 수 있는 파일 수(메시지는 파일마다 하나)
 const DENIED = 'Chat is not available yet.'; // 규칙이 아직 게시되지 않았을 때
 
 /* ---------- 내 채팅 목록: 로그인 동안 구독 하나를 툴바(안 읽음 점)와 화면이 같이 쓴다 ---------- */
@@ -27,12 +32,12 @@ function dayLabel(t) {
 }
 const shortTime = (t) => (localDate(t) === localDate() ? fmtClock(t) : dayLabel(t));
 
-export function viewChat({ app, me, data, errText, report }, username) {
+export function viewChat({ app, me, data, errText, report, mediaEl, openViewer }, username) {
   let alive = true;
   const listBox = h('div', { class: 'chat-rows' });
   const room = h('section', { class: 'chat-room', 'aria-label': 'Conversation' });
   const root = h('div', { class: `chat${username ? ' open' : ''}` },
-    h('aside', { class: 'chat-list' }, h('h1', {}, 'Chat'), listBox), room);
+    h('aside', { class: 'chat-list' }, h('h1', {}, 'Chat'), pushRow({ hint: true }), listBox), room);
   app.replaceChildren(root);
   document.body.classList.toggle('in-room', !!username);
 
@@ -68,19 +73,28 @@ export function viewChat({ app, me, data, errText, report }, username) {
     const body = h('div', { class: 'chat-body', role: 'log', 'aria-label': `Chat with ${user.name}`, tabindex: '0' });
     const input = h('textarea', { rows: 1, maxlength: data.MSG_MAX, placeholder: 'Message', 'aria-label': 'Message', enterkeyhint: 'send' });
     const send = h('button', { class: 'icon-btn primary', type: 'submit', 'aria-label': 'Send', title: 'Send', disabled: true }, icon('send'));
-    const form = h('form', { class: 'chat-form' }, input, send);
+    const picker = h('input', { type: 'file', class: 'sr', multiple: true, tabindex: '-1', 'aria-hidden': 'true' });
+    const plus = h('button', { class: 'icon-btn chat-add', type: 'button', 'aria-label': 'Add photo, video, music or file', title: 'Add photo, video, music or file', onClick: () => picker.click() }, icon('plus'));
+    const bar = h('i');
+    const prog = h('div', { class: 'progress', hidden: true }, bar);
+    const tray = h('div', { class: 'chat-tray', hidden: true });
+    const row = h('form', { class: 'chat-form' }, picker, plus, input, send);
+    const form = h('div', {}, tray, prog, row);
     const blockBtn = h('button', { type: 'button', onClick: async () => {
       menu.hidden = true;
       if (!blocked && !confirm(`Block ${user.name}? They won’t be able to message you.`)) return;
       try { await data.setBlocked(user.id, !blocked); blocked = !blocked; paintBlock(); } catch (e) { toast(errText(e)); }
     } });
     // 신고에는 상대가 보낸 최근 말만 붙인다
-    const reportBtn = h('button', { type: 'button', onClick: () => { menu.hidden = true; report(user, { ref: `chat/${user.username}`, sample: list.filter((m) => !m.mine).slice(-15).map((m) => m.text).join('\n'), after: () => { blocked = true; paintBlock(); } }); } }, 'Report');
+    const reportBtn = h('button', { type: 'button', onClick: () => { menu.hidden = true; report(user, { ref: `chat/${user.username}`, sample: list.filter((m) => !m.mine).slice(-15).map((m) => (m.file ? `[${KIND_ICON[m.file.k]}] ${m.file.m.name}`.trim() : m.call ? `[${data.callLabel(m.call)}]` : m.text)).join('\n'), after: () => { blocked = true; paintBlock(); } }); } }, 'Report');
     const menu = h('div', { class: 'menu', hidden: true }, reportBtn, blockBtn);
     const foot = h('div', { class: 'chat-foot' }, form);
+    const callBtn = (kind, ic, label) => h('button', { class: 'icon-btn', type: 'button', 'aria-label': `${label} ${user.name}`, title: label, onClick: () => placeCall(user, kind) }, icon(ic));
+    const callBtns = h('div', { class: 'chat-call' }, callBtn('a', 'phone', 'Call'), callBtn('v', 'video', 'Video call'));
     function paintBlock() {
       blockBtn.textContent = blocked ? 'Unblock' : 'Block';
       blockBtn.classList.toggle('danger', !blocked);
+      callBtns.hidden = blocked;
       foot.replaceChildren(blocked ? h('p', { class: 'chat-note' }, `You blocked ${user.name}.`) : form);
     }
     paintBlock();
@@ -88,12 +102,45 @@ export function viewChat({ app, me, data, errText, report }, username) {
       h('header', { class: 'chat-head' },
         h('a', { class: 'icon-btn chat-back', href: '#/chat', 'aria-label': 'Back to chats' }, icon('back')),
         h('a', { class: 'chat-who', href: `#/u/${user.username}` }, avatarEl(user, 36), h('b', {}, user.name)),
+        callBtns,
         h('div', { class: 'chat-more' },
           h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'More', 'aria-haspopup': 'menu', onClick: (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; } }, icon('more')), menu)),
       body, foot);
     data.isBlocked(user.id).then((v) => { blocked = v; if (alive) paintBlock(); }).catch(() => {});
 
     const nearEnd = () => body.scrollHeight - body.scrollTop - body.clientHeight < 80;
+    /* 첨부: 사진은 말풍선 그림(누르면 크게, 대화 속 사진끼리 넘김), 영상·음악은 그 자리 재생, 그 밖은 받기 */
+    const asEntry = (m) => ({ id: m.id, base: m.base, title: '', thumbs: [m.file.thumb], author: { name: m.mine ? me.name : user.name } });
+    function fileBubble(m) {
+      const { k, thumb, m: meta } = m.file;
+      if (k !== 'p') return h('div', { class: `bubble-file k-${k}` }, mediaEl(asEntry(m), m.file, () => {}));
+      return h('button', { type: 'button', class: 'bubble-file k-p', 'aria-label': 'Open photo', onClick: () => {
+        const photos = list.filter((x) => x.file?.k === 'p');
+        openViewer(photos.map((x) => ({ e: asEntry(x), f: x.file })), photos.findIndex((x) => x.id === m.id));
+      } }, thumb && h('img', { src: thumb, alt: '', width: meta.w || null, height: meta.h || null }));
+    }
+    // 통화 기록: 누르면 다시 건다
+    const callBubble = (m) => h('button', { type: 'button', class: 'bubble bubble-call', title: 'Call again', onClick: () => { if (!blocked) placeCall(user, m.call.k); } },
+      icon(m.call.k === 'v' ? 'video' : 'phone'), h('span', {}, m.call.s ? `${data.callLabel(m.call)} · ${fmtDur(m.call.s)}` : m.mine ? 'No answer' : data.callLabel(m.call)));
+    // 줄은 한 번 만들어 계속 쓴다: 새 말이 와도 재생 중인 영상·음악이 끊기지 않게
+    const made = new Map();
+    const pick = (id) => { picked = picked === id ? null : id; paint(); };
+    function msgRow(m) {
+      let r = made.get(m.id);
+      if (!r) {
+        const time = h('small');
+        const el = h('div', {},
+          m.file ? fileBubble(m) : m.call ? callBubble(m) : h('div', { class: 'bubble', onClick: m.mine ? () => pick(m.id) : null }, m.text),
+          time,
+          m.mine && (m.file || m.call) && h('button', { class: 'msg-more', type: 'button', 'aria-label': 'Message options', onClick: () => pick(m.id) }, icon('more')),
+          m.mine && h('button', { class: 'msg-del', type: 'button', onClick: async () => {
+            if (!confirm('Delete this message?')) return;
+            try { await data.deleteMessage(user.id, m.id, list[list.length - 1]?.id === m.id, m.file?.m.parts); } catch (e) { toast(errText(e)); }
+          } }, 'Delete'));
+        r = { el, time }; made.set(m.id, r);
+      }
+      return r;
+    }
     function paint() {
       const rows = []; let day = '';
       list.forEach((m, i) => {
@@ -101,17 +148,19 @@ export function viewChat({ app, me, data, errText, report }, username) {
         if (d !== day) { day = d; rows.push(h('div', { class: 'chat-day' }, d)); }
         const next = list[i + 1];
         const tail = !next || next.mine !== m.mine || next.at - m.at > 300_000 || dayLabel(next.at) !== d; // 이어 쓴 말은 마지막에만 시각
-        rows.push(h('div', { class: `msg${m.mine ? ' mine' : ''}${tail ? ' tail' : ''}${m.id === picked ? ' picked' : ''}` },
-          h('div', { class: 'bubble', onClick: m.mine ? () => { picked = picked === m.id ? null : m.id; paint(); } : null }, m.text),
-          tail && h('small', {}, fmtClock(m.at)),
-          m.mine && h('button', { class: 'msg-del', type: 'button', onClick: async () => {
-            if (!confirm('Delete this message?')) return;
-            try { await data.deleteMessage(user.id, m.id, i === list.length - 1); } catch (e) { toast(errText(e)); }
-          } }, 'Delete')));
+        const r = msgRow(m);
+        r.el.className = `msg${m.mine ? ' mine' : ''}${tail ? ' tail' : ''}${m.id === picked ? ' picked' : ''}`;
+        r.time.textContent = fmtClock(m.at); r.time.hidden = !tail;
+        rows.push(r.el);
       });
       const keep = nearEnd() ? null : body.scrollHeight - body.scrollTop;
       if (!rows.length) rows.push(h('p', { class: 'chat-note' }, `Say hi to ${user.name}.`));
-      body.replaceChildren(...rows);
+      const now = new Set(rows);
+      [...body.childNodes].forEach((n2) => { if (!now.has(n2)) n2.remove(); });
+      let at = body.firstChild; // 이미 제자리인 줄은 건드리지 않는다(떼었다 붙이면 재생이 멈춘다)
+      for (const el of rows) { if (el === at) at = at.nextSibling; else body.insertBefore(el, at); }
+      const ids = new Set(list.map((m) => m.id));
+      for (const id of made.keys()) if (!ids.has(id)) made.delete(id);
       body.scrollTop = keep === null ? body.scrollHeight : body.scrollHeight - keep;
     }
     function listen() {
@@ -133,21 +182,56 @@ export function viewChat({ app, me, data, errText, report }, username) {
     }
     body.addEventListener('scroll', () => { if (loaded && body.scrollTop < 60 && list.length >= n) { n += PAGE; listen(); } }, { passive: true });
 
-    const grow = () => { input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, 140)}px`; send.disabled = !input.value.trim(); };
+    /* 보내기 전 첨부 칸 */
+    let items = []; let reading = 0; let sending = false;
+    const ready = () => { send.disabled = sending || reading > 0 || !(input.value.trim() || items.length); plus.disabled = sending; };
+    function paintTray() {
+      tray.hidden = !items.length && !reading;
+      tray.replaceChildren(...items.map((it) => h('div', { class: 'tray-item' },
+        it.thumb ? h('img', { src: it.thumb, alt: '' }) : h('span', { class: 'tray-name' }, icon(KIND_ICON[it.k]), h('small', {}, it.file.name)),
+        it.k !== 'p' && h('span', { class: 'tray-len' }, fmtDur(it.dur) || fmtSize(it.file.size)),
+        !sending && studioBtn(it, { max: () => data.MAX_FILE, done: (next) => { const at = items.indexOf(it); if (at < 0 || sending || !row.isConnected) return false; items[at] = next; paintTray(); return true; } }),
+        !sending && h('button', { type: 'button', class: 'tray-x', 'aria-label': 'Remove', onClick: () => { items = items.filter((x) => x !== it); paintTray(); } }, '✕'))),
+      ...(reading ? [h('div', { class: 'tray-item wait', 'aria-label': 'Loading' })] : []));
+      ready();
+    }
+    picker.addEventListener('change', async () => {
+      const files = [...picker.files]; picker.value = '';
+      reading += 1; paintTray();
+      for (const f of files) {
+        if (items.length >= MAX_ATTACH) { toast(`Up to ${MAX_ATTACH} at once`); break; }
+        try { items.push(await readItem(f, data.MAX_FILE)); } catch (ex) { toast(ex.message); }
+        paintTray();
+      }
+      reading -= 1; paintTray();
+    });
+    const grow = () => { input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, 140)}px`; ready(); };
     input.addEventListener('input', grow);
     input.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.keyCode === 229) return; // 한글 조합 중 Enter 는 글자 확정
-      e.preventDefault(); form.requestSubmit();
+      e.preventDefault(); row.requestSubmit();
     });
-    form.addEventListener('submit', async (e) => {
+    row.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (send.disabled) return;
       const text = input.value.trim();
-      if (!text) return;
-      input.value = ''; grow(); input.focus();
-      try { await data.sendMessage(user.id, text); } catch (ex) {
-        if (!input.value) { input.value = text; grow(); }
+      input.value = ''; sending = items.length > 0; grow(); input.focus();
+      try {
+        if (sending) { // 고른 순서대로 하나씩. 중간에 실패하면 남은 것은 그대로 둔다
+          paintTray(); prog.hidden = false;
+          const all = items.length;
+          while (items.length) {
+            const done = all - items.length;
+            await data.sendMessage(user.id, '', items[0], (f) => { bar.style.width = `${Math.round(((done + f) / all) * 100)}%`; });
+            items.shift(); paintTray();
+          }
+        }
+        if (text) await data.sendMessage(user.id, text);
+      } catch (ex) {
+        if (text && !input.value) input.value = text;
         toast(ex.code === 'permission-denied' ? 'You can’t message this person.' : errText(ex));
       }
+      sending = false; prog.hidden = true; bar.style.width = '0'; paintTray(); grow();
     });
 
     const offChats = onChats(markRead);

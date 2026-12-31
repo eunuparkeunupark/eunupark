@@ -29,8 +29,7 @@ export function createChat({ root, store, onSay, onCommand, onClose, onNew, onLo
     root.classList.toggle('lively', live);
     if ([...rows, ...notes].some((m) => gone(m) && log.querySelector(`[data-id="${CSS.escape(m.id)}"]`))) paint(); // 1분 지난 줄은 목록에서도 뺀다
   }
-  setInterval(tick, 500);
-  store.chat((list) => {
+  const timer = setInterval(tick, 500), off = store.chat((list) => {
     for (const m of list) if (!seen.has(m.id)) { seen.set(m.id, first ? 0 : Date.now()); if (onLog) onLog(m); if (!first && onNew) onNew(m); } // onNew: 말풍선(bubbles.js)
     rows = list; first = false; paint();
   });
@@ -49,6 +48,7 @@ export function createChat({ root, store, onSay, onCommand, onClose, onNew, onLo
   input.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); setOpen(false); } });
   root.addEventListener('pointerdown', (e) => { if (!open) { e.preventDefault(); setOpen(true); } });
   return {
+    dispose() { clearInterval(timer); off?.(); root.remove(); }, // 집(home/meet.js)은 갈 때마다 새로 만든다
     toggle: () => setOpen(!open), get open() { return open; },
     // 나에게만 보이는 알림 줄(관리자 명령 결과 등)
     note(text) { const id = 'n' + Date.now() + Math.random(); seen.set(id, Date.now()); notes.push({ id, ts: Date.now(), text, sys: true }); notes = notes.slice(-10); paint(); },

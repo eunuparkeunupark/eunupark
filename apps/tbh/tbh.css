@@ -73,7 +73,7 @@ h1, #nameIn { margin: 0; font-size: 28px; line-height: 1.2; font-weight: 800; le
 /* 크게 보기·쓰기: 편지 한 장 */
 .dlg { width: min(520px, calc(100vw - 32px)); max-width: none; max-height: none; margin: auto; padding: 0; border: 0; background: none; overflow: visible; color: var(--w-text); }
 .dlg::backdrop { background: rgba(16, 18, 24, .5); }
-.dlg[open] .paper { animation: sheetIn .35s cubic-bezier(.2, .8, .3, 1); }
+.dlg[open] .paper { animation: sheetIn var(--w-spring-t) var(--w-spring); }
 @keyframes sheetIn { from { transform: translateY(28px) rotate(-1.5deg); opacity: 0; } }
 .dlg .paper { box-shadow: 0 2px 4px rgba(16, 10, 4, .3), 0 18px 40px rgba(16, 10, 4, .45); --lh: 38px; --px: 38px; min-height: min(560px, calc(100dvh - 48px)); max-height: calc(100dvh - 40px); padding: 60px var(--px) 24px; font-size: 19px; }
 .dlg .body { margin-top: 0; overflow-y: auto; }

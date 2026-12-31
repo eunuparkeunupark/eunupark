@@ -94,6 +94,7 @@
       const ts = arr(i.times, 6).map((t) => num(t, 0, Math.max(0, duration() - 0.02), 0)); if (!ts.length || !P.clips.length) bad('Give 1 to 6 times on the timeline.');
       stop(); const back = T, k = Math.min(1, 512 / Math.max(P.w, P.h)), cv = document.createElement('canvas'), images = [];
       cv.width = Math.round(P.w * k); cv.height = Math.round(P.h * k); const x = cv.getContext('2d');
+      await needFilms(P.clips).catch(() => {});
       for (const t of ts) { T = t; await seekAll(t); drawScene(x, t, k); images.push({ url: cv.toDataURL('image/jpeg', 0.72), label: `Frame at ${r2(t)} s` }); }
       setT(back); return { images };
     },
@@ -178,7 +179,7 @@
       const add = arr(i.add_effects, 20).map((x) => [EFFECTS[EFFECT_INDEX[x && x.id]] ? x.id : bad(`No such effect: ${str(x && x.id, 40)}.`), num(x.amount, 0, 100, null)]), rm = arr(i.remove_effects, 40).map((x) => str(x, 40));
       step(() => {
         for (const c of cs) {
-          if (l) { c.grade = { ...clone(l.g), mix: gv(c, 'mix') }; if (l.id !== 'original') c.grade._p = l.id; c.fx = c.fx.filter((f) => !f._look).concat(lookFx(l)); }
+          if (l) putLook(c, l);
           if (i.look_amount != null) c.grade.mix = num(i.look_amount, 0, 100, 100);
           for (const [k, v] of Object.entries(i.grade && typeof i.grade === 'object' ? i.grade : {})) if (Object.hasOwn(GR, k)) kset(c, 'g.' + k, num(v, GR[k][0], GR[k][1], gv(c, k)));
           if (rm.length) c.fx = c.fx.filter((f) => !rm.includes('all') && !rm.includes(f.type));
@@ -210,7 +211,7 @@
   stAI.init({
     app: 'video', hint: 'Cut out the silent parts', auth: window.__videoAuth.then((a) => a && window.EPV_TOKEN && { token: window.EPV_TOKEN }), project: () => (P ? P.id : null), state,
     catalog: () => ({
-      looks: LOOKS.map((l) => l.id), effects: EFFECTS.map((e) => ({ id: e.id, name: e.label })), transitions: ids(TRANSITIONS), text_styles: TEXT_PRESETS.map((p) => p.id), fonts: FONTS,
+      looks: LOOKS.map((l) => ({ id: l.id, name: l.label, about: l.d })), effects: EFFECTS.map((e) => ({ id: e.id, name: e.label })), transitions: ids(TRANSITIONS), text_styles: TEXT_PRESETS.map((p) => p.id), fonts: FONTS,
       animations_in: ids(ANIM_IN), animations_out: ids(ANIM_OUT), animations_for_text_only: [...TEXT_ONLY_ANIM],
     }),
     run, begin: st.begin, undo: st.undo,

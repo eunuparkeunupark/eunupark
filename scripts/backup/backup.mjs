@@ -16,7 +16,7 @@ import { parseServiceAccount } from '../../apps/auth/lib/serviceAccount.js'
 // 중요한 것부터. 무료 한도(하루 읽기 5만 번, 모든 앱이 같이 씀)를 넘기지 않게 READ_MAX 에서 멈추고 실패로 알린다.
 // firestore.rules 에 새 컬렉션이 생기면 여기나 SKIP 에 넣어야 테스트가 통과한다(firebase/test/backup.test.js)
 export const COLLECTIONS = [
-  'wae_members', 'wae_prefs', 'wae_plan', 'users', 'pin_users', 'invest_users', 'fitness_users', 'games_users',
+  'wae_members', 'wae_prefs', 'wae_avatars', 'wae_plan', 'users', 'pin_users', 'invest_users', 'fitness_users', 'games_users',
   'design_users', 'house_users', 'music_users', 'video_users', 'imageedit_users',
   'connect_users', 'connect_usernames', 'connect_posts', 'connect_lists', 'connect_family', 'connect_famreq', 'connect_friends', 'connect_blocks',
   'diary_users', 'diary_usernames', 'diary_follows', 'diary_entries', 'daily_entries', 'connect_chats',
@@ -24,8 +24,8 @@ export const COLLECTIONS = [
   'wae_reports', 'world_reports', 'world_notices', 'world_suggestions', 'world_boards', 'world_homes',
 ]
 export const SKIP = {
-  connect_here: '지금 위치', connect_seen: '지금 만남', connect_days: '위치 기록(31일 뒤 지움)', diary_notifs: '알림',
-  chill_rooms: '통화방', chill_users: '접속 표시', chill_push: '알림 받을 기기(다시 켜면 됨)', chill_rings: '횟수', chill_turn: '횟수', chill_ai: '횟수', games_parties: '대기방',
+  connect_here: '지금 위치', connect_seen: '지금 만남', connect_days: '위치 기록(31일 뒤 지움)', diary_notifs: '알림', connect_calls: '걸려 있는 전화',
+  chill_rooms: '통화방', chill_users: '접속 표시', chill_push: '알림 받을 기기(다시 켜면 됨)', chill_rings: '횟수', connect_push: '알림 받을 기기(다시 켜면 됨)', connect_rings: '횟수', connect_links: '공유 링크 열쇠(다시 만들면 됨)', chill_turn: '횟수', chill_ai: '횟수', games_parties: '대기방',
   world_players: '접속 표시', world_signals: '신호', world_chat: '1분 채팅', world_chat_log: '채팅 기록', world_visits: '방문 기록', world_screens: '없앤 기능',
   lightworld_players: '접속 표시', lightworld_signals: '신호', lightworld_chat: '1분 채팅', lightworld_chat_log: '채팅 기록', lightworld_visits: '방문 기록',
   wae_records: '이용 기록', wae_errors: '오류 기록', keywordReactions: '반응', dailyTrends: '검색 순위', searchEvents: '방문 기록',

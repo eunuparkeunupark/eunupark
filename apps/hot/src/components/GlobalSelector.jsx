@@ -50,8 +50,8 @@ function GlobalSelector({ selectedRegion, onRegionChange }) {
 
       {isOpen && (
         <div
-          className="absolute top-[44px] left-0 z-[42] max-h-[70vh] w-[216px] origin-top overflow-auto rounded-[20px]
-            bg-wh-surface p-1.5 shadow-wh-menu [animation:wh-expand_0.2s_cubic-bezier(0.2,0.9,0.3,1)_both]"
+          className="absolute top-[44px] left-0 z-[42] max-h-[70vh] w-[216px] origin-top-left overflow-auto rounded-[20px]
+            bg-wh-surface p-1.5 shadow-wh-menu [animation:var(--w-a-pop)]"
         >
           <p className="m-0 px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-[0.06em] text-wh-faint uppercase">
             {t('language')}

@@ -16,12 +16,13 @@ export function fireStore(F, db, me, rt) {
   const ok = (where) => (v) => { if (bad.delete(where)) emit(); return v; };
   // onSnapshot 은 에러가 한 번 나면 그걸로 끝이다(휴대폰 네트워크가 잠깐 끊기거나 토큰 갱신 중 permission-denied 등).
   // 그러면 접속자·신호가 영영 안 와서 혼자 남으므로, 끊기면 2초→4초…최대 30초 뒤 다시 구독한다. q 는 함수면 다시 만든다.
-  const listen = (where, q, cb, onErr) => {
+  // quiet: 막혀도 Offline 으로 치지 않는다(집: 규칙이 아직 게시 전이거나 문이 닫힌 것)
+  const listen = (where, q, cb, onErr, quiet) => {
     let un = null, dead = false, tries = 0, timer = 0;
     const sub = () => {
       if (dead) return;
-      un = F.onSnapshot(typeof q === 'function' ? q() : q, (s) => { tries = 0; ok(where)(); cb(s); }, (e) => {
-        try { fail(where)(e); } catch {}
+      un = F.onSnapshot(typeof q === 'function' ? q() : q, (s) => { tries = 0; if (!quiet) ok(where)(); cb(s); }, (e) => {
+        if (quiet) console.warn('world:', where, e?.code || e); else try { fail(where)(e); } catch {}
         onErr && onErr();
         un = null; timer = setTimeout(sub, Math.min(30000, 2000 * 2 ** tries++));
       });
@@ -38,6 +39,19 @@ export function fireStore(F, db, me, rt) {
     players: (cb) => listen('players', () => F.query(col('world_players'), F.where('ts', '>', Date.now() - 600000)), (s) => cb(cleanPeer(list(s)))),
     setPlayer: (row) => F.setDoc(F.doc(db, 'world_players', me.uid), { ...row, ts: Date.now() }).then(ok('presence'), fail('presence')),
     removePlayer: () => F.deleteDoc(F.doc(db, 'world_players', me.uid)).catch(() => {}),
+    // 집 하나에 지금 와 있는 사람(js/home/meet.js): world_homes/{집주인}/here/{나}. 공원 접속 표시와 같은 모양
+    home: (uid) => {
+      const here = F.collection(db, 'world_homes', uid, 'here'), mine = F.doc(db, 'world_homes', uid, 'here', me.uid), swept = new Set(); let told = false;
+      return {
+        players: (cb) => listen('home', here, (s) => {
+          const L = list(s), old = Date.now() - 600000;
+          for (const r of L) if (r.ts < old && !swept.has(r.id)) { swept.add(r.id); F.deleteDoc(F.doc(db, 'world_homes', uid, 'here', r.id)).catch(() => {}); } // 앱이 갑자기 꺼져 남은 줄
+          cb(cleanPeer(L.filter((r) => r.ts >= old)));
+        }, () => cb([]), true),
+        setPlayer: (row) => F.setDoc(mine, { ...row, ts: Date.now() }).catch((e) => { if (!told) console.warn('world home: here', e?.code || e); told = true; }),
+        removePlayer: () => F.deleteDoc(mine).catch(() => {}),
+      };
+    },
     // 방문 기록(world_visits, 관리자만 읽음): 입장할 때 한 줄 만들고 이후 last 만 늘린다. 규칙 미게시면 조용히 넘김
     visitStart(name) {
       const now = Date.now(), ref = F.doc(col('world_visits')); this._visit = ref;
@@ -80,6 +94,8 @@ export function fireStore(F, db, me, rt) {
     // 릴레이(net.js): P2P 가 안 열린 사람과 위치·메시지를 Realtime Database(world_rt)로. 규칙: firebase/database.rules.json
     relay: rt ? rtRelay(rt, me) : null,
     put: (name, id, data) => F.setDoc(id != null ? F.doc(db, name, String(id)) : F.doc(col(name)), { ...data, ts: Date.now() }),
+    // 준 칸만 바꾼다(집: 가구를 저장해도 소개·공개 범위는 그대로)
+    patch: (name, id, data) => F.setDoc(F.doc(db, name, String(id)), data, { merge: true }),
     drop: (name, id) => F.deleteDoc(F.doc(db, name, String(id))),
   }, createSafety({ F, db, me, app: 'world' }));
 }

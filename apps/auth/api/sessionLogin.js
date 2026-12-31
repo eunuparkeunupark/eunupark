@@ -1,7 +1,7 @@
 // POST /api/sessionLogin  { idToken, returnUrl?, agree? }
 // 로그인 페이지(auth origin)에서만 호출. Firebase ID 토큰 → 세션 쿠키(Domain=.eunupark.com).
 // 약관·개인정보에 아직 동의하지 않았으면 409 { error:'consent_required', version } → 화면이 동의를 받아 agree=version 으로 다시 보낸다(lib/consent.js).
-// 응답: { redirect }  (returnUrl 을 서버에서 검증한 결과; 허용되지 않으면 기본 홈)
+// 응답: { redirect, setup? }  (returnUrl 을 서버에서 검증한 결과; 허용되지 않으면 기본 홈). setup: true 면 화면이 프로필(아이디)을 먼저 받는다(lib/profile.js)
 
 import { adminAuth, adminDb, ServerConfigError } from '../lib/admin.js'
 import { MAX_AUTH_AGE_SEC, SESSION_MS, settings } from '../lib/config.js'
@@ -53,7 +53,7 @@ export default async function handler(req, res) {
       .then(() => recordLogin(adminDb(), decoded, returnUrl))
       .catch((err) => console.error('recordLogin failed:', err?.code ?? err?.message))
     res.setHeader('Set-Cookie', sessionCookie(cookie, SESSION_MS / 1000))
-    return json(res, 200, { redirect: safeReturnUrl(returnUrl, { allowLocalhost }) })
+    return json(res, 200, { redirect: safeReturnUrl(returnUrl, { allowLocalhost }), ...(member && !member.profile?.id && { setup: true }) })
   } catch (err) {
     console.error('sessionLogin failed:', err?.code ?? err?.message)
     return json(res, 401, { error: 'invalid_token' })
