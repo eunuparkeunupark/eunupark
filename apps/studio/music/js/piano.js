@@ -67,9 +67,9 @@ function renderNotes() {
   el.innerHTML = ghosts + (pt.notes[ch.id] || []).map((n, i) => { const w = noteW(n); return `<div class="note${noteCls(n, i, w)}" data-n="${i}" style="left:${n.t * PR.sw + 1}px;top:${keyY(n.key) + 1}px;width:${w}px;background:${ch.color};opacity:${(0.4 + 0.6 * (n.vel ?? 100) / 127).toFixed(2)}" title="${noteName(n.key)} · velocity ${n.vel ?? 100} (Alt+wheel)"><i class="ls"></i><i class="rs"></i></div>`; }).join('');
   NEL = null; drawPlayhead(); phoneCtx();
 }
-/* The ends of a note resize it, but only when there is room: a short note is all grip, and its end sticks out on the right while the mouse is on it. */
+/* The ends of a note resize it. A short note is almost all grip for moving, so its ends can also be caught from just outside (endNear). */
 const noteW = (n) => Math.max(3, n.len * PR.sw - 2);
-const noteCls = (n, i, w) => `${S.sel.has(i) ? ' sel' : ''}${w < 26 ? ' sm' : w < 48 ? ' md' : ''}${n.mute ? ' mut' : ''}`;
+const noteCls = (n, i, w) => `${S.sel.has(i) ? ' sel' : ''}${w < 14 ? ' sm xs' : w < 26 ? ' sm' : w < 48 ? ' md' : ''}${n.mute ? ' mut' : ''}`;
 /* While dragging only what changed is touched. Drawing everything again on every move is what made big songs stutter. */
 let NEL = null; // { n: note elements, v: velocity bars }
 const noteEls = () => NEL || (NEL = { n: $$('#prNotes [data-n]'), v: $$('#prVel .vb') });
@@ -83,6 +83,16 @@ function rollPoint(e) {
   const r = $('#prGrid').getBoundingClientRect();
   return { step: Math.max(0, (e.clientX - r.left) / PR.sw), key: clamp(PR.hi - 1 - Math.floor((e.clientY - r.top) / PR.kh), PR.lo, PR.hi - 1) };
 }
+/* Lengths are finer than places: with Auto or Step an end moves in quarter steps (whole steps only when zoomed far out), so a note can always be made shorter than a cell. */
+const sizeGrid = (sw) => [0.125, 0.25, 0.5, 1, 2, 4].find((g) => g * sw >= 5) || 8;
+const lenSnap = (ev) => (ev.altKey ? TICK : Math.abs(prSnapId()) === 1 ? Math.min(1, sizeGrid(PR.sw)) : prSnap());
+/* The end next to a point on empty grid. list: [thing, left px, right px] of what is in that row; short things, which have little or no grip inside, reach further. */
+function endNear(list, x) {
+  let best = null; for (const [v, a, b] of list) for (const [side, d, max] of b - a < 50 ? [['end', x - b, 9], ['start', a - x, 6]] : [['end', x - b, 5], ['start', a - x, 3]]) if (d >= -1 && d <= max && (!best || d < best.d)) best = { v, side, d };
+  return best;
+}
+const canPull = (e) => (tool() === 'draw' || tool() === 'select') && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
+function noteEndAt(e, ns) { const p = rollPoint(e); return endNear(ns.flatMap((n, i) => (n.key === p.key ? [[i, n.t * PR.sw, (n.t + n.len) * PR.sw]] : [])), p.step * PR.sw); }
 /* Notes grouped with Shift+G are picked together. */
 function pickNotes(ns, list) { const out = new Set(list), g = new Set([...out].map((i) => ns[i]?.g).filter(Boolean)); if (g.size) ns.forEach((n, i) => { if (g.has(n.g)) out.add(i); }); return out; }
 function rollDown(e) {
@@ -101,6 +111,11 @@ function rollDown(e) {
   e.preventDefault(); // no text caret / selection in the grid
   if (!finger && (t === 'delete' || t === 'mute')) { S.sel.clear(); return sweepNotes(e, ch, t); }
   if (!finger && t === 'slice') return sliceNotes(e, ch, ns);
+  const end = !el && canPull(e) && noteEndAt(e, ns);
+  if (end) { // just outside a note: pull that end. Without a pull it is a click on the empty cell
+    if (!S.sel.has(end.v)) S.sel = pickNotes(ns, [end.v]); S.clip = null; beginEdit(); renderNotes();
+    return dragNotes(e, ch, ns, end.v, { edge: end.side, click() { S.sel.clear(); if (t === 'draw') addNoteAt(e, ch, ns); } });
+  }
   if (!el || mod) return !el && !mod && !e.shiftKey && t !== 'select' ? (t === 'paint' ? paintNotes : drawNote)(e, ch, ns) : marquee(e, ns, el && +el.dataset.n);
   const i = +el.dataset.n; if (!ns[i]) return;
   const was = S.sel.has(i), edge = e.target.classList.contains('rs') ? 'end' : e.target.classList.contains('ls') ? 'start' : '';
@@ -118,7 +133,7 @@ function dragNotes(e, ch, ns, i, o) {
   const roll = scroller($('#prScroll'), e), grid = (ev) => (ev.altKey ? TICK : prSnap()), minT = Math.min(...orig.map((x) => x.t)), minK = Math.min(...orig.map((x) => x.key)), maxK = Math.max(...orig.map((x) => x.key));
   let lastK = n.key, copied = !o.copy;
   drag(e, (dx, dy, ev) => {
-    const g = grid(ev), [sx, sy] = roll(ev), at = (dx + sx) / PR.sw;
+    const g = o.edge ? lenSnap(ev) : grid(ev), [sx, sy] = roll(ev), at = (dx + sx) / PR.sw;
     if (o.edge) {
       const m = clamp(g, 0.125, 1);
       if (o.edge === 'end') { const d = toGrid(me.t + me.len + at, g) - me.t - me.len; group.forEach((x, j) => { x.len = tk(Math.max(m, orig[j].len + d)); }); }
@@ -437,6 +452,7 @@ function initPiano() {
     rubOut(e, '#prNotes [data-n]', (el) => { notesOf(ch).splice(+el.dataset.n, 1); S.sel.clear(); renderNotes(); });
   });
   $('#prScroll').addEventListener('pointermove', (e) => { const g = $('#prGrid'); if (UI.tab !== 'piano' || !g || !e.target.closest('#prGrid')) { PR.mouse = null; return; } PR.mouse = Math.max(0, (e.clientX - g.getBoundingClientRect().left) / PR.sw); });
+  $('#prScroll').addEventListener('pointermove', (e) => { if (e.buttons || UI.tab !== 'piano' || e.pointerType !== 'mouse') return; const g = $('#prGrid'), ch = curCh(); if (g) g.style.cursor = ch && e.target.closest('#prGrid') && !e.target.closest('[data-n]') && canPull(e) && noteEndAt(e, notesOf(ch)) ? 'ew-resize' : ''; });
   $('#prScroll').addEventListener('pointerleave', () => { PR.mouse = null; });
   let velT = 0; // Alt+wheel over a note: how hard it is played
   $('#prScroll').addEventListener('wheel', (e) => {

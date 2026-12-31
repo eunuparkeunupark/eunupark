@@ -13,6 +13,7 @@ const PLSNAPS = [
 ];
 const PL = {
   sw: 6, th: 56, min: 1, max: 120,
+  get auto() { return !PLSNAPS.some((x) => x.id === String(UI.plSnap) && x.id !== 'auto'); },
   get snap() { const v = PLSNAPS.some((x) => x.id === String(UI.plSnap)) ? String(UI.plSnap) : 'auto'; return v === 'auto' ? [0.25, 0.5, 1, 2, 4, 8].find((g) => g * this.sw >= 10) || 16 : +v || TICK; },
   get place() { return ['auto', undefined].includes(UI.plSnap) ? Math.max(4, this.snap) : this.snap; },
 };
@@ -143,7 +144,7 @@ function renderPlaylist() {
 }
 
 /* A short clip is all grip; the ends to pull and the menu button come with its width. */
-const clipCls = (c) => { const w = c.len * PL.sw; return w < 28 ? ' sm' : w < 64 ? ' md' : w < 84 ? ' lg' : ''; };
+const clipCls = (c) => { const w = c.len * PL.sw; return w < 14 ? ' sm xs' : w < 28 ? ' sm' : w < 64 ? ' md' : w < 84 ? ' lg' : ''; };
 /* While dragging only the clips that move are touched (draw: also what is inside them, when their ends move). */
 function placeClips(list, draw) {
   if (P.tracks.length !== PL.rows || list.some((c) => c.start + c.len > PL.bars * 16)) { renderPlaylist(); return; }
@@ -151,7 +152,7 @@ function placeClips(list, draw) {
     const el = $(`#plGrid [data-clip="${c.id}"]`); if (!el) { renderPlaylist(); return; }
     el.style.left = `${c.start * PL.sw}px`; el.style.top = `${trackIdx(c) * PL.th + 1}px`;
     if (!draw) continue;
-    el.style.width = `${c.len * PL.sw}px`; for (const [k, on] of ['sm', 'md', 'lg'].map((k) => [k, clipCls(c) === ` ${k}`])) el.classList.toggle(k, on);
+    el.style.width = `${c.len * PL.sw}px`; for (const [k, on] of ['sm', 'xs', 'md', 'lg'].map((k) => [k, clipCls(c).split(' ').includes(k)])) el.classList.toggle(k, on);
     const pt = !c.audio && patById(c.pattern), ch = c.audio && chById(c.audio); if (pt || ch) $('svg:not(.i)', el).outerHTML = pt ? clipSvg(c, pt, patShapes(pt)) : audioSvg(c, ch);
   }
 }
@@ -338,6 +339,8 @@ function initPlaylist() {
     const slip = c && ((mod && e.shiftKey) || (t === 'slip' && !finger));
     if (!finger && (t === 'delete' || t === 'mute')) return sweepClips(e, t);
     if (!finger && t === 'slice') return sliceClips(e);
+    const end = !c && canPull(e) && clipEndAt(e);
+    if (end) { if (!S.clips.has(end.v.id)) S.clips = new Set([end.v.id]); S.clip = end.v.id; S.sel.clear(); beginEdit(); renderPlaylist(); return trimClips(e, end.v, end.side, () => { S.clips = new Set(); if (t === 'draw') addClipAt(e); }); }
     if (!c || (mod && !slip)) return !c && !mod && !e.shiftKey && t !== 'select' && t !== 'slip' ? (t === 'paint' ? paintClips : drawClip)(e) : plMarquee(e, c && c.id);
     const open = () => { if (c.audio) { openChannel(c.audio); return; } S.pat = c.pattern; UI.pr = true; setMode('pattern'); saveUI(); applyLayout(); renderAll(); };
     const was = S.clips.has(c.id), menu = !!e.target.closest('[data-cm]');
@@ -353,7 +356,7 @@ function initPlaylist() {
       if (was && S.clips.size > 1) S.clips = new Set([c.id]); // click inside a group: keep just this one
     } });
   });
-  g.addEventListener('pointermove', (e) => { PL.mouse = plPoint(e); });
+  g.addEventListener('pointermove', (e) => { PL.mouse = plPoint(e); if (!e.buttons && e.pointerType === 'mouse') g.style.cursor = !e.target.closest('[data-clip]') && canPull(e) && clipEndAt(e) ? 'ew-resize' : ''; });
   g.addEventListener('pointerleave', () => { PL.mouse = null; });
   g.addEventListener('contextmenu', (e) => e.preventDefault());
   // right button: delete the clip, or every clip it is dragged over
@@ -430,13 +433,14 @@ function rubOut(e, sel, del) {
   beginEdit(); at(e); drag(e, (dx, dy, ev) => at(ev), () => { endEdit(); renderAll(); });
 }
 /* Pull one end of the picked clips, or (slip) move what is inside them. mode: start | end | slip | fit (stretch a sound). */
-function trimClips(e, c, mode) {
+function clipEndAt(e) { const p = plPoint(e), id = P.tracks[p.ti]?.id; return endNear(P.clips.flatMap((c) => (c.track === id ? [[c, c.start * PL.sw, (c.start + c.len) * PL.sw]] : [])), p.step * PL.sw); }
+function trimClips(e, c, mode, click) {
   const sel = mode === 'fit' ? [c] : selClips(), o = new Map(sel.map((x) => [x.id, { ...x, off: x.off || 0 }])), me = o.get(c.id), roll = scroller($('#plScroll'), e);
   const fileOf = (x) => { const s = x.audio && chById(x.audio)?.sample, b = s && AU.bufs.get(s.key); return x.fit || (b ? b.duration / stepSec() : 0); };
   const wrap = (x, off) => { if (x.audio) return Math.max(0, tk(off)); const L = patLen(patById(x.pattern)); return tk(((off % L) + L) % L); };
   const fit0 = fileOf(c);
   drag(e, (dx, dy, ev) => {
-    const g = plGrid(ev), m = Math.min(g, 1), d0 = (dx + roll(ev)[0]) / PL.sw;
+    const g = !ev.altKey && PL.auto && mode !== 'slip' ? Math.min(PL.snap, sizeGrid(PL.sw)) : plGrid(ev), m = Math.min(g, 1), d0 = (dx + roll(ev)[0]) / PL.sw;
     if (mode === 'end') { const d = toGrid(me.start + me.len + d0, g) - me.start - me.len; for (const x of sel) x.len = tk(Math.max(m, o.get(x.id).len + d)); }
     else if (mode === 'fit') {
       const len = tk(clamp(toGrid(me.start + me.len + d0, g) - me.start, m, me.len * 8)), k = len / me.len;
@@ -447,7 +451,7 @@ function trimClips(e, c, mode) {
       for (const x of sel) { const q = o.get(x.id); x.start = tk(q.start + d); x.len = tk(q.len - d); x.off = wrap(x, q.off + d); }
     } else { const d = toGrid(d0, g); for (const x of sel) { const q = o.get(x.id), f = fileOf(x); x.off = wrap(x, f ? Math.min(q.off - d, f - m) : q.off - d); } }
     placeClips(sel, true);
-  }, () => { endEdit(); renderPlaylist(); renderPiano(); });
+  }, (moved) => { endEdit(); if (!moved && click) click(); renderPlaylist(); renderPiano(); });
 }
 
 /* ---------- clips: the menu on the name bar ---------- */

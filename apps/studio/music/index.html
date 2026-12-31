@@ -110,7 +110,8 @@ svg.f{fill:currentColor;stroke:none}
 #pl.drop{box-shadow:0 0 0 2px var(--w-app)}
 .clip .rs,.clip .ls{position:absolute;right:0;top:0;bottom:0;width:min(8px,30%);cursor:ew-resize}
 .clip .ls{right:auto;left:0}
-.clip.sm .rs,.clip.sm .ls,.clip.md .ls,.clip.sm .cm,.clip.md .cm,.clip.lg .cm{display:none!important} /* too short: the whole clip is for moving, zoom in for its ends */
+.clip.xs .rs,.clip.sm .ls,.clip.md .ls,.clip.sm .cm,.clip.md .cm,.clip.lg .cm{display:none!important} /* short: for moving, its ends are also caught from just outside (endNear) */
+.clip.sm .rs{width:4px}
 .clip.md .rs{width:min(7px,25%)}
 .cutl{position:absolute;height:0;border-top:2px solid #111;transform-origin:0 0;pointer-events:none;z-index:6}
 #editor[data-tool=select] #plGrid,#editor[data-tool=select] #prGrid{cursor:default}
@@ -459,8 +460,8 @@ kbd{font:600 11px Inter,sans-serif;background:#f3f3f5;border:1px solid #dcdce1;b
 .note .ls{right:auto;left:0}
 .note.md .ls,.note.sm .ls{display:none}
 .note.md .rs{width:min(6px,25%)}
-.note.sm .rs{right:-7px;width:6px;pointer-events:none}
-.note.sm:hover .rs{pointer-events:auto}
+.note.sm .rs{width:3px}
+.note.xs .rs{display:none}
 .note.mut{background:#c9c9cf!important;opacity:.6!important}
 .each{position:relative;--sw:20px;cursor:pointer;touch-action:none;min-width:max-content}
 .each .row{height:28px;border-bottom:1px solid #e2e2e2;box-sizing:border-box;position:relative}
@@ -536,7 +537,7 @@ body.phone .note.sel{z-index:2}
 body.phone .note.sel .rs,body.phone .note.sel .ls{right:-16px;width:16px;top:-6px;bottom:-6px;background:#111;border-radius:0 5px 5px 0}
 body.phone .note.sel .ls{right:auto;left:-16px;border-radius:5px 0 0 5px}
 body.phone .note .rs,body.phone .note .ls{pointer-events:none}
-body.phone .note.sel .ls{display:block}
+body.phone .note.sel .ls,body.phone .note.sel .rs{display:block}
 body.phone .note.sel.sm .rs,body.phone .note.sel.md .rs{right:-16px;width:16px}
 body.phone .note.sel .rs,body.phone .note.sel .ls{pointer-events:auto}
 body.phone #pr{padding:0}
