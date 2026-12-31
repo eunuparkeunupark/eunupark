@@ -79,7 +79,7 @@ async function setup(ctx, { session, authDown, seed, nav, push }) {
   // 테스트 서버는 http 라 crypto.randomUUID 가 없다(실제는 https)
   await page.addInitScript(() => { if (!crypto.randomUUID) crypto.randomUUID = () => '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (Math.random() * 16 >> c / 4)).toString(16)); });
   page.on('pageerror', e => errors.push(e.message));
-  await (port ? page : ctx).route('**/*', r => {
+  await (port ? page : ctx).route('**/*', async r => {
     const u = new URL(r.request().url());
     if (!port && HOSTS[u.hostname] && !u.pathname.startsWith('/api/')) {
       let f = path.join(__dirname, HOSTS[u.hostname], decodeURIComponent(u.pathname)); if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
@@ -89,6 +89,12 @@ async function setup(ctx, { session, authDown, seed, nav, push }) {
       if (u.pathname.startsWith('/api/')) {
         api.push(r.request().method() + ' ' + u.pathname);
         if (u.pathname === '/api/share' && !/agree/.test(r.request().postData() || '')) return r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'location_consent', version: 'V1' }) });
+        if (u.pathname === '/api/link') { // 프로필 공유 링크: 열쇠 주기 / u2 의 링크 열기(K2… 만 맞음)
+          const q = JSON.parse(r.request().postData()); api.push(q); const J = (status, b) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
+          if (!q.owner) return J(200, { k: `${q.level === 'close' ? 'C' : 'F'}${q.reset ? 'new' : 'old'}`.padEnd(22, '0') });
+          if (q.owner !== 'u2' || !q.k.startsWith('K2')) return J(404, { error: 'link_off' });
+          await page.evaluate(() => window.__put('connect_friends/u2/u/u1', { at: 1, close: true })); return J(200, { level: 'close' });
+        }
         const body = u.pathname === '/api/recs' ? RECS : { ok: true };
         return r.fulfill({ status: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
       }

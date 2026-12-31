@@ -854,6 +854,10 @@ export async function forgetLocation() {
   await api('/api/forget', {});
   return getUserById(currentUid(), true);
 }
+/** 내 프로필 공유 링크의 열쇠. level 'friends' | 'close', reset = 새로 만들어 옛 링크를 끊는다 */
+export const linkKey = (level, reset = false) => api('/api/link', { level, reset }).then((r) => r.k);
+/** 남의 공유 링크를 열었다 → { level } 만큼 그 사람의 친구가 된다 */
+export const openLink = (owner, k) => api('/api/link', { owner, k });
 export const getRecs = () => api('/api/recs').then((r) => r.recs || []);
 
 /** 내 하루 기록: {pts:[[t,lat,lng]], people:[{user, secs, segs:[{s,e,lat,lng,d}]}]} */

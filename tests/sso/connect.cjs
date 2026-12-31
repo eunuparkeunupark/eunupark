@@ -402,6 +402,34 @@ const { base, setup, U, SEED, loggedOutView, profileLoggedOut } = require('./con
     const c2 = await browser.newContext(); const s2 = await setup(c2, { session: { value: { user: null } }, seed: { ...SEED, 'diary_users/u2': { ...SEED['diary_users/u2'], accountType: 'members' }, ...E('11a', 'members'), 'diary_entries/8000000000001a': { ...SEED['diary_entries/8000000000001a'], visibility: 'members' } } });
     await s2.page.goto(base + '/#/u/jdavid'); await s2.page.waitForTimeout(2500); const out2 = await s2.page.locator('.profile-body').innerText(); await shot(s2.page, 'connect-vis-out');
     rec('C24 로그인 전에는 Members 글이 안 보이고 Sign in 버튼', /Sign in to see posts/.test(out2) && !/David members/.test(out2) && !s2.errors.length, { out2, e: s2.errors }); await c2.close(); }
+  // 프로필 공유: 왼쪽 위 버튼 → 누가 볼 수 있는 링크인지 고르고 복사
+  { const seed = { ...SEED, 'diary_entries/8000000000013a': { uid: 'u2', type: 'post', seq: 4, date: '2026-12-20', title: 'Close note', body: 'x', thumbs: [], mood: 0, visibility: 'close', likes: 0, views: 0, comments: 0, createdAt: Date.now() - 4 * 86400e3 } };
+    delete seed['connect_friends/u2/u/u1'];
+    const shot = require('./ui.cjs').shot; const ctx = await browser.newContext(); const { page, errors, api } = await setup(ctx, { session: { value: U }, seed });
+    await page.addInitScript(() => { window.__copied = []; window.__shared = []; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.__copied.push(t); } }, configurable: true }); navigator.share = async (d) => { window.__shared.push(d.url); }; });
+    await page.goto(base + '/#/'); await page.waitForTimeout(1800); await page.locator('#bar [data-k=me]').click(); await page.locator('.p-share').waitFor(); const myUrl = page.url();
+    const at = await page.evaluate(() => { const b = document.querySelector('.p-share').getBoundingClientRect(), p = document.querySelector('.topbar .c-mark, .topbar .w-logo').getBoundingClientRect(), a = document.querySelector('.p-avatar').getBoundingClientRect(); return { left: b.left - p.left, w: b.width, h: b.height, above: b.top <= a.top + 2 && b.right < a.left }; });
+    await shot(page, 'connect-share-button'); await page.locator('.p-share').click();
+    const opts = await page.locator('.share-box .vis-row b').allInnerTexts(); const copy = page.locator('.share-btns .btn', { hasText: 'Copy link' });
+    await copy.click(); const quiet = api.filter((x) => x === 'POST /api/link').length === 0;
+    await page.locator('.share-box [data-v=friends]').click(); await page.waitForTimeout(300); await shot(page, 'connect-share'); await copy.click();
+    await page.locator('.share-box [data-v=close]').click(); await page.waitForTimeout(300); await page.locator('.share-btns .btn', { hasText: 'Share' }).last().click();
+    await page.locator('.share-box .link-btn').click(); await page.waitForTimeout(300); await copy.click(); await page.waitForTimeout(100);
+    const got = await page.evaluate(() => ({ c: window.__copied, s: window.__shared })); const k = (s) => `${myUrl}?k=${s.padEnd(22, '0')}`;
+    rec('C25 내 프로필 왼쪽 위 공유 버튼 → Everyone·Friends·Close friends 링크를 골라 복사·공유, Reset link 로 새 링크', Math.abs(at.left) < 1 && at.w === 36 && at.h === 36 && at.above && opts.join() === 'Everyone,Friends,Close friends' && quiet && JSON.stringify(got) === JSON.stringify({ c: [myUrl, k('Fold'), k('Cnew')], s: [k('Cold')] }), { at, opts, quiet, got, myUrl });
+    await page.setViewportSize({ width: 360, height: 740 }); await page.waitForTimeout(200); await shot(page, 'connect-share-phone'); const over = await page.evaluate(() => { const m = document.querySelector('.modal'); return m.scrollWidth > m.clientWidth || document.documentElement.scrollWidth > innerWidth; });
+    await page.keyboard.press('Escape'); await page.setViewportSize({ width: 1280, height: 720 });
+
+    await page.goto(base + '/#/u/jdavid'); await page.waitForTimeout(1200); const before = await page.locator('.profile-body').innerText();
+    await page.goto(base + '/#/u/jdavid?k=' + 'bad'.padEnd(22, '0')); await page.locator('#toast.show', { hasText: 'no longer works' }).waitFor(); await page.waitForTimeout(500); const bad = [page.url(), await page.locator('.profile-body').innerText()];
+    await page.goto(base + '/#/u/jdavid?k=' + 'K2'.padEnd(22, '0')); await page.waitForTimeout(1500); const after = await page.locator('.profile-body').innerText(); const said = await page.locator('#toast').innerText();
+    await page.locator('.p-share').click(); const theirs = (await page.locator('.share-box .vis-row').count()) === 0 && /#\/u\/jdavid$/.test(await page.locator('.share-url').inputValue()); await shot(page, 'connect-share-theirs');
+    rec('C26 남의 공유 링크를 열면 그 단계 글이 보이고 주소에서 열쇠가 사라짐, 끊긴 링크는 안내, 남의 프로필은 주소만 공유', !over && !/Close note/.test(before + bad[1]) && bad[0].endsWith('#/u/jdavid') && /Close note/.test(after) && /Close friends posts/.test(said) && page.url().endsWith('#/u/jdavid') && theirs && !errors.length, { over, before, bad, after, said, url: page.url(), theirs, errors }); await ctx.close();
+
+    const c2 = await browser.newContext(); const s2 = await setup(c2, { session: { value: { user: null } }, seed }); const link = base + '/#/u/jdavid?k=' + 'K2'.padEnd(22, '0'); let to = '';
+    s2.page.on('request', (r) => { if (r.url().includes('/login')) to = new URL(r.url()).searchParams.get('return') || ''; });
+    await s2.page.goto(link); await s2.page.locator('.p-invite').waitFor(); await shot(s2.page, 'connect-share-out'); const kept = s2.page.url() === link; await s2.page.locator('.p-invite .btn').click(); await s2.page.waitForTimeout(800);
+    rec('C27 로그인 전에 공유 링크를 열면 Sign in 안내, 로그인하고 같은 링크로 돌아옴', kept && to === link && !s2.api.includes('POST /api/link'), { kept, to, api: s2.api }); await c2.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();

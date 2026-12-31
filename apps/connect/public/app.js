@@ -9,6 +9,7 @@ import { h, icon, ICONS, avatarEl, timeAgo, toast, seqLabel, fmtDate, fmtWhen, f
 import { viewToday } from './today.js';
 import { friendBtn, listBody, ownLists } from './lists.js';
 import { visList, visIcon, visLabel } from './vis.js';
+import { openShare } from './share.js';
 import { viewChat, startChats, hasUnread, onChats } from './chat.js';
 import { startCalls } from './call.js';
 import { startPush, pushSignOut, pushRow } from './push.js';
@@ -116,7 +117,8 @@ async function refreshBell() {
   } catch (e) { console.warn('notifications', e); }
 }
 
-const NOTIF_TEXT = { like: 'liked your post', comment: 'commented on your post', follow: 'started following you' };
+const NOTIF_TEXT = { like: 'liked your post', comment: 'commented on your post', follow: 'started following you',
+  link: 'opened your link and is now your friend', link_close: 'opened your link and is now your close friend' };
 $('#bell').addEventListener('click', async (e) => {
   e.stopPropagation();
   const panel = $('#notif-panel');
@@ -857,11 +859,25 @@ function calendar(entries) {
 
 
 
-async function viewProfile(username) {
+/** 공유 링크(?k=)를 열었다: 로그인했으면 그 사람의 친구로 들어가고, 주소에서 열쇠를 지운다 */
+async function useLink(profile, k) {
+  if (!me) return; // 로그인하고 같은 주소로 돌아오면 그때
+  const done = () => { if (location.hash.endsWith(`?k=${k}`)) history.replaceState(null, '', `#/u/${encodeURIComponent(profile.username)}`); };
+  try {
+    const r = await data.openLink(profile.id, k);
+    done();
+    if (r.level) { homeKept = null; toast(`You can now see ${profile.name}’s ${visLabel(r.level)} posts`); }
+  } catch (e) { // 서버가 잠깐 안 되면 열쇠를 남겨 새로고침으로 다시
+    if (e.code === 'link_off') { done(); toast('This link no longer works.'); } else toast(errText(e));
+  }
+}
+
+async function viewProfile(username, k) {
   let profile; let rel; let entries; let together = null;
   try {
     profile = await data.getUserByUsername(username);
     if (!profile) return status('error-box', 'User not found');
+    if (k) await useLink(profile, k);
     rel = await data.relation(profile.id);
     entries = await data.listUserEntries(profile.id, rel);
     if (me && !rel.self) together = await data.togetherWith(profile.id).catch(() => null);
@@ -924,13 +940,17 @@ async function viewProfile(username) {
     if (me) location.hash = `#/chat/${profile.username}`; else loginPrompt('Sign in to chat');
   } }, icon('chat'), 'Chat');
 
+  const shareBtn = h('button', { class: 'icon-btn p-share', type: 'button', 'aria-label': 'Share profile', title: 'Share profile',
+    onClick: () => openShare(profile, { self: rel.self, data, openModal, errText }) }, icon('share'));
+
   app.replaceChildren(
-    h('section', { class: 'profile' },
+    h('section', { class: 'profile' }, shareBtn,
       h('div', { class: 'p-avatar' }, avatarEl(profile, 104)),
       h('h1', {}, profile.name),
       h('p', { class: 'p-handle' }, `@${profile.username}`),
       profile.bio && h('p', { class: 'bio' }, profile.bio),
       h('p', { class: 'p-counts' }, h('span', {}, h('b', {}, entries.length), entries.length === 1 ? ' post' : ' posts')),
+      k && !me && h('div', { class: 'p-invite' }, h('p', {}, `Sign in to see what ${profile.name} shared with you`), h('button', { class: 'btn', type: 'button', onClick: startLogin }, 'Sign in')),
       meta, h('div', { class: 'p-actions' }, chatBtn, addFriend, me && !rel.self && safetyMenu(profile, { blocked: rel.blocked, after: route }))),
     h('div', { class: 'tabs-row' }, h('div', { class: 'view-tabs', role: 'group', 'aria-label': 'View' }, tabs)),
     chipsSlot,
@@ -1055,7 +1075,7 @@ async function route() {
     $('#new-post').hidden = !mine;
     if (sq) { let q = sq[1]; try { q = decodeURIComponent(q); } catch { /* 그대로 */ } await viewSearch(q.trim()); }
     else if (kind === 'e') await viewEntry(decodeURIComponent(arg));
-    else await viewProfile(decodeURIComponent(arg));
+    else await viewProfile(decodeURIComponent(arg), hash.match(/\?k=([\w-]{22})$/)?.[1]);
     return;
   }
   // 툴바 화면: 로그인해야 쓴다

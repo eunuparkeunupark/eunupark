@@ -708,6 +708,11 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['at', 'close']) && request.resource.data.at == request.time
         && (!('close' in request.resource.data) || request.resource.data.close == true); // 친한 친구
     }
+    // 프로필 공유 링크의 열쇠와 누가 열었는지: 서버(/api/link)만
+    match /connect_links/{uid} {
+      allow read, write: if false;
+      match /in/{other} { allow read, write: if false; }
+    }
     // 신고(모든 앱 공용, packages/wae-ui/wae-report.js): 자기 이름으로 넣고, 관리자만 읽고 지움
     match /wae_reports/{id} {
       allow read, delete: if waeAdmin();

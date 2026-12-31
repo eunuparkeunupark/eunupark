@@ -217,6 +217,19 @@ main { padding: var(--s4) var(--s4) 96px; }
 
 /* ---------- profile ---------- */
 .profile { text-align: center; padding-top: var(--s4); display: flex; flex-direction: column; align-items: center; }
+.profile { position: relative; }
+.p-share { position: absolute; left: 8px; top: var(--s4); width: 36px; height: 36px; border: 1px solid var(--w-border); background: var(--card); box-shadow: var(--w-soft-1); color: var(--ink); }
+.p-share .ico svg { fill: none; }
+.p-invite { margin-top: var(--s4); display: grid; gap: var(--s3); justify-items: center; }
+.p-invite p { margin: 0; font-size: var(--fs-sm); color: var(--ink-2); }
+.share-box .vis-list { border: 1px solid var(--w-border); border-radius: 14px; padding: 4px; margin-bottom: var(--s3); }
+.share-url { width: 100%; height: 44px; padding: 0 14px; border: 1px solid var(--w-border); border-radius: 12px; background: var(--surface); color: var(--ink-2); font-size: var(--fs-sm); text-overflow: ellipsis; }
+.share-hint { margin: var(--s2) 2px 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--muted); min-height: 3em; }
+.share-btns { display: flex; gap: var(--s2); margin-top: var(--s3); }
+.share-btns .btn { flex: 1; gap: 8px; }
+.share-btns .ico svg { width: 18px; height: 18px; fill: none; }
+.share-box > .link-btn { display: block; margin: var(--s3) auto 0; font-size: var(--fs-sm); color: var(--muted); }
+.share-box > .link-btn[hidden] { display: none; }
 .p-avatar { position: relative; display: inline-block; }
 .p-avatar .avatar { box-shadow: 0 0 0 3px var(--card), var(--shadow-md); }
 .profile h1 { font-size: var(--fs-2xl); font-weight: 800; letter-spacing: -.02em; line-height: 1.2; margin: var(--s4) 0 0; }
@@ -319,6 +332,7 @@ body.no-cap :is(.card, .e-stage, .e-video, .viewer, .block-media, .bubble-file) 
 @media (max-width: 560px) {
   :root { --header-h: 60px; }
   main { padding: var(--s2) var(--s3) 80px; }
+  .p-share { left: 4px; }
   .entry { padding: 40px var(--s4) var(--s3); border-radius: 20px; margin-top: 36px; }
   .composer, .cal { padding: var(--s4); border-radius: 20px; }
   .e-title { font-size: 20px; }
