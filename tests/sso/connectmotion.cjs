@@ -51,7 +51,7 @@ const { base, setup, U, SEED } = require('./connect-kit.cjs')(8794);
   };
   const phoneSide = async () => {
     const { page, errors, ctx, cdp, drag, send } = await open(PHONE);
-    const i = await page.locator('.grid a.card').evaluateAll((l) => l.findIndex((c) => c.querySelector('.multi'))); await page.locator('.grid a.card').nth(i).tap(); await page.locator('.entry .e-stage').waitFor(); await page.waitForTimeout(700);
+    const i = await page.locator('.grid a.card').evaluateAll((l) => l.findIndex((c) => c.querySelector('.multi'))); await page.locator('.grid a.card').nth(i).tap(); await page.locator('.entry .e-stage').waitFor(); await page.waitForTimeout(300); await page.waitForFunction(() => !document.documentElement.dataset.go); /* 전환이 끝나야 손가락을 받는다 */ await page.waitForTimeout(400);
     const box = await page.locator('.entry .e-stage').boundingBox(); const c = [box.x + box.width / 2, box.y + box.height / 2]; const tap = async (p) => { await send('touchStart', ...p); await send('touchEnd'); }; const tap2 = (p) => Promise.all(['touchStart', 'touchEnd', 'touchStart', 'touchEnd'].map((t) => send(t, ...p))); // 사이를 띄우지 않고 두 번
     const like = page.locator('.entry .like-btn'); await tap2(c); await page.waitForTimeout(60); const heart = await page.locator('.burst').count(); await page.waitForTimeout(500);
     const dbl = [await like.getAttribute('aria-pressed'), await page.locator('.viewer').count(), heart].join(); await tap2(c); await page.waitForTimeout(500); const again = await like.getAttribute('aria-pressed');

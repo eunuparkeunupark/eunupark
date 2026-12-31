@@ -150,6 +150,7 @@ export function openViewer(list, at, { data, openModal, closeModal, link }) {
       const raw = pinch.z.k * (gap(e.touches) / pinch.d); const k = raw > TOP ? TOP + rubber(raw - TOP, 2) : raw < 1 ? 1 - rubber(1 - raw, 1) : raw;
       put(zoomed(k, pinch.at, mid(e.touches), pinch.z, pinch.c)); return;
     }
+    if (drag?.on && e.cancelable) e.preventDefault(); // 끌어 닫는 동안 브라우저의 스크롤 관성이 남으면 닫은 뒤 첫 누름이 먹힌다
     const t = e.touches[0];
     if (tap && Math.hypot(t.clientX - tap.x, t.clientY - tap.y) > 10) tap = null;
     if (pan) { if (e.cancelable) e.preventDefault(); panTo(t.clientX, t.clientY); }
