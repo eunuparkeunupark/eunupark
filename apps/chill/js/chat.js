@@ -9,7 +9,7 @@ export const cleanLine = (v) => (typeof v === 'string' ? v.replace(/[\u0000-\u00
 // esc 를 거친 글에서 http(s) 주소만 링크로
 export const linkify = (v) => esc(v).replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener noreferrer nofollow">${u}</a>`);
 
-export function initChat({ call, me, btn, box, nameOf, photoOf, blocked, onWho, joined, onOpen, bubble = () => false }) {
+export function initChat({ call, me, btn, box, nameOf, photoOf, blocked, onWho, joined, onOpen, bubble = () => false, settled = () => null }) {
   const lines = [], seen = new Map(); // { u, n, v, at }, uid → 최근 받은 시각들
   let open = false, unread = 0;
   btn.innerHTML = icon('chat');
@@ -54,7 +54,7 @@ export function initChat({ call, me, btn, box, nameOf, photoOf, blocked, onWho, 
     onData(uid, m) {
       const v = cleanLine(m.v), now = Date.now(); if (!v || blocked(uid)) return;
       const r = (seen.get(uid) || []).filter((t) => now - t < BURST_MS); if (r.length >= BURST) return; r.push(now); seen.set(uid, r);
-      add(uid, v); const up = bubble(uid, v); if (!open) { unread++; if (!up) notice(uid, v); } paint();
+      add(uid, v); if (!open) unread++; paint(); const show = () => { if (!blocked(uid) && !bubble(uid, v) && !open) notice(uid, v); }, w = settled(); if (w) w.then(show); else show();
     },
   };
 }
