@@ -19,6 +19,7 @@ const APPS = {
   connect: { port: 8771, dir: 'apps/connect/public' },
   connectcall: { port: 8791, dir: 'apps/connect/public' }, // 채팅의 전화·영상 통화
   connectpush: { port: 8793, dir: 'apps/connect/public' }, // 닫아 둔 Connect 로 오는 전화 알림
+  connectmotion: { port: 8794, dir: 'apps/connect/public' }, // 화면 전환·손가락 동작·바로 바뀌는 좋아요
   studiolink: { port: 8792, dir: 'apps/connect/public' }, // Connect 의 사진·영상·음악을 EP Studio 에서 고쳐 오기
   games: { port: 8772, dir: 'apps/games' },
   studio: { port: 8773, dir: 'apps/studio' },

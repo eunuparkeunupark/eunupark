@@ -43,7 +43,8 @@ const FAKE = {
     const db={}; export const getFirestore=()=>db; export const connectFirestoreEmulator=()=>{};
     export const doc=(d,...p)=>({path:(d.path?d.path+'/':'')+p.join('/'),id:p[p.length-1]});
     export const collection=(d,...p)=>({path:(d.path?d.path+'/':'')+p.join('/')});
-    export const getDoc=async(r)=>{st().reads.push(r.path);const v=mem[r.path];return{exists:()=>!!v,data:()=>v||{},id:r.id}};
+    const lag=()=>window.__lag?new Promise(r=>setTimeout(r,window.__lag)):null; // 느린 서버 흉내
+    export const getDoc=async(r)=>{await lag();st().reads.push(r.path);const v=mem[r.path];return{exists:()=>!!v,data:()=>v||{},id:r.id}};
     // where(==, array-contains)·orderBy·limit·startAfter 만 흉내 낸다. 값이 없는 옛 시험은 그대로 빈 목록.
     const run=(q)=>{const base=q.path||'';const n=base.split('/').length;const at=(o,k)=>k.split('.').reduce((v,x)=>v==null?v:v[x],o);
       let ks=Object.keys(mem).filter(k=>k.startsWith(base+'/')&&k.split('/').length===n+1).sort();
@@ -54,7 +55,7 @@ const FAKE = {
         if(c.t==='l')lim=c.n}
       const docs=ks.slice(0,lim).map(k=>({id:k.split('/').pop(),ref:{path:k},data:()=>mem[k],exists:()=>true}));return{docs,forEach:(f)=>docs.forEach(f),empty:!docs.length,size:docs.length}};
     export const setDoc=async(r,d)=>{st().writes.push('set:'+r.path);mem[r.path]=real({...d});save();subs2.forEach(f=>f())}; export const deleteDoc=async(r)=>{delete mem[r.path];save();subs2.forEach(f=>f())};
-    export const getDocs=async(q)=>{st().reads.push('list:'+(q.path||''));return run(q)};
+    export const getDocs=async(q)=>{await lag();st().reads.push('list:'+(q.path||''));return run(q)};
     export const query=(c,...cs)=>({path:c.path,cs}); export const where=(f,op,v)=>({t:'w',f,op,v}); export const orderBy=(f,d)=>({t:'o',f,d}); export const limit=(n)=>({t:'l',n}); export const startAfter=(d)=>({t:'s',p:d.ref.path});
     export const onSnapshot=(q,cb)=>{const f=()=>cb(run(q));subs2.add(f);Promise.resolve().then(()=>subs2.has(f)&&f());return()=>subs2.delete(f)};
     const TS={__ts:1}; const real=(v)=>v===TS?Date.now():v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,real(x)])):v;
@@ -62,7 +63,7 @@ const FAKE = {
     const mix=(o,d)=>{const r={...(o||{})};for(const[k,v]of Object.entries(d))r[k]=v&&typeof v==='object'&&!Array.isArray(v)?mix(r[k],v):v;return r};
     // 시험에서 남이 쓴 것처럼 넣기
     window.__put=(path,d)=>{mem[path]=mix(mem[path],d);save();subs2.forEach(f=>f())};
-    export const writeBatch=()=>{const ops=[];return{set:(r,d,o)=>ops.push(['set',r,d,o]),update:(r,d)=>ops.push(['update',r,d]),delete:(r)=>ops.push(['delete',r]),commit:async()=>{ops.forEach(([k,r,d,o])=>{st().writes.push(k+':'+r.path);if(k==='set')mem[r.path]=o&&o.merge?mix(mem[r.path],real(d)):real({...d});if(k==='update')mem[r.path]=put({...(mem[r.path]||{})},d);if(k==='delete')delete mem[r.path]});save();subs2.forEach(f=>f());window.__out?.(ops.map(([,r])=>[r.path,mem[r.path]??null]))}}};
+    export const writeBatch=()=>{const ops=[];return{set:(r,d,o)=>ops.push(['set',r,d,o]),update:(r,d)=>ops.push(['update',r,d]),delete:(r)=>ops.push(['delete',r]),commit:async()=>{await lag();if(window.__fail)throw Object.assign(new Error('offline'),{code:'unavailable'});ops.forEach(([k,r,d,o])=>{st().writes.push(k+':'+r.path);if(k==='set')mem[r.path]=o&&o.merge?mix(mem[r.path],real(d)):real({...d});if(k==='update')mem[r.path]=put({...(mem[r.path]||{})},d);if(k==='delete')delete mem[r.path]});save();subs2.forEach(f=>f());window.__out?.(ops.map(([,r])=>[r.path,mem[r.path]??null]))}}};
     // 두 사람 시험: 다른 창이 쓴 것을 그대로 받는다
     window.__in=(l)=>{for(const[p,v]of l)if(v===null)delete mem[p];else mem[p]=v;save();subs2.forEach(f=>f())};
     export const increment=(n)=>n; export const serverTimestamp=()=>TS; export const deleteField=()=>null;`,

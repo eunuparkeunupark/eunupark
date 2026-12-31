@@ -96,3 +96,20 @@ npm test                      # 단위 테스트
 ## 배포
 `main` 푸시 → GitHub Actions `deploy.yml` 이 Vercel 프로젝트 `whyconnect`(Root Directory `apps/connect`)에 배포. 도메인 connect.eunupark.com(옛 whyconnect.).
 Vercel 프로젝트 `whyconnect` 에 환경변수 `FIREBASE_SERVICE_ACCOUNT` 가 있어야 Today·Recommendation 이 동작한다(없으면 503 `server_config`, 나머지 화면은 동작).
+
+## 움직임 · 모양의 결
+
+근거: 애플 WWDC18 *Designing Fluid Interfaces* · WWDC23 *Animate with springs*, 구글 Material 3 motion. 값은 `wae.css` 토큰만 쓴다.
+
+| 무엇 | 어떻게 | 어디 |
+|---|---|---|
+| 화면 바꾸기 | 새 화면이 준비될 때까지 옛 화면을 그대로 두었다가 이어 준다. 옛 것이 90ms 사라진 뒤 새 것이 나온다 | `app.js` `show`·`screen`, `motion.js` `transit`, `styles.css` `html[data-go]` |
+| 카드 ↔ 글 | 누른 카드(`sheet`)와 그 그림(`shot`)이 글로 커지고, 뒤로 가면 그 카드로 돌아간다. 받아 둔 글이라 서버를 기다리지 않는다 | `pair`·`nav.host` |
+| 뒤로 | 최근 화면(5분)과 스크롤 자리를 기억. 내가 쓴 것이 바뀌면 `forget()` | `kept`·`homeKept` |
+| 받는 동안 | 140ms 넘으면 곧 나올 모양의 뼈대 | `bones` |
+| 좋아요 | 누른 순간 바뀌고 서버에는 뒤에서. 실패하면 되돌린다 | `setLike` |
+| 손가락 | 손을 뗀 빠르기를 스프링이 이어받고(`settle`), 어디까지 갈지 미리 계산해(`project`, 감속 .998/ms) 닫을지 정하고, 끝을 넘기면 뻑뻑해진다(`rubber`) | `motion.js`·`viewer.js` |
+| 모서리 | 직선에서 서서히 휘는 연속 곡선. 모르는 브라우저는 보통 둥근 모서리 | `--k`, `corner-shape` |
+
+새 화면을 만들 때: 받아 온 뒤에는 `const { gone, show, status } = screen()` 의 것만 쓴다(전역 `show` 는 떠난 화면도 그린다).
+'동작 줄이기'를 켜면 모두 바로 바뀐다. 아이폰의 옆으로 밀어 뒤로 가기에는 겹쳐 움직이지 않는다.

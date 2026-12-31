@@ -1,5 +1,5 @@
 // 옛 Article(옛 Connect 작성기: 서식 도구 막대 · 사진+글 줄) 고치기. 새로 쓰지는 않고 예전 글을 고칠 때만 composer.js 가 연다.
-import { h, toast } from './ui.js';
+import { h, icon, toast } from './ui.js';
 import { compressPhoto, safeImg } from './image.js';
 import { createToolbar, sanitizeHtml, plainText } from './richtext.js';
 
@@ -17,7 +17,7 @@ export function articleFields(entry, fail) {
     const box = h('button', { type: 'button', class: 'mediabox', 'aria-label': 'Add photo', onClick: () => input.click() });
     const swap = h('button', { type: 'button', class: 'row-btn', 'aria-label': 'Move the photo to the other side', title: 'Switch side',
       onClick: () => { row.side = row.side === 'left' ? 'right' : 'left'; sync(); } });
-    const del = h('button', { type: 'button', class: 'row-btn del', 'aria-label': 'Remove this row', title: 'Remove row', onClick: () => removeRow(row) }, '✕');
+    const del = h('button', { type: 'button', class: 'row-btn del', 'aria-label': 'Remove this row', title: 'Remove row', onClick: () => removeRow(row) }, icon('close'));
     row.el = h('div', { class: 'row-edit' }, h('div', { class: 'media-col' }, box, h('div', { class: 'row-ctl' }, swap, del), input), row.editor);
     const sync = () => { row.el.classList.toggle('right', row.side === 'right'); swap.textContent = row.side === 'left' ? '→' : '←'; };
     row.paint = () => {

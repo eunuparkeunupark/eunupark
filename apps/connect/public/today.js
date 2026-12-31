@@ -1,6 +1,6 @@
 // Today: 오늘 지나간 길(빨간 선)과 그때 가까이 있던 사람들(빨간 동그라미 + 이름 + 함께한 시간).
 // 마커 자리는 "그때 내 위치"다 — 남의 정확한 위치는 서버가 내려 주지 않는다.
-import { h, avatarEl, fmtSpent, fmtClock, localDate, switchEl, toast } from './ui.js';
+import { h, icon, avatarEl, fmtSpent, fmtClock, localDate, switchEl, toast } from './ui.js';
 import { waeLang } from './wae/wae-lang.js';
 import * as tracker from './tracker.js';
 import { peopleTotals, posAt, pathPieces, spread, stops, visibleSegs, segSecs } from './today-calc.js';
@@ -87,7 +87,7 @@ export function viewToday({ app, me, data, setMe, go }) {
     const ko = waeLang() === 'ko';
     const T = ko ? ['위치 정보 수집·이용 동의', ['목적: 오늘 경로와 함께 보낸 시간 보여 주기', '방법: Connect를 열어 둔 동안 약 15초마다 기기 위치 확인', '보관: 하루 기록 31일, 함께 보낸 시간은 계정을 지울 때까지', '보이는 사람: 정확한 위치는 나만. 가까이 있던 사람에게는 함께 보낸 시간만', '언제든 끄거나 기록을 지울 수 있고, 동의하지 않아도 다른 기능은 쓸 수 있어요'], '자세히', '취소', '동의하고 켜기']
       : ['Allow location use', ['Why: to show your path for the day and time spent together', 'How: your location is checked about every 15 seconds while Connect is open', 'Kept: daily records for 31 days, time together until you delete your account', 'Who sees it: only you see exact locations. People near you see time together', 'You can turn it off or delete your history any time. Other features work without it'], 'Details', 'Cancel', 'Agree and turn on'];
-    const end = (v) => { box.remove(); ok(v); };
+    const end = (v) => { box.classList.add('w-leave'); setTimeout(() => box.remove(), 200); ok(v); };
     const box = h('div', { class: 'overlay' }, h('div', { class: 'modal loc-ask', role: 'dialog', 'aria-modal': 'true' },
       h('h2', {}, T[0]), h('ul', {}, ...T[1].map((t) => h('li', {}, t))),
       h('a', { href: `https://eunupark.com/privacy?lang=${ko ? 'ko' : 'en'}`, target: '_blank', rel: 'noopener' }, T[2]),
@@ -159,9 +159,9 @@ export function viewToday({ app, me, data, setMe, go }) {
     const places = stops(rec.pts);
 
     const dayNav = h('div', { class: 'day-nav' },
-      h('button', { type: 'button', class: 'icon-btn sm', 'aria-label': 'Previous day', disabled: day <= shiftDay(localDate(), -30), onClick: () => setDay(shiftDay(day, -1)) }, '‹'),
+      h('button', { type: 'button', class: 'icon-btn sm', 'aria-label': 'Previous day', disabled: day <= shiftDay(localDate(), -30), onClick: () => setDay(shiftDay(day, -1)) }, icon('left')),
       h('b', {}, dayLabel(day)),
-      h('button', { type: 'button', class: 'icon-btn sm', 'aria-label': 'Next day', disabled: day >= localDate(), onClick: () => setDay(shiftDay(day, 1)) }, '›'));
+      h('button', { type: 'button', class: 'icon-btn sm', 'aria-label': 'Next day', disabled: day >= localDate(), onClick: () => setDay(shiftDay(day, 1)) }, icon('right')));
 
     const chips = h('div', { class: 'opt-chips' }, RANGES.map((r) => h('button', {
       type: 'button', class: 'opt-chip', 'aria-pressed': String(r === range),

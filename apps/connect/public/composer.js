@@ -83,13 +83,13 @@ export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
           src ? h('img', { src, alt: '' }) : h('div', { class: 'c-tile-name' }, icon(KIND_ICON[it.k]), h('small', {}, m?.name || 'File')),
           it.k !== 'p' && h('span', { class: 'c-kind' }, icon(KIND_ICON[it.k]), fmtDur(it.dur || it.meta?.dur) || fmtSize(m?.size)),
           items.length > 1 && h('div', { class: 'c-order' },
-            i > 0 && h('button', { type: 'button', 'aria-label': 'Move earlier', onClick: () => moveItem(i, i - 1) }, '‹'),
-            i < items.length - 1 && h('button', { type: 'button', 'aria-label': 'Move later', onClick: () => moveItem(i, i + 1) }, '›')),
+            i > 0 && h('button', { type: 'button', 'aria-label': 'Move earlier', onClick: () => moveItem(i, i - 1) }, icon('left')),
+            i < items.length - 1 && h('button', { type: 'button', 'aria-label': 'Move later', onClick: () => moveItem(i, i + 1) }, icon('right'))),
           studioBtn(it, { load: (x) => data.loadMedia(entry, x.meta), max: () => data.MAX_FILE - total() + (it.file?.size || it.meta?.size || 0), done: (next) => {
             const at = items.indexOf(it); if (at < 0 || busy || !form.isConnected) return false;
             items[at] = { ...next, cap: it.cap }; changed = true; paint(); return true;
           } }),
-          h('button', { type: 'button', class: 'c-remove', 'aria-label': 'Remove', onClick: () => { items.splice(i, 1); changed = true; paint(); } }, '✕')),
+          h('button', { type: 'button', class: 'c-remove', 'aria-label': 'Remove', onClick: () => { items.splice(i, 1); changed = true; paint(); } }, icon('close'))),
         cap);
     });
     if (items.length < data.MAX_ITEMS) {

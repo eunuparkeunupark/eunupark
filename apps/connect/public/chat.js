@@ -4,6 +4,7 @@ import { readItem, KIND_ICON } from './attach.js';
 import { placeCall } from './call.js';
 import { pushRow } from './push.js';
 import { studioBtn } from './studio.js';
+import { bones, play } from './motion.js';
 
 const PAGE = 50;
 const MAX_ATTACH = 20; // 한 번에 고를 수 있는 파일 수(메시지는 파일마다 하나)
@@ -46,7 +47,7 @@ export function viewChat({ app, me, data, errText, report, mediaEl, openViewer }
   async function paintList() {
     const no = ++paintNo;
     if (failed) { listBox.replaceChildren(h('p', { class: 'chat-note' }, failed.code === 'permission-denied' ? DENIED : errText(failed))); return; }
-    if (!chats) { listBox.replaceChildren(h('p', { class: 'chat-note' }, 'Loading…')); return; }
+    if (!chats) { listBox.replaceChildren(bones('people', 4)); return; }
     const rows = (await Promise.all(chats.map(async (c) => ({ c, user: await data.getUserById(c.other).catch(() => null) }))))
       .filter((r) => r.user && r.user.username !== 'deleted');
     if (!alive || no !== paintNo) return;
@@ -63,9 +64,9 @@ export function viewChat({ app, me, data, errText, report, mediaEl, openViewer }
   let closeRoom = () => {};
   async function openRoom() {
     if (!username) { room.replaceChildren(h('p', { class: 'chat-note' }, 'Pick a chat.')); return; }
-    room.replaceChildren(h('p', { class: 'chat-note' }, 'Loading…'));
+    const slow = setTimeout(() => { if (alive) room.replaceChildren(bones('people', 1)); }, 140);
     let user = null;
-    try { user = await data.getUserByUsername(username); } catch (e) { if (alive) room.replaceChildren(h('p', { class: 'chat-note' }, errText(e))); return; }
+    try { user = await data.getUserByUsername(username); clearTimeout(slow); } catch (e) { clearTimeout(slow); if (alive) room.replaceChildren(h('p', { class: 'chat-note' }, errText(e))); return; }
     if (!alive) return;
     if (!user || user.id === me.id) { room.replaceChildren(h('p', { class: 'chat-note' }, 'User not found')); return; }
 
@@ -141,6 +142,7 @@ export function viewChat({ app, me, data, errText, report, mediaEl, openViewer }
       }
       return r;
     }
+    let shown = null; // 지난번에 그린 말들(처음 열 때는 움직이지 않는다)
     function paint() {
       const rows = []; let day = '';
       list.forEach((m, i) => {
@@ -153,7 +155,7 @@ export function viewChat({ app, me, data, errText, report, mediaEl, openViewer }
         r.time.textContent = fmtClock(m.at); r.time.hidden = !tail;
         rows.push(r.el);
       });
-      const keep = nearEnd() ? null : body.scrollHeight - body.scrollTop;
+      const keep = nearEnd() ? null : body.scrollHeight - body.scrollTop; const was = body.scrollHeight;
       if (!rows.length) rows.push(h('p', { class: 'chat-note' }, `Say hi to ${user.name}.`));
       const now = new Set(rows);
       [...body.childNodes].forEach((n2) => { if (!now.has(n2)) n2.remove(); });
@@ -161,7 +163,16 @@ export function viewChat({ app, me, data, errText, report, mediaEl, openViewer }
       for (const el of rows) { if (el === at) at = at.nextSibling; else body.insertBefore(el, at); }
       const ids = new Set(list.map((m) => m.id));
       for (const id of made.keys()) if (!ids.has(id)) made.delete(id);
+      const grew = shown?.size && list.length && !shown.has(list[list.length - 1].id);
       body.scrollTop = keep === null ? body.scrollHeight : body.scrollHeight - keep;
+      // 새 말: 앞의 말들이 그만큼 밀려 올라가고, 새 말풍선은 보낸 쪽 아래 모서리에서 자라난다
+      if (grew && keep === null) {
+        const fresh = list.filter((m) => !shown.has(m.id)).slice(-3).map((m) => made.get(m.id).el);
+        const push = Math.min(160, body.scrollHeight - was);
+        if (push > 0) [...body.children].slice(-24).forEach((el) => { if (!fresh.includes(el)) play(el, [{ translate: `0 ${push}px` }, { translate: '0 0' }]); });
+        fresh.forEach((el) => play(el, [{ opacity: 0, scale: 0.86, translate: `0 ${push}px`, transformOrigin: el.classList.contains('mine') ? '100% 100%' : '0% 100%' }, { opacity: 1, offset: 0.3 }, { opacity: 1, scale: 1, translate: '0 0', transformOrigin: el.classList.contains('mine') ? '100% 100%' : '0% 100%' }], 'snap'));
+      }
+      shown = new Set(list.map((m) => m.id));
     }
     function listen() {
       off?.();
@@ -191,7 +202,7 @@ export function viewChat({ app, me, data, errText, report, mediaEl, openViewer }
         it.thumb ? h('img', { src: it.thumb, alt: '' }) : h('span', { class: 'tray-name' }, icon(KIND_ICON[it.k]), h('small', {}, it.file.name)),
         it.k !== 'p' && h('span', { class: 'tray-len' }, fmtDur(it.dur) || fmtSize(it.file.size)),
         !sending && studioBtn(it, { max: () => data.MAX_FILE, done: (next) => { const at = items.indexOf(it); if (at < 0 || sending || !row.isConnected) return false; items[at] = next; paintTray(); return true; } }),
-        !sending && h('button', { type: 'button', class: 'tray-x', 'aria-label': 'Remove', onClick: () => { items = items.filter((x) => x !== it); paintTray(); } }, '✕'))),
+        !sending && h('button', { type: 'button', class: 'tray-x', 'aria-label': 'Remove', onClick: () => { items = items.filter((x) => x !== it); paintTray(); } }, icon('close')))),
       ...(reading ? [h('div', { class: 'tray-item wait', 'aria-label': 'Loading' })] : []));
       ready();
     }

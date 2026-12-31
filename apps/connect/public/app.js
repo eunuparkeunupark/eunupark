@@ -15,6 +15,8 @@ import { startCalls } from './call.js';
 import { startPush, pushSignOut, pushRow } from './push.js';
 import * as tracker from './tracker.js';
 import { startGuard } from './guard.js';
+import { transit, bones, enter, roll, burst, sheetDrag, isPhone, isTouch, calm } from './motion.js';
+import { openViewer as viewPhotos } from './viewer.js';
 import { createGate, mountProfile, createFsButton } from './wae/wae-shell.js';
 import { openReport } from './wae/wae-report.js';
 
@@ -25,7 +27,7 @@ let me = null;
 let cleanup = () => {};
 const app = $('#app');
 startGuard();
-const status = (cls, msg) => app.replaceChildren(h('div', { class: cls }, msg));
+const status = (cls, msg) => show(() => app.replaceChildren(h('div', { class: cls }, msg)));
 const pageOf = (user) => (me?.id === user.id ? 'your page' : `${user.name}'s page`);
 /** 내 프로필이 바뀌면(공유 켬/끔 포함) 위치 보내기도 맞춘다. */
 function setMe(m) {
@@ -42,12 +44,12 @@ const barHref = (k) => (k === 'home' ? '#/' : k === 'me' ? `#/u/${me?.username |
 const bar = $('#bar');
 bar.append(...BAR.map(([k, label, ic]) => h('a', { href: barHref(k), 'data-k': k, 'aria-label': label, title: label,
   // 홈에서 홈을 누르면 새 글을 다시 받는다
-  onClick: () => { if (k === 'home') { homeKept = null; if (location.hash === '#/') route(); } },
+  // 다른 칸에서 내 프로필로 오면 방금 본 모습 그대로 바로 띄운다
+  onClick: () => { if (k === 'home') { homeKept = null; if (location.hash === '#/') route(); } nav.tap = k; },
 }, icon(ic))));
-/** 켜진 칸(없으면 null). show = false 면 툴바를 숨긴다(로그인 전·글쓰기). */
-function markBar(k, show = !!me) {
-  bar.hidden = !show;
-  document.body.classList.toggle('has-bar', show);
+/** 켜진 칸(없으면 null). 누르는 즉시 바뀌고, 툴바·+ 버튼을 숨기고 보이는 것은 새 화면과 함께(show). */
+function markBar(k, on = !!me) {
+  nav.bar = on;
   bar.querySelectorAll('a').forEach((a) => {
     a.setAttribute('href', barHref(a.dataset.k));
     if (a.dataset.k === k) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
@@ -125,7 +127,7 @@ $('#bell').addEventListener('click', async (e) => {
   closePanels(panel);
   if (!panel.hidden) { panel.hidden = true; return; }
   panel.hidden = false;
-  panel.replaceChildren(h('div', { class: 'notif-empty' }, 'Loading…'));
+  panel.replaceChildren(bones('people', 3));
   let list;
   try { list = await data.listNotifs(); } catch (ex) { panel.replaceChildren(h('div', { class: 'notif-empty' }, ex.message)); return; }
   const seen = me.notifSeenAt;
@@ -158,14 +160,18 @@ function openModal(content, { cls = '' } = {}) {
   const overlay = h('div', { class: `overlay${cls === 'viewer-modal' ? ' dark' : ''}`, onMousedown: (e) => { if (e.target === overlay) closeModal(); } },
     h('div', { class: `modal ${cls}`, role: 'dialog', 'aria-modal': 'true' }, content));
   $('#modal-root').append(overlay);
-  (overlay.querySelector('input, textarea') || overlay.querySelector('button'))?.focus();
+  const box = overlay.firstChild;
+  if (isTouch()) { box.tabIndex = -1; box.focus({ preventScroll: true }); } // 휴대폰: 창이 열리자마자 키보드가 올라오지 않게
+  else (overlay.querySelector('input, textarea') || overlay.querySelector('button'))?.focus({ preventScroll: true });
+  if (cls !== 'viewer-modal') sheetDrag(box, closeModal);
   return overlay;
 }
 function closeModal() {
   const o = $('#modal-root .overlay:not(.w-leave)');
   if (!o) return;
-  o.classList.add('w-leave'); o.inert = true; setTimeout(() => o.remove(), 150);
-  lastFocus?.focus?.();
+  o.classList.add('w-leave'); o.inert = true;
+  setTimeout(() => o.remove(), o.leave ? o.leave() : isPhone() && !calm() ? 260 : 150);
+  if (!isTouch()) lastFocus?.focus?.({ preventScroll: true });
 }
 
 const ERRORS = {
@@ -186,12 +192,12 @@ function requireLogin() {
 function report(user, { kind = 'user', ref = `u/${user.username}`, sample = '', after } = {}) {
   if (!requireLogin()) return;
   openReport({ app: 'connect', from: me.id, target: user.id, name: user.name, kind, ref, sample, lang: 'en',
-    send: data.sendReport, block: async () => { await data.setBlocked(user.id, true); homeKept = null; after?.(); } });
+    send: data.sendReport, block: async () => { await data.setBlocked(user.id, true); forget(); after?.(); } });
 }
 async function block(user, on, after) {
   if (!requireLogin()) return;
   if (on && !confirm(`Block ${user.name}? You won’t see their posts, comments or chats, and they can’t comment on yours or message you.`)) return;
-  try { await data.setBlocked(user.id, on); homeKept = null; toast(on ? 'Blocked' : 'Unblocked'); after?.(); } catch (e) { toast(errText(e)); }
+  try { await data.setBlocked(user.id, on); forget(); toast(on ? 'Blocked' : 'Unblocked'); after?.(); } catch (e) { toast(errText(e)); }
 }
 /** ⋯ 메뉴: Report / Block */
 function safetyMenu(user, opts = {}) {
@@ -250,7 +256,7 @@ function openSettings() {
   const bio = h('textarea', { rows: 2, maxlength: 200 }, me.bio || '');
   const account = visList({ value: me.accountType });
   const comment = segmented([['allowed', 'Allowed'], ['friends', 'Friends'], ['banned', 'Banned']], me.commentPolicy);
-  const blockedBox = h('div', { class: 'people' }, h('p', { class: 'muted small' }, 'Loading…'));
+  const blockedBox = h('div', { class: 'people' }, bones('people', 1));
   const paintBlocked = async () => {
     const list = await data.listBlocked().catch(() => []);
     blockedBox.replaceChildren(...(list.length ? list.map((u) => h('div', { class: 'person' }, avatarEl(u, 32), h('span', { class: 'person-name' }, u.name),
@@ -267,7 +273,7 @@ function openSettings() {
         setMe(await data.updateProfile({
           name: name.value.trim(), bio: bio.value, avatar, accountType: account.value, commentPolicy: comment.value,
         }));
-        homeKept = null; // 공개범위를 바꿨으면 글 카드의 아이콘도 새로
+        forget(); // 공개범위를 바꿨으면 글 카드의 아이콘도 새로
         closeModal(); renderAccount(); toast('Saved'); route();
       } catch (ex) { err.textContent = errText(ex); submit.disabled = false; }
     },
@@ -302,35 +308,7 @@ function openSettings() {
 }
 
 /* ---------- 사진 크게 보기: list = [{ e: 글, f: 사진(data.filesOf) }]. link 면 그 글로 가는 버튼도 ---------- */
-function openViewer(list, at, { link = false } = {}) {
-  let i = at;
-  const full = new Map(); // 원본은 보는 사진만 받는다
-  const img = h('img', { alt: '' });
-  const counter = h('span', { class: 'viewer-count' });
-  const caption = h('p', { class: 'viewer-cap' });
-  const show = () => {
-    const cur = list[i];
-    img.src = safeImg(full.get(cur) || cur.f.thumb) || '';
-    counter.textContent = list.length > 1 ? `${i + 1} / ${list.length}` : '';
-    caption.replaceChildren(cur.e.caps?.[cur.f.i] || '', link ? postLink(cur.e) : '');
-    if (!full.has(cur)) {
-      data.getPhoto(cur.e, cur.f.i).then((src) => { if (!safeImg(src)) return; full.set(cur, src); if (list[i] === cur) img.src = src; }).catch((e) => console.warn(e));
-    }
-  };
-  const step = (d) => { i = (i + d + list.length) % list.length; show(); };
-  const ov = openModal(h('div', { class: 'viewer' },
-    img,
-    list.length > 1 && h('button', { class: 'viewer-nav prev', 'aria-label': 'Previous', onClick: () => step(-1) }, '‹'),
-    list.length > 1 && h('button', { class: 'viewer-nav next', 'aria-label': 'Next', onClick: () => step(1) }, '›'),
-    counter,
-    h('button', { class: 'viewer-close', 'aria-label': 'Close', onClick: closeModal }, '✕'),
-    caption), { cls: 'viewer-modal' });
-  show();
-  const onKey = (e) => { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); };
-  document.addEventListener('keydown', onKey);
-  new MutationObserver((_, obs) => { if (!ov.isConnected) { document.removeEventListener('keydown', onKey); obs.disconnect(); } })
-    .observe($('#modal-root'), { childList: true });
-}
+const openViewer = (list, at, { link = false } = {}) => viewPhotos(list, at, { data, openModal, closeModal, link: link && postLink });
 const postLink = (e) => h('a', { class: 'post-link', href: `#/e/${e.id}` }, 'View post');
 
 /** 영상 하나 크게(프로필의 Video). 열자마자 받아서 재생한다. */
@@ -339,14 +317,14 @@ function openVideo(e, f) {
   const { w, h: hh } = f.m;
   player.style.width = `min(94vw, 880px, ${Math.round(80 * (w && hh ? w / hh : 16 / 9))}vh)`;
   openModal(h('div', { class: 'viewer' }, player,
-    h('button', { class: 'viewer-close', 'aria-label': 'Close', onClick: closeModal }, '✕'),
+    h('button', { class: 'viewer-close', 'aria-label': 'Close', onClick: closeModal }, icon('close')),
     h('p', { class: 'viewer-cap' }, postLink(e))), { cls: 'viewer-modal' });
   player.querySelector('.e-play').click();
 }
 
 /* ---------- who liked / who read (작성자만) ---------- */
 async function openPeople(entry, kind) {
-  const list = h('div', { class: 'people' }, h('p', { class: 'people-empty' }, 'Loading…'));
+  const list = h('div', { class: 'people' }, bones('people', 3));
   openModal(h('div', {},
     h('h2', {}, kind === 'likes' ? 'Liked by' : 'Read by'),
     list,
@@ -430,22 +408,34 @@ const mediaEl = (entry, f, onPlay) => (f.k === 'f' ? fileEl : playerEl)(entry, f
  * 사진·영상은 한 장씩 옆으로 넘겨 본다(사용자가 정함: 격자로 늘어놓지 말 것). 바로 밑은 지금 보는 것의 캡션.
  * 칸 모양은 첫 장을 따르고 모양이 다른 장도 자르지 않는다. 원본은 넘겨서 본 사진만(sharp 면 첫 장도) 받는다.
  */
-function carousel(entry, list, onPlay, sharp) {
+function carousel(entry, list, onPlay, sharp, onLove) {
   const photos = list.filter((f) => f.k === 'p');
   const n = list.length;
   let i = 0; let goal = null; let width = 0;
   const shape = (w, hh) => { if (w > 0 && hh > 0) stage.style.setProperty('--ar', Math.min(1.91, Math.max(0.75, w / hh)).toFixed(4)); };
+  // 손가락으로 두 번 두드리면 좋아요(인스타그램처럼), 한 번이면 크게 보기. 마우스는 기다리지 않고 바로 연다
+  let first = 0;
+  const tap = (e, open) => {
+    if (!onLove || !me || !e.detail || !isTouch()) return open();
+    if (first) {
+      clearTimeout(first); first = 0;
+      const r = stage.getBoundingClientRect();
+      burst(stage, ICONS.heart, e.clientX - r.left, e.clientY - r.top); onLove(); return;
+    }
+    first = setTimeout(() => { first = 0; if (stage.isConnected) open(); }, 230);
+  };
   const slides = list.map((f, k) => {
     if (f.k === 'v') return h('div', { class: 'e-slide' }, playerEl(entry, f, onPlay));
     const img = h('img', { src: safeImg(f.thumb), alt: entry.caps?.[f.i] || '', loading: k ? 'lazy' : null, draggable: 'false' });
     if (!k) img.addEventListener('load', () => shape(img.naturalWidth, img.naturalHeight), { once: true });
-    return h('div', { class: 'e-slide' }, h('button', { type: 'button', class: 'e-photo', 'aria-label': `Photo ${k + 1} of ${n}`, onClick: () => openViewer(photos.map((x) => ({ e: entry, f: x })), photos.indexOf(f)) }, img));
+    return h('div', { class: 'e-slide' }, h('button', { type: 'button', class: 'e-photo', 'aria-label': `Photo ${k + 1} of ${n}`, onClick: (e) => tap(e, () => openViewer(photos.map((x) => ({ e: entry, f: x })), photos.indexOf(f))) }, img));
   });
   const track = h('div', { class: 'e-track-x' }, slides);
-  const prev = h('button', { type: 'button', class: 'e-nav prev', 'aria-label': 'Previous photo', onClick: () => go(i - 1) }, '‹');
-  const next = h('button', { type: 'button', class: 'e-nav next', 'aria-label': 'Next photo', onClick: () => go(i + 1) }, '›');
+  const prev = h('button', { type: 'button', class: 'e-nav prev', 'aria-label': 'Previous photo', onClick: () => go(i - 1) }, icon('left'));
+  const next = h('button', { type: 'button', class: 'e-nav next', 'aria-label': 'Next photo', onClick: () => go(i + 1) }, icon('right'));
   const count = h('span', { class: 'e-count' });
   const dots = list.map(() => h('i'));
+  const dotBox = h('div', { class: `e-dots${n > 7 ? ' many' : ''}`, 'aria-hidden': 'true' }, dots);
   const cap = h('figcaption', { 'aria-live': 'polite' });
   const stage = h('div', { class: 'e-stage' }, track, n > 1 && [prev, next, count]);
   if (list[0].k === 'v') shape(list[0].m.w, list[0].m.h);
@@ -453,12 +443,17 @@ function carousel(entry, list, onPlay, sharp) {
     const f = list[k];
     if (f.k !== 'p' || f.asked) return;
     f.asked = true;
-    data.getPhoto(entry, f.i).then((src) => { if (safeImg(src)) slides[k].querySelector('img').src = src; }).catch((e) => console.warn('photo', e));
+    data.getPhoto(entry, f.i).then(async (src) => {
+      if (!safeImg(src)) return;
+      const big = new Image(); big.src = src; await big.decode().catch(() => {}); // 다 풀린 뒤에 바꿔 깜빡이지 않게
+      slides[k].querySelector('img').src = src;
+    }).catch((e) => console.warn('photo', e));
   };
   const paint = () => {
     prev.hidden = i === 0; next.hidden = i === n - 1;
     count.textContent = `${i + 1} / ${n}`;
-    dots.forEach((d, k) => d.classList.toggle('on', k === i));
+    dots.forEach((d, k) => { d.classList.toggle('on', k === i); d.style.scale = n > 7 ? String([1, 1, 0.8, 0.55][Math.min(3, Math.abs(k - i))]) : ''; });
+    if (n > 7) dotBox.style.setProperty('--dx', `${(3 - Math.min(n - 4, Math.max(3, i))) * 11}px`); // 많으면 일곱 개만 보이고 점이 따라 흐른다
     const t = entry.caps?.[list[i].i] || '';
     cap.textContent = t; cap.hidden = !t;
   };
@@ -488,15 +483,15 @@ function carousel(entry, list, onPlay, sharp) {
   });
   paint();
   if (sharp) sharpen(0);
-  return h('figure', { class: 'e-car' }, stage, n > 1 && h('div', { class: 'e-dots', 'aria-hidden': 'true' }, dots), cap);
+  return h('figure', { class: 'e-car' }, stage, n > 1 && dotBox, cap);
 }
 
 /** 글의 파일들: 사진·영상은 넘겨 보기 하나로, 음악·파일은 그 아래에 올린 순서대로(캡션은 바로 밑). */
-function entryMedia(entry, onPlay, sharp) {
+function entryMedia(entry, onPlay, sharp, onLove) {
   if (entry.type === 'article') return null; // 사진은 각 줄 안에
   const files = data.filesOf(entry).filter((f) => f.k !== 'p' || safeImg(f.thumb));
   const seen = files.filter((f) => f.k === 'p' || f.k === 'v');
-  return [seen.length > 0 && carousel(entry, seen, onPlay, sharp), files.filter((f) => !seen.includes(f)).map((f) => {
+  return [seen.length > 0 && carousel(entry, seen, onPlay, sharp, onLove), files.filter((f) => !seen.includes(f)).map((f) => {
     const t = entry.caps?.[f.i];
     return t ? h('figure', { class: 'e-item' }, mediaEl(entry, f, onPlay), h('figcaption', {}, t)) : mediaEl(entry, f, onPlay);
   })];
@@ -529,13 +524,24 @@ function entryCard(entry, { sharp = false } = {}) {
   const viewsN = h('span', {}, entry.views);
 
   const isAuthor = me?.id === author.id;
-  const like = h('button', { class: 'like-btn', 'aria-pressed': 'false', 'aria-label': 'Like', onClick: async () => {
-    if (!requireLogin()) return;
+  // 좋아요: 누른 순간 바로 바뀌고 서버에는 뒤에서 알린다. 못 했으면 되돌린다. 빠르게 여러 번 눌러도 마지막 것만 남는다
+  let liked = false; let onServer = null; let sendingLike = false;
+  const paintLike = (n = entry.likes) => { entry.likes = Math.max(0, n); like.setAttribute('aria-pressed', String(liked)); roll(heartN, entry.likes); syncLikes(entry.id, entry.likes); };
+  const setLike = async (on) => {
+    if (on === liked) return;
+    liked = on; paintLike(entry.likes + (on ? 1 : -1));
+    if (sendingLike) return;
+    sendingLike = true;
     try {
-      const r = await data.toggleLike(entry);
-      like.setAttribute('aria-pressed', String(r.liked)); heartN.textContent = r.likes; entry.likes = r.likes;
-    } catch (e) { toast(errText(e)); }
-  } }, icon('heart'), isAuthor ? null : heartN);
+      onServer ??= await data.isLiked(entry.id);
+      while (onServer !== liked) {
+        const r = await data.toggleLike(entry); // eslint-disable-line no-await-in-loop -- 차례로 하나씩
+        onServer = r.liked; if (onServer === liked) paintLike(r.likes);
+      }
+    } catch (e) { if (liked !== !!onServer) { liked = !!onServer; paintLike(entry.likes + (liked ? 1 : -1)); } toast(errText(e)); }
+    sendingLike = false;
+  };
+  const like = h('button', { class: 'like-btn', type: 'button', 'aria-pressed': 'false', 'aria-label': 'Like', onClick: () => { if (requireLogin()) setLike(!liked); } }, icon('heart'), isAuthor ? null : heartN);
   // 작성자만: 숫자를 누르면 누가 좋아요/조회했는지 본다
   const likesStat = isAuthor
     ? h('span', { class: 'stat' }, like, h('button', { class: 'stat-btn', type: 'button', 'aria-label': 'Who liked this', onClick: () => openPeople(entry, 'likes') }, heartN))
@@ -545,7 +551,7 @@ function entryCard(entry, { sharp = false } = {}) {
     : h('span', { class: 'stat' }, icon('eye'), viewsN);
 
   // 긴 글은 몇 줄만 보여주고 Read more 로 펼친다. 조회는 Read more 를 눌렀을 때(영상·음악은 재생했을 때)만 기록한다.
-  const seen = async () => { if (await countView(entry)) { entry.views += 1; viewsN.textContent = entry.views; } };
+  const seen = async () => { if (await countView(entry)) { entry.views += 1; roll(viewsN, entry.views); } };
   const bodyEl = entry.type === 'article'
     ? h('div', { class: 'blocks clamp' }, entry.blocks.map((b) => blockEl(entry, b)))
     : data.bodyOf(entry) ? h('p', { class: 'e-body clamp' }, data.bodyOf(entry)) : null;
@@ -562,7 +568,7 @@ function entryCard(entry, { sharp = false } = {}) {
       else bodyEl.classList.remove('clamp');
     });
   }
-  if (me) data.isLiked(entry.id).then((v) => like.setAttribute('aria-pressed', String(v))).catch(() => {});
+  if (me) data.isLiked(entry.id).then((v) => { if (onServer !== null || sendingLike) return; onServer = v; liked = v; like.setAttribute('aria-pressed', String(v)); }).catch(() => {});
 
   const canComment = !me ? true : me.id === author.id || author.commentPolicy !== 'banned';
   const input = h('input', { type: 'text', maxlength: 500, placeholder: 'Write a comment…', 'aria-label': 'Add a comment', autocomplete: 'off' });
@@ -570,7 +576,7 @@ function entryCard(entry, { sharp = false } = {}) {
   const setReply = (c) => {
     replyTo = c;
     replying.hidden = !c;
-    replying.replaceChildren(h('span', {}, c ? `Replying to ${c.author.name}` : ''), h('button', { type: 'button', onClick: () => setReply(null) }, '✕'));
+    replying.replaceChildren(h('span', {}, c ? `Replying to ${c.author.name}` : ''), h('button', { type: 'button', 'aria-label': 'Cancel reply', onClick: () => setReply(null) }, icon('close')));
     if (c) input.focus();
   };
   input.addEventListener('focus', () => { if (!me) { input.blur(); requireLogin(); } });
@@ -632,6 +638,7 @@ function entryCard(entry, { sharp = false } = {}) {
     expanded = !expanded;
     if (!comments) comments = await data.getComments(entry.id).catch(() => []);
     paint();
+    if (expanded) enter(commentsBox, { y: -8 });
   });
   if (entry.comments > 0) data.getComments(entry.id).then((c) => { comments = c; paint(); }).catch(() => { comments = []; paint(); });
   else { comments = []; paint(); }
@@ -659,7 +666,7 @@ function entryCard(entry, { sharp = false } = {}) {
           menu.hidden = true;
           if (!confirm('Delete this post?')) return;
           try { await data.deleteEntry(entry); } catch (e) { return toast(errText(e)); }
-          toast('Deleted'); homeKept = null; location.hash = `#/u/${me.username}`;
+          toast('Deleted'); forget(); location.hash = `#/u/${me.username}`;
         },
       }, 'Delete'));
     ownerMenu = h('div', { class: 'e-more' },
@@ -671,7 +678,7 @@ function entryCard(entry, { sharp = false } = {}) {
   } else if (me) {
     ownerMenu = safetyMenu(author, { kind: 'content', ref: `e/${entry.id}`, sample: [entry.title, entry.body, ...(entry.caps || [])].filter(Boolean).join('\n'), after: route });
   }
-  return h('article', { class: `entry${entry.type === 'article' ? ' is-article' : ''}` },
+  const el = h('article', { class: `entry${entry.type === 'article' ? ' is-article' : ''}` },
     h('a', { class: 'e-author', href: `#/u/${author.username}` }, avatarEl(author, 48), h('span', {}, author.name)),
     h('div', { class: 'e-head' },
       h('div', { class: 'e-headtext' },
@@ -679,7 +686,7 @@ function entryCard(entry, { sharp = false } = {}) {
         entry.title && h('h2', { class: 'e-title' }, h('a', { href: `#/e/${entry.id}` }, entry.title)))),
     bodyEl,
     bodyEl && readMore,
-    entryMedia(entry, seen, sharp),
+    entryMedia(entry, seen, sharp, () => { if (!liked) setLike(true); }),
     h('div', { class: 'e-stats' },
       likesStat,
       viewsStat,
@@ -687,6 +694,9 @@ function entryCard(entry, { sharp = false } = {}) {
       ownerMenu),
     commentsBox,
     more);
+  el._entry = entry; // 누르면 받아 둔 이 글로 바로 연다(viewEntry)
+  el._counts = (e) => { if (!sendingLike) { entry.likes = e.likes; roll(heartN, e.likes); } entry.views = e.views; viewsN.textContent = e.views; };
+  return el;
 }
 
 /* ---------- 그리드 카드 = 필름 사진(사용자가 정함): 얇은 흰 테두리 안에 1:1 정사각 그림, 굵은 아래쪽에 제목·날짜·좋아요·댓글 수.
@@ -709,7 +719,7 @@ function postCard(e, { showAuthor } = {}) {
   const track = files.find((f) => f.k === 'a');
   const over = e.title && h('span', { class: 'over' }, h('span', { class: 't' }, e.title)); // 제목이 없는 옛 글은 그림 그대로
   const label = `${e.title ? `${seqLabel(e)}: ${e.title}` : seqLabel(e)}, ${fmtDate(e.date)}, ${e.likes} likes, ${e.comments} comments`;
-  const card = (cls, ...pic) => h('a', { class: `card ${cls}`, href: `#/e/${e.id}`, 'aria-label': label }, film(e, pic, { author: showAuthor }));
+  const card = (cls, ...pic) => Object.assign(h('a', { class: `card ${cls}`, href: `#/e/${e.id}`, 'aria-label': label }, film(e, pic, { author: showAuthor })), { _entry: e });
   if (cover) {
     return card('media-card',
       h('img', { src: safeImg(cover.thumb), alt: '', loading: 'lazy', draggable: 'false' }),
@@ -766,7 +776,7 @@ function filteredGrid(entries) {
   const box = h('div', { class: 'grid-box' });
   const chips = FILTERS.map(([k, label, ic]) => h('button', {
     class: 'chip chip-ico', type: 'button', 'aria-label': label, title: label, 'aria-pressed': String(k === filter), 'data-k': k,
-    onClick: () => { filter = k; try { sessionStorage.setItem('wc-filter', k); } catch { /* noop */ } chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.k === k))); paint(); },
+    onClick: () => { filter = k; try { sessionStorage.setItem('wc-filter', k); } catch { /* noop */ } chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.k === k))); paint(); enter(box); },
   }, icon(ic)));
   function paint() {
     if (!filter) return box.replaceChildren(masonry(entries).grid);
@@ -783,17 +793,16 @@ function filteredGrid(entries) {
 /* ---------- 홈: 사람들이 올린 글(글 카드) 최신순, 끝에 닿으면 10개씩 더 ---------- */
 const HOME_KEEP = 5 * 60_000;
 let homeKept = null; // 프로필·글을 보고 돌아오면 보던 자리 그대로 { uid, at, box, y, live(지금 보는 중이라 y 를 적음) }
+const homeFresh = () => homeKept && homeKept.uid === me?.id && Date.now() - homeKept.at < HOME_KEEP;
 function viewHome() {
-  if (homeKept && homeKept.uid === me.id && Date.now() - homeKept.at < HOME_KEEP) {
+  if (homeFresh()) {
     const kept = homeKept;
-    app.replaceChildren(kept.box);
-    const { y } = kept;
-    requestAnimationFrame(() => { if (kept.box.isConnected) { window.scrollTo(0, y); kept.live = true; } });
+    app.replaceChildren(kept.box); window.scrollTo(0, kept.y); kept.live = true;
     return () => { kept.live = false; };
   }
   const next = data.feedPager();
   const list = h('div', { class: 'feed' });
-  const end = h('div', { class: 'feed-end' }, 'Loading…');
+  const end = h('div', { class: 'feed-end' }, bones('entry'));
   const box = h('div', { class: 'home-feed' }, list, end);
   const kept = { uid: me.id, at: Date.now(), box, y: 0, live: true };
   homeKept = kept;
@@ -813,7 +822,7 @@ function viewHome() {
     busy = false;
     io.unobserve(end); io.observe(end); // 아직 화면 안이면 이어서
   }
-  app.replaceChildren(box);
+  app.replaceChildren(box); window.scrollTo(0, 0);
   io.observe(end);
   return () => { kept.live = false; };
 }
@@ -830,7 +839,7 @@ function calendar(entries) {
     byDay.get(k).push(e);
   }
   const box = h('div', { class: 'cal' });
-  const paint = () => {
+  const paint = (dir = 0) => {
     const first = new Date(y, m, 1).getDay();
     const days = new Date(y, m + 1, 0).getDate();
     const today = new Date();
@@ -848,10 +857,11 @@ function calendar(entries) {
     }
     box.replaceChildren(
       h('div', { class: 'cal-head' },
-        h('button', { type: 'button', 'aria-label': 'Previous month', onClick: () => { m -= 1; if (m < 0) { m = 11; y -= 1; } paint(); } }, '‹'),
+        h('button', { type: 'button', 'aria-label': 'Previous month', onClick: () => { m -= 1; if (m < 0) { m = 11; y -= 1; } paint(-1); } }, icon('left')),
         h('span', {}, `${MONTHS[m]} ${y}`),
-        h('button', { type: 'button', 'aria-label': 'Next month', onClick: () => { m += 1; if (m > 11) { m = 0; y += 1; } paint(); } }, '›')),
+        h('button', { type: 'button', 'aria-label': 'Next month', onClick: () => { m += 1; if (m > 11) { m = 0; y += 1; } paint(1); } }, icon('right'))),
       h('div', { class: 'cal-grid' }, ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => h('div', { class: 'cal-wd' }, d)), cells));
+    if (dir) enter(box.lastChild, { x: dir * 28, y: 0 });
   };
   paint();
   return box;
@@ -862,11 +872,11 @@ function calendar(entries) {
 /** 공유 링크(?k=)를 열었다: 로그인했으면 그 사람의 친구로 들어가고, 주소에서 열쇠를 지운다. 못 열었으면 프로필에 남겨 보일 까닭 { text, retry } */
 async function useLink(profile, k) {
   if (!me) return null; // 로그인하고 같은 주소로 돌아오면 그때
-  const done = () => { if (location.hash.endsWith(`?k=${k}`)) history.replaceState(null, '', `#/u/${encodeURIComponent(profile.username)}`); };
+  const done = () => { if (location.hash.endsWith(`?k=${k}`)) history.replaceState(history.state, '', `#/u/${encodeURIComponent(profile.username)}`); };
   try {
     const r = await data.openLink(profile.id, k);
     done();
-    if (r.level) { homeKept = null; toast(`You can now see ${profile.name}’s ${visLabel(r.level)} posts`); }
+    if (r.level) { forget(); toast(`You can now see ${profile.name}’s ${visLabel(r.level)} posts`); }
     return null;
   } catch (e) { // 서버가 잠깐 안 되면 열쇠를 남겨 다시 할 수 있게
     if (e.code !== 'link_off') return { text: `Couldn’t open this link. ${errText(e)}`, retry: true };
@@ -876,6 +886,7 @@ async function useLink(profile, k) {
 }
 
 async function viewProfile(username, k) {
+  const { gone, show, status } = screen();
   let profile; let rel; let entries; let together = null; let off = null;
   try {
     profile = await data.getUserByUsername(username);
@@ -885,6 +896,7 @@ async function viewProfile(username, k) {
     entries = await data.listUserEntries(profile.id, rel);
     if (me && !rel.self) together = await data.togetherWith(profile.id).catch(() => null);
   } catch (e) { return status('error-box', errText(e)); }
+  if (gone()) return;
   document.title = `${profile.name} · Connect`;
   if (rel.blocked) entries = [];
 
@@ -898,13 +910,13 @@ async function viewProfile(username, k) {
   const chipsSlot = h('div');
   const tabs = VIEWS.map(([k, label]) => h('button', {
     type: 'button', class: 'view-btn', 'aria-pressed': String(k === tab), 'data-k': k, 'aria-label': label, title: label,
-    onClick: () => { tab = k; try { sessionStorage.setItem('wc-tab', k); } catch { /* noop */ } tabs.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k))); paintBody(); },
+    onClick: () => { tab = k; try { sessionStorage.setItem('wc-tab', k); } catch { /* noop */ } tabs.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k))); paintBody(); enter(body); },
   }, icon(k)));
   async function paintBody() {
     cleanup(); cleanup = () => {};
     chipsSlot.replaceChildren();
     if (tab === 'lists') {
-      body.replaceChildren(h('p', { class: 'muted center' }, 'Loading…'));
+      body.replaceChildren(bones('people', 4));
       try {
         const rows = await data.getList(profile.id);
         body.replaceChildren(rel.self ? ownLists(rows, { me, data, setMe })
@@ -946,7 +958,8 @@ async function viewProfile(username, k) {
   const shareBtn = h('button', { class: 'icon-btn p-share', type: 'button', 'aria-label': 'Share profile', title: 'Share profile',
     onClick: () => openShare(profile, { self: rel.self, data, openModal, errText }) }, icon('share'));
 
-  app.replaceChildren(
+  paintBody();
+  await show(() => app.replaceChildren(
     h('section', { class: 'profile' }, shareBtn,
       h('div', { class: 'p-avatar' }, avatarEl(profile, 104)),
       h('h1', {}, profile.name),
@@ -958,33 +971,42 @@ async function viewProfile(username, k) {
       meta, h('div', { class: 'p-actions' }, chatBtn, addFriend, me && !rel.self && safetyMenu(profile, { blocked: rel.blocked, after: route }))),
     h('div', { class: 'tabs-row' }, h('div', { class: 'view-tabs', role: 'group', 'aria-label': 'View' }, tabs)),
     chipsSlot,
-    body);
-  paintBody();
+    body), { keep: true });
 }
 
 /* ---------- 글 하나(옛 Diary 글 카드) + 같은 사람의 다른 글(그리드) ---------- */
 async function viewEntry(id) {
-  let entry;
-  try { entry = await data.getEntry(id); } catch (e) {
+  const { gone, show, status } = screen();
+  // 카드를 눌러 왔으면 이미 받은 글이라 기다리지 않고 바로 연다. 숫자는 뒤에서 새로 받는다
+  const quick = nav.host?._entry?.id === id ? nav.host._entry : null;
+  if (!quick) nav.host = null;
+  let entry = quick;
+  const failed = (e) => {
     if (e.code === 'permission-denied' && !me) {
-      return app.replaceChildren(h('div', { class: 'error-box' }, h('p', {}, 'Sign in to see this post'), h('button', { class: 'btn', type: 'button', onClick: startLogin }, 'Sign in')));
+      return show(() => app.replaceChildren(h('div', { class: 'error-box' }, h('p', {}, 'Sign in to see this post'), h('button', { class: 'btn', type: 'button', onClick: startLogin }, 'Sign in'))));
     }
     return status('error-box', e.code === 'permission-denied' ? 'You can’t see this post.' : errText(e));
-  }
+  };
+  if (!entry) { try { entry = await data.getEntry(id); } catch (e) { return failed(e); } }
   if (!entry) return status('error-box', 'Post not found');
+  if (gone()) return;
   document.title = `${entry.title || `${entry.author.name} ${seqLabel(entry)}`} · Connect`;
   const rest = h('div', { class: 'more-from' });
-  app.replaceChildren(h('div', { class: `feed${entry.type === 'article' || data.filesOf(entry).some((f) => f.k === 'v') ? ' wide' : ''}` },
-    h('a', { class: 'back', href: `#/u/${entry.author.username}` }, icon('back'), `Go back to ${pageOf(entry.author)}`),
-    entryCard(entry, { sharp: true })), rest);
+  let card;
+  await show(() => {
+    card = entryCard(entry, { sharp: true });
+    app.replaceChildren(h('div', { class: `feed${entry.type === 'article' || data.filesOf(entry).some((f) => f.k === 'v') ? ' wide' : ''}` },
+      h('a', { class: 'back', href: `#/u/${entry.author.username}` }, icon('back'), `Go back to ${pageOf(entry.author)}`), card), rest);
+  }, { keep: true, to: () => pair(card) });
+  if (quick) {
+    data.getEntry(id).then((e) => { if (gone()) return; if (e) card?._counts(e); else status('error-box', 'Post not found'); }, (e) => { if (e.code === 'permission-denied') failed(e); });
+  }
 
   try {
     const others = (await data.listUserEntries(entry.uid)).filter((e) => e.id !== entry.id).slice(0, 24);
     if (!others.length) return;
-    const m = masonry(others);
-    const prev = cleanup;
-    cleanup = () => { prev(); m.stop(); };
-    rest.replaceChildren(h('h3', { class: 'more-title' }, `More from ${entry.author.name}`), m.grid);
+    rest.replaceChildren(h('h3', { class: 'more-title' }, `More from ${entry.author.name}`), masonry(others).grid);
+    enter(rest);
   } catch (e) { console.warn(e); }
 }
 
@@ -1007,17 +1029,18 @@ function peopleList(users) {
 }
 
 async function viewSearch(q) {
+  const { gone, show, status } = screen();
   searchInput.value = q;
   document.title = `${q} · Search · Connect`;
-  app.replaceChildren(h('div', { class: 'empty' }, 'Searching…'));
   let res;
   try { res = await data.search(q); } catch (e) { return status('error-box', errText(e)); }
+  if (gone()) return;
   const body = h('div', { class: 'search-body' });
   const both = [...new Map([...res.titles, ...res.contents].map((e) => [e.id, e])).values()].sort((a, b) => b.createdAt - a.createdAt);
   const count = { all: res.users.length + both.length, users: res.users.length, title: res.titles.length, content: res.contents.length };
   const tabs = SEARCH_TABS.map(([k, label]) => h('button', {
     class: 'chip', type: 'button', 'aria-pressed': String(k === searchTab), 'data-k': k,
-    onClick: () => { searchTab = k; tabs.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k))); paint(); },
+    onClick: () => { searchTab = k; tabs.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k))); paint(); enter(body); },
   }, label, h('span', { class: 'chip-n' }, count[k])));
   function grid(list) {
     const m = masonry(list, { showAuthor: true });
@@ -1035,39 +1058,139 @@ async function viewSearch(q) {
       both.length ? h('section', { class: 'search-sec' }, h('h3', { class: 'more-title' }, 'Posts'), grid(both)) : null].filter(Boolean));
   }
   paint();
-  app.replaceChildren(h('div', { class: 'home' },
+  await show(() => app.replaceChildren(h('div', { class: 'home' },
     h('div', { class: 'feed-label' }, `Results for “${q}”`),
-    h('div', { class: 'chips', role: 'group', 'aria-label': 'Search in' }, tabs), body));
+    h('div', { class: 'chips', role: 'group', 'aria-label': 'Search in' }, tabs), body)), { keep: true });
 }
 
-/* ---------- router ---------- */
+/* ---------- router ----------
+   화면은 언제나 show(그리기) 로 바꾼다: 새 화면이 준비될 때까지 옛 화면이 그대로 있고(위로 튀지 않는다), 준비되면 이어서 넘어간다.
+   늦으면(WAIT) 곧 나올 모양의 뼈대를 먼저 띄운다. 뒤로 가면 보던 화면·자리 그대로. */
 let routeToken = 0;
+const WAIT = 140; const KEEP = 5 * 60_000;
+const nav = { at: history.state?.i ?? 0, page: null, kind: null, y: 0, host: null, bar: false, fab: false, tap: null, ua: false, back: false };
+const kept = new Map(); // 기록의 자리 → { hash, uid, at, nodes, y, title }
+let trash = []; // 떠나는 화면의 정리. 새 화면이 뜰 때 부른다
+/** 내가 쓴 것이 바뀌었으니 기억해 둔 화면을 버린다 */
+const forget = () => { homeKept = null; kept.clear(); nav.mine = null; };
+/** 좋아요 수를 기억해 둔 화면에도 맞춘다 */
+function syncLikes(id, n) {
+  for (const root of [homeKept?.box, ...[...kept.values()].flatMap((k) => k.nodes)]) {
+    root?.querySelectorAll?.(`a.card[href="#/e/${CSS.escape(id)}"] .film-n[title=Likes]`).forEach((el) => { el.lastChild.textContent = n; });
+  }
+}
+/** 카드·글과 그 안의 그림(양쪽에 다 있을 때만 그림도 옮겨 간다) */
+const pair = (el) => el && [el, el.querySelector('.film-pic:has(> img), .e-stage')];
+document.addEventListener('click', (e) => {
+  nav.host = null;
+  const a = e.target.closest?.('a[href^="#/e/"]'); if (!a) return;
+  const host = a.closest('.card, .entry'); if (host?._entry) nav.host = host;
+}, true);
+/** 뒤로: 바로 앞이 그 화면이면 새로 열지 않고 진짜로 되돌아간다(보던 자리 그대로) */
+document.addEventListener('click', (e) => {
+  const a = e.target.closest?.('.back, .chat-back');
+  if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+  nav.back = true;
+  if (kept.get(nav.at - 1)?.hash === a.getAttribute('href')) { e.preventDefault(); history.back(); }
+});
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+// 아이폰의 옆으로 밀어 뒤로 가기처럼 브라우저가 이미 움직여 보여 준 이동에는 또 움직이지 않는다
+window.addEventListener('popstate', (e) => { nav.ua = e.hasUAVisualTransition || (IOS && e.state?.i != null && !nav.back); });
+
+const pageKind = (hash) => {
+  if (hash === '#/new' || /^#\/e\/[^/]+\/edit$/.test(hash)) return 'compose';
+  if (/^#\/chat\/./.test(hash)) return 'room';
+  if (/^#\/(today|chat)\b/.test(hash)) return hash.slice(2).split(/[/?]/)[0];
+  if (me && hash.toLowerCase() === `#/u/${me.username}`) return 'me';
+  return /^#\/(u|e|search)\b/.test(hash) ? 'page' : 'home';
+};
+const TABS = BAR.map(([k]) => k);
+/** 어디서 어디로 가는지에 맞는 움직임(styles.css 의 html[data-go=…]) */
+function moveKind(from, to, step) {
+  if (!from) return null;
+  if (from === 'compose' || to === 'compose') return to === 'compose' ? 'up' : 'down';
+  const [a, b] = [TABS.indexOf(from), TABS.indexOf(to)];
+  if (a >= 0 && b >= 0) return a === b ? 'fade' : a < b ? 'tab-r' : 'tab-l';
+  if ([from, to].every((k) => k === 'chat' || k === 'room') && !isPhone()) return 'fade'; // PC 는 목록과 대화가 나란히 있다
+  if (b >= 0 && step > 0 && !nav.back) return 'fade';
+  return step < 0 || nav.back ? 'pop' : step > 0 ? 'push' : 'fade';
+}
+/** 새 화면으로 바꾼다. keep = 뒤로 가면 그대로 다시 보여 줄 화면 */
+function show(build, { keep = false, to } = {}) {
+  const no = routeToken; const { kind, y, host, page } = nav;
+  clearTimeout(nav.wait); nav.kind = 'fill'; nav.host = null;
+  // 카드 → 글: 누른 카드가 커진다. 글 → 뒤로: 그 카드로 작아진다
+  const old = app.querySelector('.feed > .entry');
+  const from = kind === 'fill' ? null : host && to ? pair(host) : kind === 'pop' && old?._entry && page?.nodes ? pair(old) : null;
+  const target = from && (host ? to : () => pair(page.nodes.map((n) => [...n.querySelectorAll?.('.card, .home-feed .entry') || []]).flat().find((c) => c._entry?.id === old._entry.id)));
+  if (from && !host && !target()) return swap(kind, null, null);
+  const both = from?.[1] && target()?.[1];
+  if (from && !host && !both) from[1] = null;
+  return swap(from ? 'morph' : kind, from, target);
+  function swap(k, a, b) {
+    return transit(nav.ua ? null : k, () => {
+      if (no !== routeToken) return;
+      trash.splice(0).forEach((f) => f());
+      document.querySelectorAll('#modal-root .w-leave').forEach((o) => o.remove());
+      bar.hidden = !nav.bar; document.body.classList.toggle('has-bar', nav.bar); $('#new-post').hidden = !nav.fab;
+      window.scrollTo(0, 0);
+      build();
+      if (y) window.scrollTo(0, y);
+      if (keep) nav.page = { hash: location.hash, uid: me?.id, at: Date.now(), nodes: [...app.childNodes], title: document.title };
+    }, a ? { from: a, to: () => { const t = b(); return t && [t[0], a[1] && t[1]]; } } : {});
+  }
+}
+/** 화면 하나가 쓰는 show·status: 받아 오는 사이에 다른 곳으로 떠났으면 아무것도 하지 않는다(늦게 온 옛 화면이 새 화면을 덮지 않게) */
+function screen() {
+  const no = routeToken; const gone = () => no !== routeToken;
+  const mine = (build, opt) => (gone() ? Promise.resolve() : show(build, opt));
+  return { gone, show: mine, status: (cls, msg) => mine(() => app.replaceChildren(h('div', { class: cls }, msg))) };
+}
+/** 떠나는 화면을 기억하고, 지금 가는 곳이 앞인지 뒤인지 정한다 */
+function leave() {
+  const i = history.state?.i; let step = 0;
+  if (nav.page) { nav.page.y = window.scrollY; kept.set(nav.at, nav.page); if (nav.from === 'me') nav.mine = nav.page; }
+  if (i == null) {
+    if (nav.from) { nav.at += 1; step = 1; for (const k of kept.keys()) if (k >= nav.at) kept.delete(k); }
+    history.replaceState({ ...history.state, i: nav.at }, '');
+  } else { step = Math.sign(i - nav.at); nav.at = i; }
+  for (const k of kept.keys()) if (k < nav.at - 8 || k > nav.at + 8) kept.delete(k);
+  return step;
+}
+const usable = (k, ms = KEEP) => (k && k.hash === location.hash && k.uid === me?.id && Date.now() - k.at < ms ? k : null);
 async function route() {
   const token = ++routeToken;
-  cleanup(); cleanup = () => {};
+  trash.push(cleanup); cleanup = () => {};
   closeModal(); closePanels();
+  const step = leave();
+  const to = pageKind(location.hash);
+  const back = step ? usable(kept.get(nav.at)) : null;
+  const again = back || (nav.tap === 'me' && nav.from !== 'me' ? usable(nav.mine, 60_000) : null);
+  Object.assign(nav, { kind: moveKind(nav.from, to, step), from: to, page: again, y: again?.y || 0, fab: false, tap: null, back: false });
+  if (nav.host && to !== 'page') nav.host = null;
   document.title = 'Connect';
-  window.scrollTo(0, 0);
   refreshBell();
   const hash = location.hash;
-  const go = (to) => { location.hash = to; };
-  const compose = hash === '#/new' || /^#\/e\/[^/]+\/edit$/.test(hash);
-  $('#new-post').hidden = true;
+  const go = (href) => { location.hash = href; };
+  const compose = to === 'compose';
+  const wait = (kind) => { clearTimeout(nav.wait); nav.wait = setTimeout(() => { if (token === routeToken) show(() => app.replaceChildren(bones(kind))); }, WAIT); };
   if (compose) {
-    homeKept = null; // 새 글·고친 글이 홈에 바로 보이게
-    if (!me) { history.replaceState(null, '', '#/'); await route(); loginPrompt('Sign in to post'); return; }
+    forget(); // 새 글·고친 글이 홈에 바로 보이게
+    if (!me) { history.replaceState(history.state, '', '#/'); await route(); loginPrompt('Sign in to post'); return; }
     me = await data.refreshMe();
+    if (token !== routeToken) return;
     markBar(null, false); gate.hide();
     let entry = null;
     const editId = hash.match(/^#\/e\/([^/]+)\/edit$/)?.[1];
     if (editId) {
       try { entry = await data.getEntry(decodeURIComponent(editId)); } catch { entry = null; }
+      if (token !== routeToken) return;
       if (!entry || entry.uid !== me.id) return status('error-box', 'You can only edit your own posts.');
       try { entry.photos = await data.getPhotos(entry); } catch { entry.photos = entry.thumbs.slice(); }
     }
     const next = entry ? null : await data.nextSeq(me).catch(() => ({ seq: (me.postCount || 0) + 1, date: localDate() }));
     if (token !== routeToken) return;
-    cleanup = renderComposer({ app, me, entry, next, data, go, pageOf });
+    await show(() => { cleanup = renderComposer({ app, me, entry, next, data, go, pageOf }); });
     return;
   }
   const sq = hash.match(/^#\/search\?q=([^&#]*)/);
@@ -1076,28 +1199,32 @@ async function route() {
   if (sq || kind) {
     const mine = kind === 'u' && !!me && decodeURIComponent(arg).toLowerCase() === me.username;
     markBar(mine ? 'me' : null); gate.hide();
-    $('#new-post').hidden = !mine;
+    nav.fab = mine;
+    if (again) { await show(() => app.replaceChildren(...again.nodes), { keep: true }); document.title = again.title; if (nav.page) nav.page.at = again.at; return; }
+    wait(sq ? 'search' : kind === 'e' ? 'post' : 'profile');
     if (sq) { let q = sq[1]; try { q = decodeURIComponent(q); } catch { /* 그대로 */ } await viewSearch(q.trim()); }
     else if (kind === 'e') await viewEntry(decodeURIComponent(arg));
     else await viewProfile(decodeURIComponent(arg), hash.match(/\?k=([\w-]{22})$/)?.[1]);
     return;
   }
   // 툴바 화면: 로그인해야 쓴다
-  if (!me) { markBar(null, false); app.replaceChildren(); gate.login(); return; }
+  if (!me) { markBar(null, false); show(() => app.replaceChildren()); gate.login(); return; }
   if (/^#\/lists\b/.test(hash)) { // 옛 Lists 탭 → 내 프로필의 Lists
     try { sessionStorage.setItem('wc-tab', 'lists'); } catch { /* noop */ }
-    history.replaceState(null, '', barHref('me')); return route();
+    history.replaceState(history.state, '', barHref('me')); return route();
   }
-  if (/^#\/(family|recs)\b/.test(hash)) history.replaceState(null, '', '#/'); // 잠시 뺀 화면
+  if (/^#\/(family|recs)\b/.test(hash)) history.replaceState(history.state, '', '#/'); // 잠시 뺀 화면
   const [, k = 'home', who] = hash.match(/^#\/(today|chat)(?:\/([^/?#]+))?/) || [];
   markBar(k); gate.hide();
-  $('#new-post').hidden = k !== 'home';
+  nav.fab = k === 'home';
   const ctx = { mediaEl, openViewer, report, app, me, data, setMe, go, openModal, closeModal, errText };
   if (k !== 'home') document.title = `${k === 'today' ? 'Today' : 'Chat'} · Connect`;
-  cleanup = (k === 'today' ? viewToday(ctx) : k === 'chat' ? viewChat(ctx, who && decodeURIComponent(who).toLowerCase()) : viewHome()) || (() => {});
+  if (k === 'home' && homeFresh()) { nav.y = homeKept.y; nav.page = { nodes: [homeKept.box] }; }
+  await show(() => { cleanup = (k === 'today' ? viewToday(ctx) : k === 'chat' ? viewChat(ctx, who && decodeURIComponent(who).toLowerCase()) : viewHome()) || (() => {}); });
+  nav.page = null; // 홈은 homeKept 가 기억한다
 }
 
-history.scrollRestoration = 'manual'; // 자리는 homeKept 가 기억한다
+history.scrollRestoration = 'manual'; // 자리는 kept·homeKept 가 기억한다
 window.addEventListener('hashchange', route);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshBell(); });
 $('#new-post').addEventListener('click', () => {
@@ -1115,7 +1242,7 @@ onScroll();
 function afterLogin() {
   data.importOld().then((r) => {
     if (r?.n) toast(`Brought over ${r.n} earlier ${r.n === 1 ? 'post' : 'posts'}`);
-    if (r?.moved && /^#?\/?$/.test(location.hash)) { homeKept = null; route(); } // 홈에 옛 번호가 남지 않게
+    if (r?.moved && /^#?\/?$/.test(location.hash)) { forget(); route(); } // 홈에 옛 번호가 남지 않게
   }).catch((e) => console.warn('import', e));
 }
 

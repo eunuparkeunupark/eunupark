@@ -85,14 +85,14 @@ const { base, setup, U, SEED, loggedOutView, profileLoggedOut } = require('./con
     await page.locator('.grid button.card').first().click(); await page.waitForTimeout(500);
     const count1 = await page.locator('.viewer-count').textContent(); await shot(page, 'connect-photo-view');
     // 사진 뒤는 거의 검정, 캡처하려는 낌새(단축키·창이 초점을 잃음·앱을 벗어남)면 사진이 까맣게
-    const black = () => page.evaluate(() => /brightness\(0\)/.test(getComputedStyle(document.querySelector('.viewer img')).filter));
+    const black = () => page.evaluate(() => /brightness\(0\)/.test(getComputedStyle(document.querySelector('.viewer .on img')).filter));
     const fire = (type, init) => page.evaluate(([t, i]) => { window.dispatchEvent(i ? new KeyboardEvent(t, i) : new Event(t)); }, [type, init]);
     const guard = { dim: await page.evaluate(() => getComputedStyle(document.querySelector('.overlay')).backgroundColor), plain: await black() };
     await fire('blur'); guard.blur = await black(); await shot(page, 'connect-nocap'); await fire('focus'); guard.focus = await black();
     await fire('keydown', { key: 'Shift', shiftKey: true, metaKey: true }); guard.keys = await black(); await fire('pointerdown'); guard.click = await black();
     await fire('keyup', { key: 'PrintScreen' }); guard.prt = await black(); await fire('pointerdown');
-    guard.menu = await page.evaluate(() => !document.querySelector('.viewer img').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
-    await page.emulateMedia({ media: 'print' }); guard.print = await page.evaluate(() => getComputedStyle(document.querySelector('.viewer img')).visibility); await page.emulateMedia({ media: null });
+    guard.menu = await page.evaluate(() => !document.querySelector('.viewer .on img').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+    await page.emulateMedia({ media: 'print' }); guard.print = await page.evaluate(() => getComputedStyle(document.querySelector('.viewer .on img')).visibility); await page.emulateMedia({ media: null });
     rec('C9h 사진을 크게 보면 뒤가 검고, 캡처하려 하면 사진이 까맣게(돌아오면 다시 보임), 우클릭 저장·인쇄 막음', guard.dim === 'rgba(0, 0, 0, 0.92)' && !guard.plain && guard.blur && !guard.focus && guard.keys && !guard.click && guard.prt && guard.menu && guard.print === 'hidden' && !errors.length, { guard, errors });
     await page.keyboard.press('ArrowRight'); const count2 = await page.locator('.viewer-count').textContent();
     await page.locator('.viewer .post-link').click(); await page.waitForTimeout(700); const toPost = page.url().endsWith('#/e/' + m.id) && !(await page.locator('.viewer').count());
@@ -263,7 +263,7 @@ const { base, setup, U, SEED, loggedOutView, profileLoggedOut } = require('./con
     const still = await page.evaluate(() => window.__a.isConnected && !window.__a.paused);
     const evil = await page.locator('.chat-body img[src^="http"]').count();
     await shot(page, 'connect-chat-files');
-    await page.locator('.msg.mine .bubble-file.k-p').click(); await page.waitForTimeout(400); const big = /^data:image\/jpeg/.test(await page.locator('.viewer img').getAttribute('src')); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    await page.locator('.msg.mine .bubble-file.k-p').click(); await page.waitForTimeout(400); const big = /^data:image\/jpeg/.test(await page.locator('.viewer .on img').getAttribute('src')); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     const before = await page.locator('.msg.mine .bubble-file').count();
     for (let i = before; i > 0; i--) { await page.locator('.msg.mine .msg-more').first().click(); page.once('dialog', (d) => d.accept()); await page.locator('.msg.picked .msg-del').click(); await page.waitForTimeout(250); }
     const rest = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('__fakedb'))).filter((k) => /^connect_chats\/.*\/media\//.test(k)).length);
@@ -353,7 +353,7 @@ const { base, setup, U, SEED, loggedOutView, profileLoggedOut } = require('./con
     const old = (id) => ({ [`connect_posts/${id}`]: { uid: 'u1', type: 'post', title: 'Old one', excerpt: 'x', blocks: [{ side: 'left', html: 'x' }], createdAt: Date.now() - 90 * 86400e3 } });
     const nums = (page) => page.evaluate(() => { const d = JSON.parse(localStorage.getItem('__fakedb')); return Object.entries(d).filter(([k, v]) => /^diary_entries\/[^/]+$/.test(k) && v.uid === 'u1').map(([, v]) => [v.seq, v.title]).sort((a, b) => a[0] - b[0]).map((x) => x.join(' ')).join('|') + ' /' + d['diary_users/u1'].postCount; });
     const add = async (page, t) => { await page.goto(base + '/#/new'); await page.waitForTimeout(900); const no = await page.locator('.c-day b').innerText(); await page.locator('.c-title').fill(t); await page.locator('textarea.c-body').fill('b'); await page.locator('.composer [type=submit]').click(); await page.waitForURL(/#\/e\/[^/]+$/, { timeout: 8000 }).catch(() => {}); await page.waitForTimeout(500); return no; };
-    const del = async (page, id) => { await page.goto(base + '/#/e/' + id); await page.locator('.e-more > button').click(); await page.locator('.e-menu .danger').click(); await page.waitForURL(/#\/u\//, { timeout: 8000 }).catch(() => {}); await page.waitForTimeout(900); };
+    const del = async (page, id) => { await page.goto(base + '/#/e/' + id); await page.locator('.back').waitFor(); /* 준비될 때까지 옛 화면이 남아 있다 */ await page.locator('.e-more > button').click(); await page.locator('.e-menu .danger').click(); await page.waitForURL(/#\/u\//, { timeout: 8000 }).catch(() => {}); await page.waitForTimeout(900); };
     const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U }, seed: { ...SEED, ...prof, ...old('zz1'), ...P('8100000000001a', 8, 1), ...P('8100000000009a', 1, 20) } }); page.on('dialog', (d) => d.accept());
     await page.goto(base + '/#/'); await page.waitForTimeout(2500); const kept = await nums(page), home = (await page.locator('.home-feed').innerText()).match(/#\d+(?=\s)/g)?.join(); // 옛 글(zz1)은 전에 지운 것 → 안 가져옴. 홈에도 바로 새 번호
     const no3 = await add(page, '새 글'), a1 = await nums(page);
