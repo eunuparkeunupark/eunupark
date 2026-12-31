@@ -44,7 +44,8 @@ const FAKE = {
     export const doc=(d,...p)=>({path:(d.path?d.path+'/':'')+p.join('/'),id:p[p.length-1]});
     export const collection=(d,...p)=>({path:(d.path?d.path+'/':'')+p.join('/')});
     const lag=()=>window.__lag?new Promise(r=>setTimeout(r,window.__lag)):null; // 느린 서버 흉내
-    export const getDoc=async(r)=>{await lag();st().reads.push(r.path);const v=mem[r.path];return{exists:()=>!!v,data:()=>v||{},id:r.id}};
+    const deny=(v)=>{if(window.__deny?.includes(v))throw Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'})}; // 게시된 규칙이 거절하는 공개범위
+    export const getDoc=async(r)=>{await lag();st().reads.push(r.path);const v=mem[r.path];deny(r.path.startsWith('diary_entries/')&&v?.visibility);return{exists:()=>!!v,data:()=>v||{},id:r.id}};
     // where(==, array-contains)·orderBy·limit·startAfter 만 흉내 낸다. 값이 없는 옛 시험은 그대로 빈 목록.
     const run=(q)=>{const base=q.path||'';const n=base.split('/').length;const at=(o,k)=>k.split('.').reduce((v,x)=>v==null?v:v[x],o);
       let ks=Object.keys(mem).filter(k=>k.startsWith(base+'/')&&k.split('/').length===n+1).sort();
@@ -55,13 +56,14 @@ const FAKE = {
         if(c.t==='l')lim=c.n}
       const docs=ks.slice(0,lim).map(k=>({id:k.split('/').pop(),ref:{path:k},data:()=>mem[k],exists:()=>true}));return{docs,forEach:(f)=>docs.forEach(f),empty:!docs.length,size:docs.length}};
     export const setDoc=async(r,d)=>{st().writes.push('set:'+r.path);mem[r.path]=real({...d});save();subs2.forEach(f=>f())}; export const deleteDoc=async(r)=>{delete mem[r.path];save();subs2.forEach(f=>f())};
-    export const getDocs=async(q)=>{await lag();st().reads.push('list:'+(q.path||''));return run(q)};
+    export const getDocs=async(q)=>{await lag();st().reads.push('list:'+(q.path||''));if(q.path==='diary_entries')deny((q.cs||[]).find(c=>c.f==='visibility')?.v);return run(q)};
     export const query=(c,...cs)=>({path:c.path,cs}); export const where=(f,op,v)=>({t:'w',f,op,v}); export const orderBy=(f,d)=>({t:'o',f,d}); export const limit=(n)=>({t:'l',n}); export const startAfter=(d)=>({t:'s',p:d.ref.path});
     export const onSnapshot=(q,cb)=>{const f=()=>cb(run(q));subs2.add(f);Promise.resolve().then(()=>subs2.has(f)&&f());return()=>subs2.delete(f)};
     const TS={__ts:1}; const real=(v)=>v===TS?Date.now():v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,real(x)])):v;
     const put=(o,d)=>{for(const[k,v]of Object.entries(d)){const ks=k.split('.');let t=o;while(ks.length>1){const x=ks.shift();t=t[x]={...(t[x]||{})}}t[ks[0]]=real(v)}return o};
     const mix=(o,d)=>{const r={...(o||{})};for(const[k,v]of Object.entries(d))r[k]=v&&typeof v==='object'&&!Array.isArray(v)?mix(r[k],v):v;return r};
     // 시험에서 남이 쓴 것처럼 넣기
+    window.__all=()=>mem;
     window.__put=(path,d)=>{mem[path]=mix(mem[path],d);save();subs2.forEach(f=>f())};
     export const writeBatch=()=>{const ops=[];return{set:(r,d,o)=>ops.push(['set',r,d,o]),update:(r,d)=>ops.push(['update',r,d]),delete:(r)=>ops.push(['delete',r]),commit:async()=>{await lag();if(window.__fail)throw Object.assign(new Error('offline'),{code:'unavailable'});ops.forEach(([k,r,d,o])=>{st().writes.push(k+':'+r.path);if(k==='set')mem[r.path]=o&&o.merge?mix(mem[r.path],real(d)):real({...d});if(k==='update')mem[r.path]=put({...(mem[r.path]||{})},d);if(k==='delete')delete mem[r.path]});save();subs2.forEach(f=>f());window.__out?.(ops.map(([,r])=>[r.path,mem[r.path]??null]))}}};
     // 두 사람 시험: 다른 창이 쓴 것을 그대로 받는다
@@ -95,6 +97,11 @@ async function setup(ctx, { session, authDown, seed, nav, push }) {
           if (!q.owner) return J(200, { k: `${q.level === 'close' ? 'C' : 'F'}${q.reset ? 'new' : 'old'}`.padEnd(22, '0') });
           if (q.owner !== 'u2' || !q.k.startsWith('K2')) return J(404, { error: 'link_off' });
           await page.evaluate(() => { window.__put('connect_friends/u2/u/u1', { at: 1, close: true }); window.__put('diary_notifs/0shared', { to: 'u1', from: 'u2', kind: 'shared', entryId: null, createdAt: 1 }); }); return J(200, { level: 'close' });
+        }
+        if (u.pathname === '/api/see') { // 바로 읽기를 거절당했을 때 서버가 보여 주는 글(여기서는 u1 이 u2 의 친한 친구)
+          const q = JSON.parse(r.request().postData()); const all = await page.evaluate(() => window.__all()).catch(() => null); if (!all) return r.abort(); /* 그사이 화면을 떠남 */ const J = (b) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(b) });
+          if (q.owner) return J({ ids: Object.entries(all).filter(([k, d]) => /^diary_entries\/[^/]+$/.test(k) && d.uid === q.owner && ['members', 'friends', 'close'].includes(d.visibility)).map(([k]) => k.split('/')[1]) });
+          return J({ entry: all['diary_entries/' + q.entry] });
         }
         const body = u.pathname === '/api/recs' ? RECS : { ok: true };
         return r.fulfill({ status: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });

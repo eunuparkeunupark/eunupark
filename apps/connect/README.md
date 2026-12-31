@@ -111,5 +111,11 @@ Vercel 프로젝트 `whyconnect` 에 환경변수 `FIREBASE_SERVICE_ACCOUNT` 가
 | 손가락 | 손을 뗀 빠르기를 스프링이 이어받고(`settle`), 어디까지 갈지 미리 계산해(`project`, 감속 .998/ms) 닫을지 정하고, 끝을 넘기면 뻑뻑해진다(`rubber`) | `motion.js`·`viewer.js` |
 | 모서리 | 직선에서 서서히 휘는 연속 곡선. 모르는 브라우저는 보통 둥근 모서리 | `--k`, `corner-shape` |
 
+사진 확대(`viewer.js`): 두 손가락 벌리기·두 번 두드리기(2.5배), PC 는 휠·더블클릭·`+` `-` `0`, 최대 5배. 확대한 동안은 한 손가락(마우스)으로 끌어 둘러보고 옆 사진으로 안 넘어간다. 오므리면 닫힌다.
+
 새 화면을 만들 때: 받아 온 뒤에는 `const { gone, show, status } = screen()` 의 것만 쓴다(전역 `show` 는 떠난 화면도 그린다).
 '동작 줄이기'를 켜면 모두 바로 바뀐다. 아이폰의 옆으로 밀어 뒤로 가기에는 겹쳐 움직이지 않는다.
+
+## 못 읽는 글: `/api/see`
+
+글은 브라우저가 Firestore 에서 바로 읽고, 규칙이 거절했을 때만 서버에 묻는다(`data.js` `listLevels`·`getEntry`·`partOf`). 서버는 `api/_lib/see.js` 에서 규칙 `diaryCanSee` 와 같은 조건(친구·친한 친구·맞팔·차단)으로 다시 본다. 둘이 어긋나지 않는지는 `firebase/test/see.test.js` 가 모든 경우로 맞춰 본다. 서버까지 안 되면 프로필에 "posts didn’t load · Try again".

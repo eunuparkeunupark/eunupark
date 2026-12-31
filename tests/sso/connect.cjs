@@ -427,6 +427,14 @@ const { base, setup, U, SEED, loggedOutView, profileLoggedOut } = require('./con
     await page.keyboard.press('Escape'); await page.goto(base + '/#/'); await page.waitForTimeout(1200); const home = /Close note/.test(await page.locator('#app').innerText());
     rec('C26 남의 공유 링크를 열면 그 단계 글이 프로필과 홈에 보이고 주소에서 열쇠가 사라짐, 끊긴 링크는 안내, 남의 프로필은 주소만 공유', !over && !/Close note/.test(before + bad[1]) && bad[0].endsWith('#/u/jdavid') && /Close note/.test(after) && /Close friends posts/.test(said) && at2.endsWith('#/u/jdavid') && theirs && home && !errors.length, { over, before, bad, after, said, url: at2, theirs, home, errors }); await ctx.close();
 
+    // 게시된 규칙이 친구·친한 친구 글을 거절해도(목록·글 모두) 서버가 다시 확인해서 보여 준다. 서버까지 안 되면 숨기지 않고 알린다
+    { const c3 = await browser.newContext(); const s3 = await setup(c3, { session: { value: U }, seed }); await s3.page.addInitScript(() => { window.__deny = ['friends', 'close']; }); const app = () => s3.page.locator('#app').innerText();
+      await s3.page.goto(base + '/#/u/jdavid?k=' + 'K2'.padEnd(22, '0')); await s3.page.locator('.grid a', { hasText: 'Close note' }).waitFor({ timeout: 6000 }).catch(() => {}); const list = await app();
+      await s3.page.goto(base + '/#/e/8000000000013a'); await s3.page.reload(); await s3.page.locator('.entry .e-title', { hasText: 'Close note' }).waitFor({ timeout: 6000 }).catch(() => {}); const one = await app();
+      await s3.page.goto(base + '/#/'); await s3.page.reload(); await s3.page.waitForTimeout(1500); const feed = await app();
+      await s3.page.route('**/api/see', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"server_error"}' })); await s3.page.goto(base + '/#/u/jdavid'); await s3.page.reload(); await s3.page.locator('.profile h1').waitFor(); await s3.page.waitForTimeout(500); const down = await s3.page.locator('.p-invite').innerText().catch(() => '');
+      rec('C28 규칙이 친한 친구 글 읽기를 거절해도 링크로 들어온 사람에게 프로필·글·홈에 다 보이고, 서버도 안 되면 알려 줌', [list, one, feed].every((t) => /Close note/.test(t)) && /didn’t load/.test(down) && !s3.errors.length, { list: list.slice(0, 300), one: one.slice(0, 200), feed: feed.slice(0, 200), down, errors: s3.errors }); await c3.close(); }
+
     const c2 = await browser.newContext(); const s2 = await setup(c2, { session: { value: { user: null } }, seed }); const link = base + '/#/u/jdavid?k=' + 'K2'.padEnd(22, '0'); let to = '';
     s2.page.on('request', (r) => { if (r.url().includes('/login')) to = new URL(r.url()).searchParams.get('return') || ''; });
     await s2.page.goto(link); await s2.page.locator('.p-invite').waitFor(); await shot(s2.page, 'connect-share-out'); const kept = s2.page.url() === link; await s2.page.locator('.p-invite .btn').click(); await s2.page.waitForTimeout(800);

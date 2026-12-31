@@ -212,7 +212,7 @@ export async function relation(owner) {
     friendLevel(owner, me), friendLevel(me, owner), myBlocks()]);
   // Friends = 예전 서로 팔로우, 또는 글 주인이 나를 친구로 넣음(규칙 diaryFriends 와 같은 조건)
   const mutual = a.exists() && b.exists();
-  return { self: false, following: a.exists(), followedBy: b.exists(), friends: mutual || theirs > 0, close: theirs === 2, added: mine, mutual, blocked: blocks.has(owner), together };
+  return { self: false, following: a.exists(), followedBy: b.exists(), friends: mutual || theirs > 0, close: theirs === 2, unsure: theirs === null, added: mine || 0, mutual, blocked: blocks.has(owner), together };
 }
 
 export async function follow(owner) {
@@ -291,21 +291,36 @@ export function originalAt(e) {
 
 const byNewest = (a, b) => b.createdAt - a.createdAt || (a.id < b.id ? -1 : 1);
 
-/** 공개범위 하나의 글 목록. 모두 공개가 아닌 단계는 못 읽어도(차단당함·규칙 게시 전) 나머지는 보이게 빈 목록으로 */
+/** 모두의 글에서 공개범위 하나. 모두 공개가 아닌 단계는 못 읽어도(규칙 게시 전) 나머지는 보이게 빈 목록으로 */
 const listLevel = (v, ...cs) => {
   const p = getDocs(query(collection(db, 'diary_entries'), ...cs));
   return v === 'anyone' ? p : p.catch((e) => { console.warn('posts', v, e); return { docs: [] }; });
 };
+// 바로 읽기를 거절당하면 서버(/api/see)에 물어본다: 서버도 같은 조건(친구·친한 친구·차단)으로 다시 본다. 게시된 규칙이 옛 것이어도 볼 수 있는 글은 보인다.
+const see = (body) => api('/api/see', body);
+const refused = (e) => e?.code === 'permission-denied' && !!currentUid();
+/** owner 의 글 가운데 공개범위 levels 의 것을 단계마다 n 개까지. 거절된 단계가 있거나 unsure 면 서버에 번호를 물어 빠진 글을 채운다. 그래도 못 받으면 결과에 failed 를 단다 */
+async function listLevels(owner, levels, n, unsure = false) {
+  let ask = unsure && !!currentUid();
+  const got = await Promise.all(levels.map((v) => getDocs(query(collection(db, 'diary_entries'), where('uid', '==', owner), where('visibility', '==', v), limit(n)))
+    .catch((e) => { if (v === 'anyone' || !refused(e)) throw e; ask = true; return { docs: [] }; })));
+  const out = await Promise.all(got.flatMap((s) => s.docs).map((d) => toEntry(d.id, d.data())));
+  if (!ask) return out;
+  const have = new Set(out.map((e) => e.id));
+  try {
+    const rest = (await see({ owner })).ids.filter((id) => !have.has(id)).slice(0, n);
+    out.push(...(await Promise.all(rest.map((id) => getEntry(id)))).filter(Boolean));
+  } catch (e) { console.warn('posts', e); out.failed = true; }
+  return out;
+}
 
 const MINE = 1000; // 내 글은 한꺼번에 이만큼. 다 못 받았으면 번호를 건드리지 않는다
 /** 한 사람의 일기 중 지금 사용자가 볼 수 있는 것만(규칙과 똑같은 조건으로 쿼리해야 한다). */
 export async function listUserEntries(owner, rel) {
   rel = rel || await relation(owner);
-  const col = collection(db, 'diary_entries');
-  const see = ['anyone', currentUid() && 'members', rel.friends && 'friends', rel.close && 'close'].filter(Boolean);
-  const snaps = await Promise.all(rel.self ? [getDocs(query(col, where('uid', '==', owner), limit(MINE)))]
-    : see.map((v) => listLevel(v, where('uid', '==', owner), where('visibility', '==', v), limit(300))));
-  const entries = await Promise.all(snaps.flatMap((s) => s.docs).map((d) => toEntry(d.id, d.data())));
+  const levels = ['anyone', currentUid() && 'members', rel.friends && 'friends', rel.close && 'close'].filter(Boolean);
+  const entries = rel.self ? await Promise.all((await getDocs(query(collection(db, 'diary_entries'), where('uid', '==', owner), limit(MINE)))).docs.map((d) => toEntry(d.id, d.data())))
+    : await listLevels(owner, levels, 300, rel.unsure);
   entries.sort(byNewest);
   if (rel.self && owner === currentUid() && entries.length < MINE) {
     const me = await getUserById(owner);
@@ -433,14 +448,14 @@ async function privateEntries() {
   const known = Object.entries(list.exists() ? list.data().people || {} : {}).filter(([, v]) => (v.secs || 0) >= KNOWN)
     .sort((x, y) => y[1].secs - x[1].secs).slice(0, 100).map(([id]) => id);
   const followed = new Set(follows.docs.map((d) => d.data().followee));
-  const wants = [[me, 'friends'], [me, 'close'], [me, 'only']];
+  const groups = [listLevels(me, ['friends', 'close', 'only'], 60)];
   await Promise.all([...new Set([...known, ...followed, ...shared.docs.map((d) => d.data().from)])].map(async (id) => {
     const lv = await friendLevel(id, me);
-    if (lv || (followed.has(id) && (await getDoc(followRef(id, me))).exists())) wants.push([id, 'friends']);
-    if (lv === 2) wants.push([id, 'close']);
+    const friend = lv || (followed.has(id) && (await getDoc(followRef(id, me))).exists());
+    if (friend || lv === null) groups.push(listLevels(id, [friend && 'friends', lv === 2 && 'close'].filter(Boolean), 60, lv === null));
   }));
-  const snaps = await Promise.all(wants.map(([uid, vis]) => listLevel(vis, where('uid', '==', uid), where('visibility', '==', vis), limit(60))));
-  return (await Promise.all(snaps.flatMap((s) => s.docs).map((d) => toEntry(d.id, d.data())))).sort(byNewest);
+  // 한 사람 것을 못 받아도 나머지는 보인다
+  return (await Promise.all(groups.map((g) => g.catch((e) => { console.warn('feed', e); return []; })))).flat().sort(byNewest);
 }
 
 /**
@@ -472,8 +487,10 @@ export function feedPager() {
 }
 
 export async function getEntry(id) {
-  const snap = await getDoc(doc(db, 'diary_entries', id));
-  return snap.exists() ? toEntry(snap.id, snap.data()) : null;
+  let d;
+  try { const snap = await getDoc(doc(db, 'diary_entries', id)); d = snap.exists() ? snap.data() : null; }
+  catch (e) { if (!refused(e)) throw e; d = (await see({ entry: id })).entry; }
+  return d ? toEntry(id, d) : null;
 }
 
 export async function isLiked(id) {
@@ -481,14 +498,19 @@ export async function isLiked(id) {
   return uid ? (await getDoc(doc(db, 'diary_entries', id, 'likes', uid))).exists() : false;
 }
 
+/** 글에 딸린 조각 하나의 data(없으면 null). sub 'photos' | 'media' */
+const partOf = (id, sub, n) => getDoc(doc(db, 'diary_entries', id, sub, String(n))).then((s) => (s.exists() ? s.data().data : null), async (e) => {
+  if (!refused(e)) throw e;
+  return (await see({ entry: id, sub, n })).data;
+});
+
 /** 원본 사진 하나(없으면 썸네일). i = filesOf 의 자리 */
 export async function getPhoto(entry, i) {
   if (entry.base) { // 채팅 사진: 원본도 조각 하나
     const p = await getDoc(doc(db, entry.base, 'media', '0'));
     return p.exists() ? `data:image/jpeg;base64,${p.data().data}` : entry.thumbs[i];
   }
-  const s = await getDoc(doc(db, 'diary_entries', entry.id, 'photos', String(i)));
-  return s.exists() ? s.data().data : entry.thumbs[i];
+  return await partOf(entry.id, 'photos', i) || entry.thumbs[i];
 }
 /** 고치기용: 자리마다 원본 사진(사진이 아닌 자리는 썸네일) */
 export async function getPhotos(entry) {
@@ -553,9 +575,9 @@ export async function loadMedia(entry, m, onProgress) {
   if (mediaUrls.has(key)) return mediaUrls.get(key);
   const bufs = [];
   for (let i = 0; i < m.parts; i++) {
-    const s = await getDoc(doc(db, entry.base || `diary_entries/${entry.id}`, 'media', String(p0 + i)));
-    if (!s.exists()) throw new Error('This file is still uploading or incomplete.');
-    const bin = atob(s.data().data);
+    const part = entry.base ? (await getDoc(doc(db, entry.base, 'media', String(p0 + i)))).data()?.data : await partOf(entry.id, 'media', p0 + i);
+    if (!part) throw new Error('This file is still uploading or incomplete.');
+    const bin = atob(part);
     const bytes = new Uint8Array(bin.length);
     for (let j = 0; j < bin.length; j++) bytes[j] = bin.charCodeAt(j);
     bufs.push(bytes);
@@ -1054,8 +1076,8 @@ export async function listBlocked() {
 }
 const friendRef = (owner, other) => doc(db, 'connect_friends', owner, 'u', other);
 const levelIn = (d) => (d.close === true ? 2 : 1);
-/** owner 가 other 를 어디까지 넣었나: 0 아님 · 1 친구 · 2 친한 친구 */
-const friendLevel = (owner, other) => getDoc(friendRef(owner, other)).then((s) => (s.exists() ? levelIn(s.data()) : 0), () => 0);
+/** owner 가 other 를 어디까지 넣었나: 0 아님 · 1 친구 · 2 친한 친구 · null 못 읽어서 모름 */
+const friendLevel = (owner, other) => getDoc(friendRef(owner, other)).then((s) => (s.exists() ? levelIn(s.data()) : 0), () => null);
 /** 내 친구공개 글을 볼 수 있는 사람으로 넣거나 뺀다. level 0 빼기 · 1 친구 · 2 친한 친구 */
 export async function setFriend(other, level) {
   const batch = writeBatch(db);

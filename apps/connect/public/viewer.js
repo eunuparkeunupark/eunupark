@@ -1,7 +1,8 @@
 // 사진 크게 보기: 누른 사진이 그 자리에서 커지고, 옆으로 밀어 넘기고(브라우저의 스크롤 물리 그대로), 아래로 끌어 닫으면 제자리로 돌아간다.
+// 확대: 두 손가락 벌리기·두 번 두드리기, PC 는 휠·더블클릭·+/-/0. 확대한 동안은 한 손가락(마우스)으로 끌어서 둘러본다.
 import { h, icon } from './ui.js';
 import { safeImg } from './image.js';
-import { calm, play, settle, project, speedometer } from './motion.js';
+import { calm, play, settle, project, rubber, speedometer } from './motion.js';
 
 // 방금 누른 사진(열리는 자리). 키보드로 열었으면 없다
 let press = null;
@@ -53,10 +54,10 @@ export function openViewer(list, at, { data, openModal, closeModal, link }) {
     caption.replaceChildren(cur.e.caps?.[cur.f.i] || '', link ? link(cur.e) : '');
     fill(i); fill(i - 1); fill(i + 1); sharpen(i);
   };
-  const set = (k) => { if (k !== i) { i = k; paint(); } };
+  const set = (k) => { if (k !== i) { reset(); i = k; paint(); } };
   const go = (k) => {
     const to = (k + n) % n;
-    goal = to; set(to);
+    reset(); goal = to; set(to);
     track.scrollTo({ left: to * width, behavior: calm() || Math.abs(to * width - track.scrollLeft) > width * 1.5 ? 'instant' : 'smooth' });
   };
   track.addEventListener('scroll', () => {
@@ -74,7 +75,7 @@ export function openViewer(list, at, { data, openModal, closeModal, link }) {
     caption), { cls: 'viewer-modal' });
   paint();
   const ro = new ResizeObserver(() => {
-    width = track.getBoundingClientRect().width; goal = null;
+    width = track.getBoundingClientRect().width; goal = null; reset();
     if (width) track.scrollTo({ left: i * width, behavior: 'instant' });
     if (landed || !width) return;
     landed = true;
@@ -82,14 +83,116 @@ export function openViewer(list, at, { data, openModal, closeModal, link }) {
     img.decode().catch(() => {}).then(() => { shape(img); const f = from?.isConnected && lieOn(img, from); if (img.isConnected) play(img, f ? [f, REST] : [{ opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1 }], f ? 'spring' : 'snap'); });
   });
   ro.observe(track);
-  track.addEventListener('click', (e) => { if (!e.target.closest('img')) closeModal(); });
+  track.addEventListener('click', (e) => { if (!e.target.closest('img') && Z.k === 1 && Date.now() - quiet > 350) closeModal(); });
+
+  /* 확대. 사진은 제 가운데(C)를 기준으로 translate(x, y) scale(k): 화면의 점 = C + (x, y) + k × 사진 위의 점 */
+  const TOP = 5; const TAP = 2.5;
+  const Z = { k: 1, x: 0, y: 0 };
+  let quiet = 0; // 확대·끌기를 마친 때: 바로 뒤에 오는 클릭으로 닫히지 않게
+  const pic = () => slides[i].firstChild;
+  const css = (z) => ({ translate: `${z.x}px ${z.y}px`, scale: String(z.k) });
+  /** z 를 바로 그린다 */
+  const put = (z) => { Object.assign(Z, z); Object.assign(pic().style, css(Z)); track.classList.toggle('zoomed', Z.k > 1); };
+  function reset() { const img = slides[i]?.firstChild; Object.assign(Z, { k: 1, x: 0, y: 0 }); track.classList.remove('zoomed'); if (img) Object.assign(img.style, { translate: '', scale: '' }); }
+  const middle = () => { const b = pic().getBoundingClientRect(); return { x: b.left + b.width / 2 - Z.x, y: b.top + b.height / 2 - Z.y }; };
+  /** 배율이 k 일 때 사진이 화면 밖으로 비지 않는 자리 */
+  const inside = ({ k, x, y }) => {
+    const c = middle(); const img = pic(); const axis = (v, size, mid, view) => { const half = (size * k) / 2; return half * 2 <= view ? (view / 2 - mid) * Math.min(1, k - 1) : Math.min(half - mid, Math.max(view - mid - half, v)); };
+    return k <= 1 ? { k: 1, x: 0, y: 0 } : { k, x: axis(x, img.offsetWidth, c.x, innerWidth), y: axis(y, img.offsetHeight, c.y, innerHeight) };
+  };
+  /** 화면의 점 at 이 가리키던 자리가 to 에 오도록 배율을 k 로 */
+  const zoomed = (k, at, to = at, z = Z, c = middle()) => ({ k, x: to.x - c.x - (k * (at.x - c.x - z.x)) / z.k, y: to.y - c.y - (k * (at.y - c.y - z.y)) / z.k });
+  /** 움직이는 중이면 지금 보이는 그 자리에서 붙잡는다 */
+  const hold = () => {
+    const img = pic(); const run = img.getAnimations(); if (!run.length) return;
+    const c = getComputedStyle(img); const [x = 0, y = 0] = c.translate === 'none' ? [] : c.translate.split(' ').map(parseFloat); const k = c.scale === 'none' ? 1 : parseFloat(c.scale);
+    run.forEach((a) => a.cancel()); put({ k, x, y });
+  };
+  const glide = (z, how = 'spring') => { hold(); const from = css(Z); if (z.k === 1) reset(); else put(z); play(pic(), [from, css(z)], how); };
+  const toggle = (p) => { quiet = Date.now(); glide(Z.k > 1 ? { k: 1, x: 0, y: 0 } : inside(zoomed(TAP, p))); };
+  const step = (f, p = { x: innerWidth / 2, y: innerHeight / 2 }) => inside(zoomed(Math.min(TOP, Math.max(1, Z.k * f)), p));
+
+  const mid = (t) => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 });
+  const gap = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1;
+  let pinch = null; let pan = null; let tap = null;
+  /** 한 손가락(마우스)으로 둘러보기: 끝을 넘으면 뻑뻑하고, 놓으면 조금 더 미끄러진다 */
+  const panFrom = (x, y) => { hold(); pan = { x, y, z: { ...Z }, vx: speedometer(), vy: speedometer(), moved: false }; };
+  const panTo = (x, y) => {
+    const dx = x - pan.x; const dy = y - pan.y; if (Math.hypot(dx, dy) > 6) pan.moved = true;
+    const want = { k: Z.k, x: pan.z.x + dx, y: pan.z.y + dy }; const ok = inside(want); const soft = (a, b, size) => b + Math.sign(a - b) * rubber(Math.abs(a - b), size);
+    pan.vx.add(dx); pan.vy.add(dy); put({ k: Z.k, x: soft(want.x, ok.x, innerWidth), y: soft(want.y, ok.y, innerHeight) });
+  };
+  /** 손을 다 뗐다: 끌던 빠르기로 조금 더 가고, 너무 크거나 빈 자리가 보이면 제자리로 */
+  const panEnd = () => {
+    const p = pan; pan = null; if (!p) return;
+    if (p.moved) quiet = Date.now();
+    const c = middle(); const z = Z.k > TOP ? zoomed(TOP, { x: innerWidth / 2, y: innerHeight / 2 }, undefined, Z, c) : { ...Z };
+    const to = inside({ k: z.k, x: z.x + (p.moved ? project(p.vx.v) * 0.4 : 0), y: z.y + (p.moved ? project(p.vy.v) * 0.4 : 0) });
+    if (to.k !== Z.k || Math.hypot(to.x - Z.x, to.y - Z.y) > 0.5) glide(to, p.moved ? 'sheet' : 'spring');
+  };
+
+  track.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 2) {
+      if (e.cancelable) e.preventDefault();
+      if (drag?.on) { ov.classList.remove('dragging'); dim(0); reset(); }
+      drag = null; pan = null; tap = null; hold();
+      pinch = { d: gap(e.touches), at: mid(e.touches), z: { ...Z }, c: middle() };
+      return;
+    }
+    if (e.touches.length > 2) return;
+    const t = e.touches[0]; const again = tap?.up && Date.now() - tap.up < 300 && Math.hypot(t.clientX - tap.x, t.clientY - tap.y) < 40;
+    tap = { x: t.clientX, y: t.clientY, on: !!e.target.closest('img'), again };
+    if (Z.k > 1) { if (e.cancelable) e.preventDefault(); panFrom(t.clientX, t.clientY); }
+  }, { passive: false });
+  track.addEventListener('touchmove', (e) => {
+    if (pinch && e.touches.length === 2) {
+      if (e.cancelable) e.preventDefault();
+      const raw = pinch.z.k * (gap(e.touches) / pinch.d); const k = raw > TOP ? TOP + rubber(raw - TOP, 2) : raw < 1 ? 1 - rubber(1 - raw, 1) : raw;
+      put(zoomed(k, pinch.at, mid(e.touches), pinch.z, pinch.c)); return;
+    }
+    const t = e.touches[0];
+    if (tap && Math.hypot(t.clientX - tap.x, t.clientY - tap.y) > 10) tap = null;
+    if (pan) { if (e.cancelable) e.preventDefault(); panTo(t.clientX, t.clientY); }
+  }, { passive: false });
+  const lift = (e) => {
+    if (pinch) {
+      if (e.touches.length > 1) return;
+      const p = pinch; pinch = null; quiet = Date.now();
+      if (Z.k < 0.75 && p.z.k === 1) { closeModal(); return; } // 오므리면 닫힌다
+      if (Z.k < 1.05) { glide({ k: 1, x: 0, y: 0 }); return; }
+      const t = e.touches[0]; panFrom(t?.clientX, t?.clientY); // 한 손가락이 남았으면 그대로 이어서 끈다
+      if (!t) panEnd();
+      return;
+    }
+    if (tap?.again && tap.on && e.type === 'touchend') { const p = tap; tap = null; pan = null; if (e.cancelable) e.preventDefault(); toggle(p); return; }
+    if (tap) tap.up = Date.now();
+    panEnd();
+  };
+  track.addEventListener('touchend', lift, { passive: false }); track.addEventListener('touchcancel', lift);
+  track.addEventListener('gesturestart', (e) => e.preventDefault()); // 아이폰: 페이지째 확대되지 않게
+  // PC: 휠은 마우스 자리로 확대(옆으로 미는 트랙패드는 넘기기 그대로), 더블클릭, 끌어서 둘러보기
+  track.addEventListener('wheel', (e) => {
+    if (!e.ctrlKey && Math.abs(e.deltaX) >= Math.abs(e.deltaY)) { if (Z.k > 1) e.preventDefault(); return; }
+    e.preventDefault(); hold();
+    const z = step(Math.exp(-Math.max(-60, Math.min(60, e.deltaMode ? e.deltaY * 30 : e.deltaY)) * (e.ctrlKey ? 0.012 : 0.004)), { x: e.clientX, y: e.clientY });
+    if (z.k < 1.01) reset(); else put(z);
+  }, { passive: false });
+  let byMouse = false;
+  track.addEventListener('dblclick', (e) => { if (byMouse && (Z.k > 1 || e.target.closest('img'))) toggle({ x: e.clientX, y: e.clientY }); });
+  track.addEventListener('pointerdown', (e) => {
+    byMouse = e.pointerType === 'mouse';
+    if (!byMouse || e.button || Z.k === 1) return;
+    e.preventDefault(); track.setPointerCapture(e.pointerId); panFrom(e.clientX, e.clientY); track.classList.add('grabbing');
+  });
+  track.addEventListener('pointermove', (e) => { if (byMouse && pan) panTo(e.clientX, e.clientY); });
+  for (const t of ['pointerup', 'pointercancel']) track.addEventListener(t, () => { if (byMouse) { track.classList.remove('grabbing'); panEnd(); } });
 
   /* 아래(위)로 끌어 닫기: 사진이 손가락을 따라오고 뒤가 밝아진다. 옆으로 미는 것은 브라우저가 맡는다(touch-action: pan-x) */
   let drag = null;
   const place = (x, y) => { const k = Math.min(1, Math.abs(y) / 600); return { translate: `${x}px ${y}px`, scale: String(1 - k * 0.25) }; };
   const dim = (y) => ov.style.setProperty('--dim', String(Math.max(0, 1 - Math.abs(y) / 420)));
   track.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'mouse' || !e.isPrimary || (visualViewport?.scale || 1) > 1.02) { drag = null; return; }
+    if (e.pointerType === 'mouse' || !e.isPrimary || Z.k > 1 || pinch || (visualViewport?.scale || 1) > 1.02) { drag = null; return; }
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, sp: speedometer(), dy: 0, dx: 0 };
   });
   track.addEventListener('pointermove', (e) => {
@@ -114,7 +217,8 @@ export function openViewer(list, at, { data, openModal, closeModal, link }) {
   };
   track.addEventListener('pointerup', drop); track.addEventListener('pointercancel', drop);
 
-  const onKey = (e) => { if (e.key === 'ArrowLeft') go(i - 1); if (e.key === 'ArrowRight') go(i + 1); };
+  const onKey = (e) => { if (e.key === 'ArrowLeft') go(i - 1); if (e.key === 'ArrowRight') go(i + 1);
+    if (e.key === '+' || e.key === '=') glide(step(1.5)); if (e.key === '-') glide(step(1 / 1.5)); if (e.key === '0') glide({ k: 1, x: 0, y: 0 }); };
   document.addEventListener('keydown', onKey);
   /** 닫기(closeModal 이 부른다): 연 자리가 보이면 그리로, 아니면 작아지며 사라진다. 돌려주는 것 = 걸리는 ms */
   ov.leave = () => {
