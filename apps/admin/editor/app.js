@@ -712,7 +712,7 @@
     ['World', '#6AA84F', 'life'], ['WhyHot', '#d9523b', 'discover'], ['Study', '#ffca18', 'learn'],
     ['Memo', '#679acc', 'manage'], ['Invest', '#6cc373', 'money'], ['Connect', '#79a6b0', 'community'],
     ['Games', '#b451de', 'life'], ['Studio', '#f2622e', 'create'], ['Fitness', '#f5921e', 'life'],
-    ['Group', '#cc0000', 'people'], ['Chill', '#c5dc26', 'community'],
+    ['Group', '#cc0000', 'people'], ['Chill', '#b8d01c', 'community'],
     ['Pin', '#ef7b45', 'core']
   ];
   function ownServices(first) {
