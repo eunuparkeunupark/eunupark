@@ -9,7 +9,7 @@ import { getBlock, isAdminClaims } from './members.js'
 export const BY_ID = [
   'users', 'invest_users', 'pin_users', 'connect_users', 'diary_users', 'design_users', 'video_users', 'music_users', 'imageedit_users',
   'house_users', 'world_homes', 'fitness_users', 'fitness_photos', 'games_users', 'connect_here', 'connect_seen', 'connect_days', 'connect_lists', 'connect_family',
-  'connect_blocks', 'connect_friends', 'connect_links', 'chill_plus', 'chill_packs', 'chill_users', 'chill_rings', 'connect_rings', 'world_players', 'lightworld_players', 'wae_prefs', 'wae_avatars',
+  'connect_blocks', 'connect_friends', 'connect_links', 'chill_plus', 'chill_packs', 'chill_users', 'chill_rings', 'connect_rings', 'world_players', 'lightworld_players', 'village_players', 'wae_prefs', 'wae_avatars',
 ]
 // 필드가 uid 인 것: [컬렉션, 필드, 'array' = 배열에 들어 있음]. 하위 컬렉션까지 지운다
 export const BY_FIELD = [
@@ -20,6 +20,7 @@ export const BY_FIELD = [
   ['world_chat', 'uid'], ['world_chat_log', 'uid'], ['world_visits', 'uid'], ['world_suggestions', 'uid'], ['world_boards', 'uid'], ['world_screens', 'uid'],
   ['world_ids', 'uid'] /* 옛 집 아이디(이제 EP 아이디로 합침) */, ['world_signals', 'from'], ['world_signals', 'to'],
   ['lightworld_chat', 'uid'], ['lightworld_chat_log', 'uid'], ['lightworld_visits', 'uid'], ['lightworld_signals', 'from'], ['lightworld_signals', 'to'],
+  ['village_chat', 'uid'], ['village_chat_log', 'uid'], ['village_visits', 'uid'], ['village_signals', 'from'], ['village_signals', 'to'],
 ]
 // 문서 id 가 `<uid>_…` 인 것
 export const BY_PREFIX = ['wae_records', 'chill_ai']

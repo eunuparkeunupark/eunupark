@@ -85,7 +85,7 @@ const shot = async (page, n) => { if (process.env.SHOT) await page.screenshot({ 
     rec('R5 더 보기로 옛 기록이 이어지고, 휴대폰에서 옆으로 넘치지 않는다', a === 100 && await page.isHidden('#recMore') && wide === 375 && gets.length === 2, { a, wide, gets });
     await ctx.close(); }
 
-  { const now = Date.now(), docs = { world_visits: [{ id: 'v1', uid: 'guest_1', name: 'Kid', at: now - 600000, last: now - 300000 }], lightworld_visits: [{ id: 'v2', uid: 'david', email: 'd@x.com', name: 'Dave2D', at: now - 600000, last: now }],
+  { const now = Date.now(), docs = { world_visits: [{ id: 'v1', uid: 'guest_1', name: 'Kid', at: now - 600000, last: now - 300000 }], lightworld_visits: [{ id: 'v2', uid: 'david', email: 'd@x.com', name: 'Dave2D', at: now - 600000, last: now }], village_visits: [{ id: 'v3', uid: 'david', email: 'd@x.com', name: 'DaveVillage', at: now - 600000, last: now }],
       world_players: [{ id: 'guest_1', name: 'Kid', x: 1, z: 2, ts: now }], world_chat_log: [{ id: 'c1', uid: 'guest_1', name: 'Kid', text: 'hello', ts: now }] };
     const rows = [...ROWS, { ...P.d, id: 'n1', svc: 'newapp', at: at(1), last: at(1) }];
     const { ctx, page, errors, gets } = await setup(browser, { docs, rows });
@@ -97,7 +97,7 @@ const shot = async (page, n) => { if (process.env.SHOT) await page.screenshot({ 
     rec('R9 서비스를 고르면 그 서비스만(하위 도구 포함, 새 서비스 버튼은 저절로), 사람과 같이 고를 수 있다', /Studio · Design/.test(st[0]) && memo.length === 1 && url === base + 'record?s=memo&u=david' && dw.join() === '13:00|World|<1분' && hid && !errors.length, { st, memo, url, dw, hid, errors });
     await page.click('#recAll'); await page.waitForSelector('#vrows tr'); const v = await page.innerText('#vrows'); await shot(page, 'admin-record-world');
     await page.click('#wsub [data-w=online]'); await page.waitForSelector('#orows .dot'); await page.click('#wsub [data-w=chat]'); await page.waitForSelector('#crows .txt'); const c = await page.innerText('#crows');
-    await page.click('#wsub [data-w=visits]'); await page.click('#wsite [data-s=lightworld]'); await page.waitForFunction(() => /Dave2D/.test(document.querySelector('#vrows').textContent));
+    await page.click('#wsub [data-w=visits]'); await page.click('#wsite [data-s=lightworld]'); await page.waitForFunction(() => /Dave2D/.test(document.querySelector('#vrows').textContent)); await page.click('#wsite [data-s=village]'); await page.waitForFunction(() => /DaveVillage/.test(document.querySelector('#vrows').textContent));
     await page.setViewportSize({ width: 375, height: 700 }); const wide = await page.evaluate(() => document.documentElement.scrollWidth); await shot(page, 'admin-record-world-phone'); await page.setViewportSize({ width: 1200, height: 800 });
     await page.goto(base + 'world'); await page.waitForSelector('#vrows tr');
     rec('R10 World 는 Record 안에서 접속(손님까지)·온라인·채팅·2D, 옛 /world 주소도 여기로, 위 메뉴에는 없음', /Kid/.test(v) && /hello/.test(c) && wide === 375 && page.url() === base + 'record?s=world' && !(await page.locator('nav.tabs [data-v=world]').count()) && await page.isHidden('#recBox') && !errors.length, { v, c, wide, url: page.url(), errors, gets });

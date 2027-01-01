@@ -1217,6 +1217,50 @@ test('lightworld: 채팅 기록·방문 기록은 본인 줄만 넣고 관리자
   await assertSucceeds(getDoc(doc(admin, 'lightworld_visits/v1')))
 })
 
+/* ───────────── village (village_*) ───────────── */
+const vp = (over = {}) => ({ sess: 's1', name: 'Eunu Park', handle: 'eunupark', photo: '', x: 3, z: -4, look: '134215', ry: 0, ts: 1, ...over })
+
+test('village: 접속자 표시는 본인 문서만, 모르는 필드는 거부', async () => {
+  await assertSucceeds(setDoc(doc(user('u1'), 'village_players/u1'), vp()))
+  await assertSucceeds(getDoc(doc(user('u2'), 'village_players/u1')))
+  await assertFails(getDoc(doc(anon(), 'village_players/u1')), '로그인 안 함')
+  await assertFails(setDoc(doc(user('u2'), 'village_players/u1'), vp()), '남의 문서')
+  await assertFails(setDoc(doc(user('u1'), 'village_players/u1'), vp({ sit: '1:2' })), '모르는 필드')
+  await assertFails(setDoc(doc(user('u1'), 'village_players/u1'), vp({ look: '<b>' })), '옷 번호 모양이 아님')
+  await assertFails(setDoc(doc(user('u1'), 'village_players/u1'), vp({ face: 'x' })), '얼굴은 서버에 두지 않음')
+  await assertFails(setDoc(doc(user('u1'), 'village_players/u1'), vp({ x: 'far' })), '위치가 숫자가 아님')
+  await assertSucceeds(deleteDoc(doc(user('u1'), 'village_players/u1')))
+})
+
+test('village: 신호·채팅은 world 와 같게', async () => {
+  await assertSucceeds(setDoc(doc(user('a'), 'village_signals/s1'), { from: 'a', to: 'b', data: '{}', ts: 1 }))
+  await assertFails(setDoc(doc(user('a'), 'village_signals/s2'), { from: 'b', to: 'a', data: '{}', ts: 1 }), '남인 척')
+  await assertFails(getDoc(doc(user('c'), 'village_signals/s1')), '제3자')
+  await assertSucceeds(deleteDoc(doc(user('b'), 'village_signals/s1')))
+  const now = Date.now()
+  await assertSucceeds(setDoc(doc(user('u1'), 'village_chat/m1'), { uid: 'u1', name: 'J', text: 'Hello', ts: now }))
+  await assertFails(setDoc(doc(user('u1'), 'village_chat/m2'), { uid: 'u2', name: 'J', text: 'hi', ts: now }), '남인 척')
+  await assertFails(deleteDoc(doc(user('u2'), 'village_chat/m1')), '1분 안 된 남의 글')
+  await assertSucceeds(setDoc(doc(user('u1'), 'village_chat/old'), { uid: 'u1', name: 'J', text: '옛 글', ts: now - 120000 }))
+  await assertSucceeds(deleteDoc(doc(user('u2'), 'village_chat/old')))
+})
+
+test('village: 채팅 기록·방문 기록은 본인 줄만 넣고 관리자만 읽음', async () => {
+  const admin = ssoUser('a1', 'tcoaep@gmail.com')
+  await assertSucceeds(setDoc(doc(user('u1'), 'village_chat_log/l1'), { uid: 'u1', email: '', handle: 'guest', name: 'J', text: 'Hello', ts: 1 }))
+  await assertFails(setDoc(doc(user('u1'), 'village_chat_log/l2'), { uid: 'u2', email: '', handle: 'guest', name: 'J', text: 'x', ts: 1 }), '남인 척')
+  await assertFails(getDoc(doc(user('u1'), 'village_chat_log/l1')), '일반 사용자는 못 읽음')
+  await assertFails(updateDoc(doc(user('u1'), 'village_chat_log/l1'), { text: 'edit' }), '고치기 없음')
+  await assertSucceeds(getDoc(doc(admin, 'village_chat_log/l1')))
+  await assertSucceeds(setDoc(doc(user('u1'), 'village_visits/v1'), { uid: 'u1', email: '', handle: 'guest', name: 'J', at: 10, last: 10 }))
+  await assertSucceeds(updateDoc(doc(user('u1'), 'village_visits/v1'), { last: 20 }))
+  await assertFails(updateDoc(doc(user('u1'), 'village_visits/v1'), { last: 5 }), 'last 줄이기')
+  await assertFails(updateDoc(doc(user('u1'), 'village_visits/v1'), { name: 'K' }), '이름 바꾸기')
+  await assertFails(updateDoc(doc(user('u2'), 'village_visits/v1'), { last: 30 }), '남의 줄')
+  await assertFails(getDoc(doc(user('u1'), 'village_visits/v1')), '일반 사용자는 못 읽음')
+  await assertSucceeds(getDoc(doc(admin, 'village_visits/v1')))
+})
+
 /* ───────────── chill (chill_*) ───────────── */
 const cs = (over = {}) => ({ sess: 's1', mic: true, cam: false, at: 1, name: 'Jason', photo: '', ts: 1, ...over })
 
@@ -1517,7 +1561,7 @@ const blocked = (uid, ms = Date.now() + 3600e3, more = {}) => user(uid, { blocke
 
 test('손님·익명 계정은 chill 만 쓰고 world(회원만)·회원용 컬렉션은 못 쓴다', async () => {
   for (const db of [guest('g1'), anonAcct('g1')]) {
-    for (const p of ['world', 'lightworld']) {
+    for (const p of ['world', 'lightworld', 'village']) {
       await assertFails(setDoc(doc(db, p + '_chat/' + Math.random()), { uid: 'g1', name: 'J', text: 'hi', ts: 1 }), p)
       await assertFails(getDocs(collection(db, p + '_chat')), p)
       await assertFails(getDocs(collection(db, p + '_players')), p)
@@ -1546,7 +1590,7 @@ test('정지·밴(blocked 클레임)된 계정은 자기 문서도 못 쓰고, �
 test('방문·채팅 기록의 이메일은 비우거나 내 것만', async () => {
   const v = { uid: 'u1', email: 'u1@x.com', handle: 'u1', name: 'J', at: 100, last: 100 }
   const c = { uid: 'u1', email: 'u1@x.com', handle: 'u1', name: 'J', text: 'x', ts: 1 }
-  for (const p of ['world', 'lightworld']) {
+  for (const p of ['world', 'lightworld', 'village']) {
     await assertSucceeds(setDoc(doc(ssoUser('u1', 'u1@x.com'), p + '_visits/a'), { ...v, email: 'U1@x.com' }), '대소문자는 달라도 됨')
     await assertSucceeds(setDoc(doc(googleUser('u1', 'u1@x.com'), p + '_visits/b'), v), '옛 팝업 로그인')
     await assertSucceeds(setDoc(doc(user('u1'), p + '_visits/c'), { ...v, email: '' }), '이메일 비움')

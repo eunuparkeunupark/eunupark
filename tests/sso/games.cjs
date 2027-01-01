@@ -86,27 +86,5 @@ const user = p => p.evaluate(() => window.WhyAuth && window.WhyAuth.user);
     await page.evaluate(() => window.WhyAuth.signOut()); await page.waitForTimeout(800); const u = await user(page); const calls = await page.evaluate(() => window.__fb.calls);
     rec('G6 로그아웃 → POST /api/logout + Firebase signOut, user=null', reqs.includes('POST /api/logout') && calls.includes('signOut') && u === null, { reqs, calls, u }); await ctx.close(); }
   await browser.close();
-  // Village: 로우폴리 로비 → 섬 산책(상점·광산·생산은 잠시 뺌). 3D 라서 소프트웨어 WebGL 로 따로 연다
-  { const b3 = await chromium.launch({ args: ['--host-resolver-rules=MAP whygames.eunupark.com 127.0.0.1', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-    const ready = p => p.waitForFunction(() => window.village && !document.body.classList.contains('boot'), null, { timeout: 60000 });
-    const ctx = await b3.newContext({ viewport: { width: 900, height: 600 } }); const { page, errors } = await setup(ctx, { session: { value: U } });
-    await page.addInitScript(() => { if (!localStorage.getItem('red-border-village-v1')) localStorage.setItem('red-border-village-v1', 'OLD'); });
-    await page.goto(base + '/village/'); await ready(page);
-    const btns = await page.locator('#lobby .lb-btn').allInnerTexts();
-    await page.click('#lbLook'); await page.locator('.lk-card').nth(2).click(); await page.keyboard.press('Escape');
-    await page.fill('#lbName', '은우'); await page.keyboard.press('Enter'); await page.waitForFunction(() => window.village.mode === 'play');
-    const at = () => page.evaluate(() => ({ x: village.P.x, z: village.P.z, hair: village.look.hair, old: localStorage.getItem('red-border-village-v1'), tag: document.getElementById('tag').textContent }));
-    const a = await at(); await page.keyboard.down('KeyS'); await page.waitForFunction(z => village.P.z > z + 1, a.z, { timeout: 20000 }).catch(() => {}); await page.keyboard.up('KeyS'); const c = await at();
-    rec('G7 Village 로비: 캐릭터 수정·입장만 있고, 이름·머리를 정해 들어가면 걸어 다님(옛 저장은 그대로)', btns.join() === '캐릭터 수정,입장' && c.z > a.z + 1 && c.hair === 2 && c.tag === '은우' && c.old === 'OLD' && !errors.length, { btns, a, c, errors });
-    await page.evaluate(() => { Object.assign(village.P, { x: 2, z: 54 }); village.view.yaw = 0; }); await page.keyboard.down('KeyS'); const fell = await page.waitForFunction(() => village.P.y < -10, null, { timeout: 30000 }).then(() => true, () => false); await page.keyboard.up('KeyS');
-    await page.waitForFunction(() => village.P.y > 0, null, { timeout: 30000 }).catch(() => {}); const sq = await at(); await page.click('#toLobby'); const back = await page.evaluate(() => village.mode); await page.reload(); await ready(page);
-    rec('G8 Village: 섬 끝은 낭떠러지라 떨어지면 광장으로 돌아오고, 로비 버튼으로 돌아오고, 이름·머리가 남아 있음', fell && Math.hypot(sq.x, sq.z) < 10 && back === 'lobby' && await page.inputValue('#lbName') === '은우' && await page.evaluate(() => village.look.hair) === 2, { fell, sq, back });
-    await ctx.close();
-    const m = await b3.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }); const t = await setup(m, { session: { value: U } });
-    await t.page.goto(base + '/village/'); await ready(t.page); await t.page.tap('#lbGo'); await t.page.waitForFunction(() => window.village.mode === 'play');
-    const z0 = await t.page.evaluate(() => village.P.z), cdp = await m.newCDPSession(t.page), touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 90, y }] });
-    await touch('touchStart', 600); await touch('touchMove', 650); await t.page.waitForFunction(z => village.P.z > z + 1, z0, { timeout: 20000 }).catch(() => {}); const z1 = await t.page.evaluate(() => village.P.z); await touch('touchEnd');
-    rec('G9 Village 휴대폰: 왼쪽을 끌면 조이스틱으로 걷고 떼면 사라짐, 점프 버튼', z1 > z0 + 1 && await t.page.locator('#jump').isVisible() && !(await t.page.locator('#stick').isVisible()) && !t.errors.length, { z0, z1, e: t.errors });
-    await b3.close(); }
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();

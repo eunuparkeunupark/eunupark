@@ -22,6 +22,7 @@ const APPS = {
   connectmotion: { port: 8794, dir: 'apps/connect/public' }, // 화면 전환·손가락 동작·바로 바뀌는 좋아요
   studiolink: { port: 8792, dir: 'apps/connect/public' }, // Connect 의 사진·영상·음악을 EP Studio 에서 고쳐 오기
   games: { port: 8772, dir: 'apps/games' },
+  village: { port: 8795, dir: 'apps/games' }, // Games 의 Village(3D·P2P)
   studio: { port: 8773, dir: 'apps/studio' },
   design: { port: 8774, dir: 'apps/studio' },
   video: { port: 8775, dir: 'apps/studio' },

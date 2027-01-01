@@ -1,0 +1,93 @@
+// Everything on top of the 3D view: who is here, the emote/dance wheel, settings, photo, little map.
+import { HOUSES, MILL, PATHS, PLAZA, POND, edge, faceSquare } from '../low/land';
+import { DANCES, EMOTES, type Move } from './moves';
+import { prefs, setPref, type Prefs } from './prefs';
+import { sound } from './sound';
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const el = <T extends HTMLElement>(html: string) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild as T; };
+/** one panel at a time; Esc or a tap outside closes it */
+let shown: { el: HTMLElement; done: () => void } | null = null;
+export const panel = {
+  get open() { return !!shown; },
+  show(e: HTMLElement, done: () => void = () => {}) { panel.close(); shown = { el: e, done }; e.hidden = false; },
+  close() { const s = shown; if (!s) return false; shown = null; s.el.hidden = true; s.done(); return true; },
+};
+
+// ---------- emotes (E) and dances (R) ----------
+export function makeWheel(onPick: (m: Move) => void, closed: () => void) {
+  const box = $('wheel'), R = 150, C = 160, at = (i: number, k: number) => { const a = ((-112.5 + i * 45) * Math.PI) / 180; return `${(C + R * k * Math.cos(a)).toFixed(1)} ${(C + R * k * Math.sin(a)).toFixed(1)}`; };
+  let list = EMOTES;
+  const draw = () => {
+    const wedge = (m: Move, i: number) => { const a = ((-90 + i * 45) * Math.PI) / 180, x = C + Math.cos(a) * R * 0.68, y = C + Math.sin(a) * R * 0.68; return `<g class="wg" role="button" tabindex="0" aria-label="${m.n}" data-i="${i}"><path d="M${at(i, 0.3)}L${at(i, 1)}L${at(i + 1, 1)}L${at(i + 1, 0.3)}Z"/><text x="${x}" y="${y - 9}" class="k">${i + 1}</text><text x="${x}" y="${y + 9}">${m.n}</text></g>`; };
+    box.innerHTML = `<div class="wh"><svg viewBox="0 0 320 320">${list.map(wedge).join('')}</svg><div class="wh-t"><button type="button" data-l="e" class="${list === EMOTES ? 'on' : ''}">감정</button><button type="button" data-l="d" class="${list === DANCES ? 'on' : ''}">댄스</button></div></div>`;
+  };
+  const choose = (i: number) => { const m = list[i]; if (!m) return; panel.close(); onPick(m); };
+  box.addEventListener('click', (e) => { const t = e.target as Element, g = t.closest('[data-i]'), l = t.closest<HTMLElement>('[data-l]'); if (g) choose(+g.getAttribute('data-i')!); else if (l) { list = l.dataset.l === 'e' ? EMOTES : DANCES; draw(); } else if (t === box) panel.close(); });
+  box.addEventListener('keydown', (e) => { const g = (e.target as Element).closest?.('[data-i]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); choose(+g.getAttribute('data-i')!); } });
+  return {
+    get open() { return !box.hidden; },
+    toggle(which: 'e' | 'd') { const l = which === 'e' ? EMOTES : DANCES; if (!box.hidden && list === l) { panel.close(); return; } list = l; draw(); if (box.hidden) panel.show(box, closed); },
+    key(code: string) { const n = /^(?:Digit|Numpad)([1-8])$/.exec(code); if (n) choose(+n[1] - 1); return !!n; },
+  };
+}
+
+// ---------- settings (I) ----------
+export function makeSettings(o: { closed: () => void; lobby: () => void; photo: () => void; blocked: (() => void) | null }) {
+  const box = $('settings');
+  const slide = (k: keyof Prefs, n: string, a: number, b: number, s: number) => `<label><span>${n}</span><input type="range" data-k="${k}" min="${a}" max="${b}" step="${s}"><em></em></label>`, tick = (k: keyof Prefs, n: string) => `<label><span>${n}</span><input type="checkbox" data-k="${k}"></label>`;
+  box.innerHTML = `<div class="sp" role="dialog" aria-label="설정"><h2>설정</h2>
+    <h3>소리</h3>${slide('voice', '사람들 목소리', 0, 1, 0.01)}${slide('mic', '내 목소리', 0, 2, 0.01)}${slide('sfx', '효과음', 0, 1, 0.01)}
+    <label><span>마이크</span><select data-k="micId"><option value="">기본 마이크</option></select></label>
+    <label><span>잡음 줄이기</span><select data-k="nr"><option value="0">끄기</option><option value="1">보통</option><option value="2">강하게</option></select></label>
+    <h3>화면</h3>${slide('sens', '둘러보기 감도', 0.2, 3, 0.05)}${tick('invY', '상하 반전')}${slide('fov', '시야각', 45, 100, 1)}${tick('tags', '이름표')}${tick('map', '지도')}
+    <div class="sp-a"><button type="button" class="w-btn" data-b="photo">사진 찍기</button><button type="button" class="w-btn" data-b="blocked">차단한 사람</button><button type="button" class="w-btn" data-b="lobby">로비로</button><button type="button" class="w-btn w-primary" data-b="back">닫기</button></div></div>`;
+  const paint = () => box.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-k]').forEach((i) => { const k = i.dataset.k as keyof Prefs, v = prefs[k]; if (i instanceof HTMLInputElement && i.type === 'checkbox') i.checked = !!v; else i.value = String(v); const em = i.parentElement!.querySelector('em'); if (em) em.textContent = k === 'fov' ? String(v) : Math.round(+v * 100) + '%'; });
+  box.addEventListener('input', (e) => { const i = e.target as HTMLInputElement, k = i.dataset.k as keyof Prefs; if (!k) return; setPref({ [k]: i.type === 'checkbox' ? i.checked : k === 'micId' ? i.value : +i.value }); paint(); });
+  box.addEventListener('click', (e) => { const t = e.target as HTMLElement, b = t.closest<HTMLElement>('[data-b]')?.dataset.b; if (!b && t !== box) return; panel.close(); if (b === 'lobby') o.lobby(); else if (b === 'photo') o.photo(); else if (b === 'blocked') o.blocked?.(); });
+  return {
+    toggle() {
+      if (!box.hidden) { panel.close(); return; } box.querySelector<HTMLElement>('[data-b=blocked]')!.hidden = !o.blocked; paint(); panel.show(box, o.closed);
+      navigator.mediaDevices?.enumerateDevices().then((d) => { const s = box.querySelector<HTMLSelectElement>('[data-k=micId]')!; s.replaceChildren(new Option('기본 마이크', ''), ...d.filter((x) => x.kind === 'audioinput' && x.deviceId && x.deviceId !== 'default').map((x, i) => new Option(x.label || `마이크 ${i + 1}`, x.deviceId))); s.value = prefs.micId; if (s.selectedIndex < 0) s.value = ''; }).catch(() => {});
+    },
+  };
+}
+
+// ---------- photo (C) ----------
+export function makePhoto(canvas: HTMLCanvasElement, render: () => void, closed: () => void, shot: () => void) {
+  const box = $('photo'), cv = box.querySelector('canvas')!; let raw: HTMLCanvasElement | null = null, ratio = 1;
+  const draw = () => { if (!raw) return; let w = raw.width, h = w / ratio; if (h > raw.height) { h = raw.height; w = h * ratio; } const p = Math.round(Math.min(w, h) * 0.05); cv.width = Math.round(w) + p * 2; cv.height = Math.round(h) + p * 2; const x = cv.getContext('2d')!; x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(raw, (raw.width - w) / 2, (raw.height - h) / 2, w, h, p, p, Math.round(w), Math.round(h)); box.querySelectorAll<HTMLElement>('[data-r]').forEach((b) => b.classList.toggle('on', +b.dataset.r! === ratio)); };
+  box.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement, b = t.closest<HTMLElement>('button'); if (!b) { if (t === box) panel.close(); return; }
+    if (b.dataset.r) { ratio = +b.dataset.r; draw(); } else cv.toBlob((f) => { if (!f) return; const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = `village-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '')}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); });
+  });
+  return { shoot() { if (!box.hidden) { panel.close(); return; } render(); raw = document.createElement('canvas'); raw.width = canvas.width; raw.height = canvas.height; raw.getContext('2d')!.drawImage(canvas, 0, 0); sound.shutter(); shot(); draw(); panel.show(box, closed); } };
+}
+
+// ---------- who is here ----------
+export function makeList(o: { report: (uid: string, name: string) => void }) {
+  const box = $('people'); let open = false, was = '';
+  box.addEventListener('click', (e) => { const r = (e.target as Element).closest<HTMLElement>('[data-u]'); if (r) { o.report(r.dataset.u!, r.dataset.n!); return; } open = !open; was = ''; });
+  return (rows: { uid: string; name: string; loud: boolean }[], me: string, bad: boolean) => {
+    const few = matchMedia('(max-width: 560px)').matches ? 3 : 6, key = JSON.stringify([rows, me, open, bad, few]); if (key === was) return; was = key; box.hidden = false;
+    const line = (n: string, c = '') => { const d = document.createElement('div'); d.className = 'pl ' + c; const s = document.createElement('span'); s.textContent = n; d.append(s); return d; };
+    const head = document.createElement('button'); head.type = 'button'; head.className = 'ph'; head.textContent = bad ? '연결 안 됨' : `Online ${rows.length + 1}`; head.classList.toggle('bad', bad); head.setAttribute('aria-expanded', String(open));
+    const list = (open ? rows : rows.slice(0, few)).map((r) => { const d = line(r.name || '…', r.loud ? 'loud' : ''); if (open) { const b = document.createElement('button'); b.type = 'button'; b.dataset.u = r.uid; b.dataset.n = r.name; b.textContent = '신고·차단'; d.append(b); } return d; });
+    box.replaceChildren(head, line(me || '나', 'me'), ...list, ...(!open && rows.length > few ? [line(`+${rows.length - few}`, 'more')] : []));
+  };
+}
+
+// ---------- little map: you in the middle, looking up ----------
+export function makeMap() {
+  const cv = $<HTMLCanvasElement>('map'), D = 2, W = 168, S = 2.6, N = 124; cv.width = cv.height = W * D; const g = cv.getContext('2d')!;
+  const bg = document.createElement('canvas'); bg.width = bg.height = N * S * D; const b = bg.getContext('2d')!; b.scale(S * D, S * D); b.translate(N / 2, N / 2);
+  b.beginPath(); for (let i = 0; i <= 120; i++) { const a = (i / 120) * Math.PI * 2, x = Math.cos(a), z = Math.sin(a), r = 1 / edge(x, z); b.lineTo(x * r, z * r); } b.fillStyle = '#9fd07e'; b.fill();
+  b.strokeStyle = '#e2cf9f'; b.lineWidth = 2.6; b.lineCap = b.lineJoin = 'round'; for (const p of PATHS) { b.beginPath(); p.forEach(([x, z]) => b.lineTo(x, z)); b.stroke(); }
+  const dot = (x: number, z: number, r: number, c: string) => { b.beginPath(); b.arc(x, z, r, 0, 7); b.fillStyle = c; b.fill(); }; dot(0, 0, PLAZA, '#eadfc4'); dot(0, 0, 3.3, '#7fd2e6'); dot(POND.x, POND.z, POND.r, '#7fd2e6'); dot(MILL.x, MILL.z, 2.6, '#f4ead8');
+  for (const h of HOUSES) { b.save(); b.translate(h.x, h.z); b.rotate(-faceSquare(h.x, h.z)); b.fillStyle = h.roof; b.fillRect(-h.w / 2, -h.d / 2, h.w, h.d); b.restore(); }
+  return (me: { x: number; z: number }, yaw: number, others: Iterable<{ x: number; z: number }>) => {
+    cv.hidden = !prefs.map; if (cv.hidden) return; const k = S * D; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W * D, W * D); g.translate((W * D) / 2, (W * D) / 2); g.rotate(yaw); g.translate(-me.x * k, -me.z * k); g.drawImage(bg, (-N / 2) * k, (-N / 2) * k);
+    for (const o of others) { g.beginPath(); g.arc(o.x * k, o.z * k, 4 * D, 0, 7); g.fillStyle = '#16181d'; g.fill(); g.lineWidth = 2 * D; g.strokeStyle = '#fff'; g.stroke(); }
+    g.setTransform(1, 0, 0, 1, (W * D) / 2, (W * D) / 2); g.beginPath(); g.moveTo(0, -8 * D); g.lineTo(6 * D, 6 * D); g.lineTo(0, 3 * D); g.lineTo(-6 * D, 6 * D); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 2 * D; g.strokeStyle = '#16181d'; g.lineJoin = 'round'; g.stroke();
+  };
+}

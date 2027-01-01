@@ -122,7 +122,7 @@ function plaza(L: Lump) {
     for (let k = 0; k < n; k++) {
       const s = new THREE.Shape(), t0 = off + (k / n) * Math.PI * 2 + 0.045 / a0, t1 = off + ((k + 1) / n) * Math.PI * 2 - 0.045 / a0;
       [[a0, t0], [a1, t0], [a1, t1], [a0, t1]].forEach(([q, t], j) => (j ? s.lineTo(Math.cos(t) * q, Math.sin(t) * q) : s.moveTo(Math.cos(t) * q, Math.sin(t) * q)));
-      const g = new THREE.ExtrudeGeometry(s, { depth: 0.3, bevelEnabled: false }).toNonIndexed();
+      const g = new THREE.ExtrudeGeometry(s, { depth: 0.3, bevelEnabled: false });
       L.add(g, i === rings.length - 1 ? '#a8936f' : tones[Math.floor(r() * 4)], { at: [0, ground(0, 0) + 0.1 + r() * 0.015, 0], rot: [Math.PI / 2, 0, 0], tint: 0.03 }); g.dispose();
     }
   }
@@ -185,6 +185,7 @@ function makeBird() {
   const l = wing(-1), r = wing(1); g.add(new Lump(3).ico(0.12, 0, '#f7f6f2', { s: [0.7, 0.7, 2] }).mesh(false, false), l, r); return { g, l, r };
 }
 
+export interface Seat { x: number; y: number; z: number; ry: number }
 export function buildVillage(opts: { light: boolean }) {
   const scene = new THREE.Scene(), walls = new Walls(), r = rng(77), smokeAt: THREE.Vector3[] = [];
   // sky: a faceted dome, pale at the horizon
@@ -196,7 +197,9 @@ export function buildVillage(opts: { light: boolean }) {
   scene.add(sun, sun.target, new THREE.HemisphereLight('#e9f3ff', '#c3c29a', 1.95));
   scene.add(makeGround());
 
-  const L = new Lump(40);
+  const L = new Lump(40), seats: Seat[] = [];
+  /** two places side by side; (x, z) is the middle of the seat, `out` how far it sits from there towards the front */
+  const sitAt = (x: number, z: number, ry: number, top: number, out: number) => { for (const k of [-0.43, 0.43]) seats.push({ x: x + k * Math.cos(ry) + out * Math.sin(ry), z: z - k * Math.sin(ry) + out * Math.cos(ry), y: ground(x, z) + top, ry }); };
   plaza(L);
   L.at({ at: [0, ground(0, 0) + 0.05, 0] }, () => fountain(L)); walls.add({ x: 0, z: 0, r: 3.5, h: 1.2 });
   for (const h of HOUSES) { house(L, h, r, smokeAt); walls.add({ x: h.x, z: h.z, w: h.w + 0.3, d: h.d + 0.3, ry: faceSquare(h.x, h.z), h: h.h + 2.4 }); }
@@ -218,7 +221,7 @@ export function buildVillage(opts: { light: boolean }) {
   walls.add({ x: MILL.x, z: MILL.z, r: 2.5, h: 8 });
 
   // a bench at the end of the south path, looking out over nothing
-  bench(L, -2.6, 50.5, 0); walls.add({ x: -2.6, z: 50.5, w: 1.8, d: 0.7, ry: 0, h: 1 });
+  bench(L, -2.6, 50.5, 0); sitAt(-2.6, 50.5, 0, 0.6, 0.02); walls.add({ x: -2.6, z: 50.5, w: 1.8, d: 0.7, ry: 0, h: 1 });
 
   // signpost, well, campfire
   L.at({ at: [3.1, ground(3.1, 11.5), 11.5], rot: [0, -0.3, 0] }, () => L.cyl(0.09, 0.11, 2.1, 6, DARK).box(1.1, 0.3, 0.09, '#b98a57', { at: [0.32, 1.75, 0.08] }).box(1.0, 0.28, 0.09, '#a9713f', { at: [-0.3, 1.36, 0.08], rot: [0, 0.3, 0] })); walls.add({ x: 3.1, z: 11.5, r: 0.15, h: 2 });
@@ -235,14 +238,14 @@ export function buildVillage(opts: { light: boolean }) {
     for (let i = 0; i < 4; i++) L.cyl(0.08, 0.1, 0.95, 5, DARK, { at: [Math.sin(i * 1.57) * 0.4, 0.05, Math.cos(i * 1.57) * 0.4], rot: [-Math.cos(i * 1.57) * 0.6, 0, Math.sin(i * 1.57) * 0.6] });
     for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.78; L.cyl(0.27, 0.27, 1.7, 7, WOOD, { at: [Math.sin(a) * 2.3 - Math.cos(a) * 0.85, 0.24, Math.cos(a) * 2.3 + Math.sin(a) * 0.85], rot: [0, a, -Math.PI / 2], tint: 0.1 }); }
   }); walls.add({ x: fx, z: fz, r: 0.95, h: 0.5 });
-  for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.78; walls.add({ x: fx + Math.sin(a) * 2.3, z: fz + Math.cos(a) * 2.3, w: 1.8, d: 0.5, ry: a, h: 0.5 }); }
+  for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.78; walls.add({ x: fx + Math.sin(a) * 2.3, z: fz + Math.cos(a) * 2.3, w: 1.8, d: 0.5, ry: a, h: 0.5 }); sitAt(fx + Math.sin(a) * 2.3, fz + Math.cos(a) * 2.3, a + Math.PI, 0.5, 0); }
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true });
   ['#f0642f', '#f7a536', '#ffe08a'].forEach((c, i) => { const m = new THREE.Mesh(new Lump(1).cyl(0, 0.34 - i * 0.09, 1 - i * 0.22, 5, c, { tint: 0.1 }).geometry(), glow); m.position.set(fx + (i - 1) * 0.07, fy + 0.12 + i * 0.02, fz + i * 0.1); flames.push(m); scene.add(m); });
 
   // plaza furniture
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + 0.39, x = Math.sin(a) * (PLAZA + 0.9), z = Math.cos(a) * (PLAZA + 0.9);
-    if (i % 2) { lamp(L, x, z); walls.add({ x, z, r: 0.2, h: 3 }); } else { const k = PLAZA - 1.15, bx = Math.sin(a) * k, bz = Math.cos(a) * k; bench(L, bx, bz, a + Math.PI); walls.add({ x: bx, z: bz, w: 1.8, d: 0.7, ry: a + Math.PI, h: 1 }); }
+    if (i % 2) { lamp(L, x, z); walls.add({ x, z, r: 0.2, h: 3 }); } else { const k = PLAZA - 1.15, bx = Math.sin(a) * k, bz = Math.cos(a) * k; bench(L, bx, bz, a + Math.PI); sitAt(bx, bz, a + Math.PI, 0.6, 0.02); walls.add({ x: bx, z: bz, w: 1.8, d: 0.7, ry: a + Math.PI, h: 1 }); }
     for (const s of [-1, 1]) { const b = a + s * 0.17, px = Math.sin(b) * (PLAZA + 0.9), pz = Math.cos(b) * (PLAZA + 0.9); bush(L, px, pz, 0.8 + r() * 0.3, r() < 0.5 ? '#5f9f45' : '#4f9246'); walls.add({ x: px, z: pz, r: 0.5, h: 0.6 }); }
   }
   for (const [x, z] of [[2.8, 19], [0.6, 28], [-12.5, -3], [13.5, 3.2], [-19.5, -12], [22, 8.8], [3, 41], [-23, 9.8], [24, -8.2], [10.2, -25], [-7, 30], [12, 33.8]]) { lamp(L, x, z); walls.add({ x, z, r: 0.2, h: 3 }); }
@@ -314,5 +317,5 @@ export function buildVillage(opts: { light: boolean }) {
     const q = 60 / sun.shadow.mapSize.x, fx2 = Math.round(me.x / q) * q, fz2 = Math.round(me.z / q) * q;
     sun.target.position.set(fx2, 0, fz2); sun.position.set(fx2 + 24, 46, fz2 + 30);
   };
-  return { scene, walls, sun, update, FLAT, PATHS };
+  return { scene, walls, sun, seats, update, FLAT, PATHS };
 }
