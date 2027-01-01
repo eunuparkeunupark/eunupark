@@ -338,6 +338,7 @@ const { base, setup, U, SEED, loggedOutView, profileLoggedOut } = require('./con
     // 오늘 칸이 Today 탭의 .today 스타일을 물려받아 화면만큼 커진 적이 있다
     await page.goto(base + '/#/u/jdavid'); await page.waitForTimeout(1200); // 글이 있어야 달력이 뜬다
     await page.locator('.view-btn[data-k=calendar]').click({ timeout: 5000 }); await page.waitForTimeout(400);
+    for (let i = 0; i < 3 && !(await page.locator('.cal-cell.is-today').count()); i++) { await page.click('.cal-head [aria-label="Next month"]'); await page.waitForTimeout(400); } // 마지막 글이 있는 달부터 열려서 월초에는 지난달이 보인다
     const cal = await page.evaluate(() => { const r = (e) => { const b = e.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; }; const t = document.querySelector('.cal-cell.is-today'); const o = document.querySelector('.cal-cell:not(.blank):not(.is-today)'); return t && o && { today: r(t), other: r(o) }; });
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/connect-calendar.png' });
     rec('C17b 달력의 오늘 칸은 다른 날과 같은 크기', !!cal && Math.abs(cal.today[0] - cal.other[0]) <= 1 && Math.abs(cal.today[1] - cal.other[1]) <= 1, cal); await ctx.close(); }
