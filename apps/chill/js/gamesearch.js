@@ -6,6 +6,8 @@ export const WORDS = {
   rope: '한 줄 탈출,줄 탈출,점프맵,로프,밧줄,협동,같이 점프,픽셀파크,파쿠르,rope escape,jump map,pico park,chained together,parkour,co-op',
   dub: '더빙 게임,성우,목소리 연기,녹음,만화 더빙,애니,대사,dubbing,voice acting,voice over',
   iron: '철인 3종,철인삼종,트라이애슬론,허들,수영,자전거,장애물 달리기,올림픽,점프,triathlon,running,hurdles,olympics',
+  snake: '지렁이 게임,지렁이 키우기,지렁이,뱀,뱀 게임,스네이크,슬리더,snake battle,snake,slither io,worms',
+  jumprope: '줄넘기,단체 줄넘기,긴 줄넘기,꼬마야 꼬마야,오징어 게임 줄넘기,점프,뛰기,운동,jump rope,skipping rope,double dutch',
   land: '땅따먹기,땅 먹기,영역 싸움,색칠,종이 땅,스플래툰,land grab,paper io,splix,territory,splatoon',
   tele: '텔레스트레이션,그림 이어 그리기,그림 전달,갈틱폰,릴레이 그림,말 전하기,그림,sketch and pass,gartic phone,telestrations,telephone,drawing,따라 그리기,애니메이션,깜깜이,친구 그리기,이야기 그리기,배경과 주인공,빠진 조각,머리 몸통 다리,샌드위치,다 같이 한 장,명작 대결,animation,masterpiece,exquisite corpse',
   face: '표정 따라하기,표정,얼굴 흉내,이모지 따라하기,윙크,copy the face,expression,emoji,mimic',

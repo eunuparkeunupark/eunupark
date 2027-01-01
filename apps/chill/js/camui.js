@@ -10,11 +10,13 @@ import { G as MG, mgSet, mgOff, initMugung } from './mugungui.js';
 import { items, FOOD } from './games/yum.js';
 import { lo, hi } from './games/orange.js';
 import { D, dodgeSet, dodgeOff } from './dodgeui.js';
+import { J, initJump, jrSet, jrOff, setHand, canHand } from './jumpui.js';
+import { askMotion } from './danceui.js';
 
-export const CAM_KEYS = ['orange', 'stare', 'cham', 'mugung', 'yum', 'parts', 'dodge']; // 캠을 켜고 하는 게임
+export const CAM_KEYS = ['orange', 'stare', 'cham', 'mugung', 'yum', 'parts', 'dodge', 'jumprope']; // 캠을 켜고 하는 게임
 export const OWN_TILES = ['orange', 'stare', 'cham']; // 캠 칸을 이 화면이 직접 그리는 게임(위 캠 줄을 숨김)
 let A = null; // { call, games, me, nameOf, photoOf, streamOf, toast }
-export function initCam(o) { A = o; initMugung(o, (r, u) => shots.get(`${r}|${u}`) || ''); }
+export function initCam(o) { A = o; initJump(o); initMugung(o, (r, u) => shots.get(`${r}|${u}`) || ''); }
 const isBot = (u) => String(u).startsWith('bot:');
 const setT = (el, t) => { if (el.textContent !== t) el.textContent = t; };
 const setH = (el, h) => { if (el._h !== h) { el._h = h; el.innerHTML = h; } };
@@ -101,7 +103,7 @@ function caught(extra = {}) {
   send({ a: 'out', r, ...extra });
 }
 function frame() {
-  const s = S; if (!s) return;
+  const s = S; if (!s || s.key === 'jumprope') return; // 줄넘기는 jumpui.js 가 직접 봄
   const now = Date.now(), face = (C.lm || s.key === 'orange') && now - C.seen < 250;
   if (M.round !== s.round) Object.assign(M, { round: s.round, base: [], hold: 0, sent: false, peak: 0, acc: 0, over: 0, hidden: 0 });
   if (M.cam !== s.id && (s.key === 'mugung' ? C.frames > 3 : face)) { M.cam = s.id; send({ a: 'cam' }); }
@@ -183,6 +185,7 @@ function yumDraw() {
 const P = { k: 0, g: [null, null, null], round: '', shot: '' };
 const PART = [tr('눈', 'Eyes'), tr('코', 'Nose'), tr('입', 'Mouth')];
 node.addEventListener('click', (e) => {
+  if (e.target.closest('[data-hand]')) { const on = !J.hand; (on ? askMotion() : Promise.resolve()).then(() => { setHand(on); mount(node.parentNode?.parentNode, last); }); return; } // 아이폰은 누른 순간에만 권한을 물을 수 있음
   const b = e.target.closest('[data-k],[data-w]'); if (!b || !S || S.key !== 'parts' || S.ph !== 'guess') return;
   if (b.dataset.k != null) P.k = +b.dataset.k;
   else { P.g[P.k] = b.dataset.w; send({ a: 'g', r: S.round, k: P.k, v: b.dataset.w }); const n = [1, 2, 3].map((d) => (P.k + d) % 3).find((i) => !P.g[i]); if (n != null) P.k = n; }
@@ -195,12 +198,12 @@ export function mount(root, p) {
   last = p;
   const s0 = p && CAM_KEYS.includes(p.game) && p.s ? p.s : null, slot = root && root.querySelector && root.querySelector('.cb-slot');
   if (slot && node.parentNode !== slot) slot.appendChild(node);
-  if (!s0 || !A) { if (S || phase) { S = null; Y.s = null; dodgeOff(); mgOff(); phase = ''; sense(null, null); for (const [, t] of tiles) { t.video.srcObject = null; t.src = null; } } return; }
+  if (!s0 || !A) { if (S || phase) { S = null; Y.s = null; dodgeOff(); mgOff(); jrOff(); phase = ''; sense(null, null); for (const [, t] of tiles) { t.video.srcObject = null; t.src = null; } } return; }
   const s = s0, key = p.game, me = A.me.uid, over = p.phase === 'over' || s.ph === 'end', mine = s.order.includes(me) && !over; s.key = key;
   const now = Date.now(), nm = (u) => p.names?.[u] || A.nameOf(u), left = s.until - now;
   if (key === 'stare') s.start = s.until - s.max;
-  S = mine ? s : null; node.dataset.g = key; node.classList.toggle('over', over);
-  sense(A.call, mine ? (key === 'mugung' ? 'move' : key === 'orange' ? 'hands' : 'face') : null, frame);
+  S = mine ? s : null; node.dataset.g = key; node.classList.toggle('over', over); node.classList.toggle('bare', key === 'jumprope' && !over && s.ph !== 'reveal');
+  sense(A.call, mine ? (key === 'jumprope' ? (J.hand ? null : 'jump') : key === 'mugung' ? 'move' : key === 'orange' ? 'hands' : 'face') : null, frame);
   if (mine && camGame !== s.id) { camGame = s.id; if (!A.call.S.cam) A.call.toggleCam().then((ok) => { if (!ok) A.toast(tr('카메라를 켤 수 없어요', "Can't turn on the camera")); }); }
   const ph = `${s.id}|${s.n}|${s.try || 0}|${s.ph}|${over}`, fresh = ph !== phase; phase = ph; // 단계가 막 바뀜(소리·찍기 한 번)
   setT(nEl, over || !s.total || !s.n ? '' : `${s.n}/${s.total}`);
@@ -208,8 +211,8 @@ export function mount(root, p) {
   setH(sec, timed ? `<span data-until="${s.until}"></span>` : ''); if (timed) setT(sec.firstChild, String(Math.max(0, Math.ceil(left / 1000))));
   const count = !over && s.ph === 'show' && left < 3050 ? String(Math.max(1, Math.ceil(left / 1000))) : '';
   if (cd.textContent !== count) { setT(cd, count); if (count) { cd.style.animation = 'none'; void cd.offsetWidth; cd.style.animation = ''; sound.tick(count === '1', false); } }
-  mid.hidden = over || !['mugung', 'yum', 'parts', 'dodge'].includes(key);
-  const only = ['yum', 'parts', 'dodge', 'mugung'].includes(key);
+  mid.hidden = over || !['mugung', 'yum', 'parts', 'dodge', 'jumprope'].includes(key);
+  const only = ['yum', 'parts', 'dodge', 'mugung', 'jumprope'].includes(key);
   play.hidden = over || (only && s.ph !== 'ready' && !count);
   play.classList.toggle('only', only);
   endEl.hidden = !over;
@@ -220,6 +223,17 @@ export function mount(root, p) {
     place(star, [], p); place(box, [], p); return;
   }
   for (const [u, t] of tiles) if (key !== 'orange' && !t.or.hidden) orange(u, null);
+  if (key === 'jumprope') {
+    const H = J.hand, note = !mine ? '' : s.ph === 'ready' ? (s.cam[me] ? tr('친구들을 기다리는 중…', 'Waiting for friends…') : H ? tr('폰을 꼭 쥐고 제자리에서 한 번 뛰어 보세요', 'Hold your phone tight and jump once') : !A.call.S.cam ? tr('캠을 켜 주세요', 'Turn on your camera') : C.fail ? tr('AI 를 불러오지 못했어요', "Couldn't load the AI") : loadingFace() ? tr('AI 준비 중…', 'Getting the AI ready…') : now - C.seen > 700 ? tr('뒤로 물러나 상체가 다 보이게', 'Step back so your upper body shows') : tr('제자리에서 한 번 뛰어 보세요', 'Jump once on the spot')) : s.ph === 'show' ? tr('줄이 발밑을 지날 때 뛰세요', 'Jump as the rope reaches your feet') : '';
+    setT(head, s.ph === 'reveal' ? tr('넘은 횟수', 'Jumps cleared') : ''); setH(sub, ''); place(star, [], p); place(box, [], p); star.hidden = true; play.style.height = '';
+    if (s.ph !== 'reveal') { if (mid.firstChild !== J.c) { mid._h = ''; mid.replaceChildren(J.c); } jrSet(s, p.names || {}, mine, note); } else jrSet(s, p.names || {}, false, '');
+    play.hidden = true; mid.hidden = s.ph === 'reveal';
+    if (fresh && s.ph === 'judge' && J.img) { shots.set(`${s.round}|${me}`, J.img); A.call.broadcast({ t: 'cgs', r: s.round, img: J.img }); }
+    if (fresh && s.ph === 'go') sound.whistle();
+    const rk = s.order.slice().sort((a, b) => (s.got[b] || 0) - (s.got[a] || 0)), shot = (u) => shots.get(`${s.round}|${u}`) || '';
+    setH(foot, s.ph === 'ready' ? (mine && canHand && !s.cam[me] ? `<button class="g-btn other" data-hand="1">${H ? tr('캠으로 하기', 'Use the camera') : tr('폰 들고 하기', 'Hold the phone instead')}</button>` : '') : s.ph !== 'reveal' ? '' : `<div class="fc-shots">${rk.map((u) => `<div class="fc-shot${s.got[u] && s.got[u] === s.got[rk[0]] ? ' best' : ''}"><div class="fc-ph">${face(u, shot(u), nm(u))}</div><b>${esc(nm(u))}</b><span>${s.cm[u] && !isBot(u) ? `${s.cm[u]}cm ` : ''}<i>${s.got[u] || 0}</i></span></div>`).join('')}</div>`);
+    return;
+  }
   // 준비: 얼굴(무궁화는 캠)이 잡혔는지 칸마다
   if (s.ph === 'ready') {
     const self = !A.call.S.cam ? tr('캠을 켜 주세요', 'Turn on your camera') : C.fail && key !== 'mugung' ? tr('AI 를 불러오지 못했어요', "Couldn't load the AI") : loadingFace() ? tr('AI 준비 중…', 'Getting the AI ready…') : s.cam[me] ? tr('친구들을 기다리는 중…', 'Waiting for friends…') : key === 'orange' ? tr('어깨까지 보이게 앉아 주세요', 'Sit so your shoulders show') : tr('얼굴을 화면에 보여 주세요', 'Show your face on camera');

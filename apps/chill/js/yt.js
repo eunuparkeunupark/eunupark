@@ -33,7 +33,7 @@ const clock = (s) => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 
 export const watchURL = (v) => `https://www.youtube.com/watch?v=${v}`;
 export const thumb = (v) => `https://i.ytimg.com/vi/${v}/mqdefault.jpg`;
 
-export function initYt({ call, me, box, toast, nameOf, onBegin, onStop, onChange, openList, openBig }) {
+export function initYt({ call, me, box, toast, nameOf, onBegin, onStop, onChange, openList, openBig, onZoom }) {
   let T = null, top = 0; // 지금 상태(모두 같음) + 받은 때 an
   const Q = new Map(), gone = new Set(), dead = new Set(); // 목록 · 이미 틀었거나 뺀 항목 · 끝난 세션
   const pn = () => performance.now();
@@ -45,11 +45,10 @@ export function initYt({ call, me, box, toast, nameOf, onBegin, onStop, onChange
   const B = (k, label, ic, cls = '') => `<button type="button" class="yv-b ${cls}" data-y="${k}" aria-label="${label}" title="${label}">${ic}</button>`;
   box.innerHTML = `<div class="yv-in"><div class="yv-top"><span class="yv-nm"></span>${B('toggle', L('재생', 'Play'), '', 'yv-pp')}${B('big', L('크게 보기', 'Open'), icon('full'))}</div><div class="yv-v"></div>
     <div class="yv-bar"><p class="yv-msg" role="status" hidden></p><div class="yv-r"><span class="yv-t">0:00</span><input type="range" class="yv-sk" min="0" max="100" step="1" value="0" aria-label="${L('재생 위치', 'Position')}"><span class="yv-d">0:00</span></div>
-    <div class="yv-r">${B('toggle', L('재생', 'Play'), '', 'yv-pp dk')}${B('back', L('10초 뒤로', 'Back 10 seconds'), '−10', 'tx')}${B('fwd', L('10초 앞으로', 'Forward 10 seconds'), '+10', 'tx')}${B('next', L('다음 영상', 'Up next'), icon('next'))}<a class="yv-ti" target="_blank" rel="noopener"></a><span class="yv-vo">${B('mute', L('소리', 'Sound'), '')}<input type="range" class="yv-vl" min="0" max="100" aria-label="${L('영상 소리 크기', 'Video volume')}"></span>${B('list', L('영상 목록', 'Queue'), icon('list'))}${B('full', L('전체화면', 'Full screen'), icon('full'))}${B('stop', L('모두 끄기', 'Close for everyone'), icon('close'))}</div></div></div>`;
+    <div class="yv-r">${B('toggle', L('재생', 'Play'), '', 'yv-pp dk')}${B('back', L('10초 뒤로', 'Back 10 seconds'), '−10', 'tx')}${B('fwd', L('10초 앞으로', 'Forward 10 seconds'), '+10', 'tx')}${B('next', L('다음 영상', 'Up next'), icon('next'))}<a class="yv-ti" target="_blank" rel="noopener"></a><span class="yv-vo">${B('mute', L('소리', 'Sound'), '')}<input type="range" class="yv-vl" min="0" max="100" aria-label="${L('영상 소리 크기', 'Video volume')}"></span>${B('list', L('영상 목록', 'Queue'), icon('list'))}${B('full', L('크게 보기', 'Enlarge'), icon('full') + icon('fullExit'), 'zm-b')}${B('stop', L('모두 끄기', 'Close for everyone'), icon('close'))}</div></div></div>`;
   const $ = (q) => box.querySelector(q), inn = $('.yv-in'), hole = $('.yv-v'), sk = $('.yv-sk'), vl = $('.yv-vl'), msg = $('.yv-msg');
   const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
   if (IOS) vl.hidden = true; // 아이폰·아이패드는 웹에서 영상 소리 크기를 못 바꿈(켬/끔만)
-  $('[data-y=full]').hidden = !(document.fullscreenEnabled && inn.requestFullscreen);
   let vol = 60, muted = false; try { const j = JSON.parse(localStorage.getItem('chill.yt') || '{}'); if (j.v >= 0 && j.v <= 100) vol = +j.v; } catch {}
   vl.value = vol;
 
@@ -172,7 +171,7 @@ export function initYt({ call, me, box, toast, nameOf, onBegin, onStop, onChange
   function fit() {
     if (mode !== 'full') return; if (short.matches) { inn.style.width = ''; box.classList.add('nar'); return; } // 가로로 든 휴대폰: 조작 줄을 한 줄로 줄이고 크기는 CSS 가
     const W = box.clientWidth, H = box.clientHeight; if (W <= 0 || H <= 0) return;
-    const w = Math.min(W, 1280, Math.max(Math.min(W, 300), ((H - $('.yv-bar').offsetHeight) * 16) / 9)); inn.style.width = `${Math.floor(w)}px`; box.classList.toggle('nar', w < 620);
+    const w = Math.min(W, 2400, Math.max(Math.min(W, 300), ((H - $('.yv-bar').offsetHeight) * 16) / 9)); inn.style.width = `${Math.floor(w)}px`; box.classList.toggle('nar', w < 620);
   }
   if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(box);
   addEventListener('resize', () => { box.style.left = box.style.top = ''; fit(); });
@@ -183,7 +182,7 @@ export function initYt({ call, me, box, toast, nameOf, onBegin, onStop, onChange
   const DO = {
     toggle, next, big: openBig, list: openList, back: () => seek(now() - 10), fwd: () => seek(now() + 10), stop: onStop,
     mute() { muted = !muted; sound(); paint(); },
-    full() { if (document.fullscreenElement) document.exitFullscreen(); else inn.requestFullscreen().catch(() => {}); },
+    full: onZoom,
   };
   box.addEventListener('click', (e) => { const b = e.target.closest('[data-y]'); if (b && !b.disabled) DO[b.dataset.y](); });
   sk.addEventListener('input', () => { drag = true; bar(+sk.value); }); sk.addEventListener('change', () => { drag = false; seek(+sk.value); });
@@ -212,7 +211,7 @@ export function initYt({ call, me, box, toast, nameOf, onBegin, onStop, onChange
     pick(y, later) { if (!y || !VID.test(y.v)) return ''; const it = { i: newId(), v: y.v, x: str(y.x, 100), n: myName(), o: Date.now() }; if (!later || !T) { start(it); return 'play'; } if (!put(it)) return 'full'; call.broadcast({ t: 'ytq', a: [it] }); paint(); onChange(); return 'add'; },
     play(i) { const it = Q.get(i); if (it) start(it); },
     drop(i) { if (!Q.delete(i)) return; gone.add(i); call.broadcast({ t: 'ytd', i }); paint(); onChange(); },
-    end() { if (!T) return; dead.add(T.s); T = null; kill(); if (document.fullscreenElement === inn) document.exitFullscreen(); show('off'); onChange(); },
+    end() { if (!T) return; dead.add(T.s); T = null; kill(); show('off'); onChange(); },
     onData(uid, m) {
       if (m.t === 'open') { const l = list(); for (let i = 0; i < l.length; i += 20) call.send(uid, { t: 'ytq', a: l.slice(i, i + 20) }); if (T) call.send(uid, say(T)); return; }
       if (m.t === 'ytq') { if (!Array.isArray(m.a)) return; let n = 0, last = null; for (const r of m.a.slice(0, 20)) { const it = cleanItem(r); if (it && it.i !== T?.i && put(it)) { n++; last = it; } } if (n === 1 && T && m.a.length === 1) toast(L(`${last.n || nameOf(uid)} 님이 다음 영상을 담았어요`, `${last.n || nameOf(uid)} queued a video`)); paint(); onChange(); return; }

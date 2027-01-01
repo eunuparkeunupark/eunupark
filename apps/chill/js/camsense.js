@@ -1,5 +1,6 @@
 // 캠 게임용 재기: 내 원래 캠(call.rawCam, 보정·필터 전)에서 얼굴 표정·고개 방향·입 자리(MediaPipe Face Landmarker)와
 // 몸 움직임(작은 흑백 그림의 차이)을 잰다. 화면은 camui.js, 규칙은 games/{stare,cham,mugung,yum,parts,orange}.js.
+// 줄넘기는 같은 Pose 로 몸이 위로 뜬 순간(readJump, 폰을 들고 뛰면 jumpui.js 의 움직임 센서)을 잰다.
 // 오렌지 게임은 어깨·두 손 자리(MediaPipe Pose Landmarker)로 두 손 사이 거리를 cm 로 셈한다.
 import { faceScorer } from './beauty.js';
 import { makePose } from './facecore.js';
@@ -10,14 +11,15 @@ let PL = null, pLoad = false;
 let v = null, src = null, L = null, loading = false, ts = 0, at = 0, want = null, call = null, onFrame = null;
 const cl = (x) => Math.max(0, Math.min(1, x));
 
-export function sense(c, kind, cb) { // kind: null 끔 · 'face' · 'move' · 'hands'
+export function sense(c, kind, cb) { // kind: null 끔 · 'face' · 'move' · 'hands' · 'jump'
   call = c; onFrame = cb; if (kind === want) return;
   want = kind;
   if (kind === 'face' && !L && !loading) { loading = true; C.fail = false; faceScorer().then((l) => { L = l; }).catch(() => { C.fail = true; }).finally(() => { loading = false; }); }
-  if (kind === 'hands' && !PL && !pLoad) { pLoad = true; C.fail = false; makePose().then((l) => { PL = l; }).catch(() => { C.fail = true; }).finally(() => { pLoad = false; }); }
+  hist = []; hop(false);
+  if ((kind === 'hands' || kind === 'jump') && !PL && !pLoad) { pLoad = true; C.fail = false; makePose().then((l) => { PL = l; }).catch(() => { C.fail = true; }).finally(() => { pLoad = false; }); }
   if (!kind) { C.orb = null; C.hAt = 0; C.lm = null; C.a = null; C.seen = 0; C.frames = 0; prev = null; if (v) v.srcObject = null; src = null; }
 }
-export const loadingFace = () => !C.fail && ((want === 'face' && !L) || (want === 'hands' && !PL));
+export const loadingFace = () => !C.fail && ((want === 'face' && !L) || ((want === 'hands' || want === 'jump') && !PL));
 export const video = () => (v && v.readyState >= 2 && v.videoWidth ? v : null);
 
 const dist = (a, b) => Math.hypot((a.x - b.x) * C.w, (a.y - b.y) * C.h);
@@ -45,6 +47,21 @@ export function readPose(lm) {
   C.cm = mixv(C.cm, cm); C.orb = C.orb && f < 1 ? { x: mixv(C.orb.x, o.x), y: mixv(C.orb.y, o.y), d: mixv(C.orb.d, o.d) } : o; C.hAt = now;
 }
 
+// ── 뛰기: 머리·어깨 높이를 cm(어깨 폭 38cm)로, 최근 1.6초 가운데 낮은 쪽(= 바닥에 서 있을 때)보다 뜬 만큼이 C.up ──
+// C.hops = 뛴 것들 { on 뜬 시각, off 내려온 시각(떠 있으면 0) }, C.hopN = 지금까지 뛴 수
+C.up = 0; C.hops = []; C.hopN = 0;
+let hist = [], scale = 0;
+export function hop(air, now = Date.now()) { // 떴다·내려왔다
+  const h = C.hops[C.hops.length - 1], in_ = h && !h.off; if (air && !in_) { C.hops.push({ on: now, off: 0 }); if (C.hops.length > 6) C.hops.shift(); C.hopN++; } else if (!air && in_) h.off = now;
+}
+export function readJump(lm, now = Date.now()) {
+  const W = Math.max(dist(lm[11], lm[12]), dist(lm[7], lm[8]) * 2.1), y = (lm[0].y + lm[11].y + lm[12].y) / 3; if (W < C.w * 0.03 || Math.min(lm[11].visibility ?? 1, lm[12].visibility ?? 1) < 0.4 || y > 1.05) return;
+  C.seen = now; scale = scale ? scale + (W - scale) * 0.08 : W; const v = (y * C.h * 38) / scale; hist.push({ v, t: now }); while (hist.length && now - hist[0].t > 1600) hist.shift();
+  if (hist.length < 5) { C.up = 0; return; }
+  const s = hist.map((h) => h.v).sort((a, b) => a - b), up = s[Math.floor(s.length * 0.7)] - v; C.up = Math.max(0, Math.min(90, up)); const h = C.hops[C.hops.length - 1], air = h && !h.off;
+  if (!air && up > 5.5) hop(true, now); else if (air && (up < 3 || now - h.on > 650)) { if (up >= 3) hist = []; hop(false, now); } // 오래 떠 있으면 뛴 게 아니라 자리를 옮긴 것: 바닥부터 다시
+}
+
 // ── 몸 움직임: 48×36 흑백 그림을 0.1초마다 비교(전체 밝기 변화는 뺌) ──
 let mc = null, mx = null, prev = null, mAt = 0;
 function move() {
@@ -67,11 +84,11 @@ setInterval(() => {
   C.on = true; C.w = v.videoWidth; C.h = v.videoHeight;
   if (want === 'move') { if (move() && onFrame) onFrame(); return; }
   const now = performance.now();
-  if (want === 'hands') {
+  if (want === 'hands' || want === 'jump') {
     if (!PL || now < at) return; let r = null;
     try { ts = Math.max(ts + 1, now); r = PL.detectForVideo(v, ts); } catch { return; }
     at = performance.now() + Math.max(12, (performance.now() - now) * 0.7);
-    if (r && r.landmarks && r.landmarks[0]) readPose(r.landmarks[0]);
+    if (r && r.landmarks && r.landmarks[0]) (want === 'jump' ? readJump : readPose)(r.landmarks[0]);
     if (onFrame) onFrame(); return;
   }
   if (!L || now < at) return;

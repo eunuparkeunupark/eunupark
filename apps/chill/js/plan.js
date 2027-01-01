@@ -216,7 +216,7 @@ export function initPlan({ store, rid, me, call, box, people, nameOf, toast, onC
     const sw = shown === null || box.dataset.t !== (U.tool || ''); shown = html; box.dataset.t = U.tool || '';
     const keep = new Map(); let foc = null;
     if (!sw) for (const el of box.querySelectorAll('input[name]')) { const f = el === document.activeElement; if (!el.dataset.k || f) keep.set(el.name, el.value); if (f) foc = [el.name, el.type === 'time' ? null : el.selectionStart, el.selectionEnd]; }
-    box.innerHTML = html; if (B) { box.querySelector('.pn-head').append(B.head); box.querySelector('.pn-body').append(B.el); B.show(true); }
+    box.innerHTML = html; if (B) { box.querySelector('.pn-head').append(B.head); box.querySelector('.pn-head').insertAdjacentHTML('beforeend', `<button type="button" class="zm-b" data-x="zoom" title="${tr('크게 보기', 'Enlarge')}" aria-label="${tr('크게 보기', 'Enlarge')}">${icon('full')}${icon('fullExit')}</button>`); box.querySelector('.pn-body').append(B.el); B.show(true); }
     for (const el of box.querySelectorAll('input[name]')) if (keep.has(el.name)) el.value = keep.get(el.name);
     if (foc) { const el = box.querySelector(`input[name="${CSS.escape(foc[0])}"]`); if (el) { el.focus({ preventScroll: true }); if (foc[1] != null) try { el.setSelectionRange(foc[1], foc[2]); } catch {} } }
     // 사다리: 연 때부터 이어서 그림
@@ -245,7 +245,7 @@ export function initPlan({ store, rid, me, call, box, people, nameOf, toast, onC
   // ── 누르기 ──
   const X = {
     open(v) { U.tool = v; U.dots.delete(v); box.parentNode.scrollTop = 0; onChange(); }, back() { U.tool = null; U.edit = ''; box.parentNode.scrollTop = 0; onChange(); },
-    ytbig: () => share.big(), ytplay: (i) => yt.play(i), ytclose() { U.yt = null; }, ytgo: (v) => yt.pick(U.yt.items.find((x) => x.v === v)), ytadd(v) { if (yt.pick(U.yt.items.find((x) => x.v === v), true) === 'full') toast(tr('더 담을 수 없어요', 'The queue is full')); else toast(tr('다음 영상에 담았어요', 'Added to the queue')); }, ytdel: (i) => yt.drop(i),
+    zoom: () => share.zoom(), ytbig: () => share.big(), ytplay: (i) => yt.play(i), ytclose() { U.yt = null; }, ytgo: (v) => yt.pick(U.yt.items.find((x) => x.v === v)), ytadd(v) { if (yt.pick(U.yt.items.find((x) => x.v === v), true) === 'full') toast(tr('더 담을 수 없어요', 'The queue is full')); else toast(tr('다음 영상에 담았어요', 'Added to the queue')); }, ytdel: (i) => yt.drop(i),
     booth: () => share.booth(), photo: () => share.photo(), screen: () => share.screen(),
     del(v) { const [d, k] = v.split('|'); put(d, { [k]: null }); if (d === 'cal') U.edit = ''; },
     room(v) { const [d, p, max] = v.split('|'), have = new Set(list(d, p).map((x) => x.x)); addAll(d, p, +max, names().filter((n) => !have.has(n))); },
