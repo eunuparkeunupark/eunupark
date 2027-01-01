@@ -73,7 +73,7 @@ function start() {
     let url = shots.get(key); if (url) return url;
     const N = 168, rt = new THREE.WebGLRenderTarget(N, N, { samples: 4 }), sc = new THREE.Scene(), c = new THREE.PerspectiveCamera(26, 1, 0.1, 20), who = makePerson(l); rt.texture.colorSpace = THREE.SRGBColorSpace;
     const d = new THREE.DirectionalLight('#fff1d2', 2.4); d.position.set(2, 4, 5); sc.add(d, new THREE.HemisphereLight('#e6f2ff', '#b9b4a4', 1.7), who.root); who.root.rotation.y = 0.45;
-    if (key.startsWith('wear')) { c.position.set(0, 1, 3.5); c.lookAt(0, 0.62, 0); } else { c.position.set(0, 1.5, 3.5); c.lookAt(0, 1.32, 0); }
+    if (key.startsWith('wear')) { c.position.set(0, 1, 3.5); c.lookAt(0, 0.62, 0); } else { c.position.set(0, 1.4, 3.5); c.lookAt(0, 1.24, 0); }
     const a = renderer.getClearAlpha(); renderer.setClearAlpha(0); renderer.setRenderTarget(rt); renderer.render(sc, c);
     const px = new Uint8Array(N * N * 4); renderer.readRenderTargetPixels(rt, 0, 0, N, N, px); renderer.setRenderTarget(null); renderer.setClearAlpha(a); rt.dispose();
     who.root.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g && !g.userData.shared) g.dispose(); });

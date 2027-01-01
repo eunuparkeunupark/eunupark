@@ -65,7 +65,7 @@ function hair(L: Lump, kind: number, c: string, hat: number) {
       const y = low ? 0.06 : 1 - (i / (n - 1)) * 1.05, a = i * (low ? (Math.PI * 2) / n : 2.4), r = Math.sqrt(Math.max(0, 1 - y * y));
       const x = Math.sin(a) * r, z = Math.cos(a) * r;
       if (z > 0.35 && y < 0.5) continue;
-      L.ico(0.19, 2, c, { at: [x * R * 0.98, y * R * 0.98, z * R * 0.98], rot: [a, y * 3, 0], tint: 0.03 });
+      L.ico(low ? 0.14 : 0.19, 2, c, { at: [x * R * 0.98, y * R * 0.98, z * R * 0.98], rot: [a, y * 3, 0], tint: 0.03 });
     }
     return;
   }
@@ -177,6 +177,6 @@ export function makePerson(look: Look): Person {
       body.position.y = Math.abs(Math.cos(phase)) * 0.05 * swing + Math.sin(t * 1.9) * 0.008 * (1 - swing);
       body.rotation.set(swing * 0.07, 0, Math.sin(phase) * 0.035 * swing); head.rotation.z = Math.sin(t * 0.9) * 0.015 * (1 - swing);
     },
-    blink(t) { const b = t % 3.9, shut = b < 0.16 ? Math.sin((b / 0.16) * Math.PI) : 0; for (const e of eyes) e.lid.rotation.x = LID_OPEN + shut * 1.8; },
+    blink(t) { const b = t % 3.9, shut = b < 0.16 ? Math.sin((b / 0.16) * Math.PI) : 0; for (const e of eyes) e.lid.rotation.x = LID_OPEN + shut * 0.62; },
   };
 }
