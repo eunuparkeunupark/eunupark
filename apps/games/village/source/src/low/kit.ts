@@ -1,0 +1,99 @@
+// Low-poly building kit: every solid is flat-shaded, plain-coloured and merged into one mesh (one draw call).
+import * as THREE from 'three';
+
+export const rng = (seed: number) => () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+export const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+export const damp = (k: number, dt: number) => 1 - Math.exp(-k * dt);
+
+/** the one material everything solid uses: colour per facet, no textures */
+export const FLAT = new THREE.MeshLambertMaterial({ vertexColors: true });
+
+const cache = new Map<string, THREE.BufferGeometry>();
+const geo = (key: string, make: () => THREE.BufferGeometry) => {
+  let g = cache.get(key);
+  if (!g) { g = make(); g = g.index ? g.toNonIndexed() : g; cache.set(key, g); }
+  return g;
+};
+type V3 = [number, number, number];
+export interface Put { at?: V3; rot?: V3; s?: number | V3; tint?: number }
+
+const E = new THREE.Euler(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), M = new THREE.Matrix4();
+const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), N = new THREE.Vector3(), AB = new THREE.Vector3();
+const matrix = (o: Put) => {
+  const s = o.s ?? 1;
+  P.set(...(o.at ?? [0, 0, 0])); Q.setFromEuler(E.set(...(o.rot ?? [0, 0, 0])));
+  if (typeof s === 'number') S.setScalar(s); else S.set(...s);
+  return new THREE.Matrix4().compose(P, Q, S);
+};
+
+export class Lump {
+  private pos: number[] = []; private nor: number[] = []; private col: number[] = [];
+  private stack: THREE.Matrix4[] = [new THREE.Matrix4()];
+  private r: () => number;
+  constructor(seed = 1) { this.r = rng(seed); }
+  /** run f with everything it adds placed at o */
+  at(o: Put, f: () => void) {
+    this.stack.push(this.stack[this.stack.length - 1].clone().multiply(matrix(o))); f(); this.stack.pop(); return this;
+  }
+  /** one triangle, counter-clockwise from outside */
+  tri(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, color: THREE.Color) {
+    N.subVectors(c, b).cross(AB.subVectors(a, b)).normalize();
+    for (const v of [a, b, c]) { this.pos.push(v.x, v.y, v.z); this.nor.push(N.x, N.y, N.z); this.col.push(color.r, color.g, color.b); }
+  }
+  add(g: THREE.BufferGeometry, color: THREE.ColorRepresentation | ((y: number) => THREE.ColorRepresentation), o: Put = {}) {
+    M.multiplyMatrices(this.stack[this.stack.length - 1], matrix(o));
+    const p = g.attributes.position, tint = o.tint ?? 0.05, c = new THREE.Color();
+    for (let i = 0; i < p.count; i += 3) {
+      A.fromBufferAttribute(p, i); B.fromBufferAttribute(p, i + 1); C.fromBufferAttribute(p, i + 2);
+      c.set(typeof color === 'function' ? color((A.y + B.y + C.y) / 3) : color);
+      if (tint) c.multiplyScalar(1 + (this.r() * 2 - 1) * tint);
+      this.tri(A.applyMatrix4(M), B.applyMatrix4(M), C.applyMatrix4(M), c);
+    }
+    return this;
+  }
+  box(w: number, h: number, d: number, color: THREE.ColorRepresentation, o: Put = {}) {
+    return this.add(geo('box', () => new THREE.BoxGeometry(1, 1, 1)), color, { ...o, s: [w, h, d] });
+  }
+  /** cylinder / cone standing on y 0..h */
+  cyl(top: number, bottom: number, h: number, seg: number, color: THREE.ColorRepresentation, o: Put = {}) {
+    return this.add(geo(`c${top}_${bottom}_${h}_${seg}`, () => new THREE.CylinderGeometry(top, bottom, h, seg).translate(0, h / 2, 0)), color, o);
+  }
+  ico(r: number, detail: number, color: THREE.ColorRepresentation | ((y: number) => THREE.ColorRepresentation), o: Put = {}) {
+    const s = o.s ?? 1, k: V3 = typeof s === 'number' ? [s, s, s] : s;
+    return this.add(geo('i' + detail, () => new THREE.IcosahedronGeometry(1, detail)), color, { ...o, s: [k[0] * r, k[1] * r, k[2] * r] });
+  }
+  /** a lumpy rock / leaf ball: shared corners are pushed in and out together, so it stays closed */
+  blob(r: number, detail: number, rough: number, color: THREE.ColorRepresentation | ((y: number) => THREE.ColorRepresentation), o: Put = {}) {
+    const g = geo('i' + detail, () => new THREE.IcosahedronGeometry(1, detail)).clone(), p = g.attributes.position, seen = new Map<string, number>();
+    for (let i = 0; i < p.count; i++) {
+      const k = `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`;
+      let m = seen.get(k); if (m === undefined) seen.set(k, (m = r * (1 + (this.r() * 2 - 1) * rough)));
+      p.setXYZ(i, p.getX(i) * m, p.getY(i) * m, p.getZ(i) * m);
+    }
+    return this.add(g, color, o);
+  }
+  /** triangular prism: width w (x), height h, length d (z), standing on y 0 */
+  prism(w: number, h: number, d: number, color: THREE.ColorRepresentation, o: Put = {}) {
+    return this.add(geo('prism', () => {
+      const a = [-.5, 0, .5], b = [.5, 0, .5], c = [0, 1, .5], e = [-.5, 0, -.5], f = [.5, 0, -.5], k = [0, 1, -.5];
+      return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(
+        [a, b, c, f, e, k, b, f, k, b, k, c, e, a, c, e, c, k, a, e, f, a, f, b].flat(), 3));
+    }), color, { ...o, s: [w, h, d] });
+  }
+  geometry() {
+    return new THREE.BufferGeometry()
+      .setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3))
+      .setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3))
+      .setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+  }
+  mesh(cast = true, receive = true) {
+    const m = new THREE.Mesh(this.geometry(), FLAT);
+    m.castShadow = cast; m.receiveShadow = receive; return m;
+  }
+}
