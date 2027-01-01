@@ -76,7 +76,7 @@ function start() {
     if (key.startsWith('wear')) { c.position.set(0, 1, 3.5); c.lookAt(0, 0.62, 0); } else { c.position.set(0, 1.5, 3.5); c.lookAt(0, 1.32, 0); }
     const a = renderer.getClearAlpha(); renderer.setClearAlpha(0); renderer.setRenderTarget(rt); renderer.render(sc, c);
     const px = new Uint8Array(N * N * 4); renderer.readRenderTargetPixels(rt, 0, 0, N, N, px); renderer.setRenderTarget(null); renderer.setClearAlpha(a); rt.dispose();
-    who.root.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+    who.root.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g && !g.userData.shared) g.dispose(); });
     const cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d')!, im = g.createImageData(N, N);
     for (let y = 0; y < N; y++) im.data.set(px.subarray((N - 1 - y) * N * 4, (N - y) * N * 4), y * N * 4);
     g.putImageData(im, 0, 0); url = cv.toDataURL(); shots.set(key, url); return url;
