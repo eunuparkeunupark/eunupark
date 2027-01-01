@@ -1,24 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { HOUSES, MILL, PATHS, PIER, POND, Walls, canStand, faceSquare, floor, ground, pathDist, shore } from '../src/low/land';
+import { HOUSES, MILL, PATHS, POND, VOID, Walls, canStand, edge, faceSquare, floor, ground, pathDist } from '../src/low/land';
 import { DEFAULT_LOOK, cleanLook } from '../src/low/person';
 
 describe('the island', () => {
-  it('every path can be walked end to end: dry, no cliffs', () => {
+  it('every path can be walked end to end: on the island, no steps', () => {
     for (const p of PATHS) for (let i = 1; i < p.length; i++) for (let k = 0; k < 40; k++) {
       const t = k / 40, x = p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t, z = p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t, dx = (p[i][0] - p[i - 1][0]) / 40, dz = (p[i][1] - p[i - 1][1]) / 40;
-      expect(canStand(x, z), `${x},${z}`).toBe(true);
+      expect(canStand(x, z) && floor(x, z) > VOID, `${x},${z}`).toBe(true);
       expect(Math.abs(floor(x + dx, z + dz) - floor(x, z))).toBeLessThan(0.75);
     }
   });
-  it('the sea and the pond stop you, the pier does not', () => {
-    for (let a = 0; a < 6.3; a += 0.05) { const x = Math.cos(a) * 56, z = Math.sin(a) * 56; expect(canStand(x, z)).toBe(false); }
+  it('the pond stops you; past the edge there is nothing', () => {
     expect(canStand(POND.x, POND.z)).toBe(false);
-    expect(canStand(PIER.x, PIER.z1 - 0.5)).toBe(true);
-    expect(floor(PIER.x, PIER.z1 - 0.5)).toBeCloseTo(PIER.y);
+    for (let a = 0; a < 6.3; a += 0.05) { const R = 1 / edge(Math.cos(a), Math.sin(a)); expect(R).toBeGreaterThan(48); expect(floor(Math.cos(a) * (R + 0.5), Math.sin(a) * (R + 0.5))).toBe(VOID); expect(floor(Math.cos(a) * (R - 0.5), Math.sin(a) * (R - 0.5))).toBeGreaterThan(0); }
   });
   it('houses stand on level, dry ground and do not overlap', () => {
     for (const h of HOUSES) {
-      expect(shore(h.x, h.z)).toBeLessThan(0.8);
+      expect(edge(h.x, h.z)).toBeLessThan(0.85);
       const c = Math.cos(faceSquare(h.x, h.z)), s = Math.sin(faceSquare(h.x, h.z));
       for (const a of [-1, 1]) for (const b of [-1, 1]) { const lx = (a * h.w) / 2, lz = (b * h.d) / 2; expect(Math.abs(ground(h.x + lx * c + lz * s, h.z - lx * s + lz * c) - ground(h.x, h.z))).toBeLessThan(0.05); }
       for (const o of [...HOUSES, MILL]) if (o !== h) expect(Math.hypot(o.x - h.x, o.z - h.z)).toBeGreaterThan(8);

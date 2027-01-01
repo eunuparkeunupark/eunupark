@@ -1,30 +1,33 @@
-// The low-poly village island: ground, sea, houses, trees, animals. No shops, mines or production.
+// The low-poly village on an island in the sky: nothing but air around it. No shops, mines or production.
 import * as THREE from 'three';
 import { FLAT, Lump, clamp, rng, smooth } from './kit';
-import { HOUSES, MILL, PIER, PLAZA, POND, PATHS, SEA, Walls, canStand, faceSquare, ground, pathDist, shore, type HouseDef } from './land';
+import { HOUSES, MILL, PLAZA, POND, PATHS, Walls, canStand, edge, faceSquare, ground, pathDist, type HouseDef } from './land';
 
 export const SKY = { top: '#4f9fe0', low: '#cfeaf6' };
-const GRASS = ['#7cb850', '#71ae49', '#88c159', '#68a445'], SAND = '#ecd9a0', DIRT = '#d5b37c', ROCK = '#a39b8f';
+const GRASS = ['#7cb850', '#71ae49', '#88c159', '#68a445'], DIRT = '#d5b37c', ROCK = '#a39b8f';
 const WOOD = '#8a5f3b', DARK = '#6b472b', STONE = '#b9b3a8';
 
 // ---------- ground ----------
 function makeGround() {
-  const L = new Lump(2), r = rng(5), step = 1.25, n = 88, half = (n * step) / 2, pts: THREE.Vector3[] = [];
+  const L = new Lump(2), r = rng(5), step = 1.3, n = 102, half = (n * step) / 2, pts: (THREE.Vector3 | null)[] = [];
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
-    const x = -half + i * step + (j % 2 ? step / 2 : 0) + (r() - 0.5) * step * 0.45, z = -half + j * step + (r() - 0.5) * step * 0.45;
-    pts.push(new THREE.Vector3(x, ground(x, z), z));
+    let x = -half + i * step + (j % 2 ? step / 2 : 0) + (r() - 0.5) * step * 0.45, z = -half + j * step + (r() - 0.5) * step * 0.45;
+    const e = edge(x, z); // corners just past the edge are pulled back onto it, the rest is air
+    if (e > 1) { x /= e; z /= e; }
+    pts.push((e - 1) * 57 > 2.1 ? null : new THREE.Vector3(x, ground(x, z), z));
   }
-  const c = new THREE.Color(), mid = new THREE.Vector3(), N = new THREE.Vector3(), e = new THREE.Vector3();
-  const face = (a: THREE.Vector3, b: THREE.Vector3, d: THREE.Vector3) => {
-    mid.copy(a).add(b).add(d).divideScalar(3);
-    if (mid.y < -3.4) return; // deep sea floor is never seen
-    N.subVectors(b, a).cross(e.subVectors(d, a)).normalize();
+  const c = new THREE.Color(), mid = new THREE.Vector3(), N = new THREE.Vector3(), e1 = new THREE.Vector3(), rim = new Map<string, [THREE.Vector3, THREE.Vector3]>(), id = new Map<THREE.Vector3, number>();
+  pts.forEach((p, i) => p && id.set(p, i));
+  const face = (a: THREE.Vector3 | null, b: THREE.Vector3 | null, d: THREE.Vector3 | null) => {
+    if (!a || !b || !d) return;
+    N.subVectors(b, a).cross(e1.subVectors(d, a)); if (N.y < 1e-3) return;
+    for (const [p, q] of [[a, b], [b, d], [d, a]]) { const k = id.get(p) + ',' + id.get(q); if (!rim.delete(id.get(q) + ',' + id.get(p))) rim.set(k, [p, q]); }
+    N.normalize(); mid.copy(a).add(b).add(d).divideScalar(3);
     const pd = pathDist(mid.x, mid.z), rr = Math.hypot(mid.x, mid.z), pond = Math.hypot(mid.x - POND.x, mid.z - POND.z);
-    if (mid.y < 0.62 && shore(mid.x, mid.z) > 0.8) c.set(SAND);
-    else if (rr < PLAZA + 0.4) c.set('#b9a88a');
+    if (rr < PLAZA + 0.4) c.set('#b9a88a');
     else if (pond < POND.r + 0.5) c.set('#c9b27c');
     else if (pd < 1.25) c.set(DIRT);
-    else if (Math.abs(N.y) < 0.55) c.set(ROCK);
+    else if (N.y < 0.55) c.set(ROCK);
     else c.set(GRASS[Math.min(3, Math.floor((Math.sin(mid.x * 0.21) * Math.cos(mid.z * 0.18) * 0.5 + 0.5) * 3 + r() * 1.3))]);
     c.multiplyScalar(0.96 + r() * 0.08); L.tri(a, b, d, c);
   };
@@ -33,31 +36,23 @@ function makeGround() {
     const a = pts[j * w + i], b = pts[j * w + i + 1], d = pts[(j + 1) * w + i], f = pts[(j + 1) * w + i + 1];
     if (j % 2) { face(a, d, b); face(b, d, f); } else { face(a, d, f); face(a, f, b); }
   }
-  return L.mesh(false, true);
-}
-
-function makeSea() {
-  const pos: number[] = [], col: number[] = [], c = new THREE.Color(), r = rng(8), rings = [0, 30, 38, 42, 46, 50, 55, 61, 69, 79, 92, 110, 135, 170, 220, 300], seg = 56;
-  const P = rings.map((q, i) => Array.from({ length: seg }, (_, k) => { const a = ((k + (i % 2) / 2) / seg) * Math.PI * 2, d = q * (1 + (i && i < rings.length - 1 ? (r() - 0.5) * 0.06 : 0)); return [Math.cos(a) * d, 0, Math.sin(a) * d]; }));
-  const tri = (...t: number[][]) => {
-    const x = (t[0][0] + t[1][0] + t[2][0]) / 3, z = (t[0][2] + t[1][2] + t[2][2]) / 3, s = shore(x, z);
-    c.set('#7fdcd6').lerp(new THREE.Color('#3fa9cf'), smooth(1.02, 1.5, s)).lerp(new THREE.Color('#3b93c6'), smooth(1.5, 3.5, s)).multiplyScalar(0.97 + r() * 0.06);
-    for (const v of t) { pos.push(...v); col.push(c.r, c.g, c.b); }
+  // the cliff hangs from exactly the edges the grass ends on, so there is no seam. Lower rows snap to fewer corners: big rocky facets
+  const LAYER: [number, number, number, string][] = [[0.55, 1.012, 0, '#5f9a40'], [2.4, 0.985, 120, '#a77b4c'], [5.5, 0.93, 80, '#8f6b49'], [11, 0.8, 52, '#8d867e'], [18, 0.58, 36, '#7d776f'], [26, 0.33, 22, '#6f6962'], [33, 0.12, 12, '#645e58']];
+  const noise = (k: number, l: number) => rng(k * 131 + l * 977)() - 0.5;
+  const down = (p: THREE.Vector3, l: number) => {
+    const [deep, k, seg] = LAYER[l]; let a = Math.atan2(p.z, p.x), y = p.y - deep, m = k;
+    if (!seg) return new THREE.Vector3(p.x * k, y, p.z * k);
+    const s = ((Math.round((a / (Math.PI * 2)) * seg) % seg) + seg) % seg; a = (s / seg) * Math.PI * 2; m *= 1 + noise(s, l) * (l < 3 ? 0.05 : 0.22); y = 1.2 - deep * (1 + noise(s, l + 20) * 0.34);
+    const R = 1 / edge(Math.cos(a), Math.sin(a)); return new THREE.Vector3(Math.cos(a) * R * m, y, Math.sin(a) * R * m);
   };
-  for (let i = 1; i < rings.length; i++) for (let k = 0; k < seg; k++) {
-    const k1 = (k + 1) % seg, a = P[i - 1][k], b = P[i - 1][k1], d = P[i][k], e = P[i][k1];
-    if (i % 2) { if (i > 1) tri(a, b, d); tri(b, e, d); } else { tri(a, e, d); tri(a, b, e); }
+  const side = (a: THREE.Vector3, b: THREE.Vector3, d: THREE.Vector3, color: string) => { if (N.subVectors(b, a).cross(e1.subVectors(d, a)).lengthSq() < 1e-6) return; c.set(color).multiplyScalar(0.92 + r() * 0.16); L.tri(a, b, d, c); };
+  const tip = new THREE.Vector3(1.5, -41, -1);
+  for (const [p, q] of rim.values()) {
+    let a = p, b = q;
+    for (let l = 0; l < LAYER.length; l++) { const d = down(p, l), e = down(q, l), col = LAYER[l][3]; side(b, a, d, col); side(b, d, e, col); a = d; b = e; }
+    side(b, a, tip, '#5b5650');
   }
-  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  const time = { value: 0 }, m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  m.onBeforeCompile = (s) => {
-    s.uniforms.uT = time;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;')
-      .replace('#include <begin_vertex>', 'vec3 transformed = position;\ntransformed.y += (sin(position.x*.35+uT*.9)+cos(position.z*.31-uT*.7+position.x*.12))*.085;');
-  };
-  const mesh = new THREE.Mesh(g, m); mesh.position.y = SEA; mesh.receiveShadow = true;
-  return { mesh, time };
+  return L.mesh(true, true);
 }
 
 // ---------- buildings ----------
@@ -192,15 +187,14 @@ function makeBird() {
 
 export function buildVillage(opts: { light: boolean }) {
   const scene = new THREE.Scene(), walls = new Walls(), r = rng(77), smokeAt: THREE.Vector3[] = [];
-  scene.fog = new THREE.Fog(SKY.low, 75, 270);
   // sky: a faceted dome, pale at the horizon
-  const dome = new THREE.Mesh(new Lump(6).add(new THREE.IcosahedronGeometry(1, 3), (y) => new THREE.Color(SKY.low).lerp(new THREE.Color(SKY.top), smooth(0.02, 0.62, y)), { tint: 0.008 }).geometry(), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
+  const dome = new THREE.Mesh(new Lump(6).add(new THREE.IcosahedronGeometry(1, 3), (y) => new THREE.Color(SKY.low).lerp(new THREE.Color(SKY.top), smooth(-0.15, 0.62, y)), { tint: 0.008 }).geometry(), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
   dome.scale.setScalar(290); dome.renderOrder = -1; scene.add(dome);
   const sun = new THREE.DirectionalLight('#fff3dc', 2.35); sun.castShadow = true;
   sun.shadow.mapSize.setScalar(opts.light ? 1024 : 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06;
   Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 120 });
   scene.add(sun, sun.target, new THREE.HemisphereLight('#e9f3ff', '#c3c29a', 1.95));
-  const sea = makeSea(); scene.add(makeGround(), sea.mesh);
+  scene.add(makeGround());
 
   const L = new Lump(40);
   plaza(L);
@@ -223,14 +217,8 @@ export function buildVillage(opts: { light: boolean }) {
   blades.add(bl.mesh()); blades.position.set(MILL.x + Math.sin(mry) * 2.5, my + 6.25, MILL.z + Math.cos(mry) * 2.5); blades.rotation.y = mry; scene.add(blades);
   walls.add({ x: MILL.x, z: MILL.z, r: 2.5, h: 8 });
 
-  // pier and boat
-  for (let z = PIER.z0; z < PIER.z1; z += 0.62) L.box(PIER.w + (r() - 0.5) * 0.24, 0.12, 0.54, '#b98a57', { at: [PIER.x + (r() - 0.5) * 0.06, PIER.y - 0.07, z + 0.3], tint: 0.12 });
-  for (let z = PIER.z0 + 1; z <= PIER.z1; z += 4) for (const s of [-1, 1]) L.cyl(0.14, 0.17, 4, 6, DARK, { at: [PIER.x + s * (PIER.w / 2 + 0.05), -2.6, z - 0.3] });
-  const boat = new THREE.Group(), bt = new Lump(42);
-  for (const s of [-1, 1]) bt.box(0.1, 0.5, 2.5, '#c9483b', { at: [s * 0.6, 0.22, -0.1], rot: [0, 0, -s * 0.24] }).box(0.1, 0.5, 0.94, '#c9483b', { at: [s * 0.35, 0.24, 1.48], rot: [0, -s * 0.72, -s * 0.12] });
-  bt.box(1.1, 0.1, 2.5, '#9c6b42', { at: [0, 0.02, -0.1] }).box(1.12, 0.48, 0.1, '#c9483b', { at: [0, 0.22, -1.34] }).prism(1.0, 0.7, 0.1, '#9c6b42', { at: [0, 0.02, 1.14], rot: [Math.PI / 2, 0, 0] });
-  for (const z of [-0.7, 0.4]) bt.box(1.24, 0.08, 0.34, '#d5a871', { at: [0, 0.34, z] });
-  bt.box(0.06, 0.06, 2, '#d5a871', { at: [0.3, 0.46, -0.1], rot: [0, 0.16, 0] }); boat.add(bt.mesh()); boat.position.set(PIER.x + 2.7, 0.04, 47); scene.add(boat);
+  // a bench at the end of the south path, looking out over nothing
+  bench(L, -2.6, 50.5, 0); walls.add({ x: -2.6, z: 50.5, w: 1.8, d: 0.7, ry: 0, h: 1 });
 
   // signpost, well, campfire
   L.at({ at: [3.1, ground(3.1, 11.5), 11.5], rot: [0, -0.3, 0] }, () => L.cyl(0.09, 0.11, 2.1, 6, DARK).box(1.1, 0.3, 0.09, '#b98a57', { at: [0.32, 1.75, 0.08] }).box(1.0, 0.28, 0.09, '#a9713f', { at: [-0.3, 1.36, 0.08], rot: [0, 0.3, 0] })); walls.add({ x: 3.1, z: 11.5, r: 0.15, h: 2 });
@@ -257,7 +245,7 @@ export function buildVillage(opts: { light: boolean }) {
     if (i % 2) { lamp(L, x, z); walls.add({ x, z, r: 0.2, h: 3 }); } else { const k = PLAZA - 1.15, bx = Math.sin(a) * k, bz = Math.cos(a) * k; bench(L, bx, bz, a + Math.PI); walls.add({ x: bx, z: bz, w: 1.8, d: 0.7, ry: a + Math.PI, h: 1 }); }
     for (const s of [-1, 1]) { const b = a + s * 0.17, px = Math.sin(b) * (PLAZA + 0.9), pz = Math.cos(b) * (PLAZA + 0.9); bush(L, px, pz, 0.8 + r() * 0.3, r() < 0.5 ? '#5f9f45' : '#4f9246'); walls.add({ x: px, z: pz, r: 0.5, h: 0.6 }); }
   }
-  for (const [x, z] of [[2.8, 19], [0.6, 28], [-12.5, -3], [13.5, 3.2], [-19.5, -12], [22, 8.8]]) { lamp(L, x, z); walls.add({ x, z, r: 0.2, h: 3 }); }
+  for (const [x, z] of [[2.8, 19], [0.6, 28], [-12.5, -3], [13.5, 3.2], [-19.5, -12], [22, 8.8], [3, 41], [-23, 9.8], [24, -8.2], [10.2, -25], [-7, 30], [12, 33.8]]) { lamp(L, x, z); walls.add({ x, z, r: 0.2, h: 3 }); }
 
   // pond
   const pond = new Lump(43); pond.add(new THREE.CircleGeometry(POND.r + 0.4, 18).toNonIndexed(), '#57bcd8', { at: [POND.x, POND.y, POND.z], rot: [-Math.PI / 2, 0, 0], tint: 0.07 }); scene.add(pond.mesh(false, true));
@@ -267,40 +255,25 @@ export function buildVillage(opts: { light: boolean }) {
 
   // trees, bushes, rocks, flowers: seeded, kept off paths and buildings
   const taken: [number, number, number][] = [];
-  const free = (x: number, z: number, pad: number) => shore(x, z) < 0.88 && pathDist(x, z) > 1.5 + pad && Math.hypot(x, z) > PLAZA + 2 + pad && Math.hypot(x - POND.x, z - POND.z) > POND.r + 1 + pad && Math.hypot(x - fx, z - fz) > 3.6 + pad
+  const free = (x: number, z: number, pad: number) => edge(x, z) < 0.945 && pathDist(x, z) > 1.5 + pad && Math.hypot(x, z) > PLAZA + 2 + pad && Math.hypot(x - POND.x, z - POND.z) > POND.r + 1 + pad && Math.hypot(x - fx, z - fz) > 3.6 + pad
     && Math.hypot(x - wx, z - wz) > 2 + pad && HOUSES.every((h) => Math.hypot(x - h.x, z - h.z) > h.r - 0.4 + pad) && Math.hypot(x - MILL.x, z - MILL.z) > 4.5 + pad && taken.every((t) => Math.hypot(x - t[0], z - t[1]) > t[2] + pad);
-  const spot = (pad: number): [number, number] | null => { for (let i = 0; i < 40; i++) { const a = r() * 6.3, d = Math.sqrt(r()) * 46, x = Math.cos(a) * d, z = Math.sin(a) * d; if (free(x, z, pad)) return [x, z]; } return null; };
-  for (let i = 0; i < 118; i++) {
+  const spot = (pad: number): [number, number] | null => { for (let i = 0; i < 40; i++) { const a = r() * 6.3, d = Math.sqrt(r()) * 60, x = Math.cos(a) * d, z = Math.sin(a) * d; if (free(x, z, pad)) return [x, z]; } return null; };
+  for (let i = 0; i < 170; i++) {
     const p = spot(1.3); if (!p) continue; const [x, z] = p, s = 0.95 + r() * 0.55, far = Math.hypot(x, z);
-    const kind = z < -18 || (far > 34 && r() < 0.5) ? (r() < 0.75 ? 1 : 0) : [0, 0, 5, 2, 3, 4, 0, 2][Math.floor(r() * 8)];
+    const kind = z < -24 || (far > 42 && r() < 0.5) ? (r() < 0.75 ? 1 : 0) : [0, 0, 5, 2, 3, 4, 0, 2][Math.floor(r() * 8)];
     L.at({ at: [x, ground(x, z), z] }, () => tree(L, kind, s, r)); taken.push([x, z, 1.1]); walls.add({ x, z, r: 0.28 * s, h: 4.2 * s, leaf: 1.25 * s });
   }
-  for (let i = 0; i < 46; i++) { const p = spot(0.3); if (p) { const s = 0.7 + r() * 0.5; bush(L, ...p, s, ['#5f9f45', '#4f9246', '#79b04c'][i % 3]); taken.push([...p, 0.9]); walls.add({ x: p[0], z: p[1], r: 0.5 * s, h: 0.6 }); } }
-  for (let i = 0; i < 26; i++) { const p = spot(0.2); if (p) { const s = 0.3 + r() * 0.5; rock(L, ...p, s); taken.push([...p, 0.8]); walls.add({ x: p[0], z: p[1], r: s * 0.85, h: 0.6 }); } }
-  for (let i = 0; i < 60; i++) { const p = spot(-0.6); if (p) flowers(L, ...p, r); }
-  for (let i = 0; i < 240; i++) { const p = spot(-0.6); if (p) grassTuft(L, ...p, r); }
-  for (let i = 0; i < 20; i++) { const a = r() * 6.3, d = 44 + r() * 9, x = Math.cos(a) * d, z = Math.sin(a) * d; if (Math.abs(x - PIER.x) < 5 && z > 0) continue; L.blob(0.5 + r() * 1, 0, 0.25, '#8f8a84', { at: [x, ground(x, z) * 0.4, z], s: [1.2, 0.9, 1.1], tint: 0.1 }); }
+  for (let i = 0; i < 66; i++) { const p = spot(0.3); if (p) { const s = 0.7 + r() * 0.5; bush(L, ...p, s, ['#5f9f45', '#4f9246', '#79b04c'][i % 3]); taken.push([...p, 0.9]); walls.add({ x: p[0], z: p[1], r: 0.5 * s, h: 0.6 }); } }
+  for (let i = 0; i < 36; i++) { const p = spot(0.2); if (p) { const s = 0.3 + r() * 0.5; rock(L, ...p, s); taken.push([...p, 0.8]); walls.add({ x: p[0], z: p[1], r: s * 0.85, h: 0.6 }); } }
+  for (let i = 0; i < 95; i++) { const p = spot(-0.6); if (p) flowers(L, ...p, r); }
+  for (let i = 0; i < 380; i++) { const p = spot(-0.6); if (p) grassTuft(L, ...p, r); }
   // fences along the two front gardens
-  for (const h of HOUSES.slice(5)) L.at({ at: [h.x, ground(h.x, h.z), h.z], rot: [0, faceSquare(h.x, h.z), 0] }, () => {
+  for (const h of [HOUSES[5], HOUSES[6], HOUSES[7], HOUSES[9]]) L.at({ at: [h.x, ground(h.x, h.z), h.z], rot: [0, faceSquare(h.x, h.z), 0] }, () => {
     for (const s of [-1, 1]) for (let k = 0; k < 4; k++) L.box(0.16, 0.95, 0.1, '#fbf7ee', { at: [s * (1.5 + k * 0.62), 0.36, h.d / 2 + 2.3] });
     for (const s of [-1, 1]) for (const y of [0.3, 0.62]) L.box(2.2, 0.1, 0.05, '#fbf7ee', { at: [s * 2.42, y, h.d / 2 + 2.3] });
   });
-  for (const h of HOUSES.slice(5)) { const ry = faceSquare(h.x, h.z), o = h.d / 2 + 2.3; for (const s of [-1, 1]) walls.add({ x: h.x + s * 2.42 * Math.cos(ry) + o * Math.sin(ry), z: h.z - s * 2.42 * Math.sin(ry) + o * Math.cos(ry), w: 2.2, d: 0.14, ry, h: 1 }); }
+  for (const h of [HOUSES[5], HOUSES[6], HOUSES[7], HOUSES[9]]) { const ry = faceSquare(h.x, h.z), o = h.d / 2 + 2.3; for (const s of [-1, 1]) walls.add({ x: h.x + s * 2.42 * Math.cos(ry) + o * Math.sin(ry), z: h.z - s * 2.42 * Math.sin(ry) + o * Math.cos(ry), w: 2.2, d: 0.14, ry, h: 1 }); }
   scene.add(L.mesh());
-
-  // far islands with snowy peaks
-  const F = new Lump(44);
-  for (const [a, d, s] of [[-2.1, 165, 1.25], [-1.35, 190, 1.7], [-0.75, 170, 1.1], [0.5, 180, 1.2], [1.9, 190, 1.3], [2.9, 175, 1.5]] as const) F.at({ at: [Math.cos(a) * d, -3, Math.sin(a) * d], s: [s, s, s], rot: [0, a * 5, 0] }, () => {
-    F.blob(34, 1, 0.16, '#8cbf73', { at: [0, -2, 0], s: [1.25, 0.2, 1] });
-    for (const [x, z, h, w] of [[0, 0, 36, 17], [-15, 5, 24, 13], [15, -3, 27, 14]]) { F.cyl(0.35 * w, w, h * 0.65, 7, '#9fa9b4', { at: [x, 0, z], rot: [0, x, 0], tint: 0.07 }).cyl(0, 0.35 * w, h * 0.35, 7, '#f4f8fb', { at: [x, h * 0.65, z], rot: [0, x, 0], tint: 0.03 }); }
-  });
-  scene.add(F.mesh(false, false));
-  // clouds
-  const clouds: THREE.Mesh[] = [], cm = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#8fa3b5', emissiveIntensity: 0.55, fog: false });
-  for (let i = 0; i < 11; i++) {
-    const c = new Lump(50 + i); for (let k = 0; k < 5; k++) c.blob(5 - Math.abs(k - 2) * 1.1 + r(), 1, 0.12, '#ffffff', { at: [(k - 2) * 4.6, r() * 1.4 - Math.abs(k - 2) * 0.5, (r() - 0.5) * 4], s: [1.1, 0.62, 1], tint: 0.01 });
-    const m = new THREE.Mesh(c.geometry(), cm), a = (i / 11) * 6.28; m.position.set(Math.cos(a) * (95 + r() * 75), 36 + r() * 26, Math.sin(a) * (95 + r() * 75)); m.rotation.y = -a + 1.57; m.scale.setScalar(0.8 + r() * 0.7); clouds.push(m); scene.add(m);
-  }
 
   // things that move
   const N = smokeAt.length * 5, smoke = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.42, 0), new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#aab4bd', emissiveIntensity: 0.5, flatShading: true, transparent: true, opacity: 0.9 }), N);
@@ -310,14 +283,12 @@ export function buildVillage(opts: { light: boolean }) {
   basin.add(new THREE.CircleGeometry(3, 12).toNonIndexed(), '#6fd0e4', { at: [0, y0 + 0.66, 0], rot: [-Math.PI / 2, 0, 0], tint: 0.07 }).add(new THREE.CircleGeometry(1.36, 10).toNonIndexed(), '#8cdcec', { at: [0, y0 + 2.2, 0], rot: [-Math.PI / 2, 0, 0], tint: 0.06 }); scene.add(basin.mesh(false, true));
   const ducks = [0, 1, 2].map((i) => { const m = makeDuck(); m.scale.setScalar(i ? 0.75 : 1); scene.add(m); return m; });
   const birds = [0, 1, 2, 3, 4].map(() => { const b = makeBird(); scene.add(b.g); return b; });
-  const flock = ([[-25, 12], [-28, 15], [-24, 17], [26, -14], [29, -11]] as [number, number][]).map(([x, z], i) => ({ ...makeSheep(60 + i), x, z, hx: x, hz: z, ry: i * 1.3, tx: x, tz: z, wait: 1 + i, step: 0 }));
+  const flock = ([[-25, 12], [-28, 15], [-24, 17], [27, 22], [24, 25]] as [number, number][]).map(([x, z], i) => ({ ...makeSheep(60 + i), x, z, hx: x, hz: z, ry: i * 1.3, tx: x, tz: z, wait: 1 + i, step: 0 }));
   flock.forEach((s) => { s.g.scale.setScalar(0.92); scene.add(s.g); });
 
   const o = new THREE.Object3D();
   const update = (t: number, dt: number, me: { x: number; z: number }) => {
-    sea.time.value = t % 4000; blades.rotation.z = -t * 0.55;
-    clouds.forEach((c, i) => { const a = Math.atan2(c.position.z, c.position.x) + dt * 0.004 * (1 + (i % 3) * 0.4), d = Math.hypot(c.position.x, c.position.z); c.position.x = Math.cos(a) * d; c.position.z = Math.sin(a) * d; c.rotation.y = -a + 1.57; });
-    boat.position.y = 0.05 + Math.sin(t * 1.1) * 0.05; boat.rotation.set(Math.sin(t * 0.8) * 0.03, 0.06, Math.sin(t * 1.3) * 0.05);
+    blades.rotation.z = -t * 0.55;
     flames.forEach((m, i) => { m.scale.set(1, 1 + Math.sin(t * (9 + i * 2.3) + i) * 0.18, 1); m.rotation.y = t * (1.5 + i); });
     smokeAt.forEach((p, h) => { for (let k = 0; k < 5; k++) { const a = (t * 0.16 + k / 5 + h * 0.13) % 1; o.position.set(p.x + Math.sin(a * 3 + h) * 0.3 + a * 1.3, p.y + a * 3.4, p.z); o.rotation.set(a * 2, h + k, 0); o.scale.setScalar(Math.sin(Math.min(1, a * 1.4) * Math.PI * 0.9) * (0.7 + a) + 0.001); o.updateMatrix(); smoke.setMatrixAt(h * 5 + k, o.matrix); } });
     smoke.instanceMatrix.needsUpdate = true;
@@ -334,7 +305,7 @@ export function buildVillage(opts: { light: boolean }) {
       if ((s.wait -= dt) > 0) { s.legs.forEach((l) => (l.rotation.x *= 0.85)); continue; }
       const dx = s.tx - s.x, dz = s.tz - s.z, d = Math.hypot(dx, dz);
       const v = near < 2.6 ? 1.7 : 0.7, nx = s.x + (dx / (d || 1)) * v * dt, nz = s.z + (dz / (d || 1)) * v * dt, [px, pz] = walls.push(nx, nz);
-      if (d < 0.15 || !canStand(px, pz) || Math.hypot(px - nx, pz - nz) > 0.001) { s.wait = 2 + r() * 5; const a = r() * 6.3, k = r() * 3.5; s.tx = s.hx + Math.cos(a) * k; s.tz = s.hz + Math.sin(a) * k; continue; }
+      if (d < 0.15 || !canStand(px, pz) || edge(px, pz) > 0.94 || Math.hypot(px - nx, pz - nz) > 0.001) { s.wait = 2 + r() * 5; const a = r() * 6.3, k = r() * 3.5; s.tx = s.hx + Math.cos(a) * k; s.tz = s.hz + Math.sin(a) * k; continue; }
       s.x = px; s.z = pz; s.step += dt * v * 7; const want = Math.atan2(dx, dz); s.ry += Math.atan2(Math.sin(want - s.ry), Math.cos(want - s.ry)) * Math.min(1, dt * 4);
       s.legs.forEach((l, i) => (l.rotation.x = Math.sin(s.step + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.5));
     }

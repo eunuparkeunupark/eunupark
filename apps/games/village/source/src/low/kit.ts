@@ -36,6 +36,8 @@ export class Lump {
   private pos: number[] = []; private nor: number[] = []; private col: number[] = [];
   private stack: THREE.Matrix4[] = [new THREE.Matrix4()];
   private r: () => number;
+  /** bends every corner after it is placed (hair onto a skull) */
+  warp: ((v: THREE.Vector3) => void) | null = null;
   constructor(seed = 1) { this.r = rng(seed); }
   /** run f with everything it adds placed at o */
   at(o: Put, f: () => void) {
@@ -53,7 +55,8 @@ export class Lump {
       A.fromBufferAttribute(p, i); B.fromBufferAttribute(p, i + 1); C.fromBufferAttribute(p, i + 2);
       c.set(typeof color === 'function' ? color((A.y + B.y + C.y) / 3) : color);
       if (tint) c.multiplyScalar(1 + (this.r() * 2 - 1) * tint);
-      this.tri(A.applyMatrix4(M), B.applyMatrix4(M), C.applyMatrix4(M), c);
+      for (const v of [A, B, C]) { v.applyMatrix4(M); this.warp?.(v); }
+      this.tri(A, B, C, c);
     }
     return this;
   }

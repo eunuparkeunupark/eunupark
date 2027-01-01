@@ -1,10 +1,10 @@
-// Village: a low-poly lobby and a small island to walk around.
+// Village: a low-poly lobby and an island in the sky to walk around.
 // The old management game (shops, mines, production) is set aside in main-full.ts; its saves are never touched.
 import * as THREE from 'three';
 import './low/ui.css';
 import { damp, clamp } from './low/kit';
-import { canStand, floor, ground } from './low/land';
-import { HAIRS, HAIR_COLORS, HATS, PANTS, TOPS, cleanLook, makePerson, type Look } from './low/person';
+import { canStand, edge, floor, ground } from './low/land';
+import { HAIRS, HAIR_COLORS, HATS, PANTS, TOPS, WEARS, cleanLook, makePerson, type Look } from './low/person';
 import { makeTitle } from './low/title';
 import { buildVillage } from './low/village';
 
@@ -73,7 +73,7 @@ function start() {
     let url = shots.get(key); if (url) return url;
     const N = 168, rt = new THREE.WebGLRenderTarget(N, N, { samples: 4 }), sc = new THREE.Scene(), c = new THREE.PerspectiveCamera(26, 1, 0.1, 20), who = makePerson(l); rt.texture.colorSpace = THREE.SRGBColorSpace;
     const d = new THREE.DirectionalLight('#fff1d2', 2.4); d.position.set(2, 4, 5); sc.add(d, new THREE.HemisphereLight('#e6f2ff', '#b9b4a4', 1.7), who.root); who.root.rotation.y = 0.45;
-    c.position.set(0, 1.5, 3.7); c.lookAt(0, 1.3, 0);
+    if (key.startsWith('wear')) { c.position.set(0, 1, 3.5); c.lookAt(0, 0.62, 0); } else { c.position.set(0, 1.5, 3.5); c.lookAt(0, 1.32, 0); }
     const a = renderer.getClearAlpha(); renderer.setClearAlpha(0); renderer.setRenderTarget(rt); renderer.render(sc, c);
     const px = new Uint8Array(N * N * 4); renderer.readRenderTargetPixels(rt, 0, 0, N, N, px); renderer.setRenderTarget(null); renderer.setClearAlpha(a); rt.dispose();
     who.root.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
@@ -82,7 +82,7 @@ function start() {
     g.putImageData(im, 0, 0); url = cv.toDataURL(); shots.set(key, url); return url;
   };
   const SECTIONS: { key: keyof Look; name: string; cards?: string[]; colors?: string[] }[] = [
-    { key: 'hair', name: '머리', cards: HAIRS }, { key: 'hc', name: '머리색', colors: HAIR_COLORS }, { key: 'hat', name: '모자', cards: HATS }, { key: 'top', name: '상의', colors: TOPS }, { key: 'pants', name: '하의', colors: PANTS },
+    { key: 'hair', name: '머리', cards: HAIRS }, { key: 'hc', name: '머리색', colors: HAIR_COLORS }, { key: 'hat', name: '모자', cards: HATS }, { key: 'wear', name: '옷', cards: WEARS }, { key: 'top', name: '상의 색', colors: TOPS }, { key: 'pants', name: '하의 색', colors: PANTS },
   ];
   const buildEditor = () => {
     const box = $('lkBody'), at = box.scrollTop; box.replaceChildren();
@@ -91,7 +91,7 @@ function start() {
       (s.cards ?? s.colors!).forEach((v, i) => {
         const b = document.createElement('button'), on = look[s.key] === i; b.type = 'button'; b.className = (s.cards ? 'lk-card' : 'lk-chip') + (on ? ' on' : ''); b.setAttribute('aria-pressed', String(on));
         if (s.cards) {
-          const l: Look = s.key === 'hair' ? { ...look, hair: i, hat: 0 } : { ...look, hat: i }, im = new Image(); im.alt = ''; im.src = shot(l, JSON.stringify(l)); b.append(im, v);
+          const l: Look = s.key === 'hair' ? { ...look, hair: i, hat: 0 } : { ...look, [s.key]: i }, im = new Image(); im.alt = ''; im.src = shot(l, s.key + JSON.stringify(l)); b.append(im, v);
         } else { b.style.setProperty('--c', v); b.setAttribute('aria-label', `${s.name} ${i + 1}`); }
         b.addEventListener('click', () => { look = { ...look, [s.key]: i }; me.set(look); mem.set('village.look', JSON.stringify(look)); buildEditor(); (($('lkBody').querySelectorAll('.lk-grid,.lk-chips')[SECTIONS.indexOf(s)]).children[i] as HTMLElement).focus({ preventScroll: true }); });
         list.append(b);
@@ -152,16 +152,20 @@ function start() {
     }
     const f = floor(P.x, P.z);
     if (P.air) { P.vy -= 15 * dt; P.y += P.vy * dt; if (P.y <= f && P.vy < 0) { P.y = f; P.air = false; P.vy = 0; } } else if (P.y - f > 0.5) { P.air = true; P.vy = 0; } else P.y += (f - P.y) * damp(22, dt);
+    if (P.y < -60) { Object.assign(P, { ...HOME, y: floor(HOME.x, HOME.z) + 7, vy: 0, air: true, speed: 0 }); view.yaw = 0; view.pitch = 0.3; blend = 1; } // fell off: drop back into the square
   };
   const lobbyCam = (t: number) => {
     const tall = size.h > size.w, d = tall ? 8.2 : 6.7, sway = calm.matches ? 0 : Math.sin(t * 0.25) * 0.1, y = P.y;
     want.set(P.x + Math.sin(sway) * d, y + 2.15, P.z + Math.cos(sway) * d); aim.set(P.x, y + (tall ? 1.3 : 1.42), P.z);
   };
-  let back = 7;
+  let back = 7, falling = false;
   const playCam = (dt: number) => {
     aim.set(P.x, P.y + 1.35, P.z); const c = Math.cos(view.pitch), dx = Math.sin(view.yaw) * c, dy = Math.sin(view.pitch), dz = Math.cos(view.yaw) * c;
     let d = 0.6; for (; d < view.dist; d += 0.25) if (V.walls.inside(aim.x + dx * d, aim.y + dy * d, aim.z + dz * d, 0.3)) break;
-    d = Math.max(1, Math.min(d, view.dist)); back += (d - back) * damp(d < back ? 16 : 4, dt); d = back; want.set(aim.x + dx * d, aim.y + dy * d, aim.z + dz * d); want.y = Math.max(want.y, Math.max(0, ground(want.x, want.z)) + 0.35);
+    d = Math.max(1, Math.min(d, view.dist)); back += (d - back) * damp(d < back ? 16 : 4, dt); d = back; want.set(aim.x + dx * d, aim.y + dy * d, aim.z + dz * d); if (edge(want.x, want.z) < 1) want.y = Math.max(want.y, ground(want.x, want.z) + 0.35);
+    if (P.air && P.y < -1.5) { // over the edge: swing out and look back at the cliff as you drop past it
+      if (!falling) { falling = true; glide(); } const k = 1 + 11 / (Math.hypot(P.x, P.z) || 1); want.set(P.x * k, P.y + 5, P.z * k); aim.y = P.y + 2;
+    } else falling = false;
   };
   const frame = (t: number, dt: number) => {
     if (mode === 'play') walk(dt); else if (drag.id < 0) { spin += spinV * dt; spinV *= Math.exp(-3 * dt); if (Math.abs(spinV) < 0.3) { spin = Math.atan2(Math.sin(spin), Math.cos(spin)); spin *= Math.exp(-1.2 * dt); } }
@@ -176,7 +180,7 @@ function start() {
     if (title.mesh.visible) { title.mesh.rotation.set(calm.matches ? 0 : Math.sin(t * 0.8) * 0.02, calm.matches ? 0 : Math.sin(t * 0.55) * 0.07, 0); }
     renderer.render(V.scene, cam);
     if (mode === 'play' && !tag.hidden) {
-      head.set(P.x, P.y + 1.95, P.z).project(cam); tag.style.transform = `translate(${((head.x + 1) / 2) * size.w}px, ${((1 - head.y) / 2) * size.h}px) translate(-50%, -100%)`;
+      head.set(P.x, P.y + 2, P.z).project(cam); tag.style.transform = `translate(${((head.x + 1) / 2) * size.w}px, ${((1 - head.y) / 2) * size.h}px) translate(-50%, -100%)`;
     }
   };
   resize();

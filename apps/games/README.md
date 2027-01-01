@@ -54,11 +54,12 @@ The fever gauge fills with good contacts and points. When full, the next spike i
 Records, analytics and settings are stored in the browser (`localStorage`).
 
 ### Village (`village/`)
-A low-poly island village in a single HTML file (three.js 0.160, bundled): a lobby laid out like the EP World lobby, then a walk around the island. Everything is flat-shaded geometry with plain colours (no textures). Built from the Vite + TypeScript project in `village/source/` (`npm ci && npm run build:single`, then copy `dist-single/village.html` to `village/index.html` and delete `dist-single/`; `npm test` runs the tests).
+A low-poly village on an island in the sky in a single HTML file (three.js 0.160, bundled): a lobby laid out like the EP World lobby, then a walk around the island. Everything is flat-shaded geometry with plain colours (no textures). Built from the Vite + TypeScript project in `village/source/` (`npm ci && npm run build:single`, then copy `dist-single/village.html` to `village/index.html` and delete `dist-single/`; `npm test` runs the tests).
 
-- Lobby: 3D EUNUPARK / VILLAGE signs, name, character editor (8 hairstyles, 4 hats, hair and clothes colours), Enter. `?enter` skips it.
-- Island: fountain square, seven houses, windmill hill, pond with ducks, pier, campfire, sheep.
-- Code: `src/main.ts` (lobby, controls, camera), `src/low/` (`kit` flat-shaded builder, `land` island shape and collisions, `village` scene, `person` character, `title` signs, `letters` made by `scripts/make-letters.py`).
+- Lobby: 3D EUNUPARK / VILLAGE signs, name, character editor (8 hairstyles, 4 hats, gingham overalls or a T-shirt, colours), Enter. `?enter` skips it.
+- Character: two heads tall with a plain body and a detailed face (`face.ts`: hand-placed landmarks joined into facets), after the owner's design sheet: rounded skull, tapered jaw, straight black brows, round black eyes, long nose, flat mouth.
+- Island: fountain square, twelve houses, windmill hill, pond with ducks, campfire, sheep. Around it there is nothing, just air: walk off the cliff and you fall, then drop back into the square.
+- Code: `src/main.ts` (lobby, controls, camera), `src/low/` (`kit` flat-shaded builder, `land` island shape and collisions, `village` scene, `person` and `face` character, `title` signs, `letters` made by `scripts/make-letters.py`).
 - **Set aside for now**: shops, mines, farms, production, crafting and building your own land. The code is kept in `src/main-full.ts`, `src/core/` and `src/three/` but is not bundled, and old saves (`red-border-village-*` in `localStorage`) are not touched.
 
 | Input | Action |
