@@ -52,8 +52,10 @@ const NOTE_TOOLS = [
   { id: 'glue', letter: 'G', name: 'Glue', desc: 'Join notes of the same key (Ctrl+G)' },
   { id: 'velUp', letter: '+', name: 'Louder', desc: 'Velocity +10' },
   { id: 'velDown', letter: '−', name: 'Softer', desc: 'Velocity −10' },
+  { id: 'played', letter: '●', name: 'Add what I played', desc: 'The notes you just tried on the keys' },
 ];
 function noteTool(id) {
+  if (id === 'played') { addPlayed(); return; }
   const ns = toolNotes(); if (!ns.length) { toast('No notes to change.'); return; }
   const g = prSnap();
   if (id === 'quantize' && (g === TICK || !ns.some((n) => Math.abs(n.t / g - Math.round(n.t / g)) > EPS))) { toast(g === TICK ? 'Pick a snap to quantize to.' : 'Already on the grid. Pick a larger snap to quantize to.'); return; }

@@ -10,7 +10,7 @@ function phoneCtx() {
     return stBar.ctx([
       { t: 'Split', ic: IC.cut, run: phoneSplit },
       { t: 'Duplicate', ic: IC.copy, run: () => { if (copyClips()) pasteClips(tk(PLCLIP.from + PLCLIP.span), PLCLIP.ti0); } },
-      ...(selClips().some((c) => c.audio) ? [{ t: selClips().some((c) => c.fit) ? 'Original' : 'Fit tempo', ic: IC.stretch, run: () => (selClips().some((c) => c.fit) ? unfitClips() : fitClips()) }] : [{ t: 'Unique', ic: IC.notes, run: uniqueClips }]),
+      ...(selClips().every((c) => c.auto) ? [] : selClips().some((c) => c.audio) ? [{ t: selClips().some((c) => c.fit) ? 'Original' : 'Fit tempo', ic: IC.stretch, run: () => (selClips().some((c) => c.fit) ? unfitClips() : fitClips()) }] : [{ t: 'Unique', ic: IC.notes, run: uniqueClips }]),
       { t: 'Mute', ic: IC.mute, run: muteClips },
       { t: 'Loop', ic: IC.loop, run: () => { const c = selClips(); edit(() => { P.loop = { a: Math.min(...c.map((x) => x.start)), b: Math.max(...c.map((x) => x.start + x.len)), on: true }; }); restartIfPlaying(); } },
       { t: 'Delete', ic: IC.trash, run: () => deleteClips([...S.clips]) },

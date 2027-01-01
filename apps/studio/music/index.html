@@ -50,6 +50,13 @@ svg.f{fill:currentColor;stroke:none}
 
 /* files panel */
 #fp{flex:none;width:270px;flex-direction:column;padding:10px 12px 12px;gap:8px}
+.fp-find{position:relative;flex:none}
+.fp-find input{width:100%;height:30px;box-sizing:border-box;border:1px solid var(--w-border);border-radius:9px;background:#fff;box-shadow:var(--w-soft-1);padding:0 28px 0 10px;font:inherit;font-size:12.5px}
+.fp-find input::-webkit-search-cancel-button{display:none}
+.fp-find button{position:absolute;right:5px;top:5px;width:20px;height:20px;display:grid;place-items:center;border-radius:50%;color:#666}
+.fp-find button[hidden]{display:none}
+.fp-find svg.i{width:12px;height:12px}
+.ft.cur{background:#ececec;border-radius:8px;box-shadow:0 0 0 4px #ececec}
 #fpBody{display:flex;flex-direction:column;gap:8px;min-height:0;flex:1}
 .fp-top{display:flex;gap:6px;align-items:center}
 .fp-tabs{display:flex;gap:4px;flex:1}
@@ -112,6 +119,20 @@ svg.f{fill:currentColor;stroke:none}
 .clip .ls{right:auto;left:0}
 .clip.xs .rs,.clip.sm .ls,.clip.md .ls,.clip.sm .cm,.clip.md .cm,.clip.lg .cm{display:none!important} /* short: for moving, its ends are also caught from just outside (endNear) */
 .clip.sm .rs{width:4px}
+.grip{position:absolute;z-index:3;background:#16181d;border-radius:0 4px 4px 0;cursor:ew-resize;touch-action:none}
+.grip[data-grip=start]{border-radius:4px 0 0 4px}
+.grip[hidden]{display:none}
+.grip:active{background:#434343}
+.grip::after{content:"";position:absolute;left:50%;top:50%;width:1px;height:10px;max-height:60%;margin-left:-.5px;translate:0 -50%;background:#fff}
+#plClips.ext .clip.sel .rs,#plClips.ext .clip.sel .ls{display:none!important}
+.clip .ab{position:absolute;inset:18px 0 5px;cursor:crosshair}
+.clip .ab svg{inset:0;width:100%;height:100%}
+.ap{position:absolute;width:7px;height:7px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:#fff;border:1.5px solid #333;pointer-events:none}
+.clip.auto.sel .ap,.clip.auto:hover .ap{width:9px;height:9px;margin:-6px 0 0 -6px}
+.ap.on{background:#333}
+.clip.xs .ap,.clip.sm .ap{display:none}
+.mx-kn.au .kl,.mx-fd.au+.mx-db{text-decoration:underline;text-underline-offset:2px}
+.marq.zoom{background:rgba(0,0,0,.08);border:1px dashed #333}
 .clip.md .rs{width:min(7px,25%)}
 .cutl{position:absolute;height:0;border-top:2px solid #111;transform-origin:0 0;pointer-events:none;z-index:6}
 #editor[data-tool=select] #plGrid,#editor[data-tool=select] #prGrid{cursor:default}
@@ -466,7 +487,9 @@ kbd{font:600 11px Inter,sans-serif;background:#f3f3f5;border:1px solid #dcdce1;b
 .each{position:relative;--sw:20px;cursor:pointer;touch-action:none;min-width:max-content}
 .each .row{height:28px;border-bottom:1px solid #e2e2e2;box-sizing:border-box;position:relative}
 .each .row:nth-child(even){background:rgba(0,0,0,.025)}
-.each .st{position:absolute;top:3px;bottom:3px;border-radius:2px}
+.each .st{position:absolute;top:3px;bottom:3px;border-radius:3px;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 1px 1px rgba(0,0,0,.18)}
+.each.pads .st::after{content:"";position:absolute;right:0;top:0;bottom:0;width:min(7px,40%);cursor:ew-resize}
+.each.pads .row.pad{background:linear-gradient(90deg,#fff 2px,transparent 2px calc(100% - 2px),#fff calc(100% - 2px)) 0 0/var(--sw) 100%,linear-gradient(#fff 3px,transparent 3px calc(100% - 3px),#fff calc(100% - 3px)),linear-gradient(90deg,#e2e2e5 50%,#eeeef0 50%) 0 0/calc(var(--sw)*8) 100%}
 .each .ln{position:absolute;height:5px;border-radius:2px;box-shadow:0 1px 1px rgba(0,0,0,.15)}
 
 /* dialogs, toast */
@@ -651,7 +674,7 @@ body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
     </div>
   </header>
   <div class="ed-body" id="edBody">
-    <aside class="panel" id="fp" aria-label="Files"><div id="fpBody"></div></aside>
+    <aside class="panel" id="fp" aria-label="Files"><div class="fp-find" id="fpFind"><input id="fpQ" type="search" placeholder="Search sounds" aria-label="Search sounds" autocomplete="off" spellcheck="false"><button id="fpQx" aria-label="Clear" hidden></button></div><div id="fpBody"></div></aside>
     <div class="ed-col">
     <section class="panel ph-half" id="pl">
       <div class="scroll" id="plScroll">
@@ -774,6 +797,10 @@ body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
     <p><kbd>Alt M</kbd> <kbd>Alt Shift M</kbd><span>Mute, unmute</span></p>
     <p><kbd>Page Up</kbd> <kbd>Page Down</kbd><span>Zoom</span></p>
     <p><kbd>Ctrl wheel</kbd><span>Zoom at the mouse</span></p>
+    <p><kbd>Ctrl right-drag</kbd><span>Zoom to a box</span></p>
+    <p><kbd>Ctrl right-click</kbd><span>Show everything</span></p>
+    <p><kbd>Middle drag</kbd><span>Move the view</span></p>
+    <p><kbd>Ctrl Shift ← →</kbd><span>Shift the steps of the channel</span></p>
     <h4>Piano roll</h4>
     <p><kbd>↑ ↓</kbd> <kbd>← →</kbd><span>Move the notes</span></p>
     <p><kbd>Shift ↑ ↓</kbd> <kbd>Ctrl ↑ ↓</kbd><span>Semitone, octave</span></p>
@@ -794,13 +821,16 @@ body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
     <p><kbd>Shift G</kbd> <kbd>Alt G</kbd><span>Group, ungroup</span></p>
     <p><kbd>Shift I</kbd><span>Invert the pick</span></p>
     <p><kbd>Alt V</kbd><span>Ghost notes</span></p>
+    <p><kbd>Right-click ×2</kbd><span>On a ghost note: open its instrument</span></p>
     <p><kbd>Alt wheel</kbd><span>Velocity of a note</span></p>
     <p><kbd>Ctrl Shift wheel</kbd><span>Key height</span></p>
     <h4>Playlist</h4>
     <p><kbd>Drag ruler</kbd><span>Set the loop range</span></p>
+    <p><kbd>Click a clip</kbd><span>The next one you place is the same</span></p>
     <p><kbd>Drag an end</kbd><span>Longer or shorter, left or right</span></p>
     <p><kbd>Shift drag end</kbd><span>Stretch a sound, same pitch</span></p>
     <p><kbd>Ctrl Shift drag</kbd><span>Slide what is inside the clip</span></p>
+    <p><kbd>Drag a channel</kbd><span>Its sound onto the playlist</span></p>
     <p><kbd>Drag a track name</kbd><span>Move the track</span></p>
     <p><kbd>Alt wheel</kbd><span>Track height</span></p>
     <h4>Channels and patterns</h4>
@@ -809,6 +839,13 @@ body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
     <p><kbd>Drag</kbd> <kbd>Alt ↑ ↓</kbd><span>Move up or down the list</span></p>
     <p><kbd>Drag a pattern</kbd><span>Onto the playlist</span></p>
     <p><kbd>Num + −</kbd><span>Next, previous pattern</span></p>
+    <h4>Mixer</h4>
+    <p><kbd>Right-click a knob</kbd><span>Automate, type a value, reset</span></p>
+    <h4>Automation line</h4>
+    <p><kbd>Click</kbd> <kbd>Drag</kbd><span>Add a point, move it</span></p>
+    <p><kbd>Double-click</kbd> <kbd>Right-click</kbd><span>Remove a point</span></p>
+    <h4>Files</h4>
+    <p><kbd>↑ ↓ ← →</kbd> <kbd>Enter</kbd><span>Play the next sound, add it</span></p>
     <h4>Computer keyboard</h4>
     <p><kbd>−</kbd> <kbd>=</kbd><span>Octave down, up</span></p>
     <h4>Instruments</h4>
@@ -848,6 +885,8 @@ body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 <script defer src="js/plugwin.js"></script>
 <script defer src="js/presetui.js"></script>
 <script defer src="js/mixer.js"></script>
+<script defer src="js/automation.js"></script>
+<script defer src="js/flow.js"></script>
 <script defer src="js/record.js"></script>
 <script defer src="js/tutorial.js"></script>
 <script defer src="js/phone.js"></script>

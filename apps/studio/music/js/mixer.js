@@ -24,7 +24,9 @@ function normMix(p) {
   return p;
 }
 const chGain = (c) => { const solo = P.channels.some((x) => x.solo); return c.mute || (solo && !c.solo) ? 0 : (c.vol ?? 80) / 100; };
-const masterGain = () => 0.85 * ((P.master?.vol ?? 80) / 100);
+/* With a line on the Master volume it is turned inside the graph (mg), so what comes after stays open. */
+const masterGain = () => 0.85 * (autoHas('master', 'vol') ? 1 : (P.master?.vol ?? 80) / 100);
+const masterAuto = (at) => (autoHas('master', 'vol') ? (autoOf('master', 'vol', at) ?? P.master.vol) / 100 : 1);
 
 /* ---------- audio graph ---------- */
 const MXG = new WeakMap(); // out node -> graph
@@ -41,6 +43,8 @@ function impulse(sr, size) {
   if (IR.size > 12) IR.delete(IR.keys().next().value);
   IR.set(id, b); return b;
 }
+/* The step of the song a graph is at, for the automation lines; null where they don't play (previews, one pattern). */
+const stepOf = (out) => FIRE ?? (out === PB.bus ? autoX() : null);
 function graphOf(ctx, out) {
   let g = MXG.get(out);
   if (!g) {
@@ -48,8 +52,9 @@ function graphOf(ctx, out) {
     conv.buffer = impulse(ctx.sampleRate, P.master?.revSize ?? 40); rout.gain.value = 0.7;
     const mIn = ctx.createGain(); // everything meets here, then the Master FX chain, then out
     rin.connect(conv); conv.connect(rout); rout.connect(mIn);
-    g = { ctx, out, mIn, mfx: { fx: [], sig: null }, strips: new Map(), rev: { in: rin, conv, size: P.master?.revSize ?? 40 } };
-    wireFx(ctx, mIn, out, P.master?.fx || [], g.mfx);
+    const mg = ctx.createGain(); mg.gain.value = masterAuto(stepOf(out)); mg.connect(out);
+    g = { ctx, out, mIn, mg, mfx: { fx: [], sig: null }, strips: new Map(), rev: { in: rin, conv, size: P.master?.revSize ?? 40 } };
+    wireFx(ctx, mIn, mg, P.master?.fx || [], g.mfx, 'master', stepOf(out));
     MXG.set(out, g);
     if (ctx === AU.ctx) MX_LIVE.add(g);
   }
@@ -71,37 +76,40 @@ function chanIn(ctx, out, ch) {
     if (ctx === AU.ctx) { an = ctx.createAnalyser(); an.fftSize = 512; fader.connect(an); }
     s = { inp, lo, mid, hi, pan, fader, send, an, fxh: { fx: [], sig: null } };
     g.strips.set(ch.id, s);
-    setStrip(s, ch, true, ctx);
+    setStrip(s, ch, true, ctx, stepOf(out));
   }
   return s.inp;
 }
 /* Chain the slots that are on between two nodes. Rebuilt only when the list of effects changes;
    otherwise the params are pushed into the existing nodes. */
-function wireFx(ctx, from, to, list, h) {
+function wireFx(ctx, from, to, list, h, id, at) {
   const sig = list.map((x) => (x.on ? x.type : '-')).join(',');
-  const on = list.filter((x) => x.on);
-  if (h.sig === sig) { on.forEach((x, i) => h.fx[i].set(x.p, false)); return; }
+  const on = list.filter((x) => x.on); h.ids = on.map((x) => x.id);
+  if (h.sig === sig) { on.forEach((x, i) => h.fx[i].set(autoParams(id, x, at), false)); return; }
   from.disconnect();
   for (const f of h.fx) { f.out.disconnect(); f.kill && f.kill(); }
   h.fx = []; let cur = from;
-  for (const x of on) { const f = FX[x.type].build(ctx); f.set(x.p, true); cur.connect(f.in); cur = f.out; h.fx.push(f); }
+  for (const x of on) { const f = FX[x.type].build(ctx); f.set(autoParams(id, x, at), true); cur.connect(f.in); cur = f.out; h.fx.push(f); }
   cur.connect(to); h.sig = sig;
 }
-function setStrip(s, ch, now, ctx) {
-  wireFx(ctx, s.inp, s.lo, [...plugFx(ch), ...(ch.fx || [])], s.fxh); // the instrument's own effects come first
+function setStrip(s, ch, now, ctx, at = null) {
+  wireFx(ctx, s.inp, s.lo, [...plugFx(ch), ...(ch.fx || [])], s.fxh, ch.id, at); // the instrument's own effects come first
   const set = (p, v) => { if (now) p.value = v; else p.setTargetAtTime(v, ctx.currentTime, 0.02); };
-  set(s.lo.gain, ch.eq.lo); set(s.mid.gain, ch.eq.mid); set(s.hi.gain, ch.eq.hi);
-  set(s.pan.pan, (ch.pan ?? 0) / 100); set(s.fader.gain, chGain(ch)); set(s.send.gain, (ch.rev ?? 0) / 100);
+  const v = (k, x) => (at == null ? x : autoOf(ch.id, k, at) ?? x);
+  set(s.lo.gain, v('lo', ch.eq.lo)); set(s.mid.gain, v('mid', ch.eq.mid)); set(s.hi.gain, v('hi', ch.eq.hi));
+  const vol = chGain({ ...ch, vol: v('vol', ch.vol) }); if (!vol && !now && at != null) s.fader.gain.cancelScheduledValues(ctx.currentTime);
+  set(s.pan.pan, v('pan', ch.pan ?? 0) / 100); set(s.fader.gain, vol); set(s.send.gain, v('rev', ch.rev ?? 0) / 100);
 }
 /* Push the current mixer settings into the live graphs. */
 function syncMixer() {
   if (!P || !AU.ctx) return;
   AU.master.gain.setTargetAtTime(masterGain(), AU.ctx.currentTime, 0.02);
   for (const g of MX_LIVE) {
-    for (const ch of P.channels) { const s = g.strips.get(ch.id); if (s) setStrip(s, ch, false, g.ctx); }
+    const at = stepOf(g.out); g.mg.gain.setTargetAtTime(masterAuto(at), g.ctx.currentTime, 0.02);
+    for (const ch of P.channels) { const s = g.strips.get(ch.id); if (s) setStrip(s, ch, false, g.ctx, at); }
     const size = P.master.revSize;
     if (Math.round(size) !== Math.round(g.rev.size)) { g.rev.size = size; g.rev.conv.buffer = impulse(g.ctx.sampleRate, size); }
-    wireFx(g.ctx, g.mIn, g.out, P.master.fx, g.mfx);
+    wireFx(g.ctx, g.mIn, g.mg, P.master.fx, g.mfx, 'master', at);
   }
 }
 function dropLiveGraph(out) {
@@ -115,10 +123,10 @@ const fxList = (id) => (id === 'master' ? P.master.fx : chById(id)?.fx);
 const MXS = { raf: 0, peaks: new Map() };
 function mixKnob(key, v, id) {
   const x = MK[key];
-  return `<div class="pw-kn mx-kn" data-mk="${key}" data-id="${id}" tabindex="0" role="slider" aria-label="${x.label}" aria-valuenow="${v}"><span class="kv">${esc(String(x.fmt(v)))}</span>${knobSvg(x, v)}<span class="kl">${x.label}</span></div>`;
+  return `<div class="pw-kn mx-kn${autoHas(id, key) ? ' au' : ''}" data-mk="${key}" data-id="${id}" tabindex="0" role="slider" aria-label="${x.label}" aria-valuenow="${v}"><span class="kv">${esc(String(x.fmt(v)))}</span>${knobSvg(x, v)}<span class="kl">${x.label}</span></div>`;
 }
 function faderHTML(id, vol) {
-  return `<div class="mx-fd" data-fd="${id}" title="Volume — drag, double-click for 80"><div class="mx-meter"><i data-meter="${id}"></i></div><div class="mx-track"><b style="bottom:${vol}%"></b></div></div><div class="mx-db" data-db="${id}">${dbText(vol)}</div>`;
+  return `<div class="mx-fd${autoHas(id, 'vol') ? ' au' : ''}" data-fd="${id}" title="Volume — drag, double-click for 80, right-click to automate"><div class="mx-meter"><i data-meter="${id}"></i></div><div class="mx-track"><b style="bottom:${vol}%"></b></div></div><div class="mx-db" data-db="${id}">${dbText(vol)}</div>`;
 }
 /* FX_MAX slot rows under the fader: filled slots, then a + in the next free row, then empty rows. */
 function fxSlots(id, list) {
@@ -144,7 +152,7 @@ function addFx(id, type) {
 }
 const dbText = (vol) => (vol <= 0 ? '−∞' : `${(20 * Math.log10(vol / 100)).toFixed(1)} dB`);
 function renderMixer() {
-  const box = $('#prScroll'); box.dataset.view = 'mixer';
+  const box = $('#prScroll'), back = enterView('mixer');
   const m = P.master;
   let h = `<div class="mx"><div class="mx-strip master"><div class="mx-name">Master</div><div class="mx-knobs">${mixKnob('revSize', m.revSize, 'master')}<i class="mx-kn sp"></i><i class="mx-kn sp"></i><i class="mx-kn sp"></i><div class="mx-pk" id="mxPeak" title="Peak level of the master output — click to reset"><i></i><span>−∞</span></div></div><div class="mx-ms"><button class="ph" tabindex="-1" aria-hidden="true">M</button><button class="ph" tabindex="-1" aria-hidden="true">S</button></div>${faderHTML('master', m.vol)}${fxSlots('master', m.fx)}</div>`;
   for (const c of P.channels) {
@@ -154,7 +162,7 @@ function renderMixer() {
       + faderHTML(c.id, c.vol) + fxSlots(c.id, c.fx) + '</div>';
   }
   if (!P.channels.length) h += '<div class="mx-empty">Add a channel to mix it.</div>';
-  box.innerHTML = h + '</div>';
+  box.innerHTML = h + '</div>'; if (back) back();
   meterLoop();
 }
 const EQK = ['hi', 'mid', 'lo'];
@@ -162,7 +170,9 @@ function mixVal(key, id) { if (id === 'master') return P.master[key]; const c = 
 function setMix(key, id, v) {
   if (id === 'master') P.master[key] = v;
   else { const c = chById(id); if (!c) return; if (EQK.includes(key)) c.eq[key] = v; else c[key] = v; }
-  syncMixer();
+  syncMixer(); showMix(key, id, v);
+}
+function showMix(key, id, v) {
   if (key === 'vol') {
     const fd = $(`#prScroll [data-fd="${id}"] .mx-track b`); if (fd) fd.style.bottom = v + '%';
     const db = $(`#prScroll [data-db="${id}"]`); if (db) db.textContent = dbText(v);
@@ -189,6 +199,7 @@ function meterLoop() {
     MXS.mo = mo;
     const me = $('#prScroll [data-meter="master"]'); if (me) { me.style.height = Math.min(100, mo * 100) + '%'; me.classList.toggle('clip', mo > 0.98); }
     peakText(mo);
+    const at = AUT.size ? autoX() : null; if (at != null) for (const e of AUT.values()) if (!e.a.fx) showMix(e.a.k, e.a.ch, autoVal(e, at) ?? e.get()); // knobs with a line turn while it plays
     MXS.raf = requestAnimationFrame(step);
   };
   step();

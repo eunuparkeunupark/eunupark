@@ -11,7 +11,7 @@ const fmtMs = (v) => (v < 1 ? `${Math.round(v * 1000)} ms` : `${v.toFixed(2)} s`
 const hzX = (f) => (100 * Math.log(f / 20)) / Math.log(1000);
 
 /* Param setter: straight away while building, smoothly while playing. */
-function fxSet(ctx, now) { return (param, v) => { if (now) param.value = v; else param.setTargetAtTime(v, ctx.currentTime, 0.015); }; }
+function fxSet(ctx, now) { return (param, v) => { if (FX_AT) param.setTargetAtTime(v, FX_AT.t, FX_AT.tau); else if (now) param.value = v; else param.setTargetAtTime(v, ctx.currentTime, 0.015); }; }
 /* Dry/wet mixer: in -> dry -> out, and whatever is connected to .wet -> out. */
 function wetDry(ctx) {
   const i = ctx.createGain(), o = ctx.createGain(), dry = ctx.createGain(), wet = ctx.createGain();
@@ -219,6 +219,6 @@ function fxParams(slot) {
 /* Fill defaults, drop unknown effects, keep at most FX_MAX. */
 function normFx(list) {
   return (Array.isArray(list) ? list : []).filter((s) => s && FX_ORDER.includes(s.type)).slice(0, FX_MAX)
-    .map((s) => ({ type: s.type, on: s.on !== false, p: fxParams(s) }));
+    .map((s) => ({ type: s.type, on: s.on !== false, p: fxParams(s), ...(typeof s.id === 'string' && s.id && { id: s.id.slice(0, 80) }) })); // id: an automation line points at it
 }
 const newFx = (type) => ({ type, on: true, p: fxDefaults(type) });

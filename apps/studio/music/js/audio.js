@@ -74,6 +74,7 @@ function buildIndex() {
   }
   const solo = P.tracks.some((t) => t.solo);
   TRK_ON = new Set(P.tracks.filter((t) => !t.mute && (!solo || t.solo)).map((t) => t.id));
+  buildAuto();
 }
 /* Swing (FL / Ableton groove): every second 16th is pushed late, up to half a step. */
 const swingAt = (x, sd) => { if (!P.swing) return 0; const m = x % 2; return sd * (P.swing / 100) * 0.5 * (m <= 1 ? m : 2 - m); };
@@ -129,13 +130,16 @@ function fireStep(ctx, out, mode, step, t, sd, first) {
     }
   };
   if (mode === 'pattern') { const ix = IDX.get(curPat().id); if (ix) fire(ix, step, 1, step, false); return; }
+  FIRE = step; try {
   for (const c of P.clips) {
     const a = Math.max(step, c.start), b = Math.min(step + 1, c.start + c.len);
-    if (b - a < EPS || c.mute || !TRK_ON.has(c.track)) continue;
+    if (b - a < EPS || c.auto || c.mute || !TRK_ON.has(c.track)) continue;
     const off = c.off || 0;
     if (c.audio) { if (c.start > step - EPS || first) playAudioClip(ctx, out, c, t + (a - step) * sd, (a - c.start + off) * sd, sd); continue; }
     const ix = IDX.get(c.pattern); if (ix) fire(ix, (a - c.start + off) % ix.len, b - a, a, true);
   }
+  fireAuto(out, step, t, sd, first);
+  } finally { FIRE = null; }
 }
 
 const PB = { on: false, mode: 'song', pm: 'song', step: 0, next: 0, timer: 0, raf: 0, bus: null, anchors: [], cursor: 0 };
@@ -167,7 +171,7 @@ async function play(opts = {}) {
   for (const c of P.channels) chanIn(ctx, PB.bus, c); // the strips and their effects take a moment to build: before the clock is read, or the first notes come late
   PB.next = ctx.currentTime + 0.1;
   if (opts.countIn) { const sd = stepSec(); for (let i = 0; i < 4; i++) click(ctx, PB.next + i * 4 * sd, i === 0); PB.next += 16 * sd; }
-  PB.t0 = PB.next; PB.first = true; PB.anchors = [];
+  PB.t0 = PB.next; PB.first = true; PB.anchors = []; PL.free = PR.free = false; PL.sl = PR.sl = null;
   tick(); bounceSoon(0); PB.timer = setInterval(tick, 25);
   const frame = () => { if (!PB.on) return; drawPlayhead(); PB.raf = requestAnimationFrame(frame); };
   frame(); renderTransport();
@@ -188,6 +192,7 @@ function stop() {
   if (!PB.on) return;
   PB.on = false; clearInterval(PB.timer); cancelAnimationFrame(PB.raf);
   const b = PB.bus, ctx = AU.ctx; dropLiveGraph(b); b.gain.setTargetAtTime(0, ctx.currentTime, 0.015); setTimeout(() => b.disconnect(), 300);
+  if (AUT.size) { syncMixer(); if (UI.tab === 'mixer' && UI.pr) renderMixer(); } // knobs go back to where they were set
   drawPlayhead(); renderTransport();
   if (typeof REC !== 'undefined' && REC.on) stopRec();
 }
@@ -264,7 +269,7 @@ async function exportStems() {
     await ensureSamples(); buildIndex();
     const used = new Set();
     for (const c of P.clips) {
-      if (c.mute || !TRK_ON.has(c.track)) continue;
+      if (c.auto || c.mute || !TRK_ON.has(c.track)) continue;
       if (c.audio) used.add(c.audio);
       else { const pt = patById(c.pattern); if (pt) for (const id in pt.notes) if (pt.notes[id].length) used.add(id); }
     }

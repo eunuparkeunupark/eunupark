@@ -223,7 +223,7 @@ function initHome() {
 function openEditor(p) {
   P = normalize(JSON.parse(JSON.stringify(p)));
   S.pat = P.patterns[0].id; S.ch = P.channels[0]?.id || null; S.clip = null; S.sel.clear();
-  undoS = []; redoS = []; pendingSnap = null; BNC.jobs = []; PB.cursor = 0; PB.mode = 'song'; PR.scrolled = false;
+  undoS = []; redoS = []; pendingSnap = null; BNC.jobs = []; PB.cursor = 0; PB.mode = 'song'; PR.scrolled = false; PR.at = {}; PL.brush = null; notePats();
   $('#prScroll').dataset.view = '';
   if (!P.channels.some((c) => c.sample || c.plugin)) { if (!stBar.phone) { UI.files = true; saveUI(); } } // start by bringing sounds in
   $('#home').hidden = true; $('#editor').hidden = false;
@@ -240,7 +240,7 @@ function route() {
   $('#editor').hidden = true; $('#home').hidden = false; renderHome();
 }
 
-initTopBar(); initItemDialog(); initHome(); initPlaylist(); initPiano(); initNoteTools(); initNoteWin(); initKeys(); initFiles(); initPlugWin(); initPresets(); initDrums(); initMixer(); initTools(); initTutorial(); initGutters(); initPhone();
+initTopBar(); initItemDialog(); initHome(); initPlaylist(); initPiano(); initNoteTools(); initNoteWin(); initKeys(); initFiles(); initPlugWin(); initPresets(); initDrums(); initMixer(); initAuto(); initTools(); initTutorial(); initGutters(); initPhone();
 addEventListener('hashchange', route);
 window.__epm = { get P() { return P; }, S, PB, AU, UI, store, play, stop, exportWav, exportStems, exportMidi, midiFile, parseMidi, importMidiFile, wavBlob, songEnd, splitClips, noteTool, fireStep, buildIndex };
 /* ---------- Connect (../studio-link.js) ---------- */
