@@ -12,7 +12,7 @@ const TOUR = [
   { el: '#bLoop', t: 'Loop', d: 'Plays the loop range over and over. Drag the PlayTable ruler to set the range, double-click it to turn it off.', p: 'Plays the loop range over and over. Drag the numbers above the PlayTable to set the range.' },
   { el: '#bUndo', t: 'Undo / Redo', d: 'Ctrl+Z and Ctrl+Y work too.', p: 'Take back the last change, or bring it back.', to: '#bRedo' },
   { el: '.st-panels', t: 'Panels', d: 'Show or hide the PlayTable, the piano panel, the Files panel and the AI chat.' },
-  { el: '#fp', t: 'Files', d: 'Open a folder on your computer. Drag sounds onto the channel list, the piano roll or the PlayTable.', p: null, ui: 'files' },
+  { el: '#fp', t: 'Files', d: 'Open a folder on your computer, or search it. The arrow keys play one sound after another, Enter adds it. Drag sounds onto the channel list, the piano roll or the PlayTable.', p: null, ui: 'files' },
   { el: '#pl', t: 'PlayTable', p: 'Arrange the song here. Tap to place the current pattern. Tap a clip to pick it, then drag it, pull either end, or use the tools on top. Pinch to zoom.', d: 'Arrange the song here. Click to place the current pattern, drag clips to move them, pull either end to change the length, Shift+drag to copy, Ctrl+drag to select. Drop audio files here to make audio clips.', ui: 'pl' },
   { el: '#plHeads', t: 'Tracks', p: 'Tap a number to mute that track.', d: 'M mutes and S solos a track. Drag a name up or down to move the track, double-click to rename, right-click for more.', ui: 'pl' },
   { el: '#pats', t: 'Patterns', p: 'Each pattern is a block of notes for all channels. + adds one. Tap the picked one again to rename, clone or delete it.', d: 'Each pattern is a block of notes for all channels. + adds one. Drag one onto the PlayTable to place it, or up and down to reorder. Right-click for more.', ui: 'pr', tab: 'piano' },
@@ -24,8 +24,8 @@ const TOUR = [
   { el: '#bCopyMel', t: 'Melody files', d: 'Copy or download a pattern or one instrument’s melody as .epmn. Drop .epmn files on the piano panel to bring them back.', ui: 'pr', tab: 'piano', to: '#bSaveMel' },
   { el: '#bSnap', t: 'Snap, chords and tools', d: 'Snap sets the grid for notes. Chord stamps a whole chord with one click. Tools: strum (Alt+S), arpeggiate (Alt+A), articulate (Alt+L), quantize (Alt+Q), chop (Alt+U) and more.', ui: 'pr', tab: 'piano', to: '#bNoteTools' },
   { el: '#prVel', t: 'Velocity', d: 'How hard each note is played. Drag across the bars to draw velocities. Brighter notes are louder.', ui: 'pr', tab: 'piano' },
-  { el: '#pr [data-tab="each"]', t: 'Each', d: 'A step sequencer: one row per channel, click the steps to turn them on.', p: 'A step sequencer: one row per channel, tap the steps to turn them on.', ui: 'pr', tab: 'each' },
-  { el: '#pr [data-tab="mixer"]', t: 'Mixer', d: 'EQ, reverb, pan, mute/solo and volume for every channel, plus 10 effect slots per strip.', ui: 'pr', tab: 'mixer' },
+  { el: '#pr [data-tab="each"]', t: 'Each', d: 'A step sequencer: one row per channel, click the steps to turn them on, pull a step to make it longer, right-click to delete.', p: 'A step sequencer: one row per channel, tap the steps to turn them on.', ui: 'pr', tab: 'each' },
+  { el: '#pr [data-tab="mixer"]', t: 'Mixer', d: 'EQ, reverb, pan, mute/solo and volume for every channel, plus 10 effect slots per strip. Right-click a knob or fader to automate it: you draw its line in the PlayTable.', p: 'EQ, reverb, pan, mute/solo and volume for every channel, plus 10 effect slots per strip. Hold a knob or fader to automate it: you draw its line in the PlayTable.', ui: 'pr', tab: 'mixer' },
 ];
 let TOURI = -1, TOURUI = null; // the panels/tab before the tour, put back when it ends
 const tourOn = () => TOURI >= 0;

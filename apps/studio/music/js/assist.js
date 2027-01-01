@@ -30,6 +30,10 @@
     if (smp) { c.sample = smp; if (c.plugin) { c.plugin = null; c.tonal = false; } if (!c.drum) c.drum = sampleChan(smp).drum; }
   };
 
+  /* lines that turn a knob: the tool's names for the knobs, and points as [step of the song, value in the knob's units] */
+  const KNOB = { vol: 'volume', pan: 'pan', rev: 'reverb', lo: 'eq_low', mid: 'eq_mid', hi: 'eq_high', filter: 'filter' };
+  const autoRead = (c) => { const d = autoDef(c.auto); return d ? c.pts.slice(0, 200).map(([t, f]) => { const v = knobAt(d.x, f); return [tk(c.start - (c.off || 0) + t), c.auto.fx && c.auto.k === 'cut' ? Math.round(LF(v)) : +v.toFixed(1)]; }) : []; };
+
   const state = (lite) => ({
     name: P.name, bpm: P.bpm, swing: P.swing, master_volume: P.master.vol,
     open_pattern: curPat().id, open_channel: curCh()?.id || null,
@@ -39,7 +43,7 @@
       return [c.id, lite && p.id !== curPat().id ? `${ns.length} notes` : ns.slice(0, 1500).map((n) => [n.t, n.len, n.key, n.vel ?? 100, ...(n.mute ? [1] : [])])];
     })) })),
     tracks: P.tracks.map((t, i) => ({ track: i + 1, name: t.name, ...(t.mute && { mute: true }) })),
-    playlist: P.clips.slice(0, lite ? 150 : 600).map((c) => ({ id: c.id, ...(c.audio ? { sound_of_channel: c.audio } : { pattern: c.pattern }), track: trackNo(c), start: c.start, length: c.len, ...(c.off && { offset: c.off }), ...(c.mute && { mute: true }) })),
+    playlist: P.clips.slice(0, lite ? 150 : 600).map((c) => ({ id: c.id, ...(c.auto ? { automation: c.auto.ch === 'master' ? 'master' : c.auto.ch, knob: KNOB[c.auto.fx ? (c.auto.k === 'cut' ? 'filter' : '') : c.auto.k] || c.auto.k, points: autoRead(c) } : c.audio ? { sound_of_channel: c.audio } : { pattern: c.pattern }), track: trackNo(c), start: c.start, length: c.len, ...(c.off && { offset: c.off }), ...(c.mute && { mute: true }) })),
   });
   const trackNo = (c) => P.tracks.findIndex((t) => t.id === c.track) + 1;
 
@@ -123,6 +127,24 @@
       });
       restartIfPlaying(); return { placed: put.length, removed: gone, song_length: songEnd() };
     },
+    automate(i) {
+      const m = str(i.channel).trim().toLowerCase() === 'master', c = m ? null : chOf(i.channel), ch = m ? 'master' : c.id, k = Object.keys(KNOB).find((x) => KNOB[x] === i.knob) || bad('No such knob.');
+      if (m && k !== 'vol' && k !== 'filter') bad('The master has only volume and filter.');
+      const pts = arr(i.points, 1000).filter((q) => Array.isArray(q) && isFinite(q[0]) && isFinite(q[1])).map((q) => [tk(num(q[0], 0, 16000, 0)), +q[1]]).sort((a, b) => a[0] - b[0]);
+      if (!pts.length && i.delete !== true) bad('Give points as [step, value], or delete: true.');
+      let id = null, gone = 0;
+      step(() => {
+        let slot = k === 'filter' ? fxList(ch).find((x) => x.type === 'filter') : null;
+        if (k === 'filter' && !slot && pts.length) { if (fxList(ch).length >= FX_MAX) bad('This channel has no free effect slot.'); slot = newFx('filter'); fxList(ch).push(slot); }
+        if (slot && !slot.id) slot.id = uid();
+        const a = k === 'filter' ? (slot ? { ch, k: 'cut', fx: slot.id } : null) : { ch, k }; if (!a) return;
+        const n = P.clips.length; P.clips = P.clips.filter((x) => !x.auto || autoKey(x.auto) !== autoKey(a)); gone = n - P.clips.length; if (!pts.length) return;
+        const d = autoDef(a), start = pts[0][0], len = Math.max(0.25, tk(pts.at(-1)[0] - start)), busy = new Set(P.clips.map((x) => x.track)), last = P.tracks.reduce((q, t, j) => (busy.has(t.id) ? j : q), -1);
+        ensureTracks(last + 2); const t = P.tracks[last + 1]; if (/^Track \d+$/.test(t.name)) t.name = uniqueName(d.name.slice(0, 40), P.tracks);
+        P.clips.push({ id: id = uid(), track: t.id, start, len, off: 0, auto: a, pts: pts.map(([s, v]) => [tk(s - start), knob01(d.x, k === 'filter' ? hzX(clamp(v, 20, 20000)) : v)]) });
+      });
+      syncMixer(); restartIfPlaying(); return { clip: id, ...(gone && { replaced: gone }) };
+    },
     set_song(i) {
       const was = PB.on; if (was) stop();
       step(() => { P.bpm = Math.round(num(i.bpm, 40, 300, P.bpm)); P.swing = Math.round(num(i.swing, 0, 100, P.swing)); P.master.vol = Math.round(num(i.master_volume, 0, 100, P.master.vol)); });
@@ -139,6 +161,6 @@
     app: 'music', hint: 'Write a melody in A major', auth: window.__musicAuth, project: () => (P ? P.id : null), state,
     catalog: () => ({ instruments: Object.entries(PLUGINS).map(([id, p]) => ({ id, name: p.name, about: p.desc })), presets: Object.fromEntries(PLUGIN_ORDER.map((id) => [id, allPresets(id).map((x) => `${x.id}${x.mine ? ` “${x.name}”, saved by the person` : ''} (${x.cat}: ${x.tags.join(', ')})`)])) }),
     run, begin: st.begin, undo: st.undo,
-    doing: { set_notes: 'Writing notes…', add_channel: 'Adding a channel…', find_sounds: 'Looking for sounds…', set_channel: 'Setting the sound…', edit_patterns: 'Editing patterns…', edit_playlist: 'Arranging…', set_song: 'Setting the song…' },
+    doing: { set_notes: 'Writing notes…', add_channel: 'Adding a channel…', find_sounds: 'Looking for sounds…', set_channel: 'Setting the sound…', edit_patterns: 'Editing patterns…', edit_playlist: 'Arranging…', automate: 'Drawing automation…', set_song: 'Setting the song…' },
   });
 })();

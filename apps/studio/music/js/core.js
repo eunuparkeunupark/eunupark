@@ -150,7 +150,7 @@ function normalize(p) {
   for (const pt of p.patterns) pt.notes = pt.notes && typeof pt.notes === 'object' ? pt.notes : {};
   p.tracks = Array.isArray(p.tracks) && p.tracks.length ? p.tracks : Array.from({ length: 8 }, (_, i) => ({ id: uid(), name: `Track ${i + 1}` }));
   for (const t of p.tracks) { t.mute = !!t.mute; t.solo = !!t.solo; }
-  p.clips = Array.isArray(p.clips) ? p.clips : [];
+  p.clips = (Array.isArray(p.clips) ? p.clips : []).filter(okAuto);
   for (const c of p.clips) c.off = Math.max(0, tk(c.off || 0));
   p.swing = clamp(Math.round(+p.swing || 0), 0, 100);
   p.loop = p.loop && isFinite(p.loop.a) && isFinite(p.loop.b) && p.loop.b > p.loop.a ? { a: Math.max(0, Math.round(p.loop.a)), b: Math.round(p.loop.b), on: p.loop.on !== false } : null;
@@ -169,6 +169,20 @@ function patLen(pt) {
   let end = 0;
   for (const k in pt.notes) for (const n of pt.notes[k]) end = Math.max(end, n.t + n.len);
   return Math.max(16, Math.ceil(end / 16) * 16);
+}
+/* A clip that shows a whole pattern keeps doing so (as in FL): when the pattern gets longer or shorter, so does the clip.
+   One that was pulled to another length, or that has no room, stays as it is. */
+const PLEN = new Map();
+function notePats() { PLEN.clear(); for (const pt of P.patterns) PLEN.set(pt.id, patLen(pt)); }
+function followPats() {
+  for (const pt of P.patterns) {
+    const was = PLEN.get(pt.id), now = patLen(pt); if (!was || was === now) continue;
+    for (const c of P.clips) {
+      if (c.pattern !== pt.id || c.off || Math.abs(c.len - was) > EPS) continue;
+      if (now < was || !P.clips.some((x) => x !== c && x.track === c.track && x.start < c.start + now - EPS && x.start + x.len > c.start + was - EPS)) c.len = now;
+    }
+  }
+  notePats();
 }
 const songEnd = (p = P) => p.clips.reduce((m, c) => Math.max(m, c.start + c.len), 0);
 const curPat = () => patById(S.pat) || P.patterns[0];
@@ -224,11 +238,11 @@ function pushUndo(s) { undoS.push(s); if (undoS.length > 120) undoS.shift(); red
 function edit(fn) { pushUndo(snap()); fn(); changed(); }
 function beginEdit() { if (!pendingSnap) pendingSnap = snap(); }
 function endEdit() { if (pendingSnap) { if (pendingSnap !== snap()) { pushUndo(pendingSnap); changed(); } pendingSnap = null; } }
-function restore(s) { const o = JSON.parse(s); Object.assign(P, o); S.sel.clear(); changed(); syncMixer(); }
+function restore(s) { const o = JSON.parse(s); Object.assign(P, o); notePats(); S.sel.clear(); changed(); syncMixer(); }
 function undo() { if (typeof NW !== 'undefined') closeNoteWin(true); endEdit(); if (!undoS.length) return; redoS.push(snap()); restore(undoS.pop()); }
 function redo() { if (!redoS.length) return; undoS.push(snap()); restore(redoS.pop()); }
 /* changed() re-renders (renderAll lives in main.js) and queues a save. */
-function changed() { if (!patById(S.pat)) S.pat = P.patterns[0]?.id; if (!chById(S.ch)) S.ch = P.channels[0]?.id || null; renderAll(); scheduleSave(); bounceSoon(); }
+function changed() { if (!patById(S.pat)) S.pat = P.patterns[0]?.id; if (!chById(S.ch)) S.ch = P.channels[0]?.id || null; followPats(); pruneAuto(); renderAll(); scheduleSave(); bounceSoon(); }
 function scheduleSave() { stBar.state('saving'); clearTimeout(saveT); saveT = setTimeout(saveNow, 700); }
 function saveNow() {
   clearTimeout(saveT); saveT = null; if (!P) return;

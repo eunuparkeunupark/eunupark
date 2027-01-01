@@ -32,6 +32,7 @@ function channelMenu(btn, id) {
   popMenu(btn, c.name, [
     { id: 'open', letter: 'O', name: c.plugin ? 'Open plugin' : c.drum ? 'Open drums' : 'Open', desc: 'Sound and settings' },
     { id: 'rename', letter: 'R', name: 'Rename / color', desc: 'Name and color' },
+    { id: 'steps', letter: '▪▪', name: 'Steps', desc: 'Fill, shift, random' },
     { id: 'copy', letter: 'C', name: 'Copy instrument', desc: 'With its notes, also to another project' },
     ...(CHCLIP ? [{ id: 'paste', letter: 'V', name: `Paste ${CHCLIP.ch.name}`, desc: 'As a new channel' }] : []),
     { id: 'clone', letter: 'D', name: 'Clone', desc: 'Same sound, no notes (Alt+C)' },
@@ -41,6 +42,7 @@ function channelMenu(btn, id) {
   ], (a) => {
     if (a === 'copy') copyChannel(id); else if (a === 'paste') { S.ch = id; pasteChannel(); }
     if (a === 'open') openChannel(id);
+    else if (a === 'steps') stepsMenu($(`#chs [data-ch="${id}"]`) || btn, id);
     else if (a === 'up' || a === 'down') moveItem(P.channels, id, a === 'up' ? -1 : 1);
     else if (a === 'rename') openItem('channel', id);
     else if (a === 'copy' || a === 'paste') {}
@@ -127,8 +129,8 @@ function listDrag(e, kind, list) {
   const mv = (ev) => {
     if (!on && Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) < 6) return;
     ev.preventDefault(); lift();
-    const g = kind === 'pat' && UI.pl && $('#plScroll').getBoundingClientRect(), over = g && ev.clientX > g.left + plHW() && ev.clientX < g.right && ev.clientY > g.top && ev.clientY < g.bottom, gh = $('#plGhost');
-    if (over) { const p = plPoint(ev), pt = patById(id); drop = { ti: p.ti, start: gridDown(p.step, ev.altKey ? TICK : PL.place) }; Object.assign(gh.style, { left: drop.start * PL.sw + 'px', top: p.ti * PL.th + 1 + 'px', width: patLen(pt) * PL.sw + 'px', height: PL.th - 2 + 'px' }); to = -1; } else drop = null;
+    const snd = kind === 'ch' && chById(id)?.sample, g = (kind === 'pat' || snd) && UI.pl && $('#plScroll').getBoundingClientRect(), over = g && ev.clientX > g.left + plHW() && ev.clientX < g.right && ev.clientY > g.top && ev.clientY < g.bottom, gh = $('#plGhost');
+    if (over) { const p = plPoint(ev), pt = patById(id), buf = snd && AU.bufs.get(snd.key); drop = { ti: p.ti, start: gridDown(p.step, ev.altKey ? TICK : PL.place) }; Object.assign(gh.style, { left: drop.start * PL.sw + 'px', top: p.ti * PL.th + 1 + 'px', width: (pt ? patLen(pt) : buf ? audioLen(buf) : 16) * PL.sw + 'px', height: PL.th - 2 + 'px' }); to = -1; } else drop = null;
     gh.hidden = !over;
     const bs = btns(); if (!over) { to = bs.findIndex((x) => { const r = x.getBoundingClientRect(); return ev.clientY < r.top + r.height / 2; }); if (to < 0) to = bs.length; }
     bs.forEach((x, i) => { x.classList.toggle('ins', !over && i === to); x.classList.toggle('ins-end', !over && to === bs.length && i === bs.length - 1); });
@@ -138,6 +140,10 @@ function listDrag(e, kind, list) {
     document.body.style.cursor = ''; btns().forEach((x) => x.classList.remove('ins', 'ins-end', 'lift')); $('#plGhost').hidden = true;
     if (!on || ev.type === 'pointercancel') return;
     const me = LDRAG = {}; setTimeout(() => { if (LDRAG === me) LDRAG = null; }, 50); // the click comes right after
+    if (drop && kind === 'ch') { // a sound on the table plays by itself, as an audio clip
+      const c = chById(id); loadSample(c.sample.key).then((buf) => { if (!P || !chById(id)) return; if (!buf) { toast('That sound isn’t in this browser.'); return; }
+        edit(() => { const x = { id: uid(), track: P.tracks[drop.ti].id, audio: id, start: drop.start, len: audioLen(buf), off: 0 }; P.clips.push(x); S.clips = new Set([x.id]); S.clip = x.id; S.ch = id; S.sel.clear(); }); S.focus = 'pl'; }); return;
+    }
     if (drop) { edit(() => { const c = { id: uid(), track: P.tracks[drop.ti].id, pattern: id, start: drop.start, len: patLen(patById(id)) }; P.clips.push(c); S.clips = new Set([c.id]); S.clip = c.id; S.pat = id; S.sel.clear(); }); S.focus = 'pl'; return; }
     const from = list.findIndex((c) => c.id === id); if (from < 0 || to < 0 || to === from || to === from + 1) return;
     edit(() => { const [c] = list.splice(from, 1); list.splice(to > from ? to - 1 : to, 0, c); if (kind === 'ch') S.ch = id; else S.pat = id; });

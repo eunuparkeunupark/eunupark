@@ -33,7 +33,7 @@ function fxTarget(id, i) {
   const list = fxList(id), s = list && list[i]; if (!s) return null;
   const d = FX[s.type], c = id === 'master' ? null : chById(id);
   s.p = fxParams(s);
-  const t = { params: s.p, defs: d.params, ui: d.ui, title: d.name, sub: `${c ? c.name : 'Master'} · Slot ${i + 1}`, color: c ? c.color : '#8a8f96', keys: false, light: true, sel: -1, fx: s, onChange: syncMixer, draw: drawFxDisp };
+  const t = { params: s.p, defs: d.params, ui: d.ui, title: d.name, sub: `${c ? c.name : 'Master'} · Slot ${i + 1}`, color: c ? c.color : '#8a8f96', keys: false, light: true, sel: -1, fx: s, fxo: id, onChange: syncMixer, draw: drawFxDisp };
   if (s.type === 'eq') { t.params = eqParams(t, s.p); t.defs = [...d.params, ...d.vparams]; }
   return t;
 }

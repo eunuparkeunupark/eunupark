@@ -92,6 +92,12 @@ Channels
       clear: B('Remove every clip first.'), remove: A(S('Clip id.')),
       place: A(O({ pattern: S('Pattern id or name.'), track: N('Track number, 1 is the top one. New tracks are made as needed.'), start: N('Step where it starts; 16 per bar.'), length: N('Length in steps. Longer than the pattern repeats it. Default: the pattern once.'), offset: N('Start this many steps into the pattern.') }, ['pattern', 'track', 'start'])),
     }),
+    T('automate', 'Turn a mixer knob over time while the song plays: fade in or out, filter sweep, build-up, panning. Draws one line on the playlist and replaces the line this knob had. Lines play only in the song, not in a single pattern.', {
+      channel: S('Channel id or name, or "master".'),
+      knob: E(['volume', 'pan', 'reverb', 'eq_low', 'eq_mid', 'eq_high', 'filter'], 'volume 0 to 100 (normal is 80), pan -100 to 100, reverb 0 to 100, eq -12 to 12 dB, filter = cutoff in Hz, 20 to 20000 (adds a low-pass filter to the channel when it has none). The master has only volume and filter.'),
+      points: A(A({ type: 'number' }), 'Points as [step of the song, value], 16 steps per bar, joined by straight lines. Two points at the same step make a jump. After the last point the knob stays there.'),
+      delete: B('Remove the line of this knob instead.'),
+    }, ['channel', 'knob']),
     T('set_song', 'Change the tempo, swing or master volume.', { bpm: N('40 to 300.'), swing: N('0 to 100.'), master_volume: N('0 to 100, normal is 80.') }),
     T('play', 'Play from the start so the person can listen, or stop.', { what: E(['pattern', 'song', 'stop'], 'pattern plays the open pattern in a loop.'), pattern: S('Pattern to open first.') }, ['what']),
   ],

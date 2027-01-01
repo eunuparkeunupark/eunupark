@@ -21,7 +21,7 @@ function midiNotes(mode) {
   if (mode === 'pattern') { const pt = curPat(); for (const id in pt.notes) for (const n of pt.notes[id]) if (!n.mute) add(id, n, n.t, n.len); return by; }
   buildIndex();
   for (const c of P.clips) {
-    if (c.audio || c.mute || !TRK_ON.has(c.track)) continue;
+    if (!c.pattern || c.mute || !TRK_ON.has(c.track)) continue;
     const pt = patById(c.pattern); if (!pt) continue;
     const L = patLen(pt), off = c.off || 0;
     for (const id in pt.notes) for (const n of pt.notes[id]) {
@@ -158,11 +158,11 @@ function midiOn(key, vel) {
   const ctx = actx(); if (ch.sample) loadSample(ch.sample.key);
   const g = ctx.createGain(); g.connect(chanIn(ctx, AU.master, ch));
   voice(ctx, g, ch, { key, vel }, ctx.currentTime + 0.005, 8);
-  MIDIIN.held.set(key, { g, rel: ch.plugin ? clamp((+plugParams(ch).release || 0.18) / 3, 0.02, 0.8) : ch.tonal ? 0.05 : 0 }); litKey(key, true);
+  notePlayed(key, vel); MIDIIN.held.set(key, { g, rel: ch.plugin ? clamp((+plugParams(ch).release || 0.18) / 3, 0.02, 0.8) : ch.tonal ? 0.05 : 0 }); litKey(key, true);
 }
 function midiOff(key) {
   const h = MIDIIN.held.get(key); if (!h) return;
-  MIDIIN.held.delete(key); dimKey(key);
+  MIDIIN.held.delete(key); dimKey(key); noteLet(key);
   if (h.rel) h.g.gain.setTargetAtTime(0, h.g.context.currentTime, h.rel); // a drum rings out, everything else fades the way the instrument lets go
   setTimeout(() => h.g.disconnect(), h.rel ? 500 + h.rel * 7000 : 6000);
 }

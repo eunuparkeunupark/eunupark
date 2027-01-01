@@ -43,6 +43,7 @@ function altKey(e, k) {
 }
 function editorKey(e) {
   const k = keyOf(e), mod = e.ctrlKey || e.metaKey, up = e.shiftKey;
+  if (filesKey(e)) return true;
   if (FKEYS[e.key] && !mod && !up) { FKEYS[e.key](e); return true; }
   if (e.altKey && !mod && altKey(e, k)) return true;
   if (mod && k === 'z') { if (up) redo(); else undo(); return true; } // Ctrl+Alt+Z too
