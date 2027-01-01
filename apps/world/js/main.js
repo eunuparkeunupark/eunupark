@@ -5,7 +5,6 @@ import { Q } from './quality.js';
 import * as THREE from 'three';
 import { setupLook, bake, bakeSteps, envScale, stream, lambertize, drainLazy, uploadDropped, sortFrontToBack, freezeFlat } from './gfx.js';
 import { tick as dayTick, NOW } from './daytime.js';
-import { geoReady, peopleReady } from './geocache.js';
 import { windowsLit } from './facade.js';
 import * as sound from './sound.js';
 import { buildAmuse } from './amuse.js';
@@ -29,7 +28,7 @@ import { buildSpa } from './spa.js';
 import { createStreet } from './street.js';
 import { createCritters } from './critters.js';
 import { createFruit } from './fruit.js';
-import { makeAvatar, SWELL_PARTS, avatarLOD } from './avatar.js';
+import { makeAvatar, SWELL_PARTS } from './avatar.js';
 import { encode } from './look.js';
 import { runLobby, savedLook, savedName, micPref, setMicPref } from './lobby.js';
 import { createControls } from './controls.js';
@@ -85,7 +84,7 @@ let PRE = null;
 export function prewarm() { return (PRE ||= buildWorld()); }
 async function buildWorld() {
   await loadStep(0.2);
-  await Promise.race([geoReady, new Promise((r) => setTimeout(r, 1500))]); // 옷·머리 메시 저장본(geocache.js)을 먼저 읽어 둠
+
   const canvas = document.getElementById('c');
   let renderer;
   try {
@@ -224,7 +223,7 @@ async function buildWorld() {
     const step = () => { prep.p = Math.min(1, ++n / total); };
     for (const [name, f] of CORE) {
       if (gate.hold) await gate.hold;
-      if (name === 'street') await Promise.race([peopleReady, new Promise((r) => setTimeout(r, 4000))]); // 미리 구운 옷·머리 메시(geocache.js): 받는 동안 경기장·도시를 먼저 짓는다
+
       await run(name, f()); step(); await rest1();
     }
     const opened = async () => {
@@ -1378,7 +1377,7 @@ export async function start(store) {
     juice.apply(camera, rdt);
 
     const people = [{ x: P.x, z: P.z }, ...[...others.values()].map((o) => ({ x: o.x, z: o.z }))];
-    avatarLOD(scene, camera); pf.mark('cam');
+    pf.mark('cam');
     map.update(t, dt, people); pf.mark('map');
     // 책상 3D 게임: 시작하면 1인칭으로 책상 가운데를 보고, 끝나면 이전 시점으로
     const t3on = in3d() || !!easels?.drawing();

@@ -21,6 +21,7 @@ import { h } from './panel.js';
 import { offer, withdraw } from './lightpool.js';
 import { lotMid } from './lots.js';
 import { roomSeen } from './bkit.js';
+import { apron, bistro, toque } from './low/uniform.js';
 
 export const RS = { x: lotMid('restaurant'), Z0: -(PARK.z1 + 24.5), W: 15, D: 22, H: 8, CEIL: 7 };
 export const REST_SPAN = [RS.x - 15, RS.x + 15]; // city.js 가 북쪽 줄에서 비우는 x 범위
@@ -555,21 +556,9 @@ const CHEF_SPOTS = (() => { // 요리사가 서는 자리(local)와 바라보는
 const CHEF_ROUTES = [['burnL', 'burnR', 'passL', 'burnM', 'isl1', 'burnL'], ['oven', 'isl2', 'passR', 'oven', 'prep1', 'passL'], ['prep2', 'prep3', 'isl2', 'passR', 'prep1', 'prep2']];
 
 // ── 직원(요리사 3·웨이터): room 안의 살아 있는 아바타 ──
-function dressChef(av, T) {
-  const W0 = M('#ffffff', { rough: 0.8 }), b = av.folk.body, hd = av.head;
-  const band = cyl(0.205, 0.2, 0.08, W0, 0, 0.17, -0.01, hd, 24); void band;
-  const tall = cyl(0.2, 0.205, 0.2, W0, 0, 0.3, -0.02, hd, 24); void tall;
-  for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; sph(0.085, W0, Math.cos(a) * 0.12, 0.42, -0.02 + Math.sin(a) * 0.12, hd, 10, 8); }
-  sph(0.12, W0, 0, 0.44, -0.02, hd, 12, 8);
-  const ap = bx(0.27, 0.42, 0.015, W0, 0, 0.02, 0.14, b); ap.rotation.x = -0.05; // 긴 앞치마
-  for (const s of [-1, 1]) sph(0.012, T.iron, s * 0.05, 0.3, 0.135, b, 6, 5);
-}
+const dressChef = (av) => { toque(av.folk); apron(av.folk, '#f7f5f0'); };
 function dressWaiter(av, T) {
-  const b = av.folk.body, blk = M('#111114', { rough: 0.5 });
-  const bow = new THREE.Group(); bow.position.set(0, 0.47, 0.13); b.add(bow);
-  for (const s of [-1, 1]) { const w = mk(new THREE.ConeGeometry(0.028, 0.05, 4), blk); w.rotation.z = s * Math.PI / 2; w.position.x = s * 0.024; bow.add(w); }
-  sph(0.012, blk, 0, 0, 0.004, bow, 6, 5);
-  const apron = bx(0.3, 0.36, 0.012, blk, 0, -0.18, 0.13, b); apron.rotation.x = 0.04; // 허리 아래 긴 검정 앞치마(비스트로)
+  bistro(av.folk);
   const tray = new THREE.Group(); tray.visible = false; av.g.add(tray);
   cyl(0.24, 0.24, 0.012, T.silver, 0, 0, 0, tray, 28);
   lathe([[0, 0], [0.17, 0], [0.165, 0.05], [0.12, 0.11], [0.05, 0.135], [0, 0.14]], T.silver, 0, 0.006, 0, tray, 20); sph(0.016, T.silver, 0, 0.155, 0, tray, 8, 6);
@@ -685,7 +674,7 @@ export function* buildRestaurant(statics, scene) {
   // 실제 빛(가까울 때만, 품질 예산 안에서): 홀 주황 둘 + 키친 흰 빛 하나. 장면에 두고 세기만 바꾼다(개수가 바뀌면 셰이더 재컴파일)
   const lights = [[-1.5, -6.5, '#ff9c4a'], [8, -11, '#ff9c4a'], [0, -18.6, '#fff1dc']].map(([x, z, c]) => ({ x: RS.x + x, y: 4.2, z: RS.Z0 + z, c })); // lightpool.js 후보
   // 요리사 3 + 웨이터
-  const chefs = []; for (let i = 0; i < 3; i++) { const a = makeAvatar({ seed: 'rs-chef' + i, look: { hs: i === 1 ? 1 : 0, hc: 4, top: 3, tc: 5, bot: 3, bc: 7, bd: i === 2 ? 2 : 0, ow: 0, ew: 0 } }); dressChef(a, T); room.add(a.g); chefs.push(a); yield; }
+  const chefs = []; for (let i = 0; i < 3; i++) { const a = makeAvatar({ seed: 'rs-chef' + i, look: { hs: i === 1 ? 1 : 0, hc: 4, top: 3, tc: 5, bot: 3, bc: 7, bd: i === 2 ? 2 : 0, ow: 0, ew: 0 } }); dressChef(a); room.add(a.g); chefs.push(a); yield; }
   const waiter = makeAvatar({ seed: 'rs-waiter', look: { hs: 3, hc: 4, top: 3, tc: 5, bot: 3, bc: 7, bd: 0, ow: 5, oc: 7, ew: 0 } }); yield;
   const wTray = dressWaiter(waiter, T); room.add(waiter.g); waiter.g.position.set(STATION.x, 0, STATION.z);
 

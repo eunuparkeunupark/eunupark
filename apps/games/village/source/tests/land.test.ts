@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { HOUSES, MILL, PATHS, POND, VOID, Walls, canStand, edge, faceSquare, floor, ground, pathDist } from '../src/low/land';
 import * as THREE from 'three';
-import { drawHair } from '../src/low/hair';
-import { Lump } from '../src/low/kit';
-import { DEFAULT_LOOK, HAIRS, PARTS, cleanLook, openLook, packLook, savedLook } from '../src/low/person';
+import { HAIR, drawHair } from '../../../../world/js/low/hair.js';
+import { Lump } from '../../../../world/js/low/kit.js';
+import { DEFAULT_LOOK, HAIRS, HAIR_KEYS, HAIR_ORDER, PARTS, cleanLook, openLook, packLook } from '../src/low/person';
 
 describe('the island', () => {
   it('every path can be walked end to end: on the island, no steps', () => {
@@ -36,20 +36,26 @@ describe('walls', () => {
   });
 });
 describe('look', () => {
-  it('goes to others in six digits and comes back the same, past the tenth hairstyle too', () => {
-    expect(HAIRS.length).toBeLessThanOrEqual(20);
-    for (const { key, n } of PARTS) for (let i = 0; i < n; i++) for (const hc of [0, 4]) { const l = { ...DEFAULT_LOOK, hc, [key]: i }, s = packLook(l); expect(s).toMatch(/^\d{6}$/); expect(openLook(s)).toEqual(l); }
-    for (const bad of [null, '', '12', 'abcdef', '999999']) expect(openLook(bad)).toEqual(cleanLook(openLook(bad)));
+  it('goes to others in six digits and comes back the same', () => {
+    for (const { key, n } of PARTS) for (let i = 0; i < n; i++) { const l = { ...DEFAULT_LOOK, [key]: i }, s = packLook(l); expect(s).toMatch(/^\d{6}$/); expect(openLook(s)).toEqual(l); }
+    for (const bad of [null, '', '12', 'abcdef', '999999']) expect(openLook(bad)).toEqual(DEFAULT_LOOK);
   });
-  it('starts in a white T-shirt and black trousers; looks kept from before do too, hair stays', () => {
-    expect(savedLook(null)).toEqual({ wear: 1, hair: 0, hc: 0, hat: 0, top: 6, pants: 2 }); expect(savedLook({ wear: 0, hair: 4, hc: 2, hat: 1, top: 2, pants: 0 })).toEqual({ wear: 1, hair: 4, hc: 2, hat: 1, top: 6, pants: 2 }); expect(savedLook({ ...DEFAULT_LOOK, wear: 0, v: 2 }).wear).toBe(0);
+  it('only hair, skin and eyes; of a look from before, the hair stays', () => {
+    expect(PARTS.map((p) => p.key)).toEqual(['hair', 'skin', 'eye']);
+    expect(openLook('134215')).toEqual({ hair: 3, skin: 0, eye: 0 }); expect(openLook('199062')).toEqual({ hair: 19, skin: 0, eye: 0 });
+    expect(cleanLook({ wear: 0, hair: 4, hc: 2, hat: 1, top: 2, pants: 0 })).toEqual({ hair: 4, skin: 0, eye: 0 });
   });
-  it('every hairstyle, with and without a hat, is sound geometry of a fair size and leaves the eyes free', () => {
-    const p = new THREE.Vector3();
-    for (let i = 0; i < HAIRS.length; i++) for (const hat of [false, true]) { const L = new Lump(9); drawHair(L, i, '#2a2320', hat); const g = L.geometry().attributes; expect(g.position.count / 3, HAIRS[i]).toBeGreaterThan(60); expect(g.position.count / 3, HAIRS[i]).toBeLessThan(9000); let bad = 0; for (let k = 0; k < g.position.count; k++) { p.fromBufferAttribute(g.position, k); if (!(p.length() < 1.3) || (p.z > 0.3 && Math.abs(p.y) < 0.03 && Math.abs(p.x) < 0.24)) bad++; } expect(bad, HAIRS[i]).toBe(0); }
+  it('the editor shows every style once', () => { expect([...HAIR_ORDER].sort((a, b) => a - b)).toEqual(HAIR_KEYS.map((_, i) => i)); expect(HAIRS.every(Boolean)).toBe(true); });
+  it('every hairstyle is sound geometry of a fair size, starts on the skull and leaves the eyes free', () => {
+    const p = new THREE.Vector3(), opts = [0, 1, 2].flatMap((fr) => [0, 1].map((ln) => ({ fr, ln })));
+    for (const k of Object.keys(HAIR).concat('straight', 'bunopt', 'ponyopt')) for (const o of ['straight', 'bunopt', 'ponyopt'].includes(k) ? opts : [{}]) {
+      const L = new Lump(9) as any; drawHair(L, k, '#2a2320', '#f3dcc8', o); if (k === 'bald') { expect(L.pos.length).toBe(0); continue; }
+      const g = L.geometry().attributes; expect(g.position.count / 3, k).toBeGreaterThan(60); expect(g.position.count / 3, k).toBeLessThan(10000);
+      let bad = 0; for (let i = 0; i < g.position.count; i++) { p.fromBufferAttribute(g.position, i); if (!(p.length() < 1.35) || (p.z > 0.3 && Math.abs(p.y) < 0.03 && Math.abs(p.x) < 0.24)) bad++; } expect(bad, k + JSON.stringify(o)).toBe(0);
+    }
   });
   it('keeps good values and drops broken ones', () => {
     expect(cleanLook(null)).toEqual(DEFAULT_LOOK);
-    expect(cleanLook({ hair: 2, hat: 99, top: '1', pants: -1, hc: 1.5 })).toEqual({ ...DEFAULT_LOOK, hair: 2 });
+    expect(cleanLook({ hair: 2, skin: 99, eye: '1' })).toEqual({ ...DEFAULT_LOOK, hair: 2 });
   });
 });

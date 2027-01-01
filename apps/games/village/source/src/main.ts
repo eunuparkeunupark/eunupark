@@ -6,7 +6,7 @@ import { damp, clamp } from './low/kit';
 import { HOUSES, MINE, PLAZA, canStand, edge, floor, ground } from './low/land';
 import { ORES } from './low/mine';
 import { doorOf } from './low/places';
-import { HAIRS, HAIR_COLORS, HATS, PANTS, TOPS, WEARS, makePerson, packLook, savedLook, type Look } from './low/person';
+import { HAIRS, HAIR_ORDER, IRISES, SKINS, cleanLook, makePerson, packLook, type Look } from './low/person';
 import { makeTitle } from './low/title';
 import { buildVillage, type Seat } from './low/village';
 import { createNet } from './net/net.js';
@@ -25,7 +25,7 @@ const mem = { get: (k: string) => { try { return localStorage.getItem(k); } catc
 const canvas = $<HTMLCanvasElement>('view'), nameIn = $<HTMLInputElement>('lbName'), lobby = $('lobby'), edit = $('lbEdit'), tag = $('tag'), stick = $('stick'), jump = $('jump');
 const touch = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-let look: Look = savedLook((() => { try { return JSON.parse(mem.get('village.look') ?? 'null'); } catch { return null; } })());
+let look: Look = cleanLook((() => { try { return JSON.parse(mem.get('village.look') ?? 'null'); } catch { return null; } })());
 // the face scan is gone: whatever it left in this browser goes too
 try { localStorage.removeItem('village.face'); localStorage.removeItem('village.faceOn'); } catch { /* private window */ }
 nameIn.value = (mem.get('village.name') ?? '').slice(0, 16);
@@ -126,7 +126,7 @@ function start() {
   const store = makeStore(own, { closed: relock, changed: () => hold() });
   /** the pickaxe is in hand round the mine */
   const hold = () => me.tool(mode === 'play' && own.pick && (Math.hypot(P.x - MINE.x, P.z - MINE.z) < MINE.r + 8 || act?.k.startsWith('mine')) ? own.pick : 0);
-  const clerk = makePerson({ wear: 1, hair: 4, hc: 1, hat: 0, top: 0, pants: 1 }), stand = doorOf('shop', HOUSES, -0.95, 0.75); V.scene.add(clerk.root); clerk.root.rotation.y = stand.ry; clerk.root.position.set(stand.x, ground(stand.x, stand.z), stand.z); V.walls.add({ x: stand.x, z: stand.z, r: 0.3, h: 1.6 });
+  const clerk = makePerson({ hair: 4, skin: 2, eye: 1 }), stand = doorOf('shop', HOUSES, -0.95, 0.75); V.scene.add(clerk.root); clerk.root.rotation.y = stand.ry; clerk.root.position.set(stand.x, ground(stand.x, stand.z), stand.z); V.walls.add({ x: stand.x, z: stand.z, r: 0.3, h: 1.6 });
   const look1 = () => {
     const v = mode === 'play' && !panel.open && !act?.seat ? V.mine.near(P.x, P.z, P.ry) : null, s = mode === 'play' && !panel.open && !v && Math.hypot(P.x - SHOP.x, P.z - SHOP.z) < 3.4, now = v ? 'vein' : s ? 'shop' : null; vein = v;
     const text = v ? ORES[v.kind].name + ' 캐기' : s ? '상점 열기' : ''; if (use.textContent !== text) use.textContent = text; if (now !== at) { at = now; use.hidden = !at; document.body.classList.toggle('using', !!at); } hold();
@@ -173,27 +173,28 @@ function start() {
   const snap = (who: ReturnType<typeof makePerson>, key: string, done: (url: string) => void) => {
     const N = 168, rt = new THREE.WebGLRenderTarget(N, N, { samples: 4 }), sc = new THREE.Scene(), c = new THREE.PerspectiveCamera(26, 1, 0.1, 20); rt.texture.colorSpace = THREE.SRGBColorSpace;
     const d = new THREE.DirectionalLight('#fff1d2', 2.4); d.position.set(2, 4, 5); sc.add(d, new THREE.HemisphereLight('#e6f2ff', '#b9b4a4', 1.7), who.root); who.root.rotation.y = 0.45;
-    if (key.startsWith('wear')) { c.position.set(0, 1, 3.5); c.lookAt(0, 0.62, 0); } else { c.position.set(0, 1.4, 3.5); c.lookAt(0, 1.24, 0); }
+    c.position.set(1.1, 1.4, 2.8); c.lookAt(0, 1.22, 0);
     const a = renderer.getClearAlpha(); renderer.setClearAlpha(0); renderer.setRenderTarget(rt); renderer.render(sc, c);
     const px = new Uint8Array(N * N * 4); renderer.readRenderTargetPixels(rt, 0, 0, N, N, px); renderer.setRenderTarget(null); renderer.setClearAlpha(a); rt.dispose();
-    who.root.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g && !g.userData.shared) g.dispose(); }); who.dispose();
+    who.dispose();
     const cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d')!, im = g.createImageData(N, N);
     for (let y = 0; y < N; y++) im.data.set(px.subarray((N - 1 - y) * N * 4, (N - y) * N * 4), y * N * 4);
     g.putImageData(im, 0, 0); const url = cv.toDataURL(); shots.set(key, url); done(url);
   };
-  const SECTIONS: { key: keyof Look; name: string; cards?: string[]; colors?: string[] }[] = [
-    { key: 'hair', name: '머리', cards: HAIRS }, { key: 'hc', name: '머리색', colors: HAIR_COLORS }, { key: 'hat', name: '모자', cards: HATS }, { key: 'wear', name: '옷', cards: WEARS }, { key: 'top', name: '상의 색', colors: TOPS }, { key: 'pants', name: '하의 색', colors: PANTS },
+  const SECTIONS: { key: keyof Look; name: string; cards?: number[]; colors?: string[] }[] = [
+    { key: 'skin', name: '피부색', colors: SKINS }, { key: 'eye', name: '눈동자색', colors: IRISES }, { key: 'hair', name: '머리', cards: HAIR_ORDER },
   ];
   const buildEditor = () => {
     const box = $('lkBody'), at = box.scrollTop; box.replaceChildren();
     for (const s of SECTIONS) {
       const h = document.createElement('h2'), list = document.createElement('div'); h.textContent = s.name; list.className = s.cards ? 'lk-grid' : 'lk-chips'; box.append(h, list);
-      (s.cards ?? s.colors!).forEach((v, i) => {
+      (s.cards ?? s.colors!).forEach((v, at) => {
+        const i = s.cards ? s.cards[at] : at;
         const b = document.createElement('button'), on = look[s.key] === i; b.type = 'button'; b.className = (s.cards ? 'lk-card' : 'lk-chip') + (on ? ' on' : ''); b.setAttribute('aria-pressed', String(on));
         if (s.cards) {
-          const l: Look = s.key === 'hair' ? { ...look, hair: i, hat: 0 } : { ...look, [s.key]: i }, im = new Image(); im.alt = ''; shot(l, s.key + JSON.stringify(l), (u) => { im.src = u; }); b.append(im, v);
-        } else { b.style.setProperty('--c', v); b.setAttribute('aria-label', `${s.name} ${i + 1}`); }
-        b.addEventListener('click', () => { look = { ...look, [s.key]: i }; me.set(look); mem.set('village.look', JSON.stringify({ ...look, v: 2 })); buildEditor(); (($('lkBody').querySelectorAll('.lk-grid,.lk-chips')[SECTIONS.indexOf(s)]).children[i] as HTMLElement).focus({ preventScroll: true }); });
+          const l: Look = { ...look, hair: i }, im = new Image(); im.alt = ''; shot(l, JSON.stringify(l), (u) => { im.src = u; }); b.append(im, HAIRS[i]);
+        } else { b.style.setProperty('--c', String(v)); b.setAttribute('aria-label', `${s.name} ${i + 1}`); }
+        b.addEventListener('click', () => { look = { ...look, [s.key]: i }; me.set(look); mem.set('village.look', JSON.stringify(look)); buildEditor(); (($('lkBody').querySelectorAll('.lk-grid,.lk-chips')[SECTIONS.indexOf(s)]).children[at] as HTMLElement).focus({ preventScroll: true }); });
         list.append(b);
       });
     }

@@ -64,7 +64,7 @@ export async function start(store) {
     cam.z = VH >= mh ? mh / 2 : clamp(P.z * K, VH / 2, mh - VH / 2);
   }
   function roundRect(x, y, w, h, r) { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); }
-  // 캐릭터 한 명: (x, z) 가 발. EP World 3D 캐릭터(v/folk.js)와 같은 몸: 납작한 흰 발 둘 + 흰 원뿔대 몸 + 공 손 둘 + 흰 공 머리(크고 동그란 검은 눈,
+  // 캐릭터 한 명: (x, z) 가 발. EP World 의 옛 3D 캐릭터와 같은 몸: 납작한 흰 발 둘 + 흰 원뿔대 몸 + 공 손 둘 + 흰 공 머리(크고 동그란 검은 눈,
   // 왼쪽 위 흰 하이라이트). 보는 방향(ry)대로 몸이 돌아(눈·손·발 자리), 등을 보이면 눈이 안 보인다. talk 0..1 이면 머리가 커진다.
   // 크기: EP World 1단위 = U px(머리 반지름 0.21, 키 약 0.87). 몸은 위에서 아래로 단순히 어두워지는 그라데이션.
   // 자세: o.gp 0 서기·1 땅에 앉기·2 눕기·3 날아감(빙글)·4 쓰러짐, o.seatH 자리 높이(px), o.ah 공중 높이(m), o.ride 자전거

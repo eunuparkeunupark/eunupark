@@ -16,6 +16,7 @@ import { Q } from './quality.js';
 import { tex, M, box, cyl, plane, textTex, frame, rng, roomSeen } from './bkit.js';
 import { makeAvatar } from './avatar.js';
 import { simplifySteps } from './gfx.js';
+import { apron, flowerPin } from './low/uniform.js';
 
 export const FLOWERS = {
   rose: { n: '장미', lang: '사랑해요', c: '#d81e3a', c2: '#a3122a' },
@@ -432,12 +433,7 @@ export function* buildFlorist(statics, scene) {
   let staff = null;
   {
     staff = makeAvatar({ seed: 'fl-staff', look: { hs: 7, hc: 3, top: 0, tc: 5, bot: 0, bc: 7, bd: 0, ow: 0, ew: 0 } });
-    const b = staff.folk.body, aM = M('#0B5394', { rough: 0.75 });
-    const bib = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.3, 0.02), aM); bib.position.set(0, 0.28, 0.135); bib.rotation.x = -0.1; b.add(bib);
-    for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.012, 0.26), aM); st.position.set(s * 0.06, 0.445, 0); b.add(st); yield; } yield;
-    const pin = new THREE.Group(); pin.position.set(0.09, 0.2, 0.05); staff.head.add(pin); pin.rotation.y = 0.6;
-    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; ball(pin, 0.012, '#ffd21f', Math.cos(a) * 0.022, Math.sin(a) * 0.022, 0, 1.6, 0.6, 0.4).rotation.z = a; yield; } yield;
-    ball(pin, 0.014, '#6b3e14', 0, 0, 0.004, 1, 1, 0.5);
+    apron(staff.folk, '#0B5394'); flowerPin(staff.folk); yield;
     const w = Fm.toW(inn.clerk.lx, inn.clerk.lz); staff.g.position.set(w.x, 0, w.z); staff.g.rotation.y = 0; scene.add(staff.g);
   } yield;
   const out = { seats: [], colliders: [], rects: [...Fm.wallRects(), ...inn.rects, Fm.rectW(-W, -DOOR - 0.2, 0.2, 1.22), Fm.rectW(DOOR + 0.2, W, 0.2, 1.22)], labels: [{ n: '꽃집', ...Fm.toW(0, -D / 2) }], rooms: [room], picks: [...ex.picks, ...inn.picks] };

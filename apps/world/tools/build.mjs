@@ -19,14 +19,11 @@ const VER = '0.25.12', dir = join(tmpdir(), 'epw-esbuild-' + VER);
 if (!existsSync(join(dir, 'node_modules/esbuild'))) execSync(`npm install --no-audit --no-fund --prefix "${dir}" esbuild@${VER}`, { stdio: 'inherit' });
 const esbuild = createRequire(join(dir, 'x.js'))('esbuild');
 
-const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
-const geoVer = hash(['clothes.js', 'hair.js', 'sdf.js', 'look.js', 'v/folk.js'].map((f) => readFileSync(join(APP, 'js', f), 'utf8')).join('\n')); // js/geocache.js·bake-people.cjs 와 같은 식
-
 const ENTRY = ['js/main.js', 'js/loadchar.js', 'js/store-local.js', 'js/store-fire.js'];
 rmSync(join(APP, 'b'), { recursive: true, force: true });
 const res = await esbuild.build({
   absWorkingDir: APP, entryPoints: ENTRY, outdir: 'b', bundle: true, splitting: true, format: 'esm', minify: true, target: ['es2022'], charset: 'utf8', metafile: true, legalComments: 'none',
-  entryNames: '[name]-[hash]', chunkNames: 'c-[hash]', define: { __GEO_VER__: JSON.stringify(geoVer) }, external: ['https://*'], logLevel: 'warning',
+  entryNames: '[name]-[hash]', chunkNames: 'c-[hash]', external: ['https://*'], logLevel: 'warning',
   plugins: [{ name: 'epw', setup(b) {
     b.onResolve({ filter: /^three$/ }, () => ({ path: join(APP, 'vendor/three.module.min.js') }));
     b.onResolve({ filter: /^three\/addons\// }, (a) => ({ path: join(APP, 'vendor', a.path.slice('three/addons/'.length)) }));

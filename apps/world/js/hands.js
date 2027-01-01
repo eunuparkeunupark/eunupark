@@ -1,17 +1,22 @@
-// 1인칭 손: 카메라에 붙은 흰 손 두 개(팔 없음, 캐릭터와 같이). 걸으면 흔들리고, Hit 이면 오른손을 내지른다.
+// 1인칭 손: 카메라에 붙은 두 손 + 팔뚝·소매(캐릭터와 같은 로우폴리·피부색). 걸으면 흔들리고, Hit 이면 오른손을 내지른다.
 import * as THREE from 'three';
 import { mat } from './v/kit.js';
-import { normLook, TOPS, topColor, LONG_TOPS } from './look.js';
-import { watchGroup } from './acc.js';
+import { normLook, TOPS, WATCHES, SKINS, topColor, LONG_TOPS } from './look.js';
+import { Lump } from './low/kit.js';
+import { skinTone } from './low/face.js';
+import { drawWatch, shade } from './low/wear.js';
 import { fistGeo, ORIENT, gestureOf } from './fist.js';
 import { EMPTY_GEO } from './gfx.js';
 
 export function createHands(camera, torso) {
   const g = new THREE.Group(); camera.add(g);
-  const skin = mat('#ffffff', { flat: false, rough: 0.55 });
+  const skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72 }), cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+  let tone = SKINS[0];
+  // 벙어리 손: 손가락 쪽이 앞(-z), 엄지는 안쪽 위
+  const handGeo = (side) => new Lump(6).ico(1, 1, skinTone(tone, '#eed5c0'), { s: [0.088, 0.078, 0.106], tint: 0.03 }).ico(1, 0, skinTone(tone, '#eed5c0'), { at: [-side * 0.062, 0.036, -0.036], rot: [0.25, side * 0.2, 0], s: [0.027, 0.027, 0.054], tint: 0 }).geometry();
   const arm = (side) => {
     const a = new THREE.Group();
-    const h = new THREE.Mesh(new THREE.SphereGeometry(0.1, 18, 14), skin); h.scale.set(1, 0.9, 1.1); a.add(h);
+    const h = new THREE.Mesh(handGeo(side), skin); a.add(h);
     a.userData.hand = h;
     a.traverse((o) => { if (o.isMesh) { o.renderOrder = 10; o.castShadow = false; } });
     a.position.set(side * 0.28, -0.27, -0.6); a.rotation.set(0.1, side * 0.12, 0);
@@ -20,10 +25,10 @@ export function createHands(camera, torso) {
   const L = arm(-1), R = arm(1);
   const base = { L: L.position.clone(), R: R.position.clone() };
   // 1인칭 발차기 때 아래에서 올라오는 발
-  const foot = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), mat('#2b2b2b', { flat: false, rough: 0.6 }));
+  const foot = new THREE.Mesh(new THREE.IcosahedronGeometry(0.13, 1), mat('#f4f2ec', { rough: 0.8 }));
   foot.scale.set(0.9, 0.7, 1.6); foot.renderOrder = 10; foot.visible = false; g.add(foot);
   // 벌에 쏘인 오른손: 손등이 빨갛게 부푼다(avatar.swollenHand)
-  const sw = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 12), new THREE.MeshStandardMaterial({ color: '#ef6a5c', emissive: '#8a1508', emissiveIntensity: 0.25, roughness: 0.45 }));
+  const sw = new THREE.Mesh(new THREE.IcosahedronGeometry(0.07, 1), new THREE.MeshStandardMaterial({ color: '#ef6a5c', emissive: '#8a1508', emissiveIntensity: 0.25, roughness: 0.45, flatShading: true }));
   sw.position.set(-0.02, 0.05, 0.01); sw.renderOrder = 10; sw.visible = false; R.userData.hand.add(sw);
   // 이모트 손가락(뻐큐·따봉·역따봉)과 칠판 분필: 손 위치를 따라가는 따로 된 메시(카메라 기준으로 위·아래를 가리킴)
   const digit = new THREE.Mesh(EMPTY_GEO, skin); digit.renderOrder = 10; digit.visible = false; digit.scale.setScalar(1.6); g.add(digit);
@@ -33,28 +38,24 @@ export function createHands(camera, torso) {
   let phase = 0, moveK = 0, t = 0, gearKey = '', gear = [];
   let lastPose = '', act = null, bxK = 0, gdK = 0, petT = 0, dealK = 0, clapT = 0;
   // 꾸미기: 긴소매(후드티·셔츠·외투)면 손목에 소매, 시계를 차면 왼손목에 시계
-  let lookParts = [];
+  let lookParts = [], shells = [];
   function setLook(look) {
     const K = normLook(look);
-    for (const o of lookParts) { o.parent.remove(o); o.traverse((q) => { if (q.isMesh) { if (!q.geometry.userData.shared) q.geometry.dispose(); q.material.dispose(); } }); }
-    lookParts = [];
-    const long = K.ow > 0 || LONG_TOPS.includes(TOPS[K.top].k); // 외투는 모두 긴소매
+    for (const o of lookParts) { o.parent.remove(o); o.geometry.dispose(); } lookParts = [];
+    tone = SKINS[K.sk]; [[L, -1], [R, 1]].forEach(([a, sd], i) => { const h = a.userData.hand; h.geometry.dispose(); h.geometry = handGeo(sd); if (shells[i]) shells[i].geometry = h.geometry; });
+    const long = K.ow > 0 || LONG_TOPS.includes(TOPS[K.top].k), tilt = Math.PI / 2 + 0.25; // 외투는 모두 긴소매
+    const put = (a, D, m, x, y, z) => { const o = new THREE.Mesh(D.geometry(), m); o.position.set(x, y, z); o.rotation.x = tilt; o.renderOrder = 10; a.add(o); lookParts.push(o); };
+    // 팔뚝·소매는 손 중심에서 카메라 쪽 아래로: 손이 소매 끝에서 나온다
     for (const a of [L, R]) {
-      if (long) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.1, 0.22, 18), new THREE.MeshStandardMaterial({ color: topColor(K), roughness: 0.8 })); c.rotation.x = Math.PI / 2 + 0.25; c.position.set(0, -0.03, 0.15); /* 소매는 손 중심에서 카메라 쪽 아래로: 손이 소매 끝에서 나온다(예전엔 소매가 손보다 아래라 손이 떠 보임) */ c.renderOrder = 10; a.add(c); lookParts.push(c); }
+      const D = new Lump(4), c = long ? topColor(K) : skinTone(tone, '#efd6c1');
+      if (long) D.cyl(0.108, 0.094, 0.24, 9, c, { at: [0, 0.06, 0], tint: 0.03 }).cyl(0.099, 0.099, 0.05, 9, shade(c, 0.88), { at: [0, -0.065, 0], tint: 0.02 }); else D.cyl(0.08, 0.06, 0.3, 8, c, { at: [0, 0.05, 0], tint: 0.02 });
+      put(a, D, long ? cloth : skin, 0, -0.03, 0.15);
     }
-    const w = watchGroup(K.wt, K.wm, K.wb, long ? 0.066 : 0.058);
-    if (w) {
-      // 3인칭 시계(고리 축 z, 얼굴 -x)를 1인칭 손목(고리 축 = 묶음 y, 얼굴 = -z → 위)에 맞게 돌린다
-      const h = new THREE.Group(); h.position.set(0, -0.025, 0.08); h.rotation.x = Math.PI / 2 + 0.25;
-      w.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0)));
-      w.scale.setScalar(1.5); h.add(w);
-      h.traverse((q) => { if (q.isMesh) q.renderOrder = 10; });
-      L.add(h); lookParts.push(h);
-    }
+    if (K.wt) { const D = new Lump(2), W = new Lump(2); drawWatch(D, WATCHES[K.wt].k, K.wm, K.wb, long ? 0.086 : 0.056); W.join(D, new THREE.Matrix4().makeRotationY(Math.PI).scale(new THREE.Vector3(1.2, 1.2, 1.2))); put(L, W, cloth, 0, -0.018, 0.105); }
   }
   // 책상 카드 게임에서 내 차례: 두 손에 빨간 테두리(뒷면만 그린 조금 큰 껍데기)
   const turnM = new THREE.MeshBasicMaterial({ color: 0xcc0000, side: THREE.BackSide });
-  const shells = [L, R].map((a) => { const h = a.userData.hand, o = new THREE.Mesh(h.geometry, turnM); o.scale.setScalar(1.09); o.renderOrder = 9; o.visible = false; h.add(o); return o; });
+  shells = [L, R].map((a) => { const h = a.userData.hand, o = new THREE.Mesh(h.geometry, turnM); o.scale.setScalar(1.09); o.renderOrder = 9; o.visible = false; h.add(o); return o; });
   function setTurn(on) { for (const o of shells) o.visible = !!on; }
   return {
     group: g, setLook, setTurn,
@@ -62,7 +63,7 @@ export function createHands(camera, torso) {
       const key = kind ? kind + '|' + color : '';
       if (key === gearKey) return; gearKey = key;
       for (const o of gear) o.parent.remove(o); gear = [];
-      if (kind === 'gloves') for (const a of [L, R]) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.135, 16, 12), mat(color, { flat: false, rough: 0.35 })); m.scale.set(1, 0.95, 1.2); m.renderOrder = 10; a.userData.hand.add(m); gear.push(m); }
+      if (kind === 'gloves') for (const a of [L, R]) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.135, 1), mat(color, { rough: 0.45 })); m.scale.set(1, 0.95, 1.2); m.renderOrder = 10; a.userData.hand.add(m); gear.push(m); }
       else if (kind === 'racket') {
         const r = new THREE.Group(); r.rotation.x = -1.1; r.position.set(0, 0.03, -0.03); r.scale.setScalar(0.75);
         const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.3, 6), mat('#333333', { flat: false })); sh.position.y = 0.17; r.add(sh);
@@ -138,8 +139,8 @@ export function createHands(camera, torso) {
       else if (em === 'middle' || em === 'up' || em === 'down') {
         const ty = em === 'down' ? -0.1 : -0.04, tz = em === 'middle' ? -0.5 : -0.55;
         R.position.x += ((em === 'middle' ? 0.05 : 0.1) - R.position.x) * ein; R.position.y += (ty - R.position.y) * ein; R.position.z += (tz - R.position.z) * ein;
-        digit.visible = true; R.userData.hand.visible = false; digit.geometry = fistGeo(gestureOf(em), -1);
-        digit.position.copy(R.position); digit.quaternion.copy(ORIENT.first[em]); digit.scale.setScalar(1.6 * (0.6 + 0.4 * ein));
+        digit.visible = true; R.userData.hand.visible = false; digit.geometry = fistGeo(gestureOf(em), -1, tone);
+        digit.position.copy(R.position); digit.position.y -= 0.03; digit.position.z += 0.03; digit.quaternion.copy(ORIENT.first[em]); digit.scale.setScalar(1.6 * (0.6 + 0.4 * ein));
       } else if (em === 'throat') { const u = Math.min(1, Math.max(0, (emT - 0.4) / 0.35)), q = u * u * (3 - 2 * u); R.position.set(-0.22 + q * 0.5, -0.3, -0.42); R.rotation.set(0.1, 0, Math.PI / 2 * 0.6); }
       const ck = /^chalk(\d)(d?)$/.exec(ps);
       chalk.visible = !!ck;

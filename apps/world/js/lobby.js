@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { tick as dayTick } from './daytime.js';
 import { envScale, drainLazy } from './gfx.js';
 import { windowsLit } from './facade.js';
-import { encode, decode, normLook } from './look.js';
+import { BASE_LOOK, encode, decode, normLook } from './look.js';
 import { createLookUI } from './lookui.js';
 import { liveTracker } from './net.js';
 
@@ -70,9 +70,9 @@ export function runLobby(A) {
   const setEdit = (v) => { editing = v; editor.hidden = !v; root.classList.toggle('editing', v); if (v) ui.render(); };
   root.querySelector('#lbEdit').addEventListener('click', () => setEdit(true));
   root.querySelector('#lbBack').addEventListener('click', () => setEdit(false));
-  // 초기화: 아무것도 없는 상태(빡빡이·상의·하의·외투·수염·장신구 없음). 색은 그대로
+  // 초기화: 처음 모습(버즈컷·흰 반팔 티·검정 바지). 피부·눈동자 색은 그대로
   root.querySelector('#lbReset').addEventListener('click', () => {
-    const l = normLook({ ...look, hs: 0, top: 4, bot: 2, ow: 0, bd: 0, ew: 0, ch: 0, wt: 0 });
+    const l = normLook({ ...BASE_LOOK, sk: look.sk, ey: look.ey });
     look = l; mine.setLook(l); ls.set(KL, encode(l)); ui.render();
   });
 

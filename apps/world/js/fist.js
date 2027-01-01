@@ -1,39 +1,24 @@
-// 손가락 이모트(뻐큐·따봉·역따봉) 동안만 잠깐 보이는 손: 손바닥(둥근 상자)·굽힌 손가락 넷·편 손가락·엄지를 거리 함수로 녹여 붙인 한 덩어리.
-// 손 공(반지름 0.06) 크기에 맞춘 단위. 기본 틀: 손등이 +z, 손목→손가락 마디가 +y, 검지가 +x*sx 쪽(sx=1 왼손, -1 오른손).
+// 손가락 이모트(뻐큐·따봉·역따봉) 동안만 잠깐 보이는 손: 각진 손바닥 + 굽힌 손가락 넷·편 손가락·엄지를 면으로 깎은 한 덩어리(몸과 같은 로우폴리).
+// 손 단위는 Folk(키 0.9). 기본 틀: 손등이 +z, 손목→손가락 마디가 +y, 검지가 +x*sx 쪽(sx=1 왼손, -1 오른손).
 // gesture: middle(가운데 손가락만 폄)·thumb(주먹 + 엄지 폄). 방향은 쓰는 쪽에서 돌린다(orient).
 import * as THREE from 'three';
-import { smin, mesh } from './sdf.js';
+import { Lump } from './low/kit.js';
+import { skinTone } from './low/face.js';
 
-// 거리 함수 하나로 손바닥·손가락·엄지를 부드럽게 녹여 붙인 한 덩어리(마디가 손에서 끊기지 않게), 손가락은 굵고 짧게(만화 손)
-const capD = (px, py, pz, a, b, r) => {
-  const bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2], ax = px - a[0], ay = py - a[1], az = pz - a[2];
-  const t = Math.max(0, Math.min(1, (ax * bx + ay * by + az * bz) / (bx * bx + by * by + bz * bz)));
-  return Math.hypot(ax - bx * t, ay - by * t, az - bz * t) - r;
-};
-const rboxD = (x, y, z, w, h, d, r) => { const qx = Math.abs(x) - w / 2 + r, qy = Math.abs(y) - h / 2 + r, qz = Math.abs(z) - d / 2 + r; return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - r; };
-
-const cache = {};
-export function fistGeo(gesture, sx = 1) {
-  const key = gesture + sx; if (cache[key]) return cache[key];
-  const caps = []; // [a, b, r, 녹임 k]
-  // 손가락 넷: 검지(+x*sx)→새끼. 굽힌 손가락은 손등 위 마디에서 손바닥 쪽으로 말려 내려온 굵은 두 마디
-  const F = [{ x: 0.031, r: 0.0168, s: 1 }, { x: 0.01, r: 0.0172, s: 1.04 }, { x: -0.011, r: 0.0166, s: 1 }, { x: -0.031, r: 0.015, s: 0.9 }];
-  F.forEach((f, i) => {
-    const x = f.x * sx, s = f.s;
-    if (gesture === 'middle' && i === 1) { caps.push([[x, 0.02, 0.002], [x, 0.122, 0.0], f.r, 0.016]); return; }
-    caps.push([[x, 0.025, 0.004], [x, 0.046 * s, -0.018], f.r, 0.014], [[x, 0.046 * s, -0.018], [x, 0.02, -0.04], f.r * 0.97, 0.01]);
+const cache = {}, UP = new THREE.Vector3(0, 1, 0);
+export function fistGeo(gesture, sx = 1, skin = '#f3dcc8') {
+  const key = gesture + sx + skin; if (cache[key]) return cache[key];
+  const L = new Lump(3), c = skinTone(skin, '#eed5c0'), dark = skinTone(skin, '#dfc0aa');
+  // 마디 하나: a → b, 끝이 살짝 가는 육각 기둥 + 마디 덩이
+  const bone = (a, b, r, k = c) => { const p = new THREE.Vector3(...a), q = new THREE.Vector3(...b), d = q.clone().sub(p), l = d.length(), m = p.clone().lerp(q, 0.5); L.cyl(r * 0.86, r, l, 6, k, { at: [m.x, m.y, m.z], q: new THREE.Quaternion().setFromUnitVectors(UP, d.normalize()), tint: 0.03 }); L.ico(r * 0.98, 0, k, { at: [q.x, q.y, q.z], tint: 0.03 }); };
+  L.cyl(0.047, 0.037, 0.078, 8, c, { at: [0, -0.006, -0.004], s: [1, 1, 0.62], tint: 0.03 });
+  [{ x: 0.033, r: 0.0165, s: 1 }, { x: 0.0112, r: 0.0172, s: 1.04 }, { x: -0.0108, r: 0.0166, s: 1 }, { x: -0.032, r: 0.015, s: 0.9 }].forEach((f, i) => { // 검지 → 새끼
+    const x = f.x * sx; if (gesture === 'middle' && i === 1) { bone([x, 0.02, 0], [x, 0.075, 0.003], f.r); bone([x, 0.075, 0.003], [x, 0.122, 0], f.r * 0.92); return; }
+    bone([x, 0.022, 0.006], [x, 0.046 * f.s, -0.016], f.r, i % 2 ? c : dark); bone([x, 0.046 * f.s, -0.016], [x, 0.018, -0.038], f.r * 0.95, dark);
   });
-  if (gesture === 'thumb') caps.push([[0.03 * sx, -0.02, -0.012], [0.066 * sx, -0.004, -0.02], 0.019, 0.018], [[0.066 * sx, -0.004, -0.02], [0.1 * sx, 0.002, -0.02], 0.0175, 0.012]);
-  else caps.push([[0.04 * sx, -0.02, -0.01], [0.034 * sx, 0.0, -0.048], 0.018, 0.016], [[0.034 * sx, 0.0, -0.048], [0.004 * sx, 0.012, -0.056], 0.0165, 0.012]);
-  const f = (x, y, z) => {
-    let d = rboxD(x, y + 0.004, z + 0.004, 0.096, 0.075, 0.056, 0.024);
-    for (const [a, b, r, k] of caps) d = smin(d, capD(x, y, z, a, b, r), k);
-    return d;
-  };
-  const g = mesh(f, [-0.14, -0.07, -0.1, 0.14, 0.15, 0.06], 0.0028, { ring: 0, ao: 0 });
-  g.deleteAttribute('color'); g.computeBoundingSphere();
-  g.userData.shared = true;
-  return (cache[key] = g);
+  if (gesture === 'thumb') { bone([0.03 * sx, -0.02, -0.012], [0.066 * sx, -0.004, -0.02], 0.019); bone([0.066 * sx, -0.004, -0.02], [0.104 * sx, 0.004, -0.02], 0.0175); }
+  else { bone([0.042 * sx, -0.022, -0.01], [0.036 * sx, -0.002, -0.046], 0.018); bone([0.036 * sx, -0.002, -0.046], [0.004 * sx, 0.01, -0.054], 0.0165); }
+  const g = L.geometry(); g.userData.shared = true; return (cache[key] = g);
 }
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -54,10 +39,3 @@ export const ORIENT = {
   },
 };
 export const gestureOf = (em) => (em === 'middle' ? 'middle' : em === 'up' || em === 'down' ? 'thumb' : '');
-// 처음 이모트 때 끊기지 않게(한 개 0.1초쯤) 들어오고 조금 뒤 쉬는 틈에 하나씩 미리 만든다
-if (typeof window !== 'undefined') {
-  const todo = [['middle', 1], ['thumb', 1], ['middle', -1], ['thumb', -1]];
-  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 50));
-  const next = () => { const t = todo.shift(); if (!t) return; fistGeo(...t); setTimeout(() => idle(next), 1500); };
-  setTimeout(() => idle(next), 8000);
-}

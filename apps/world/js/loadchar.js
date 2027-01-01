@@ -1,15 +1,14 @@
-// 로딩 화면(#loadUI)의 걷는 캐릭터: 게임에서 쓰는 3D 아바타(avatar.js, 빡빡이·옷 없음)를
+// 로딩 화면(#loadUI)의 걷는 캐릭터: 게임에서 쓰는 3D 아바타(avatar.js, 기본 모습)를
 // 작은 캔버스에 옆모습으로 그려 오른쪽을 보고 걷게 한다(옛 2D CSS 그림은 없앰).
 // 로딩 화면이 사라지면 렌더러를 버린다. 맵을 짓는 동안 JS 가 막히는 순간에는 잠깐 멈춘다.
 import * as THREE from 'three';
 import { makeAvatar } from './avatar.js';
-import { defaultLook, normLook } from './look.js';
+import { BASE_LOOK } from './look.js';
 
 export function startLoadChar() {
   const ui = document.getElementById('loadUI'), box = ui && ui.querySelector('.ld-walk');
   if (!box) return;
-  // 빡빡이에 아무것도 안 입은 기본 몸(로비 초기화 버튼과 같은 값)
-  const look = normLook({ ...defaultLook('loading'), hs: 0, top: 4, bot: 2, ow: 0, bd: 0, ew: 0, ch: 0, wt: 0 });
+  const look = BASE_LOOK; // 로비 초기화 버튼과 같은 모습
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch { return; }
   const W = box.clientWidth || 200, H = box.clientHeight || 170;

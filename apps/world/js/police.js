@@ -12,6 +12,7 @@ import { column } from './statehouse.js';
 import { makeAvatar } from './avatar.js';
 import { makeCar } from './car.js';
 import { h } from './panel.js';
+import { badge, policeCap } from './low/uniform.js';
 
 const W = 13, D = 22, H = 10, GH = 4.6, DOOR = 1.4, IW = W - 0.45;
 const PO = { x: -FRONT_X, Z0: lotMid('police') };
@@ -164,16 +165,6 @@ function* interior(g) {
   return { rects, seats, desk: { lx: DX, lz: DZ + 1.1 }, officers: [{ lx: DX - 0.75, lz: DZ - 0.9 }, { lx: DX + 0.75, lz: DZ - 0.9 }], guard: { lx: -6.5, lz: -10.5 }, cell: { x0: JX0 + 0.5, x1: JX1 - 0.5, z0: JZ0 + 0.5, z1: JZ1 - 0.5 } };
 }
 
-// 경찰 모자(머리 자식): 남색 원통 + 위 넓은 판 + 검은 챙 + 금 휘장
-function cap(head) {
-  const g = new THREE.Group(); g.position.set(0, 0.17, 0.01); head.add(g);
-  const nv = M('#1f2a44', { rough: 0.5 });
-  cyl(g, 0.215, 0.215, 0.1, nv, 0, 0, 0, 20); const tp = cyl(g, 0.25, 0.22, 0.07, nv, 0, 0.08, -0.01, 20); tp.scale.z = 1.05;
-  box(g, 0.44, 0.02, 0.02, M('#111'), 0, -0.03, 0.2);
-  const vis = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.015, 20, 1, false, -HP, Math.PI), M('#0c0c0c', { rough: 0.2 })); vis.position.set(0, -0.045, 0.15); vis.rotation.x = 0.2; vis.scale.set(1.2, 1, 0.9); g.add(vis);
-  const b = new THREE.Mesh(new THREE.CircleGeometry(0.04, 12), M('#e1ce93', { metal: 0.8, rough: 0.3 })); b.position.set(0, 0.02, 0.217); g.add(b);
-}
-
 export function* buildPolice(statics, scene) {
   const ext = new THREE.Group(); ext.position.set(PO.x, 0, PO.Z0); ext.rotation.y = Fm.ang; statics.add(ext);
   const dyn = new THREE.Group(); dyn.position.copy(ext.position); dyn.rotation.y = Fm.ang; scene.add(dyn);
@@ -184,10 +175,10 @@ export function* buildPolice(statics, scene) {
   const flat = yield* flattenSteps(inner); room.remove(inner); room.add(flat); yield;
   // 경찰관 둘(데스크 뒤) + 감옥 앞 경비 + 죄수(주황 죄수복)
   const people = [];
-  const officer = (seed, L, hs) => { const a = makeAvatar({ seed, look: { hs, hc: 2, top: 3, tc: 10, bot: 2, bc: 10, bd: 0, ow: 0, ew: 0 } }); cap(a.head); const w = Fm.toW(L.lx, L.lz); a.g.position.set(w.x, 0, w.z); a.g.rotation.y = Fm.ryW(0); scene.add(a.g); people.push(a); return a; };
+  const officer = (seed, L, hs) => { const a = makeAvatar({ seed, look: { hs, hc: 2, top: 3, tc: 10, bot: 3, bc: 10, bd: 0, ow: 0, ew: 0 } }); policeCap(a.folk); badge(a.folk); const w = Fm.toW(L.lx, L.lz); a.g.position.set(w.x, 0, w.z); a.g.rotation.y = Fm.ryW(0); scene.add(a.g); people.push(a); return a; };
   const offs = []; for (const [i, L] of inn.officers.entries()) { offs.push(officer('po-off' + i, L, [3, 7][i])); yield; }
   const guard = officer('po-guard', inn.guard, 1); guard.g.rotation.y = Fm.ryW(-HP); yield;
-  const pris = makeAvatar({ seed: 'po-pris', look: { hs: 1, hc: 2, top: 1, tc: 13, bot: 2, bc: 13, bd: 1, ow: 0, ew: 0 } }); yield; scene.add(pris.g); people.push(pris);
+  const pris = makeAvatar({ seed: 'po-pris', look: { hs: 1, hc: 2, top: 0, tc: 13, bot: 4, bc: 13, bd: 1, ow: 0, ew: 0 } }); yield; scene.add(pris.g); people.push(pris);
   const out = { seats: inn.seats, colliders: [], rects: [...Fm.wallRects(), ...inn.rects, ex.carRect], labels: [{ n: '경찰청', ...Fm.toW(0, -D / 2) }], rooms: [room], Fm };
   out.clampWalk = (P) => { const L = Fm.toL(P.x, P.z); if (L.lz > 0.3 && L.lz < 1.6 && Math.abs(L.lx) < W) return false; return Fm.clampWalk(P); };
   out.inside = Fm.inside; out.camBox = Fm.camBox;

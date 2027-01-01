@@ -6,6 +6,7 @@
 // 좌표: 건물 local(lx 오른쪽(들어가며 볼 때)·lz 안쪽이 -), 세계 = toW(lx, lz). room 그룹이 이미 돌아 있어(북쪽 줄 0) local 그대로 붙인다.
 import * as THREE from 'three';
 import { mk } from './gfx.js';
+import { overall } from './low/uniform.js';
 
 export const MENU = [
   { k: 'croissant', n: '크루아상', p: 3500 }, { k: 'baguette', n: '바게트', p: 4000 }, { k: 'loaf', n: '식빵', p: 4500 }, { k: 'muffin', n: '초코 머핀', p: 3000 },
@@ -168,13 +169,8 @@ export function* cafeInside(inner, { W, IW, bx, cyl, M, tex, toW, RY = Math.PI, 
   for (let i = 0; i < 6; i++) { const f = food(['americano', 'latte', 'cocoa'][i % 3]); f.userData.bite(BITES); f.position.set(IW - 0.2, 1.0, -10.6 - i * 0.32); inner.add(f); }
   { const mb = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.6), M('#ffffff', { map: menuTex(tex), rough: 0.9 })); mb.rotation.y = -Math.PI / 2; mb.position.set(IW - 0.04, 3.3, -9.0); inner.add(mb); bx(0.05, 1.75, 3.55, dark, IW - 0.02, 3.3, -9.0, inner); }
   // 직원(초록 멜빵): 카운터 뒤, 손님 쪽(-lx)을 봄
-  const staff = mkAvatar({ seed: 'cf-staff', look: { hs: 0, hc: 2, top: 1, tc: 5, bot: 2, bc: 4, bd: 0, ow: 0, ew: 0 } });
-  { const gM = M('#4f8a3a', { rough: 0.7 }), bM = M('#c9a45a', { rough: 0.3, metal: 0.7 }), b = staff.folk.body;
-    const bib = mk(new THREE.BoxGeometry(0.15, 0.14, 0.02), gM); bib.position.set(0, 0.35, 0.135); bib.rotation.x = -0.18; b.add(bib);
-    const pk = mk(new THREE.BoxGeometry(0.07, 0.04, 0.006), M('#3f7330', { rough: 0.7 })); pk.position.set(0, -0.02, 0.012); bib.add(pk);
-    for (const s of [-1, 1]) { const st = mk(new THREE.BoxGeometry(0.028, 0.012, 0.26), gM); st.position.set(s * 0.055, 0.445, 0.0); st.rotation.x = 0.02; b.add(st);
-      const bk = mk(new THREE.BoxGeometry(0.028, 0.14, 0.012), gM); bk.position.set(s * 0.055, 0.38, -0.125); bk.rotation.x = 0.18; b.add(bk);
-      const bt = mk(new THREE.SphereGeometry(0.012, 8, 6), bM); bt.position.set(s * 0.055, 0.055, 0.012); bib.add(bt); } }
+  const staff = mkAvatar({ seed: 'cf-staff', look: { hs: 1, hc: 2, top: 0, tc: 5, bot: 0, bc: 4, bd: 0, ow: 0, ew: 0 } });
+  overall(staff.folk, '#4f8a3a');
   staff.g.position.set(CX + DEP + 0.85, 0, (c0 + c1) / 2); staff.g.rotation.y = -Math.PI / 2;
   out.staff = staff;
   const cw = toW(CX - 0.45, (c0 + c1) / 2); out.counter = { x: cw.x, z: cw.z };

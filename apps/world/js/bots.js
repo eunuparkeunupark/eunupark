@@ -10,15 +10,11 @@ export const isAdmin = () => !!(window.__waeUser && window.__waeUser.admin) || !
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 function robotize(av) {
-  av.root.traverse((o) => {
-    if (!o.isMesh) return;
-    o.material = o.material.clone();
-    const eye = o.geometry.type === 'SphereGeometry' && o.geometry.parameters.radius < 0.05;
-    if (eye) { o.material.color.set('#111111'); o.material.emissive = new THREE.Color('#38e1ff'); o.material.emissiveIntensity = 1.6; }
-    else { o.material.color.set(o.parent === av.head || o === av.head ? '#d5dbe1' : '#8d98a4'); o.material.metalness = 0.55; o.material.roughness = 0.35; }
-  });
+  // 금속 몸 + 빛나는 눈
+  const { skin, cloth } = av.folk.mats; skin.color.set('#aebccb'); cloth.color.set('#a9b6c4'); for (const m of [skin, cloth]) { m.metalness = 0.5; m.roughness = 0.35; }
+  const e = av.folk.parts.eyes; e.material = e.material.clone(); e.material.emissive = new THREE.Color('#1cc7e6'); e.material.emissiveIntensity = 0.9;
   const m = new THREE.MeshStandardMaterial({ color: '#9aa4ae', metalness: 0.6, roughness: 0.3 });
-  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 6), m); stick.position.y = 0.3; av.head.add(stick);
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 6), m); stick.position.y = 0.28; av.head.add(stick);
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10), new THREE.MeshStandardMaterial({ color: '#ff4d4d', emissive: '#ff2020', emissiveIntensity: 1.2 }));
   ball.position.y = 0.39; av.head.add(ball);
   for (const o of [stick, ball]) o.castShadow = true;
@@ -91,7 +87,7 @@ export function createBots({ scene, tags, net, me, map, walk, groundAt, placeTag
   function show(key, owner, d) {
     let s = shown.get(key);
     if (!s) {
-      const av = makeAvatar({ name: d.n, seed: 'bot' + key, look: normLook({ hs: 7, top: 0, tc: 6, bot: 0, bc: 6 }) });
+      const av = makeAvatar({ name: d.n, seed: 'bot' + key, look: normLook({ hs: 1, top: 0, tc: 6, bot: 0, bc: 6 }) });
       robotize(av); scene.add(av.g); tags.appendChild(av.label);
       s = { av, x: d.x, z: d.z, ry: d.ry, owner };
       shown.set(key, s);

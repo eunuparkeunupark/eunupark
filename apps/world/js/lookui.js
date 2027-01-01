@@ -1,12 +1,12 @@
 // 캐릭터 수정 화면의 오른쪽: 탭(머리·상의·외투·하의·장신구)마다 형광펜 제목 + 3D 썸네일 카드 + 색 칩.
 // 썸네일은 작은 렌더러(따로 만든 캔버스)로 부품마다 한 번 찍어 이미지로 캐시한다(본 렌더러의 크기·톤매핑을 건드리지 않게).
 import * as THREE from 'three';
-import { HAIRS, HAIR_COLORS, TOPS, BOTTOMS, COLORS, BEARDS, FRINGES, LENGTHS, OUTERS, ORDER, outerDefColor, normLook, EYEWEAR, PICK_EYEWEAR, EYE_COLORS, EYE_DEF, CHAINS, WATCHES, WMETALS, WBANDS, PICK_COLORS } from './look.js';
+import { HAIRS, HAIR_ORDER, HAIR_COLORS, SKINS, IRISES, TOPS, BOTTOMS, COLORS, BEARDS, FRINGES, LENGTHS, OUTERS, ORDER, outerDefColor, normLook, EYEWEAR, PICK_EYEWEAR, EYE_COLORS, EYE_DEF, CHAINS, WATCHES, WMETALS, WBANDS, PICK_COLORS } from './look.js';
 import { makeAvatar } from './avatar.js';
-import { loadLib, libReady } from './hair.js';
 
 const TABS = [
   { k: 'hair', n: '머리', secs: [{ t: ['머리', '스타일'], kind: 'hs' }, { t: ['앞', '머리'], kind: 'fr', opt: true }, { t: ['머리', '길이'], kind: 'ln', opt: true }, { t: ['머리', '색'], kind: 'hc' }, { t: ['수', '염'], kind: 'bd' }] },
+  { k: 'face', n: '얼굴', secs: [{ t: ['피부', '색'], kind: 'sk' }, { t: ['눈동자', '색'], kind: 'ey' }] },
   { k: 'top', n: '상의', secs: [{ t: ['상', '의'], kind: 'top' }, { t: ['색', '상'], kind: 'tc' }] },
   { k: 'outer', n: '외투', secs: [{ t: ['외', '투'], kind: 'ow' }, { t: ['색', '상'], kind: 'oc' }] },
   { k: 'bot', n: '하의', secs: [{ t: ['하', '의'], kind: 'bot' }, { t: ['색', '상'], kind: 'bc', when: (L) => BOTTOMS[L.bot].k !== 'none' }] },
@@ -30,7 +30,7 @@ function makeThumbs() {
   const dl = new THREE.DirectionalLight('#ffffff', 2.2); dl.position.set(2, 4, 3); sc.add(dl);
   const fl = new THREE.DirectionalLight('#ffffff', 0.7); fl.position.set(-3, 1, -2); sc.add(fl);
   const cam = new THREE.PerspectiveCamera(28, 1, 0.05, 20);
-  const base = { hs: 0, hc: 2, top: 1, tc: 5, bot: 0, bc: 5 };
+  const base = { hs: 1, hc: 2, top: 1, tc: 5, bot: 0, bc: 7 };
   // 렌더러는 남겨 둔다: 앞머리·길이 썸네일은 고른 머리에 따라 그때그때 찍는다
   shot = (key, look, tgt, dist, yaw, el = 0.12) => {
     const av = makeAvatar({ seed: 'thumb', look: { ...base, ...look } });
@@ -40,22 +40,22 @@ function makeThumbs() {
     const t = new THREE.Vector3(...tgt);
     cam.position.set(t.x + Math.sin(yaw) * Math.cos(el) * dist, t.y + Math.sin(el) * dist, t.z + Math.cos(yaw) * Math.cos(el) * dist); cam.lookAt(t);
     r.render(sc, cam); thumbs[key] = r.domElement.toDataURL('image/png');
-    sc.remove(av.g); av.g.traverse((o) => { if (o.isMesh) o.material.dispose(); }); av.label.remove();
+    sc.remove(av.g); av.dispose();
   };
   return thumbs;
 }
-// 탭마다 처음 열 때만 찍는다(로비를 띄울 때 한꺼번에 찍으면 오래 걸림). 받은 머리는 파일이 온 것만
+// 탭마다 처음 열 때만 찍는다(로비를 띄울 때 한꺼번에 찍으면 오래 걸림)
 const once = (key, ...a) => { if (shot && !thumbs[key]) shot(key, ...a); };
 const TAB_SHOTS = {
   hair: () => {
-    HAIRS.forEach((h, i) => { if (!h.k.startsWith('lib:') || libReady(h.k.slice(4))) once('hs' + i, { hs: i, hc: 2, fr: 0, ln: 0 }, [0, 1.2, 0], 2.5, 0.65, 0.18); });
+    HAIRS.forEach((h, i) => { once('hs' + i, { hs: i, hc: 2, fr: 0, ln: 0 }, [0, 1.25, 0], 2.6, 0.6, 0.14); });
     BEARDS.forEach((h, i) => once('bd' + i, { bd: i, hc: 2 }, [0, 1.12, 0], 1.8, 0.55, 0.02));
   },
   top: () => TOPS.forEach((h, i) => once('top' + i, { top: i, tc: 0 }, [0, 0.72, 0], 2.3, 0.4, 0.12)),
   outer: () => OUTERS.forEach((h, i) => once('ow' + i, { ow: i, oc: outerDefColor(i), top: 0, tc: 5 }, [0, 0.62, 0], 2.7, 0.45, 0.12)),
   bot: () => BOTTOMS.forEach((h, i) => once('bot' + i, { bot: i, bc: 1, top: 1, tc: 5 }, [0, 0.34, 0], 2.0, 0.35, 0.2)),
   acc: () => {
-    EYEWEAR.slice(0, PICK_EYEWEAR).forEach((h, i) => once('ew' + i, { ew: i, ec: EYE_DEF[i] }, [0, 1.27, 0], 1.25, 0.35, 0.05));
+    EYEWEAR.slice(0, PICK_EYEWEAR).forEach((h, i) => once('ew' + i, { ew: i, ec: EYE_DEF[i] }, [0, 1.24, 0], 2.0, 0.35, 0.05));
     CHAINS.forEach((h, i) => once('ch' + i, { ch: i, top: 4 }, [0, 0.84, 0.1], 1.0, 0.25, 0.25));
     WATCHES.forEach((h, i) => once('wt' + i, { wt: i }, WRIST, 0.75, -1.2, 0.25));
   },
@@ -80,20 +80,14 @@ function optThumbs(L) {
 
 export function createLookUI({ root, get, set }) {
   let tab = 'hair';
-  let T = null, libAsked = false;
-  // 받은 머리(라이브러리)는 머리 탭을 처음 열 때 파일을 받고, 다 오면 썸네일을 찍어 다시 그린다
-  const askLibs = () => {
-    if (libAsked) return; libAsked = true;
-    const libs = HAIRS.filter((h) => h.k.startsWith('lib:') && !libReady(h.k.slice(4)));
-    if (libs.length) Promise.all(libs.map((h) => loadLib(h.k.slice(4)).catch(() => {}))).then(() => { if (tab === 'hair' && !root.closest('[hidden]')) render(); });
-  };
+  let T = null;
   function card(kind, i, item, on, key = kind + i) {
     const img = T[key] ? `<img src="${T[key]}" alt="">` : '<i></i>';
     return `<button class="lk-card${on ? ' on' : ''}" data-k="${kind}" data-v="${i}">${img}<span>${esc(item.n)}</span></button>`;
   }
   // shots = false: 썸네일 없이 틀만(로비가 처음 만들 때, 편집 창은 아직 숨김)
   function render(shots = true) {
-    if (shots) { T = makeThumbs(); TAB_SHOTS[tab](); if (tab === 'hair') askLibs(); }
+    if (shots) { T = makeThumbs(); TAB_SHOTS[tab]?.(); }
     T = T || {};
     const L = normLook(get()), tb = TABS.find((x) => x.k === tab);
     let html = `<div class="lk-tabs">${TABS.map((x) => `<button class="lk-tab${x.k === tab ? ' on' : ''}" data-tab="${x.k}">${x.n}</button>`).join('')}</div><div class="lk-body">`;
@@ -103,7 +97,7 @@ export function createLookUI({ root, get, set }) {
     for (const s of tb.secs) {
       if ((s.opt && !opt) || (s.when && !s.when(L))) continue;
       html += `<div class="lk-sec"><h3><span class="hl k">${s.t[0]}</span><span class="hl g">${s.t[1]}</span></h3>`;
-      if (s.kind === 'hs') html += `<div class="lk-grid g4">${HAIRS.map((h, i) => card('hs', i, h, L.hs === i)).join('')}</div>`;
+      if (s.kind === 'hs') html += `<div class="lk-grid g4">${HAIR_ORDER.map((i) => card('hs', i, HAIRS[i], L.hs === i)).join('')}</div>`;
       else if (s.kind === 'fr') html += `<div class="lk-grid g3">${FRINGES.map((h, i) => card('fr', i, h, L.fr === i, optKey('fr', L, i))).join('')}</div>`;
       else if (s.kind === 'ln') html += `<div class="lk-grid g2">${LENGTHS.map((h, i) => card('ln', i, h, L.ln === i, optKey('ln', L, i))).join('')}</div>`;
       else if (s.kind === 'bd') html += `<div class="lk-grid g3">${BEARDS.map((h, i) => card('bd', i, h, L.bd === i)).join('')}</div>`;
@@ -116,7 +110,7 @@ export function createLookUI({ root, get, set }) {
       else if (s.kind === 'wm' || s.kind === 'wb') html += `<div class="lk-grid g2">${(s.kind === 'wm' ? WMETALS : WBANDS).map((h, i) => card(s.kind, i, h, L[s.kind] === i, subKey(s.kind, L, i))).join('')}</div>`;
       else {
         if (s.kind === 'oc' && !L.ow) { html += '</div>'; continue; }
-        const cols = s.kind === 'hc' ? HAIR_COLORS : s.kind === 'ec' ? EYE_COLORS : COLORS.slice(0, PICK_COLORS);
+        const cols = s.kind === 'hc' ? HAIR_COLORS : s.kind === 'sk' ? SKINS : s.kind === 'ey' ? IRISES : s.kind === 'ec' ? EYE_COLORS : COLORS.slice(0, PICK_COLORS);
         html += `<div class="lk-chips">${cols.map((c, i) => `<button class="lk-chip${L[s.kind] === i ? ' on' : ''}" data-k="${s.kind}" data-v="${i}" style="--c:${c}" aria-label="${c}"></button>`).join('')}</div>`;
       }
       html += '</div>';

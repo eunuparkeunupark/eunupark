@@ -37,14 +37,14 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: 'h
     await page.addInitScript(() => { if (!localStorage.getItem('red-border-village-v1')) localStorage.setItem('red-border-village-v1', 'OLD'); });
     await page.goto(base + '/village/'); await ready(page);
     const btns = await page.locator('#lobby .lb-btn').allInnerTexts();
-    await page.click('#lbLook'); await page.locator('.lk-grid .lk-card').nth(2).click(); await page.keyboard.press('Escape');
+    await page.click('#lbLook'); const parts = await page.$$eval('#lkBody h2', (h) => h.map((x) => x.textContent).join()); await page.locator('.lk-chips').nth(0).locator('button').nth(4).click(); await page.locator('.lk-chips').nth(1).locator('button').nth(1).click(); await page.locator('.lk-grid .lk-card').nth(1).click(); await page.keyboard.press('Escape');
     await page.fill('#lbName', '은우'); await page.keyboard.press('Enter'); await page.waitForFunction(() => window.village.mode === 'play');
-    const at = () => page.evaluate(() => ({ x: village.P.x, z: village.P.z, hair: village.look.hair, old: localStorage.getItem('red-border-village-v1'), tag: document.getElementById('tag').textContent }));
+    const at = () => page.evaluate(() => ({ x: village.P.x, z: village.P.z, hair: village.look.hair, skin: village.look.skin, eye: village.look.eye, old: localStorage.getItem('red-border-village-v1'), tag: document.getElementById('tag').textContent }));
     const a = await at(); await page.keyboard.down('KeyS'); await page.waitForFunction(z => village.P.z > z + 1, a.z, { timeout: 20000 }).catch(() => {}); await page.keyboard.up('KeyS'); const c = await at();
-    rec('V1 Village 로비: 캐릭터 수정·입장만 있고, 이름·머리를 정해 들어가면 걸어 다님(옛 저장은 그대로)', btns.join() === '캐릭터 수정,입장' && c.z > a.z + 1 && c.hair === 2 && c.tag === '은우' && c.old === 'OLD' && !errors.length, { btns, a, c, errors });
+    rec('V1 Village 로비: 캐릭터 수정·입장만 있고, 바꾸는 것은 피부색·눈동자색·머리 셋뿐, 정해서 들어가면 걸어 다님(옛 저장은 그대로)', btns.join() === '캐릭터 수정,입장' && c.z > a.z + 1 && parts === '피부색,눈동자색,머리' && c.hair === 19 && c.skin === 4 && c.eye === 1 && c.tag === '은우' && c.old === 'OLD' && !errors.length, { btns, a, c, errors });
     await page.evaluate(() => { Object.assign(village.P, { x: 2, z: 54 }); village.view.yaw = 0; }); await page.keyboard.down('KeyS'); const fell = await page.waitForFunction(() => village.P.y < -10, null, { timeout: 30000 }).then(() => true, () => false); await page.keyboard.up('KeyS');
     await page.waitForFunction(() => village.P.y > 0, null, { timeout: 30000 }).catch(() => {}); const sq = await at(); await page.click('#toLobby'); const back = await page.evaluate(() => village.mode); await page.reload(); await ready(page);
-    rec('V2 Village: 섬 끝은 낭떠러지라 떨어지면 광장으로 돌아오고, 로비 버튼으로 돌아오고, 이름·머리가 남아 있음', fell && Math.hypot(sq.x, sq.z) < 10 && back === 'lobby' && await page.inputValue('#lbName') === '은우' && await page.evaluate(() => village.look.hair) === 2, { fell, sq, back });
+    rec('V2 Village: 섬 끝은 낭떠러지라 떨어지면 광장으로 돌아오고, 로비 버튼으로 돌아오고, 이름·머리가 남아 있음', fell && Math.hypot(sq.x, sq.z) < 10 && back === 'lobby' && await page.inputValue('#lbName') === '은우' && await page.evaluate(() => village.look.hair) === 19, { fell, sq, back });
     await ctx.close();
     const m = await b3.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }); const t = await setup(m, { session: { value: U } });
     await t.page.goto(base + '/village/'); await ready(t.page); await t.page.tap('#lbGo'); await t.page.waitForFunction(() => window.village.mode === 'play');
