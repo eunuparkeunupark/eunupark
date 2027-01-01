@@ -30,8 +30,8 @@ export function makePeople(scene: THREE.Scene, layer: HTMLElement) {
       const now = Date.now();
       for (const [uid, r] of net.remote) {
         let o = all.get(uid);
-        if (!o) { const tag = document.createElement('div'); tag.className = 'tag'; tag.hidden = true; layer.append(tag); const look = r.look ?? ''; all.set(uid, (o = { p: makePerson(openLook(look)), tag, look, x: r.x, y: r.y, z: r.z, ry: r.ry, speed: 0, act: null, began: 0, clap: 0, step: 0, held: 0, vis: true })); scene.add(o.p.root); }
-        const look = r.look ?? ''; if (look !== o.look) { o.look = look; o.p.set(openLook(look)); }
+        if (!o) { const tag = document.createElement('div'); tag.className = 'tag'; tag.hidden = true; layer.append(tag); const look = (r.look ?? '') + '/' + (r.fc ?? ''); all.set(uid, (o = { p: makePerson(openLook(r.look, r.fc)), tag, look, x: r.x, y: r.y, z: r.z, ry: r.ry, speed: 0, act: null, began: 0, clap: 0, step: 0, held: 0, vis: true })); scene.add(o.p.root); }
+        const look = (r.look ?? '') + '/' + (r.fc ?? ''); if (look !== o.look) { o.look = look; o.p.set(openLook(r.look, r.fc)); }
         const s = net.sample(r, now, out), px = o.x, pz = o.z;
         if (s && Math.hypot(s.x - o.x, s.z - o.z) < 12) { o.x = s.x; o.y = s.y; o.z = s.z; o.ry = s.ry; }
         else if (s || Math.hypot(r.x - o.x, r.z - o.z) > 30) { o.x = r.x; o.y = r.y; o.z = r.z; o.ry = r.ry; }

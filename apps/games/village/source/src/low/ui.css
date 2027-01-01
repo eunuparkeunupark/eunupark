@@ -30,7 +30,16 @@ button:focus-visible, a:focus-visible { outline: 2px solid #16181d; outline-offs
 #lbEdit { position: absolute; right: 4vw; top: calc(var(--w-header-h) + 8px); bottom: 4vh; width: min(44vw, 620px); display: flex; gap: 14px; }
 .lk-back { flex: none; width: 52px; height: 52px; display: grid; place-items: center; border: 0; border-radius: 16px; background: #fff; color: #16181d; box-shadow: var(--w-sh-2); cursor: pointer; transition: var(--w-t-press); }
 .lk-back svg { width: 24px; height: 24px; }
-#lkBody { flex: 1; min-width: 0; overflow: auto; padding: 18px 20px 22px; background: #fff; border-radius: 22px; box-shadow: var(--w-sh-2); scrollbar-width: thin; }
+#lkBody { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; padding: 18px 20px 22px; background: #fff; border-radius: 22px; box-shadow: var(--w-sh-2); }
+.lk-head { flex: none; display: flex; flex-direction: column; gap: 14px; } .lk-head span { height: 10px; } .lk-back:disabled { opacity: .4; cursor: default; }
+#lkTabs { flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 14px; }
+.lk-tab { border: 0; background: #ebebe7; color: #16181d; padding: 0 15px; height: 40px; font: 700 15px var(--w-font); cursor: pointer; transition: var(--w-t-press); }
+#lkPane { flex: 1; min-height: 0; overflow: auto; margin: 0 -8px; padding: 6px 8px 10px; scrollbar-width: thin; }
+.lk-kinds { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(66px, 1fr); gap: 8px; overflow-x: auto; margin: -6px -8px 0; padding: 6px 8px 8px; scrollbar-width: none; }
+.lk-slides { display: grid; gap: 4px; }
+.lk-slide { display: grid; grid-template-columns: 76px 1fr 30px; align-items: center; gap: 12px; min-height: 40px; font: 600 15px var(--w-font); }
+.lk-slide b { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; color: #6b6f78; }
+.lk-slide input { width: 100%; margin: 0; cursor: pointer; }
 #lkBody h2 { margin: 18px 0 10px; font-size: 16px; font-weight: 700; }
 #lkBody h2:first-child { margin-top: 0; }
 .lk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
@@ -61,14 +70,15 @@ body:not(.boot) #load { opacity: 0; visibility: hidden; pointer-events: none; }
   .lb-btn { padding: 0 clamp(18px, 6vw, 34px); }
   .lb-btn.go { padding: 0 clamp(28px, 10vw, 48px); }
   #lbEdit { left: 12px; right: 12px; top: auto; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); width: auto; height: 52vh; flex-direction: column; gap: 10px; }
-  #lkBody { min-height: 0; }
+  #lkBody { min-height: 0; } .lk-head { flex-direction: row; gap: 10px; } .lk-head span { flex: 1; } .lk-head .lk-back { width: 46px; height: 46px; }
+  #lkTabs { flex-wrap: nowrap; gap: 4px; } .lk-tab { flex: 1 1 auto; padding: 0 4px; font-size: 14px; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   #lobby { --em: clamp(24px, 9vh, 40px); --name-y: calc(6vh + 3.1 * var(--em)); --name-h: 46px; }
   .lb-name { width: min(300px, 50vw); font-size: 18px; border-radius: 16px; }
   .lb-acts { bottom: max(12px, env(safe-area-inset-bottom, 0px)); }
   .lb-btn { height: 46px; font-size: 16px; border-radius: 15px; }
-  .lk-grid { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+  .lk-grid { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); } #lbEdit { top: 8px; bottom: 8px; width: 52vw; } .lk-head { gap: 8px; } .lk-head .lk-back { width: 42px; height: 42px; } .lk-tab { height: 34px; padding: 0 11px; font-size: 14px; } #lkTabs { padding-bottom: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { #got > div { animation: none !important; } #load i { animation: none; } #lobby { transition: none; } }
 

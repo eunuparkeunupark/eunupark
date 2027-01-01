@@ -14,6 +14,8 @@ const SHARP = [[0, .256], [.84, .274], [.84, .126], [1.14, .126], [1.14, -.085],
 const SOFT = [[0, .275], [.6, .262], [.95, .2], [1.16, .1], [1.2, -.04], [1.42, -.05], [1.5, .09], [1.96, .09], [2.1, -.08], [2.45, -.19], [PI, -.21]];
 /** 페이드: 높이마다 비치는 살 */
 const FADE = [[-.02, .5], [.05, .33], [.122, .16], [9, 0]];
+/** 버즈컷: 끝부분만 살짝 */
+const LOW = [[-.15, .3], [-.1, .22], [-.055, .15], [-.01, .09], [.035, .04], [9, 0]];
 const clip = (poly, g) => {
   const out = []; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length], u = g(a), v = g(b); if (u >= 0) out.push(a); if (u >= 0 !== v >= 0) { const t = u / (u - v); out.push({ p: a.p.clone().lerp(b.p, t), f: a.f + (b.f - a.f) * t }); } }
   return out;
@@ -37,7 +39,7 @@ export function cap(L, color, skin, line, { lift = 0.04, fade = [[9, .02]], dim 
     }
   };
   const split = (t, d, tone) => { if (!d) { cell(t, tone); return; } const [a, b, e] = t, m = a.clone().lerp(b, 0.5), n = b.clone().lerp(e, 0.5), o = e.clone().lerp(a, 0.5); for (const k of [[a, m, o], [m, b, n], [o, n, e], [m, n, o]]) split(k, d - 1, tone); };
-  skullFacets().forEach(([a, b, d], i) => { const hi = Math.max(a.y, b.y, d.y), lo = Math.min(a.y, b.y, d.y); if (below ? lo > 0.2 : hi < -0.24) return; split([a, b, d], deep, 0.92 + ((i * 7) % 5) * 0.05); });
+  skullFacets(L.face).forEach(([a, b, d], i) => { const hi = Math.max(a.y, b.y, d.y), lo = Math.min(a.y, b.y, d.y); if (below ? lo > 0.2 : hi < -0.24) return; split([a, b, d], deep, 0.92 + ((i * 7) % 5) * 0.05); });
 }
 
 /** 까만 머리도 면이 보이게 어두울수록 조금 띄운다 */
@@ -140,7 +142,7 @@ const side = (q, len, o = {}) => both((sd) => tail(q, [...over([sd * 0.9, 1.0], 
 
 const DRAW = {
   bald: () => {},
-  buzz: (q) => cap(q.L, q.c, q.skin, SHARP, { lift: 0.038, fade: [[9, 0]], dim: 1 }), // 페이드 없이 끝까지 머리색
+  buzz: (q) => cap(q.L, q.c, q.skin, SHARP, { lift: 0.038, fade: LOW, dim: 1 }), // 구레나룻 끝과 목덜미만 살짝 페이드
   hightop: (q) => { // 옆은 페이드, 위는 평평하게 자른 기둥
     shaved(q, 0.033); const N = 16, rows = [[.2, 1.07, 1.03], [.34, 1.16, 1.14], [.47, 1.17, 1.15], [.555, 1.1, 1.08]], c = new THREE.Color(), p = (v) => Math.sign(v) * Math.abs(v) ** 0.62;
     const ring = rows.map(([y, kx, kz], j) => Array.from({ length: N }, (_, i) => { const a = (i / N) * 2 * PI, b = 1 + (q.r() - 0.5) * 0.05; return vec(p(Math.sin(a)) * 0.262 * kx * b, y + (j === 3 ? (q.r() - 0.5) * 0.02 : 0) + (j === 0 && Math.cos(a) > 0.5 ? 0.06 : 0), p(Math.cos(a)) * (Math.cos(a) > 0 ? 0.272 : 0.33) * kz * b); }));
@@ -239,8 +241,8 @@ export function drawHair(L, kind, color, skin, o = {}) { (DRAW[kind] ?? DRAW.buz
 export const BEARDS = [{ k: 'none', n: '없음' }, { k: 'mustache', n: '인중수염' }, { k: 'goatee', n: '인중+턱수염' }, { k: 'full', n: 'Full Beard' }];
 export function drawBeard(L, kind, color, skin) {
   if (!kind) return; const q = { L, c: color, r: rng(3) };
-  both((s) => tail(q, [vec(s * 0.004, -0.196, 0.372), vec(s * 0.06, -0.206, 0.366), vec(s * 0.118, -0.232, 0.33), vec(s * 0.15, -0.21, 0.3)], 0.024, 0.022, { sides: 4, out: vec(0, 0, 1), prof: (k) => (k < 0.25 ? 0.9 : mix(1.05, 0.08, (k - 0.25) / 0.75)) }));
-  if (kind === 2) { const P = [[0, -0.318], [0.09, -0.322], [0.108, -0.41], [0, -0.43]]; for (const s of [1, -1]) for (const [a, b] of [[0, 1]]) tail(q, [vec(s * 0.045, -0.335, 0.345), vec(s * 0.045, -0.4, 0.368), vec(s * 0.03, -0.49, 0.34)], 0.05, 0.03, { sides: 5, out: vec(0, 0, 1) }); }
+  both((s) => tail(q, [vec(s * 0.004, -0.183, 0.362), vec(s * 0.06, -0.19, 0.358), vec(s * 0.118, -0.211, 0.328), vec(s * 0.15, -0.192, 0.3)], 0.02, 0.022, { sides: 4, out: vec(0, 0, 1), prof: (k) => (k < 0.25 ? 0.9 : mix(1.05, 0.08, (k - 0.25) / 0.75)) }));
+  if (kind === 2) { for (const s of [1, -1]) tail(q, [vec(s * 0.04, -0.29, 0.325), vec(s * 0.045, -0.37, 0.325), vec(s * 0.03, -0.47, 0.3)], 0.05, 0.03, { sides: 5, out: vec(0, 0, 1) }); }
   if (kind === 3) {
     cap(L, color, skin, [[0, -.325], [.3, -.318], [.34, -.235], [.52, -.2], [.9, -.17], [1.2, -.1], [1.3, .02], [1.52, .06], [1.56, -9]], { lift: 0.05, dim: 0.95, below: true });
     sweep(q, (s) => { const a = mix(-1.15, 1.15, s), x = Math.sin(a) * 0.31, z = 0.06 + Math.cos(a) * 0.3, h = Math.cos(a * 1.1); return [vec(x * 0.9, -0.33, z), vec(x * 0.97, -0.4 - h * 0.02, z + 0.02 * h), vec(x * 0.62, -0.46 - h * 0.1, z * 0.92)]; }, { n: 7, m: 3, groove: 0.025, tip: 0.16, th: 0.05, out: (p) => vec(p.x, -0.1, p.z) });

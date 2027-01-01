@@ -1,7 +1,8 @@
 // The Village character: the same low-poly person as EP World (apps/world/js/low: face, hair, clothes), here always in a white T-shirt and black trousers.
-// Only the hairstyle, the skin and the eyes can be chosen. In the mine a pickaxe is in the right hand (`tool`).
+// The hair and its colour, the skin, the eyes and every part of the face (apps/world/js/low/facelook.js) can be chosen; never clothes, hats or ears. In the mine a pickaxe is in the right hand (`tool`).
 import * as THREE from 'three';
-import { BROW, IRISES, LID_Y, SKINS } from '../../../../../world/js/low/face.js';
+import { BROW, IRISES, SKINS } from '../../../../../world/js/low/face.js';
+import { FACE0, cleanFace, openFace } from '../../../../../world/js/low/facelook.js';
 import { HAIR } from '../../../../../world/js/low/hair.js';
 import { K, handAt, shapes } from '../../../../../world/js/low/folk.js';
 import { FLAT, Lump } from './kit';
@@ -15,23 +16,27 @@ export const HAIR_KEYS = ['buzz', 'hightop', 'spiky', 'bob', 'bun', 'pony', 'cur
 export const HAIRS: string[] = HAIR_KEYS.map((k) => (HAIR as Record<string, string>)[k]);
 /** the order the editor shows them in */
 export const HAIR_ORDER = [0, 19, 9, 7, 8, 1, 2, 6, 10, 20, 11, 12, 13, 3, 21, 14, 23, 17, 15, 22, 24, 25, 5, 16, 26, 4, 29, 28, 27, 18, 30];
-export interface Look { hair: number; skin: number; eye: number }
-export const PARTS: { key: keyof Look; n: number }[] = [{ key: 'hair', n: HAIRS.length }, { key: 'skin', n: SKINS.length }, { key: 'eye', n: IRISES.length }];
-export const DEFAULT_LOOK: Look = { hair: 0, skin: 0, eye: 0 };
+/** the first one is how hair always was; ten at most, it travels as one digit */
+export const HAIR_COLORS = ['#2a2320', '#4b2f20', '#7d4d2b', '#b58450', '#e2bd6c', '#d6d2cb', '#b6492c', '#862338', '#2f5d98', '#dc8aa5'];
+export type Face = Record<string, number>;
+export interface Look { hair: number; hc: number; skin: number; eye: number; face: Face }
+export type Part = Exclude<keyof Look, 'face'>;
+export const PARTS: { key: Part; n: number }[] = [{ key: 'hair', n: HAIRS.length }, { key: 'hc', n: HAIR_COLORS.length }, { key: 'skin', n: SKINS.length }, { key: 'eye', n: IRISES.length }];
+export const DEFAULT_LOOK: Look = { hair: 0, hc: 0, skin: 0, eye: 0, face: FACE0 as Face };
 /** whatever was stored, as a look we can draw */
 export function cleanLook(v: unknown): Look {
-  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>, out = { ...DEFAULT_LOOK };
+  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>, out: Look = { ...DEFAULT_LOOK, face: cleanFace(o.face) as Face };
   for (const { key, n } of PARTS) { const x = o[key]; if (typeof x === 'number' && Number.isInteger(x) && x >= 0 && x < n) out[key] = x; }
   return out;
 }
-/** six digits, to send along with where I am: skin, hair (ones, tens), eyes, 0, and a 9 that tells it from the looks of before (they ended in 0..5) */
-export const packLook = (l: Look) => `${l.skin}${l.hair % 10}${Math.floor(l.hair / 10)}${l.eye}09`;
-export const openLook = (s: string | null) => {
-  if (!s || !/^\d{6}$/.test(s)) return cleanLook(null); const d = [...s].map(Number);
-  return cleanLook(d[5] === 9 ? { skin: d[0], hair: d[1] + d[2] * 10, eye: d[3] } : { hair: d[1] + (d[2] >= 5 ? 10 : 0) });
+/** six digits, to send along with where I am (the face goes apart, packFace): skin, hair (ones, tens), eyes, hair colour, and a 9 that tells it from the looks of before (they ended in 0..5) */
+export const packLook = (l: Look) => `${l.skin}${l.hair % 10}${Math.floor(l.hair / 10)}${l.eye}${l.hc}9`;
+export const openLook = (s: string | null, fc = ''): Look => {
+  const face = openFace(fc); if (!s || !/^\d{6}$/.test(s)) return cleanLook({ face }); const d = [...s].map(Number);
+  return cleanLook(d[5] === 9 ? { skin: d[0], hair: d[1] + d[2] * 10, eye: d[3], hc: d[4], face } : { hair: d[1] + (d[2] >= 5 ? 10 : 0), face });
 };
 /** the parts of this look, for shapes() */
-const worn = (l: Look) => ({ hair: HAIR_KEYS[l.hair], hc: '#2a2320', fr: 0, ln: 0, bd: 0, skin: SKINS[l.skin], iris: IRISES[l.eye], top: 'tee', tc: '#ffffff', bot: 'pants', bc: '#000000', ow: null, ew: null, ch: null, wt: null });
+const worn = (l: Look) => ({ hair: HAIR_KEYS[l.hair], hc: HAIR_COLORS[l.hc], face: l.face, fr: 0, ln: 0, bd: 0, skin: SKINS[l.skin], iris: IRISES[l.eye], top: 'tee', tc: '#ffffff', bot: 'pants', bc: '#000000', ow: null, ew: null, ch: null, wt: null });
 
 export interface Person {
   root: THREE.Group; head: THREE.Group; feetY: number;
@@ -56,8 +61,8 @@ export function makePerson(look: Look): Person {
   root.add(all); all.add(body); body.add(head); head.position.y = HEAD_AT; head.scale.setScalar(HEAD_K);
   // shapes() draws in EP World's unit: 1 / K brings it to ours. The shapes are shared, never thrown away
   const part = (p: THREE.Object3D, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(undefined, FLAT); m.scale.setScalar(1 / K); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; p.add(m); return m; };
-  const skull = part(head), gaze = part(head), hair = part(head), lids = [0, 1].map(() => part(head, 0, LID_Y, 0)), brows = [-1, 1].map((s) => part(head, s * BROW[0], BROW[1], BROW[2])), mouth = new Lump(3).ico(1, 1, '#3b1719', { tint: 0 }).mesh(false, false);
-  mouth.position.set(0, -0.283, 0.335); mouth.visible = false; head.add(mouth);
+  const skull = part(head), gaze = part(head), hair = part(head), lids = [0, 1].map(() => part(head)), brows = [-1, 1].map((s) => part(head, s * BROW[0], BROW[1], BROW[2])), mouth = new Lump(3).ico(1, 1, '#3b1719', { tint: 0 }).mesh(false, false);
+  mouth.visible = false; head.add(mouth);
   const trunk = part(body), limbs: THREE.Mesh[][] = [], hands: THREE.Mesh[] = [], shoes: THREE.Mesh[] = [];
   for (const s of [-1, 1]) {
     const foot = new THREE.Group(); foot.position.set(s * 0.17, 0.34, 0); all.add(foot); feet.push(foot); shoes.push(part(foot, 0, 0.066 - 0.34, 0.08));
@@ -65,11 +70,11 @@ export function makePerson(look: Look): Person {
     limbs.push([part(a), part(a)]); for (const m of limbs[limbs.length - 1]) m.quaternion.copy(q); hands.push(part(a, ...h));
   }
   const rig: Rig = { body, head, arms, feet, all };
-  let held: THREE.Mesh | null = null, has = 0;
+  let held: THREE.Mesh | null = null, has = 0, wide = 1;
   const put = (m: THREE.Mesh, g: THREE.BufferGeometry | null) => { m.visible = !!g; if (g) m.geometry = g; };
   const set = (l: Look) => {
-    const g = shapes(worn(l)) as any; put(skull, g.head); put(gaze, g.eyes); put(hair, g.hair); put(trunk, g.body[0]);
-    for (const i of [0, 1]) { put(lids[i], g.lid[i]); lids[i].visible = false; put(brows[i], g.brow[i]); put(limbs[i][0], g.arm[i][0]); put(limbs[i][1], g.arm[i][1]); put(hands[i], g.hand[i]); put(shoes[i], g.foot); }
+    const g = shapes(worn(l)) as any; put(skull, g.head); put(gaze, g.eyes); put(hair, g.hair); put(trunk, g.body[0]); mouth.position.fromArray(g.mouth); wide = g.mouthW;
+    for (const i of [0, 1]) { put(lids[i], g.lid[i]); lids[i].position.y = g.lidY; lids[i].visible = false; put(brows[i], g.brow[i]); put(limbs[i][0], g.arm[i][0]); put(limbs[i][1], g.arm[i][1]); put(hands[i], g.hand[i]); put(shoes[i], g.foot); }
   };
   set(look);
   let acting = false, phase = 0, swing = 0, said = 0;
@@ -96,7 +101,7 @@ export function makePerson(look: Look): Person {
     blink(t) { const b = t % 3.9, shut = b < 0.16 ? Math.sin((b / 0.16) * Math.PI) : 0; for (const m of lids) { m.visible = shut > 0.02; m.scale.y = Math.max(0.001, shut) / K; } },
     talk(level, dt) { // the head swells a little, as in EP World, and the mouth opens
       said += (Math.min(1, level) - said) * (1 - Math.exp(-(level > said ? 26 : 12) * dt)); if (said < 0.01) said = 0;
-      head.scale.setScalar(HEAD_K * (1 + said * 0.14)); mouth.visible = said > 0.06; mouth.scale.set(0.052 - said * 0.012, 0.008 + said * 0.036, 0.024);
+      head.scale.setScalar(HEAD_K * (1 + said * 0.14)); mouth.visible = said > 0.06; mouth.scale.set((0.052 - said * 0.012) * wide, 0.008 + said * 0.036, 0.024);
     },
     tool(n) { if (n === has) return; has = n; held?.removeFromParent(); held = n === AXE ? axe() : n ? pickaxe(n) : null; if (held) { held.scale.setScalar(1.2); held.position.set(-0.15, -0.35, 0.06); arms[0].add(held); } },
     dispose() { root.removeFromParent(); },

@@ -3,7 +3,9 @@ import { HOUSES, MILL, PATHS, POND, VOID, Walls, canStand, edge, faceSquare, flo
 import * as THREE from 'three';
 import { HAIR, drawHair } from '../../../../world/js/low/hair.js';
 import { Lump } from '../../../../world/js/low/kit.js';
-import { DEFAULT_LOOK, HAIRS, HAIR_KEYS, HAIR_ORDER, PARTS, cleanLook, openLook, packLook } from '../src/low/person';
+import { drawBrow, drawEye, drawHead, drawLid, model } from '../../../../world/js/low/face.js';
+import { FACE0, KEYS, cleanFace, isFace, openFace, packFace, sizeOf, someFace } from '../../../../world/js/low/facelook.js';
+import { DEFAULT_LOOK, HAIRS, HAIR_COLORS, HAIR_KEYS, HAIR_ORDER, PARTS, cleanLook, openLook, packLook } from '../src/low/person';
 
 describe('the island', () => {
   it('every path can be walked end to end: on the island, no steps', () => {
@@ -38,12 +40,30 @@ describe('walls', () => {
 describe('look', () => {
   it('goes to others in six digits and comes back the same', () => {
     for (const { key, n } of PARTS) for (let i = 0; i < n; i++) { const l = { ...DEFAULT_LOOK, [key]: i }, s = packLook(l); expect(s).toMatch(/^\d{6}$/); expect(openLook(s)).toEqual(l); }
-    for (const bad of [null, '', '12', 'abcdef', '999999']) expect(openLook(bad)).toEqual(DEFAULT_LOOK);
+    for (const bad of [null, '', '12', 'abcdef', '999999']) expect(openLook(bad)).toMatchObject({ hair: 0, skin: 0, eye: 0, face: FACE0 });
   });
-  it('only hair, skin and eyes; of a look from before, the hair stays', () => {
-    expect(PARTS.map((p) => p.key)).toEqual(['hair', 'skin', 'eye']);
-    expect(openLook('134215')).toEqual({ hair: 3, skin: 0, eye: 0 }); expect(openLook('199062')).toEqual({ hair: 19, skin: 0, eye: 0 });
-    expect(cleanLook({ wear: 0, hair: 4, hc: 2, hat: 1, top: 2, pants: 0 })).toEqual({ hair: 4, skin: 0, eye: 0 });
+  it('hair and its colour, skin, eyes and the face, never clothes; of a look from before, the hair stays', () => {
+    expect(PARTS.map((p) => p.key)).toEqual(['hair', 'hc', 'skin', 'eye']); expect(HAIR_COLORS.length).toBeLessThanOrEqual(10);
+    expect(openLook('134215')).toEqual({ ...DEFAULT_LOOK, hair: 3 }); expect(openLook('199062')).toEqual({ ...DEFAULT_LOOK, hair: 19 }); expect(openLook('242109')).toEqual({ ...DEFAULT_LOOK, hair: 24, skin: 2, eye: 1 });
+    expect(cleanLook({ wear: 0, hair: 4, hat: 1, top: 2, pants: 0 })).toEqual({ ...DEFAULT_LOOK, hair: 4 });
+  });
+  it('the face goes apart: nothing for the plain one, and only what we can draw comes back', () => {
+    expect(packFace(FACE0)).toBe(''); expect(KEYS.length).toBeLessThanOrEqual(60); expect(KEYS.every((k) => k in FACE0)).toBe(true);
+    for (const k of KEYS) for (let i = 0; i < sizeOf(k); i++) { const f = { ...FACE0, [k]: i }, s = packFace(f); if (s) expect(isFace(s)).toBe(true); expect(openFace(s)).toEqual(f); expect(openLook('000009', s).face).toEqual(f); }
+    for (const bad of [null, 7, '', 'x', '<img src=x>', 'a'.repeat(99), {}]) expect(openFace(bad as string)).toEqual(FACE0);
+    expect(openFace('aaaaaaaaaa')).toMatchObject({ jc: 0, jw: 10, mt: 5 }); expect(cleanFace({ jw: 11, es: -1, ec: 99, ns: 2.5, mw: 3 })).toEqual({ ...FACE0, mw: 3 });
+  });
+  it('every slider and kind, to both ends and all at once, draws a whole face that stays on the head', () => {
+    let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, all: Record<string, number>[] = [FACE0];
+    for (const k of KEYS) for (const v of sizeOf(k) > 10 ? [0, 10] : Array.from({ length: sizeOf(k) }, (_, i) => i)) all.push({ ...FACE0, [k]: v });
+    for (let i = 0; i < 150; i++) all.push(i % 2 ? someFace(r) : cleanFace(Object.fromEntries(KEYS.map((k) => [k, r() < 0.5 ? 0 : sizeOf(k) - 1]))));
+    for (const f of all) {
+      const M = model(f), tag = packFace(f), draw = (d: (L: any) => void) => { const L = new Lump(3) as any; d(L); for (const v of L.pos) if (!Number.isFinite(v) || Math.abs(v) > 0.75) throw new Error('loose point in ' + tag); return L.pos.length / 9; };
+      expect(draw((L) => drawHead(L, '#f3dcc8', M)), tag).toBeGreaterThan(150); expect(draw((L) => drawEye(L, 1, '#3a5a7a', M)), tag).toBeGreaterThan(20); draw((L) => drawLid(L, 1, '#f3dcc8', M)); draw((L) => drawBrow(L, 1, '#2a2320', M));
+      // the nose ends above the lips, the lips above the chin, the brow above the eye
+      const under = M.nose([0, -0.163, 0.334])[1], top = Math.max(...M.lips.up.map((p: number[]) => p[1]).slice(3)), chin = M.rim[M.rim.length - 1][1];
+      expect(top, tag).toBeLessThan(under); expect(M.lips.low[0][1], tag).toBeGreaterThan(chin + 0.02); expect(M.cx, tag).toBeGreaterThan(0.08); if (M.brow) expect(M.brow[1][1][1], tag).toBeGreaterThan(M.lidY);
+    }
   });
   it('the editor shows every style once', () => { expect([...HAIR_ORDER].sort((a, b) => a - b)).toEqual(HAIR_KEYS.map((_, i) => i)); expect(HAIRS.every(Boolean)).toBe(true); });
   it('every hairstyle is sound geometry of a fair size, starts on the skull and leaves the eyes free', () => {
@@ -56,6 +76,6 @@ describe('look', () => {
   });
   it('keeps good values and drops broken ones', () => {
     expect(cleanLook(null)).toEqual(DEFAULT_LOOK);
-    expect(cleanLook({ hair: 2, skin: 99, eye: '1' })).toEqual({ ...DEFAULT_LOOK, hair: 2 });
+    expect(cleanLook({ hair: 2, skin: 99, eye: '1' })).toEqual({ ...DEFAULT_LOOK, hair: 2 }); expect(cleanLook({ hc: 10, face: { es: 9, zz: 1 } })).toEqual({ ...DEFAULT_LOOK, face: { ...FACE0, es: 9 } });
   });
 });
