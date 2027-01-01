@@ -1,41 +1,39 @@
 // The Village character: two heads tall, cut from flat planes like a low-poly game figure: sleeved arms, white hands and feet, a square-jawed face (face.ts), a small wardrobe.
 // In the mine a pickaxe is in the right hand (`tool`).
 import * as THREE from 'three';
-import { HEAD, buzz, ears, features, headMesh, makeEye, wrap } from './face';
+import { HEAD, SKIN, ears, features, headMesh, makeEye, wrap } from './face';
+import { COVERED, HAIRS, drawHair } from './hair';
 import { Lump } from './kit';
 import { pickaxe } from './mine';
 import { play, rest, type Rig } from '../play/moves';
 
-export const HAIRS = ['버즈 빡빡이', '짧은 머리', '뾰족머리', '단발', '똥머리', '포니테일', '뽀글머리', '가르마'];
+export { HAIRS };
 export const HATS = ['없음', '밀짚모자', '캡모자', '비니', '고깔모자'];
 export const HAIR_COLORS = ['#2a2320', '#6b4226', '#c08a3e', '#a8432c', '#d9d9d6'];
 export const TOPS = ['#6aa84f', '#3d78b8', '#c9483b', '#e0a13a', '#8b5aa8', '#16181d', '#f2f0ea', '#e58fa5'];
-export const PANTS = ['#3b4a63', '#6b5340', '#2b2d33', '#8d9097', '#5d7450', '#d8c7a4'];
+export const PANTS = ['#3b4a63', '#6b5340', '#1b1d22', '#8d9097', '#5d7450', '#d8c7a4'];
 export const WEARS = ['체크무늬 멜빵', '티셔츠'];
 export interface Look { wear: number; hair: number; hc: number; hat: number; top: number; pants: number }
 export const PARTS: { key: keyof Look; n: number }[] = [
   { key: 'hair', n: HAIRS.length }, { key: 'hc', n: HAIR_COLORS.length }, { key: 'hat', n: HATS.length }, { key: 'wear', n: WEARS.length }, { key: 'top', n: TOPS.length }, { key: 'pants', n: PANTS.length },
 ];
-export const DEFAULT_LOOK: Look = { wear: 0, hair: 0, hc: 0, hat: 0, top: 2, pants: 0 };
+export const DEFAULT_LOOK: Look = { wear: 1, hair: 0, hc: 0, hat: 0, top: 6, pants: 2 };
 /** whatever was stored, as a look we can draw */
 export function cleanLook(v: unknown): Look {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>, out = { ...DEFAULT_LOOK };
   for (const { key, n } of PARTS) { const x = o[key]; if (typeof x === 'number' && Number.isInteger(x) && x >= 0 && x < n) out[key] = x; }
   return out;
 }
-/** six digits, to send along with where I am */
+/** what this browser kept; looks from before the plain start begin again in the white T-shirt and black trousers */
+export const savedLook = (v: unknown): Look => { const l = cleanLook(v); return (v as { v?: number } | null)?.v === 2 ? l : { ...l, wear: DEFAULT_LOOK.wear, top: DEFAULT_LOOK.top, pants: DEFAULT_LOOK.pants }; };
+/** six digits, to send along with where I am; the hair colour's digit also says whether the style is past the tenth */
 const KEYS: (keyof Look)[] = ['wear', 'hair', 'hc', 'hat', 'top', 'pants'];
-export const packLook = (l: Look) => KEYS.map((k) => l[k]).join('');
-export const openLook = (s: string | null) => cleanLook(s && s.length === 6 ? Object.fromEntries(KEYS.map((k, i) => [k, +s[i]])) : null);
+const MANY = HAIR_COLORS.length;
+export const packLook = (l: Look) => KEYS.map((k) => (k === 'hair' ? l.hair % 10 : k === 'hc' ? l.hc + (l.hair > 9 ? MANY : 0) : l[k])).join('');
+export const openLook = (s: string | null) => { if (!s || !/^\d{6}$/.test(s)) return cleanLook(null); const o = Object.fromEntries(KEYS.map((k, i) => [k, +s[i]])); if (o.hc >= MANY) { o.hc -= MANY; o.hair += 10; } return cleanLook(o); };
 
 const WHITE = '#f7f5f0', R = 0.43;
-/** hair tuft: a fat cone growing out of the head in direction (a around, e up) */
-const tuft = (L: Lump, a: number, e: number, len: number, r: number, c: string, seg = 4) => {
-  const d = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
-  const q = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d));
-  L.cyl(0, r, len, seg, c, { at: [d.x * R * 0.82, d.y * R * 0.82, d.z * R * 0.82], rot: [q.x, q.y, q.z], tint: 0.03 });
-};
-/** a cap of hair over the skull: ends at `brow` over the face and at `hem` round the sides and back (heights on a unit ball) */
+/** a dome over the skull: ends at `brow` over the face and at `hem` round the sides and back (heights on a unit ball) */
 const shell = (L: Lump, k: number, hem: number, brow: number, c: string, top = 1) => {
   const n = 18, rows = 4, c0 = new THREE.Color(c), at = (i: number, j: number, q: number) => {
     const a = (i / n) * Math.PI * 2, f = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))), t = Math.min(1, Math.max(0, (f - 0.98) / 0.24)), ear = hem < 0 && hem > -0.5 ? Math.max(0, 1 - ((f - 1.72) / 0.42) ** 2) : 0, end = brow + (hem + (0.16 - hem) * Math.sqrt(ear) - brow) * t * t * (3 - 2 * t); // goes round the ear
@@ -47,40 +45,6 @@ const shell = (L: Lump, k: number, hem: number, brow: number, c: string, top = 1
     quad(at(i, rows, k), at(i, rows, k * 0.94), at(i + 1, rows, k), at(i + 1, rows, k * 0.94));
   }
 };
-function hair(L: Lump, kind: number, c: string, hat: number) {
-  if (!kind) { const w = L.warp; L.warp = null; buzz(L, c, hat ? 0.015 : 0.04); L.warp = w; return; }
-  const low = hat > 0, top = low ? 0.5 : 1, fit = low ? 1.035 : 0; // under a hat only the part below it, close to the head
-  if (kind === 1) { shell(L, fit || 1.09, 0.1, 0.55, c, top); return; }
-  if (kind === 2) {
-    shell(L, fit || 1.09, -0.05, 0.5, c, top);
-    if (low) return;
-    for (let i = 0; i < 9; i++) tuft(L, (i / 9) * Math.PI * 2, 0.62, 0.3, 0.15, c);
-    for (let i = 0; i < 5; i++) tuft(L, (i / 5) * Math.PI * 2 + 0.3, 1.1, 0.32, 0.16, c);
-    tuft(L, 0, Math.PI / 2, 0.34, 0.16, c); return;
-  }
-  if (kind === 3) { shell(L, low ? 1.05 : 1.13, -0.62, 0.46, c, top); return; }
-  if (kind === 4) { shell(L, fit || 1.09, -0.25, 0.5, c, top); if (!low) L.ico(0.2, 1, c, { at: [0, R * 1.22, -0.08], tint: 0.03 }); return; }
-  if (kind === 5) {
-    shell(L, fit || 1.09, -0.25, 0.5, c, top);
-    L.ico(0.1, 0, '#c9483b', { at: [0, 0.12, -R * 1.1] });
-    L.ico(0.16, 1, c, { at: [0, 0.02, -R * 1.34], s: [0.9, 1.15, 0.9], tint: 0.03 });
-    L.cyl(0.14, 0, 0.44, 6, c, { at: [0, -0.48, -R * 1.42], rot: [0.12, 0, 0], tint: 0.03 }); return;
-  }
-  if (kind === 6) {
-    const n = low ? 9 : 22;
-    for (let i = 0; i < n; i++) {
-      const y = low ? 0.06 : 1 - (i / (n - 1)) * 1.05, a = i * (low ? (Math.PI * 2) / n : 2.4), r = Math.sqrt(Math.max(0, 1 - y * y));
-      const x = Math.sin(a) * r, z = Math.cos(a) * r;
-      if (z > 0.35 && y < 0.5) continue;
-      L.ico(low ? 0.14 : 0.2, 0, c, { at: [x * R * 0.98, y * R * 0.98, z * R * 0.98], rot: [a, y * 3, 0], tint: 0.03 });
-    }
-    return;
-  }
-  shell(L, fit || 1.09, -0.3, 0.62, c, top); // parted hair: two swept wedges
-  if (low) return;
-  L.ico(0.27, 1, c, { at: [-0.13, 0.36, 0.14], s: [1.15, 0.5, 0.9], rot: [0.5, 0, 0.5], tint: 0.03 });
-  L.ico(0.22, 1, c, { at: [0.2, 0.33, 0.16], s: [1, 0.5, 0.9], rot: [0.5, 0, -0.6], tint: 0.03 });
-}
 function hat(L: Lump, kind: number) {
   // a dome that hugs the skull all round, so nothing pokes through
   const dome = (k: number, from: number, c: string) => shell(L, k, from, from, c);
@@ -119,7 +83,7 @@ function torso(L: Lump, wear: number, top: string, pants: string) {
   // trousers and the underside
   patch(L, 0, T, y0, waist, wear ? 0 : 0.012, pants, 1, N, 2);
   for (let i = 0; i < N; i++) { c.set(pants).multiplyScalar(0.7); const o = wear ? 0 : 0.012; L.tri(new THREE.Vector3(0, y0, 0), skin(((i + 1) / N) * T, y0, o), skin((i / N) * T, y0, o), c); }
-  if (wear) { patch(L, 0, T, waist, y1, 0, top, 1, N, 4); return; }
+  if (wear) { patch(L, 0, T, waist, y1, 0, top, 1, N, 4); patch(L, 0, T, waist - 0.05, waist + 0.02, 0.014, top, 0.93, N, 1); patch(L, 0, T, y1 - 0.075, y1 - 0.035, 0.01, top, 0.88, N, 1); return; } // a T-shirt: hem over the trousers, a ribbed neck
   // gingham shirt: every cell is its own facet pair
   for (let i = 0; i < N; i++) for (let j = 0; j < rows; j++) {
     const a = i % 2, b = j % 2, h = (y1 - waist) / rows;
@@ -138,15 +102,15 @@ function torso(L: Lump, wear: number, top: string, pants: string) {
 
 /** a bent sleeve with a hand at the end; drawn hanging from the shoulder at 0,0,0. s = side */
 function arm(L: Lump, s: number, wear: number, top: string) {
-  const path = new THREE.CatmullRomCurve3([[-0.05, 0.03, 0], [0.045, -0.06, 0], [0.105, -0.19, 0.005], [0.13, -0.3, 0.045]].map(([x, y, z]) => new THREE.Vector3(x * s, y, z))), rows = 5, seg = 7, cuff = 4, c = new THREE.Color(), white = new THREE.Color('#fbf7ee');
+  const path = new THREE.CatmullRomCurve3([[-0.05, 0.03, 0], [0.045, -0.06, 0], [0.105, -0.19, 0.005], [0.13, -0.3, 0.045]].map(([x, y, z]) => new THREE.Vector3(x * s, y, z))), rows = 5, seg = 7, cuff = wear ? 3 : 4, hand = wear ? '#' + SKIN.clone().multiplyScalar(0.97).getHexString() : WHITE, c = new THREE.Color(), white = new THREE.Color('#fbf7ee');
   const ring = (j: number, r: number) => { const t = j / rows, p = path.getPoint(t), d = path.getTangent(t), u = new THREE.Vector3(0, 0, 1).cross(d).normalize(), w = d.clone().cross(u); return Array.from({ length: seg }, (_, i) => { const a = (i / seg) * Math.PI * 2; return p.clone().addScaledVector(u, Math.cos(a) * r).addScaledVector(w, Math.sin(a) * r); }); };
   const band = (A: THREE.Vector3[], B: THREE.Vector3[], col: (i: number) => void) => { for (let i = 0; i < seg; i++) { const k = (i + 1) % seg; col(i); L.tri(A[i], A[k], B[i], c); L.tri(A[k], B[k], B[i], c); } };
   const size = (j: number) => 0.082 - (j / rows) * 0.016;
   for (let j = 0; j < cuff; j++) band(ring(j, size(j)), ring(j + 1, size(j + 1)), (i) => { c.set(top); if (!wear) { const a = i % 2, b = j % 2; c.lerp(white, a && b ? 0.86 : a || b ? 0.42 : 0); } });
   band(ring(cuff - 0.5, size(cuff) + 0.012), ring(cuff + 0.25, size(cuff) + 0.012), () => c.set(top).multiplyScalar(0.86)); band(ring(cuff + 0.25, size(cuff) + 0.012), ring(cuff + 0.25, 0.04), () => c.set(top).multiplyScalar(0.7));
-  band(ring(cuff, 0.05), ring(rows, 0.048), () => c.set(WHITE));
+  for (let j = cuff; j < rows; j++) band(ring(j, wear ? 0.056 : 0.05), ring(j + 1, wear ? 0.052 : 0.048), () => c.set(hand));
   const e = path.getPoint(1); // a mitten: palm and thumb
-  L.ico(1, 1, WHITE, { at: [e.x + s * 0.008, e.y - 0.045, e.z + 0.008], s: [0.078, 0.095, 0.084], tint: 0.02 }).ico(1, 0, WHITE, { at: [e.x - s * 0.035, e.y - 0.025, e.z + 0.072], rot: [0.5, 0, s * 0.3], s: [0.029, 0.045, 0.031], tint: 0 });
+  L.ico(1, 1, hand, { at: [e.x + s * 0.008, e.y - 0.045, e.z + 0.008], s: [0.078, 0.095, 0.084], tint: 0.02 }).ico(1, 0, hand, { at: [e.x - s * 0.035, e.y - 0.025, e.z + 0.072], rot: [0.5, 0, s * 0.3], s: [0.029, 0.045, 0.031], tint: 0 });
 }
 
 export interface Person {
@@ -180,8 +144,8 @@ export function makePerson(look: Look): Person {
     for (const m of dress) { m.removeFromParent(); m.geometry.dispose(); } dress = [];
     const t = new Lump(7); torso(t, l.wear, TOPS[l.top], PANTS[l.pants]); put(body, t);
     arms.forEach((g, i) => { const a = new Lump(13); arm(a, i ? 1 : -1, l.wear, TOPS[l.top]); put(g, a); });
-    if (l.hair !== 3 && l.hair !== 6) { const e = ears(); head.add(e); dress.push(e); }
-    const h = new Lump(9), hue = HAIR_COLORS[l.hc]; h.warp = wrap(R); hair(h, l.hair, hue, l.hat); hat(h, l.hat); put(head, h);
+    if (!COVERED.has(l.hair)) { const e = ears(); head.add(e); dress.push(e); }
+    const h = new Lump(9), hue = HAIR_COLORS[l.hc]; drawHair(h, l.hair, hue, !!l.hat); h.warp = wrap(R); hat(h, l.hat); put(head, h);
   };
   set(look);
   let acting = false, phase = 0, swing = 0, said = 0;

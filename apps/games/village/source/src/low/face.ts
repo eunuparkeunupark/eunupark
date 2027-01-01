@@ -5,7 +5,8 @@ import { FLAT, Lump, rng } from './kit';
 
 /** head-local: eye line = y 0, +z = forward */
 export const HEAD = { eyeY: 1.172, top: 0.4, half: 0.31, front: 0.315, back: 0.4 };
-const SKIN = new THREE.Color('#f3dcc8'), SHADE = new THREE.Color('#c79f86'), BLUSH = new THREE.Color('#e79f8a');
+export const SKIN = new THREE.Color('#f3dcc8');
+const SHADE = new THREE.Color('#c79f86'), BLUSH = new THREE.Color('#e79f8a');
 type Pt = [number, number, number];
 
 // down the middle, then the left half from the top to the jaw
@@ -84,23 +85,6 @@ function nose(L: Lump) {
   }
 }
 
-/** the buzz cut's hairline: height above the eyes by the angle from the nose. Straight over the forehead, square at the temple, a sideburn, round the ear, down to the nape */
-const LINE: [number, number][] = [[0, .272], [.62, .262], [.86, .215], [1.1, .13], [1.2, -.05], [1.44, -.06], [1.5, .088], [1.96, .088], [2.1, -.08], [2.45, -.19], [3.2, -.21]];
-/** hair clipped close to the skull: the skull's own facets, lifted a little and cut off along the hairline */
-export function buzz(L: Lump, color: string, lift = 0.04) {
-  headMesh(); const pos = skull!.attributes.position, c0 = new THREE.Color(color).lerp(SKIN, 0.1), c = new THREE.Color(), I = (i: number) => new THREE.Vector3().fromBufferAttribute(pos, i);
-  const over = (p: THREE.Vector3) => { const f = Math.abs(Math.atan2(p.x, p.z)); let i = 1; while (i < LINE.length - 1 && LINE[i][0] < f) i++; const [a, u] = LINE[i - 1], [b, v] = LINE[i]; return p.y - (u + (v - u) * Math.min(1, (f - a) / (b - a))); };
-  const up = (p: THREE.Vector3) => p.clone().multiplyScalar(1 + lift), mid = (a: THREE.Vector3, b: THREE.Vector3) => a.clone().lerp(b, 0.5);
-  const cut = (t: THREE.Vector3[], deep: number) => {
-    const h = t.map(over), lo = Math.min(...h), hi = Math.max(...h); if (hi < -0.14) return; if (lo > 0.14 || (deep === 0 && lo >= 0)) { L.tri(up(t[0]), up(t[1]), up(t[2]), c); return; }
-    if (deep) { const [a, b, d] = t, e = mid(a, b), f = mid(b, d), g = mid(d, a); for (const k of [[a, e, g], [e, b, f], [g, f, d], [e, f, g]]) cut(k, deep - 1); return; }
-    if (hi <= 0) return; const poly: THREE.Vector3[] = [], edge: THREE.Vector3[] = [];
-    for (let i = 0; i < 3; i++) { const j = (i + 1) % 3; if (h[i] >= 0) poly.push(t[i]); if (h[i] >= 0 !== h[j] >= 0) { const p = t[i].clone().lerp(t[j], h[i] / (h[i] - h[j])); poly.push(p); if (h[i] >= 0) edge[0] = p; else edge[1] = p; } }
-    for (let i = 1; i < poly.length - 1; i++) L.tri(up(poly[0]), up(poly[i]), up(poly[i + 1]), c);
-    const [p, q] = edge, k = c.clone().multiplyScalar(0.8); L.tri(up(p), p, up(q), k); L.tri(up(q), p, q, k);
-  };
-  for (let i = 0; i < pos.count; i += 3) { c.copy(c0).multiplyScalar(0.9 + ((i * 7) % 5) * 0.07); cut([I(i), I(i + 1), I(i + 2)], 3); }
-}
 /** a flat piece with corners given anti-clockwise from the front; s = -1 mirrors it */
 const plate = (L: Lump, pts: Pt[], color: string, s: number) => { const c = new THREE.Color(color), q = pts.map((p) => V(p, s)); for (let i = 1; i < q.length - 1; i++) { if (s > 0) L.tri(q[0], q[i], q[i + 1], c); else L.tri(q[0], q[i + 1], q[i], c); } };
 /** the same with a side all round, `deep` thick */

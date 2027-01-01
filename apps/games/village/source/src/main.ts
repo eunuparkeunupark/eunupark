@@ -6,7 +6,7 @@ import { damp, clamp } from './low/kit';
 import { HOUSES, MINE, PLAZA, canStand, edge, floor, ground } from './low/land';
 import { ORES } from './low/mine';
 import { doorOf } from './low/places';
-import { HAIRS, HAIR_COLORS, HATS, PANTS, TOPS, WEARS, cleanLook, makePerson, packLook, type Look } from './low/person';
+import { HAIRS, HAIR_COLORS, HATS, PANTS, TOPS, WEARS, makePerson, packLook, savedLook, type Look } from './low/person';
 import { makeTitle } from './low/title';
 import { buildVillage, type Seat } from './low/village';
 import { createNet } from './net/net.js';
@@ -25,7 +25,7 @@ const mem = { get: (k: string) => { try { return localStorage.getItem(k); } catc
 const canvas = $<HTMLCanvasElement>('view'), nameIn = $<HTMLInputElement>('lbName'), lobby = $('lobby'), edit = $('lbEdit'), tag = $('tag'), stick = $('stick'), jump = $('jump');
 const touch = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-let look: Look = cleanLook((() => { try { return JSON.parse(mem.get('village.look') ?? 'null'); } catch { return null; } })());
+let look: Look = savedLook((() => { try { return JSON.parse(mem.get('village.look') ?? 'null'); } catch { return null; } })());
 // the face scan is gone: whatever it left in this browser goes too
 try { localStorage.removeItem('village.face'); localStorage.removeItem('village.faceOn'); } catch { /* private window */ }
 nameIn.value = (mem.get('village.name') ?? '').slice(0, 16);
@@ -193,7 +193,7 @@ function start() {
         if (s.cards) {
           const l: Look = s.key === 'hair' ? { ...look, hair: i, hat: 0 } : { ...look, [s.key]: i }, im = new Image(); im.alt = ''; shot(l, s.key + JSON.stringify(l), (u) => { im.src = u; }); b.append(im, v);
         } else { b.style.setProperty('--c', v); b.setAttribute('aria-label', `${s.name} ${i + 1}`); }
-        b.addEventListener('click', () => { look = { ...look, [s.key]: i }; me.set(look); mem.set('village.look', JSON.stringify(look)); buildEditor(); (($('lkBody').querySelectorAll('.lk-grid,.lk-chips')[SECTIONS.indexOf(s)]).children[i] as HTMLElement).focus({ preventScroll: true }); });
+        b.addEventListener('click', () => { look = { ...look, [s.key]: i }; me.set(look); mem.set('village.look', JSON.stringify({ ...look, v: 2 })); buildEditor(); (($('lkBody').querySelectorAll('.lk-grid,.lk-chips')[SECTIONS.indexOf(s)]).children[i] as HTMLElement).focus({ preventScroll: true }); });
         list.append(b);
       });
     }
