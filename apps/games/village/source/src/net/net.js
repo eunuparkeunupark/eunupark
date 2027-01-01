@@ -177,7 +177,6 @@ export function createNet({ store, getState, onChange, onMessage }) {
       act: typeof m.a === 'string' && KINDS.has(m.a) ? m.a : null, // 앉기·눕기·이모트·댄스(play/moves.ts)
       since: Math.max(0, num(m.as, 1e5)), // 그 동작을 시작한 지 몇 초
       look: typeof m.look === 'string' && /^\d{6}$/.test(m.look) ? m.look : r.look || null,
-      face: typeof m.fc === 'string' && /^[0-9a-z]{4,12}$/.test(m.fc) ? m.fc : p2p ? null : r.face || null, // 쓴 얼굴의 번호(얼굴 자체는 people.ts 가 따로 받음)
       via: p2p ? via || 'p2p' : 'presence',
     });
     if (p2p) addSample(r, r.at, +m.ts); else r.buf = null;
@@ -231,7 +230,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
   const tx = setInterval(() => {
     const s = getState();
     if (tick++ % 2) return;
-    const m = { ts: 0, x: round(s.x), y: round(s.y), z: round(s.z), ry: round(s.ry), mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20, look: s.look, ...(s.air ? { ai: 1 } : {}), ...(s.act ? { a: s.act } : {}), ...(s.face ? { fc: s.face } : {}) };
+    const m = { ts: 0, x: round(s.x), y: round(s.y), z: round(s.z), ry: round(s.ry), mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20, look: s.look, ...(s.air ? { ai: 1 } : {}), ...(s.act ? { a: s.act } : {}) };
     let j = JSON.stringify(m), now = Date.now();
     if (j === lastSent && now - lastAt < 1000) return;
     lastSent = j; lastAt = now;

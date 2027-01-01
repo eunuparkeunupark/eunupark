@@ -1,51 +1,34 @@
-// The Village face: a handsome, square-jawed head. Skin is smooth, but the planes that should be crisp are crisp:
-// jaw line, chin, cheekbones, brow ridge, bridge of the nose. Narrow hooded eyes under low, straight brows.
-// Half of the face is a list of landmarks, joined into triangles (Delaunay, seen from the front), mirrored, then
-// subdivided (Loop) with creases along the landmarks that share a letter.
+// The Village face: a handsome, square-jawed head cut from big flat planes, like a low-poly game character.
+// Half of the face is a short list of corners, joined into triangles (Delaunay, seen from the front) and mirrored. Every facet is flat and keeps one tone.
 import * as THREE from 'three';
-import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { FLAT, Lump } from './kit';
+import { FLAT, Lump, rng } from './kit';
 
 /** head-local: eye line = y 0, +z = forward */
-export const HEAD = { eyeY: 1.172, top: 0.4, half: 0.31, chin: -0.4, front: 0.315, back: 0.41, eyeX: 0.152, eyeR: 0.09 };
-const SKIN = new THREE.Color('#faf6f0'), SHADE = new THREE.Color('#d3c3b6'), BLUSH = new THREE.Color('#f3b9ab');
-type Pt = [number, number, number, number?, string?];
+export const HEAD = { eyeY: 1.172, top: 0.4, half: 0.31, front: 0.315, back: 0.4 };
+const SKIN = new THREE.Color('#f3dcc8'), SHADE = new THREE.Color('#c79f86'), BLUSH = new THREE.Color('#e79f8a');
+type Pt = [number, number, number];
 
-/** round edges, keep real corners */
-export const soft = (L: Lump, crease = 0.9, cast = true) => {
-  const m = new THREE.Mesh(toCreasedNormals(L.geometry(), crease), FLAT); m.castShadow = cast; m.receiveShadow = true; return m;
+// down the middle, then the left half from the top to the jaw
+const MID: Pt[] = [[0, .35, .18], [0, .25, .285], [0, .115, .33], [0, .045, .32], [0, -.12, .33], [0, -.168, .338], [0, -.222, .338], [0, -.262, .345], [0, -.302, .348], [0, -.334, .315], [0, -.402, .35]];
+const FACE: Pt[] = [
+  [.1, .33, .19], [.205, .285, .17], [.125, .195, .305], [.235, .185, .235], [.288, .16, .11], // forehead, temple
+  [.055, .085, .345], [.16, .118, .345], [.252, .1, .275], [.293, .06, .15], // brow ridge
+  [.034, .02, .322], [.066, -.01, .285], [.258, .0, .228], [.16, -.062, .298], // nose bridge, eye socket
+  [.062, -.135, .334], [.044, -.168, .336], // beside the nose
+  [.118, -.1, .322], [.232, -.082, .3], [.298, -.06, .17], // cheekbone
+  [.14, -.2, .292], [.226, -.21, .205], [.292, -.19, .07], // hollow cheek
+  [.05, -.232, .34], [.108, -.264, .3], [.062, -.308, .335], // lips
+  [.118, -.335, .305], [.104, -.404, .335], [.2, -.368, .24], [.262, -.302, .13], // square chin, jaw line
+];
+/** the outline from the front: flat top, straight sides, a corner at the jaw (z 0) */
+const RIM: [number, number][] = [[0, .4], [.17, .378], [.284, .25], [.312, .05], [.312, -.12], [.306, -.27], [.2, -.392], [0, -.42]];
+/** tone by the middle of the facet: where it is hollow, where it is warm */
+const tone = (x: number, y: number, z: number) => {
+  const near = (a: number, b: number, r: number) => Math.max(0, 1 - Math.hypot(x - a, y - b) / r); if (z < 0.08) return 0;
+  return -0.55 * near(0.2, -0.1, 0.09) + 0.42 * near(0.16, 0.01, 0.1) + 0.5 * near(0.2, -0.22, 0.09) + 0.3 * near(0.04, -0.19, 0.05) + 0.3 * near(0.05, -0.34, 0.06);
 };
 
-// x, y, z, shade (+ = hollow, - = blush), crease (J jaw, C cheekbone, B brow ridge, N nose)
-const MID: Pt[] = [
-  [0, .355, .17], [0, .285, .265], [0, .2, .303], [0, .125, .322], [0, .07, .332], [0, .012, .326], [0, -.06, .37], [0, -.125, .41], [0, -.16, .388, .1],
-  [0, -.185, .338, .35], [0, -.222, .333], [0, -.252, .352, -.3], [0, -.274, .332, .2], [0, -.298, .35, -.3], [0, -.326, .316, .2], [0, -.358, .346], [0, -.4, .336, 0, 'J'],
-];
-const FACE: Pt[] = [
-  // nose: a straight bridge with a flat top
-  [.027, .06, .326], [.025, 0, .324, 0, 'N'], [.028, -.065, .36, 0, 'N'], [.037, -.125, .39, 0, 'N'], [.058, -.142, .346], [.053, -.17, .33, .15], [.027, -.177, .352, .3], [.06, .025, .286, .2], [.06, -.05, .302, .05], [.073, -.1, .31],
-  // brow ridge, low and heavy
-  [.062, .118, .332], [.072, .066, .33, 0, 'B'], [.15, .132, .328], [.155, .076, .328, 0, 'B'], [.235, .128, .284], [.245, .075, .28, 0, 'B'], [.285, .09, .17],
-  // eye socket
-  [.088, -.002, .28, .3], [.112, .04, .284, .3], [.162, .044, .284, .3], [.222, .042, .26, .25], [.262, .004, .232, .12], [.226, -.052, .292, .03], [.162, -.058, .318, .03], [.104, -.046, .312, .06], [.162, 0, .24, .3],
-  // cheekbones, and the hollow under them
-  [.112, -.092, .304], [.17, -.1, .314, -.1], [.236, -.088, .288, -.12, 'C'], [.28, -.07, .212, 0, 'C'], [.3, -.05, .11], [.13, -.155, .3], [.19, -.17, .262, .22], [.246, -.165, .19, .3], [.28, -.165, .1, .18], [.088, -.19, .318], [.136, -.232, .288], [.192, -.245, .228, .15], [.242, -.25, .145, .1],
-  // lips
-  [.048, -.226, .33], [.046, -.254, .347, -.3], [.058, -.274, .324, .2], [.112, -.274, .294, .15], [.106, -.252, .302], [.056, -.299, .342, -.3], [.102, -.302, .304, -.1], [.058, -.327, .313, .15], [.158, -.288, .252],
-  // square chin and jaw line
-  [.086, -.352, .342], [.114, -.4, .32, 0, 'J'], [.142, -.332, .29], [.18, -.356, .25, 0, 'J'], [.212, -.29, .205], [.25, -.308, .135, 0, 'J'], [.29, -.22, .07, .05],
-  // forehead and temple
-  [.095, .212, .3], [.095, .303, .235], [.1, .36, .13], [.19, .212, .272], [.19, .298, .185], [.262, .19, .205], [.25, .275, .105], [.288, .165, .105],
-];
-const CHIN = .114; // the corner of the chin
-/** the outline from the front (must stay convex): round top, straight sides, a corner at the jaw (z 0) */
-const RIM: [number, number, string?][] = [
-  [0, .4], [.08, .396], [.165, .37], [.24, .318], [.286, .24], [.306, .145], [.311, .045], [.311, -.05], [.3105, -.13], [.3095, -.2], [.307, -.272, 'J'], [.2, -.38], [.1, -.41], [0, -.414],
-];
-
 type P2 = [number, number];
-type Mesh = { p: THREE.Vector3[]; c: THREE.Color[]; f: [number, number, number][]; /** how many rounds an edge stays sharp */ sharp: Map<string, number>; /** corners the first round leaves alone */ pin?: Set<number> };
-const edgeKey = (a: number, b: number) => Math.min(a, b) + ',' + Math.max(a, b);
 /** plain Bowyer-Watson; a few dozen points, run once */
 function delaunay(pts: P2[]): [number, number, number][] {
   const n = pts.length, all: P2[] = [...pts, [-50, -50], [50, -50], [0, 80]];
@@ -61,117 +44,106 @@ function delaunay(pts: P2[]): [number, number, number][] {
   }
   return tris.filter((t) => t.every((v) => v < n));
 }
-
-/** one round of Loop subdivision of a closed mesh (positions, colours, creases) */
-function refine(m: Mesh): Mesh {
-  const mid = new Map<string, { a: number; b: number; far: number[]; id: number }>(), near = m.p.map(() => new Set<number>());
-  for (const t of m.f) for (let k = 0; k < 3; k++) {
-    const a = t[k], b = t[(k + 1) % 3], key = edgeKey(a, b); let e = mid.get(key); if (!e) mid.set(key, (e = { a, b, far: [], id: 0 })); e.far.push(t[(k + 2) % 3]); near[a].add(b); near[b].add(a);
-  }
-  const cut = m.p.map((): number[] => []); for (const k of m.sharp.keys()) { const [a, b] = k.split(',').map(Number); cut[a].push(b); cut[b].push(a); }
-  const p: THREE.Vector3[] = m.p.map((v, i) => {
-    if (m.pin?.has(i)) return v.clone();
-    if (cut[i].length === 2) return v.clone().multiplyScalar(0.75).addScaledVector(m.p[cut[i][0]], 1 / 8).addScaledVector(m.p[cut[i][1]], 1 / 8);
-    const n = near[i].size, w = n === 3 ? 3 / 16 : 3 / (8 * n), o = v.clone().multiplyScalar(1 - n * w); for (const j of near[i]) o.addScaledVector(m.p[j], w); return o;
-  }), c = m.c.map((v) => v.clone());
-  for (const e of mid.values()) {
-    const v = m.p[e.a].clone().add(m.p[e.b]), k = m.c[e.a].clone().lerp(m.c[e.b], 0.5);
-    if (e.far.length === 2 && !m.sharp.has(edgeKey(e.a, e.b))) v.multiplyScalar(3 / 8).addScaledVector(m.p[e.far[0]], 1 / 8).addScaledVector(m.p[e.far[1]], 1 / 8); else v.multiplyScalar(0.5);
-    e.id = p.push(v) - 1; c.push(k);
-  }
-  const at = (a: number, b: number) => mid.get(edgeKey(a, b))!.id, sharp = new Map<string, number>();
-  for (const [k, n] of m.sharp) if (n > 1) { const e = mid.get(k)!; sharp.set(edgeKey(e.a, e.id), n - 1); sharp.set(edgeKey(e.id, e.b), n - 1); }
-  return { p, c, sharp, f: m.f.flatMap(([a, b, d]): [number, number, number][] => { const x = at(a, b), y = at(b, d), z = at(d, a); return [[a, x, z], [x, b, y], [z, y, d], [x, y, z]]; }) };
-}
-
-/** irons out the back of the head, where the rows meet in one point; the face keeps its shape */
-function calm(m: Mesh) {
-  const near = m.p.map(() => new Set<number>()); for (const [a, b, d] of m.f) { near[a].add(b).add(d); near[b].add(a).add(d); near[d].add(a).add(b); }
-  for (let n = 0; n < 60; n++) m.p = m.p.map((v, i) => {
-    const k = Math.min(1, Math.max(0, (-0.02 - v.z) / 0.1)) * 0.6; if (!k) return v;
-    const o = new THREE.Vector3(); for (const j of near[i]) o.add(m.p[j]); return o.divideScalar(near[i].size).sub(v).multiplyScalar(k).add(v);
-  });
-}
+const V = (p: Pt, s = 1) => new THREE.Vector3(p[0] * s, p[1], p[2]);
+const shared = (L: Lump) => { const g = L.geometry(); g.userData.shared = true; return g; };
+const solid = (g: THREE.BufferGeometry, cast = true) => { const m = new THREE.Mesh(g, FLAT); m.castShadow = cast; m.receiveShadow = cast; return m; };
 
 let skull: THREE.BufferGeometry | null = null;
 /** the bare head (shared by everyone) */
 export function headMesh() {
   if (!skull) {
-    const rim = RIM.map(([x, y, e]): Pt => [x, y, 0, 0, e]), pts: Pt[] = [...rim, ...MID, ...FACE];
+    const L = new Lump(21), r = rng(8), c = new THREE.Color(), rim = RIM.map(([x, y]): Pt => [x, y, 0]), pts = [...rim, ...MID, ...FACE];
     // unrolled round the head, so the steep sides get fair triangles too; straight runs bulge a hair to stay on the outline
-    const flat = pts.map(([x0, y, z], i): P2 => { const x = Math.atan2(x0, z + 0.15) * 0.35; return (i > 0 && i < rim.length - 1 ? [x * (1 + 1e-3 * (1 - y * y)), y] : x === 0 ? [-1e-3 * (1 - (y / 0.42) ** 2), y] : [x, y]); });
-    const m: Mesh = { p: [], c: [], f: [], sharp: new Map(), pin: new Set() }, seen = new Map<string, number>(), tag: (string | undefined)[] = [];
-    const vert = (q: Pt, s: number) => {
-      const x = q[0] * s, key = [x, q[1], q[2]].map((v) => Math.round(v * 5000)).join(); let i = seen.get(key);
-      if (i === undefined) { const k = q[3] ?? 0; seen.set(key, (i = m.p.push(new THREE.Vector3(x, q[1], q[2])) - 1)); tag.push(q[4]); if (q[4] === 'J' && (q[2] === 0 || q[0] === CHIN)) m.pin!.add(m.p.length - 1); m.c.push(SKIN.clone().lerp(k < 0 ? BLUSH : SHADE, Math.abs(k))); }
-      return i;
-    };
+    const flat = pts.map(([x0, y, z], i): P2 => { const x = Math.atan2(x0, z + 0.15) * 0.35; return i > 0 && i < rim.length - 1 ? [x * (1 + 1e-3 * (1 - y * y)), y] : x === 0 ? [-1e-3 * (1 - (y / 0.42) ** 2), y] : [x, y]; });
     const face = (a: Pt, b: Pt, d: Pt) => {
-      for (const s of [1, -1]) { const t: [number, number, number] = [vert(a, s), vert(s > 0 ? b : d, s), vert(s > 0 ? d : b, s)]; if (t[0] !== t[1] && t[1] !== t[2] && t[2] !== t[0]) m.f.push(t); }
+      const k = tone((a[0] + b[0] + d[0]) / 3, (a[1] + b[1] + d[1]) / 3, (a[2] + b[2] + d[2]) / 3); c.copy(SKIN).lerp(k < 0 ? BLUSH : SHADE, Math.min(1, Math.abs(k))).multiplyScalar(0.975 + r() * 0.05);
+      for (const s of [1, -1]) { const t = [V(a, s), V(s > 0 ? b : d, s), V(s > 0 ? d : b, s)]; if (t[1].clone().sub(t[0]).cross(t[2].clone().sub(t[0])).length() > 1e-6) L.tri(t[0], t[1], t[2], c); }
     };
     for (const [a, b, d] of delaunay(flat)) face(pts[a], pts[b], pts[d]);
-    // the long back of the head; the nape curves in under it
-    const rows = [0, 0.28, 0.58, 0.88, 1.2, Math.PI / 2], mid = 0.04;
-    const at = ([px, py, e]: (typeof RIM)[number], t: number): Pt => { const k = t > 1.5 ? 0 : Math.pow(Math.cos(t), 0.56), y = py - mid; return [px * k, mid + y * (y < 0 ? k * (1 - 0.24 * Math.sin(t)) : k), -HEAD.back * Math.sin(t), 0, t ? undefined : e]; };
-    for (let r = 1; r < rows.length; r++) for (let i = 1; i < RIM.length; i++) {
-      const a = at(RIM[i - 1], rows[r - 1]), b = at(RIM[i], rows[r - 1]), d = at(RIM[i - 1], rows[r]), e = at(RIM[i], rows[r]);
-      if (r === rows.length - 1) face(a, b, d); else if ((r + i) % 2) { face(a, b, d); face(b, e, d); } else { face(a, b, e); face(a, e, d); }
+    // the back of the head: three broad bands; the nape curves in under it
+    const rows = [0, 0.5, 1, Math.PI / 2], mid = 0.04;
+    const at = (i: number, t: number): Pt => { const [px, py] = RIM[i], k = t > 1.5 ? 0 : Math.pow(Math.cos(t), 0.6), y = py - mid; return [px * k, mid + y * (y < 0 ? k * (1 - 0.24 * Math.sin(t)) : k), -HEAD.back * Math.sin(t)]; };
+    for (let j = 1; j < rows.length; j++) for (let i = 1; i < RIM.length; i++) {
+      const a = at(i - 1, rows[j - 1]), b = at(i, rows[j - 1]), d = at(i - 1, rows[j]), e = at(i, rows[j]);
+      if (j === rows.length - 1) face(a, b, d); else if ((i + j) % 2) { face(a, b, d); face(b, e, d); } else { face(a, b, e); face(a, e, d); }
     }
-    const KEEP: Record<string, number> = { J: 3, N: 2, C: 2, B: 2 };
-    for (const t of m.f) for (let k = 0; k < 3; k++) { const a = t[k], b = t[(k + 1) % 3], e = tag[a]; if (e && e === tag[b]) m.sharp.set(edgeKey(a, b), KEEP[e]); }
-    const s = refine(refine(refine(m))); calm(s); const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(s.p.flatMap((v) => [v.x, v.y, v.z]), 3)).setAttribute('color', new THREE.Float32BufferAttribute(s.c.flatMap((v) => [v.r, v.g, v.b]), 3)).setIndex(s.f.flat()); g.computeVertexNormals();
-    // even out the shading behind the ears as well
-    const N = g.attributes.normal, near = s.p.map(() => new Set<number>()); for (const [a, b, d] of s.f) { near[a].add(b).add(d); near[b].add(a).add(d); near[d].add(a).add(b); }
-    let ns = s.p.map((_, i) => new THREE.Vector3().fromBufferAttribute(N, i));
-    for (let n = 0; n < 40; n++) ns = ns.map((v, i) => { const k = Math.min(1, Math.max(0, (-0.06 - s.p[i].z) / 0.12)); if (!k) return v; const o = new THREE.Vector3(); for (const j of near[i]) o.add(ns[j]); return o.normalize().lerp(v, 1 - k * 0.8).normalize(); });
-    ns.forEach((v, i) => N.setXYZ(i, v.x, v.y, v.z));
-    skull = g; skull.userData.shared = true;
+    nose(L); skull = shared(L);
   }
-  const mesh = new THREE.Mesh(skull, FLAT); mesh.castShadow = mesh.receiveShadow = true; return mesh;
+  return solid(skull);
+}
+/** the nose, its own clean piece: a narrow flat bridge dropping dead straight from the brow to the tip, a plane down each side */
+function nose(L: Lump) {
+  const c = new THREE.Color(), quad = (a: Pt, b: Pt, d: Pt, e: Pt, k: number, s: number) => { c.copy(SKIN); if (k < 0) c.lerp(SHADE, -k); else c.multiplyScalar(1 + k); const q = [a, b, d, e].map((p) => V(p, s)); if (s > 0) { L.tri(q[0], q[1], q[2], c); L.tri(q[0], q[2], q[3], c); } else { L.tri(q[0], q[2], q[1], c); L.tri(q[0], q[3], q[2], c); } };
+  for (const s of [1, -1]) {
+    quad([0, -.108, .456], [.027, -.108, .454], [.019, .088, .364], [0, .088, .365], 0.05, s); // bridge
+    quad([0, .088, .365], [.019, .088, .364], [.03, .118, .334], [0, .118, .334], 0.02, s); // into the brow
+    quad([.027, -.108, .454], [.057, -.12, .33], [.034, .06, .322], [.019, .088, .364], -0.42, s); // side
+    quad([0, -.138, .448], [.023, -.138, .446], [.027, -.108, .454], [0, -.108, .456], 0, s); // tip
+    quad([.023, -.138, .446], [.05, -.16, .33], [.057, -.12, .33], [.027, -.108, .454], -0.5, s); // wing
+    quad([0, -.163, .334], [.05, -.16, .33], [.023, -.138, .446], [0, -.138, .448], -0.85, s); // underneath
+  }
 }
 
-/** a soft bar that follows the face: sections of [x, y, z, half height] */
-function bar(L: Lump, sec: number[][], out: number, color: string, flip = 1) {
-  const curve = new THREE.CatmullRomCurve3(sec.map(([x, y, z]) => new THREE.Vector3(x * flip, y, z))), high = new THREE.CatmullRomCurve3(sec.map((s, i) => new THREE.Vector3(i, s[3], 0))), n = 16, k = 8, c = new THREE.Color(color), v = new THREE.Vector3(), rows: THREE.Vector3[][] = [];
-  for (let i = 0; i <= n; i++) { curve.getPoint(i / n, v); const h = high.getPoint(i / n).y; rows.push(Array.from({ length: k }, (_, j) => { const a = (j / k) * Math.PI * 2; return new THREE.Vector3(v.x, v.y + Math.cos(a) * h, v.z + Math.sin(a) * out); })); }
-  const tri = (a: THREE.Vector3, b: THREE.Vector3, d: THREE.Vector3) => (flip > 0 ? L.tri(a, d, b, c) : L.tri(a, b, d, c));
-  for (let i = 1; i <= n; i++) for (let j = 0; j < k; j++) { const a = rows[i - 1][j], b = rows[i][j], d = rows[i - 1][(j + 1) % k], e = rows[i][(j + 1) % k]; tri(a, b, d); tri(b, e, d); }
-  for (const [r, s] of [[rows[0], 1], [rows[n], -1]] as const) for (let j = 1; j < k - 1; j++) { if (s > 0) tri(r[0], r[j], r[j + 1]); else tri(r[0], r[j + 1], r[j]); }
+/** the buzz cut's hairline: height above the eyes by the angle from the nose. Straight over the forehead, square at the temple, a sideburn, round the ear, down to the nape */
+const LINE: [number, number][] = [[0, .272], [.62, .262], [.86, .215], [1.1, .13], [1.2, -.05], [1.44, -.06], [1.5, .088], [1.96, .088], [2.1, -.08], [2.45, -.19], [3.2, -.21]];
+/** hair clipped close to the skull: the skull's own facets, lifted a little and cut off along the hairline */
+export function buzz(L: Lump, color: string, lift = 0.04) {
+  headMesh(); const pos = skull!.attributes.position, c0 = new THREE.Color(color).lerp(SKIN, 0.1), c = new THREE.Color(), I = (i: number) => new THREE.Vector3().fromBufferAttribute(pos, i);
+  const over = (p: THREE.Vector3) => { const f = Math.abs(Math.atan2(p.x, p.z)); let i = 1; while (i < LINE.length - 1 && LINE[i][0] < f) i++; const [a, u] = LINE[i - 1], [b, v] = LINE[i]; return p.y - (u + (v - u) * Math.min(1, (f - a) / (b - a))); };
+  const up = (p: THREE.Vector3) => p.clone().multiplyScalar(1 + lift), mid = (a: THREE.Vector3, b: THREE.Vector3) => a.clone().lerp(b, 0.5);
+  const cut = (t: THREE.Vector3[], deep: number) => {
+    const h = t.map(over), lo = Math.min(...h), hi = Math.max(...h); if (hi < -0.14) return; if (lo > 0.14 || (deep === 0 && lo >= 0)) { L.tri(up(t[0]), up(t[1]), up(t[2]), c); return; }
+    if (deep) { const [a, b, d] = t, e = mid(a, b), f = mid(b, d), g = mid(d, a); for (const k of [[a, e, g], [e, b, f], [g, f, d], [e, f, g]]) cut(k, deep - 1); return; }
+    if (hi <= 0) return; const poly: THREE.Vector3[] = [], edge: THREE.Vector3[] = [];
+    for (let i = 0; i < 3; i++) { const j = (i + 1) % 3; if (h[i] >= 0) poly.push(t[i]); if (h[i] >= 0 !== h[j] >= 0) { const p = t[i].clone().lerp(t[j], h[i] / (h[i] - h[j])); poly.push(p); if (h[i] >= 0) edge[0] = p; else edge[1] = p; } }
+    for (let i = 1; i < poly.length - 1; i++) L.tri(up(poly[0]), up(poly[i]), up(poly[i + 1]), c);
+    const [p, q] = edge, k = c.clone().multiplyScalar(0.8); L.tri(up(p), p, up(q), k); L.tri(up(q), p, q, k);
+  };
+  for (let i = 0; i < pos.count; i += 3) { c.copy(c0).multiplyScalar(0.9 + ((i * 7) % 5) * 0.07); cut([I(i), I(i + 1), I(i + 2)], 3); }
 }
+/** a flat piece with corners given anti-clockwise from the front; s = -1 mirrors it */
+const plate = (L: Lump, pts: Pt[], color: string, s: number) => { const c = new THREE.Color(color), q = pts.map((p) => V(p, s)); for (let i = 1; i < q.length - 1; i++) { if (s > 0) L.tri(q[0], q[i], q[i + 1], c); else L.tri(q[0], q[i + 1], q[i], c); } };
+/** the same with a side all round, `deep` thick */
+const slab = (L: Lump, pts: Pt[], deep: number, color: string, s: number) => {
+  plate(L, pts, color, s); const c = new THREE.Color(color).multiplyScalar(0.8);
+  pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length], a = V(p, s), b = V(q, s), d = V([p[0], p[1], p[2] - deep], s), e = V([q[0], q[1], q[2] - deep], s); if (s > 0) { L.tri(a, d, b, c); L.tri(b, d, e, c); } else { L.tri(a, b, d, c); L.tri(b, e, d, c); } });
+};
+let looks: THREE.BufferGeometry | null = null;
+/** straight heavy brows and half a smile */
 export function features() {
-  const L = new Lump(3);
-  for (const s of [1, -1]) bar(L, [[.05, .09, .326, .013], [.088, .094, .332, .019], [.15, .103, .327, .019], [.213, .108, .292, .014], [.258, .094, .238, .004]], 0.02, '#1b1a1d', s);
-  bar(L, [[-.094, -.268, .29, .003], [-.05, -.2745, .326, .006], [0, -.275, .342, .0065], [.05, -.271, .326, .006], [.1, -.257, .289, .003]], 0.013, '#2a2022'); // half a smile
-  return soft(L, 1.3);
+  if (!looks) {
+    const L = new Lump(3);
+    for (const s of [1, -1]) slab(L, [[.048, .068, .378], [.17, .083, .386], [.28, .066, .288], [.266, .108, .3], [.168, .132, .378], [.052, .11, .374]], 0.06, '#1b1a1d', s);
+    for (const s of [1, -1]) { // lips: the upper one in shadow, the lower one catching light, a dark line that lifts at the corner
+      plate(L, [[0, -.262, .361], [.112, -.258, .309], [.046, -.236, .353], [0, -.243, .354]], '#c98373', s);
+      plate(L, [[0, -.304, .36], [.056, -.3, .347], [.112, -.258, .309], [0, -.266, .361]], '#dd9a86', s);
+      plate(L, [[0, -.271, .363], [.118, -.256, .311], [.06, -.258, .35], [0, -.263, .363]], '#4a2624', s);
+    }
+    looks = shared(L);
+  }
+  return solid(looks, false);
 }
 /** level with the eyes and the nose; left off under hair that covers them */
-export function ears(tone: string | null = null) {
-  const inner = tone ? '#' + new THREE.Color(tone).multiplyScalar(0.72).getHexString() : '#e6d3c6';
+export function ears() {
   const L = new Lump(4);
-  for (const s of [1, -1]) L.ico(1, 3, tone ?? '#f6efe7', { at: [s * (HEAD.half + 0.012), -0.02, -0.06], rot: [0.12, s * 0.35, 0], s: [0.026, 0.088, 0.056], tint: 0 }).ico(1, 2, inner, { at: [s * (HEAD.half + 0.033), -0.015, -0.05], rot: [0.12, s * 0.35, 0], s: [0.012, 0.055, 0.03], tint: 0 });
-  return soft(L, 1.3);
+  for (const s of [1, -1]) L.ico(1, 0, '#eeddcd', { at: [s * (HEAD.half + 0.014), -0.025, -0.04], rot: [0.12, s * 0.35, 0], s: [0.034, 0.096, 0.064], tint: 0.03 });
+  return solid(L.geometry());
 }
-/** one eye: a wide, narrow, hooded almond. Two lids are half shells around the ball; where they stop is the shape of the eye */
-export const LID_OPEN = -0.33;
-const LOW_LID = 0.28;
+const EYE: Pt[] = [[.072, -.012, .312], [.118, -.037, .324], [.2, -.034, .306], [.246, .006, .272], [.208, .037, .305], [.118, .032, .326]];
+/** one eye: a narrow cut-out almond under the brow, with a lid that comes down over it */
 export function makeEye(s: number) {
-  const g = new THREE.Group(), lid = new THREE.Group(), r = HEAD.eyeR; g.position.set(s * HEAD.eyeX, -0.002, 0.205); g.rotation.z = s * 0.11; g.scale.set(1.06, 0.84, 1);
-  const cap = (k: number, a: number, c: string, n = 24) => new Lump(5).add(new THREE.SphereGeometry(r * k, n, 8, 0, Math.PI * 2, 0, a).toNonIndexed(), c, { tint: 0 });
-  const front = (L: Lump) => { const m = soft(L, 1.2, false); m.rotation.x = Math.PI / 2; return m; }, iris = new THREE.Group(); iris.rotation.set(-0.03, s * -0.03, 0);
-  iris.add(front(cap(1.006, 0.43, '#1d2a36')), front(cap(1.012, 0.37, '#4d7390')), front(cap(1.018, 0.2, '#0e0f12')));
-  iris.add(soft(new Lump(5).ico(r * 0.085, 2, '#ffffff', { at: [-r * 0.13, r * 0.14, r * 1.0], s: [1, 1, 0.4], tint: 0 }), 1.2, false));
-  const rim = (k: number, w: number, c: string) => { const L = new Lump(8).add(new THREE.TorusGeometry(r * k, w, 6, 30, Math.PI).toNonIndexed(), c, { rot: [Math.PI / 2, 0, 0], tint: 0 }); return soft(L, 1.2, false); };
-  const low = new THREE.Group(), under = soft(cap(1.045, Math.PI / 2, '#f8f2ec'), 1.2, false); under.rotation.x = Math.PI; low.add(under, rim(1.04, 0.0028, '#8d7b72')); low.rotation.x = LOW_LID;
-  lid.add(soft(cap(1.065, Math.PI / 2, '#f1e6dc'), 1.2, false), rim(1.06, 0.0075, '#17161a'));
-  g.add(soft(new Lump(5).ico(r, 4, '#ffffff', { tint: 0 }), 1.2, false), iris, low, lid);
-  return { g, lid };
+  const g = new THREE.Group(), L = new Lump(5), hex = (r: number, z: number, x = .158, y = .002): Pt[] => Array.from({ length: 6 }, (_, i) => { const a = (i / 6) * Math.PI * 2 + 0.52; return [x + Math.cos(a) * r, y + Math.max(-.034, Math.min(.033, Math.sin(a) * r)), z - Math.cos(a) * r * 0.25]; });
+  plate(L, EYE, '#ffffff', s); plate(L, hex(.04, .3275), '#3d6f96', s); plate(L, hex(.021, .3305), '#0f1014', s); plate(L, [[.158 - s * .018, .012, .334], [.158 - s * .018 + .012, .012, .334], [.158 - s * .018 + .012, .024, .334], [.158 - s * .018, .024, .334]], '#ffffff', s);
+  slab(L, [[.064, .0, .33], [.118, .03, .34], [.21, .036, .318], [.262, .008, .274], [.214, .052, .318], [.116, .046, .342]], 0.02, '#1b1a1d', s); // lash line
+  g.add(solid(L.geometry(), false));
+  const K = new Lump(6), lid = new THREE.Group(); plate(K, EYE.map(([x, y, z]): Pt => [x, y * 1.12 - .04, z + .0085]), '#e4cdbb', s); lid.add(solid(K.geometry(), false)); lid.position.y = .042; lid.visible = false; g.add(lid);
+  return { g, /** 0 open .. 1 closed */ shut(k: number) { lid.visible = k > 0.04; lid.scale.y = Math.max(0.01, k); } };
 }
 
 /** hair and hats are modelled on a ball of radius `R`; this wraps them onto the real skull */
 export const wrap = (R: number) => (v: THREE.Vector3) => {
   const k = v.length() / R; if (k < 1e-4) return;
-  const x = v.x / (R * k), y = v.y / (R * k), z = v.z / (R * k), n = 2.5;
+  const x = v.x / (R * k), y = v.y / (R * k), z = v.z / (R * k), n = 2.7;
   const t = Math.pow(Math.abs(x / HEAD.half) ** n + Math.abs(y / HEAD.top) ** n + Math.abs(z / (z > 0 ? HEAD.front : HEAD.back)) ** n, -1 / n);
   v.set(x * t * k, y * t * k, z * t * k);
 };

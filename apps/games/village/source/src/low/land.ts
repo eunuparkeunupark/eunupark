@@ -3,21 +3,23 @@ import { clamp, smooth } from './kit';
 
 export interface Spot { x: number; z: number; r: number }
 /** houses face the square; w x d is the footprint */
-export interface HouseDef extends Spot { w: number; d: number; h: number; roof: string; wall: string; side?: boolean; tall?: boolean }
+export interface HouseDef extends Spot { w: number; d: number; h: number; roof: string; wall: string; side?: boolean; tall?: boolean; /** one of the village's places instead of a home */ place?: PlaceId }
+export type PlaceId = 'shop' | 'workshop' | 'realty' | 'armory' | 'box' | 'factory' | 'farm';
+export const PLACE_NAMES: Record<PlaceId | 'mine', string> = { shop: '상점', workshop: '공방', realty: '부동산', armory: '무기고', box: '창고', factory: '공장', farm: '농장', mine: '광산' };
 export const HOUSES: HouseDef[] = [
   { x: 0, z: -19, r: 6.6, w: 7.6, d: 5.6, h: 3.9, roof: '#b8452f', wall: '#f3e7cd', side: true, tall: true },
-  { x: -14.5, z: -14, r: 5.2, w: 4.8, d: 4.6, h: 2.7, roof: '#3f6f9c', wall: '#f6efe0' },
-  { x: 14.5, z: -13.5, r: 5.4, w: 5.4, d: 4.4, h: 2.6, roof: '#d08a35', wall: '#efe0c4', side: true },
-  { x: -20, z: 1, r: 5.2, w: 5, d: 4.4, h: 2.6, roof: '#8a4a7a', wall: '#f4ead8', side: true },
-  { x: 20, z: -1, r: 5, w: 4.4, d: 4.8, h: 2.9, roof: '#4d8a5b', wall: '#f6efe0' },
+  { x: -13, z: -10.5, r: 5.2, w: 6.4, d: 4.4, h: 3.3, roof: '#c9483b', wall: '#b5654a', place: 'shop' },
+  { x: 14.5, z: -13.5, r: 5.4, w: 5.4, d: 4.4, h: 2.6, roof: '#b8452f', wall: '#f6ead2', side: true, place: 'workshop' },
+  { x: -20, z: 1, r: 5.2, w: 5, d: 4.4, h: 2.8, roof: '#2f6aa3', wall: '#f7f2e6', side: true, place: 'realty' },
+  { x: 20, z: -1, r: 5, w: 5.4, d: 4.6, h: 2.9, roof: '#5d6470', wall: '#a7a197', side: true, place: 'armory' },
   { x: -15, z: 15, r: 5, w: 4.6, d: 4.4, h: 2.6, roof: '#c65a36', wall: '#f0e3c8' },
-  { x: 14, z: 17, r: 5.2, w: 5.2, d: 4.4, h: 2.6, roof: '#4a7ba6', wall: '#f4ead8', side: true },
+  { x: 14, z: 17, r: 5.4, w: 5.2, d: 5, h: 3, roof: '#5b6068', wall: '#a63d33', place: 'box' },
   // the outer ring
-  { x: -37, z: 6, r: 5.2, w: 5, d: 4.6, h: 2.8, roof: '#d08a35', wall: '#f3e7cd' },
-  { x: 36, z: -13, r: 5.4, w: 5.6, d: 4.4, h: 2.7, roof: '#b8452f', wall: '#f4ead8', side: true },
+  { x: -39, z: 5, r: 7, w: 8.4, d: 7.6, h: 0.9, roof: '#a8763f', wall: '#a8763f', place: 'farm' },
+  { x: 36.5, z: -14, r: 6, w: 7, d: 5, h: 3.2, roof: '#8b939c', wall: '#9aa6b0', side: true, place: 'factory' },
   { x: -13, z: 37, r: 5, w: 4.6, d: 4.6, h: 2.9, roof: '#4d8a5b', wall: '#f6efe0' },
   { x: 23, z: 36, r: 5.2, w: 5.2, d: 4.4, h: 2.6, roof: '#8a4a7a', wall: '#f0e3c8', side: true },
-  { x: 11, z: -38, r: 5.4, w: 5, d: 4.8, h: 2.9, roof: '#3f6f9c', wall: '#f3e7cd' },
+  { x: 18, z: -37, r: 5.4, w: 5, d: 4.8, h: 2.9, roof: '#3f6f9c', wall: '#f3e7cd' },
 ];
 export const faceSquare = (x: number, z: number) => Math.atan2(-x, -z);
 export const PLAZA = 9.6;
@@ -27,12 +29,14 @@ export const POND = { x: 37, z: 14, r: 5.4, y: 0.78 };
 export const VOID = -1000;
 export const PATHS: [number, number][][] = [
   [[0, 8], [1, 16], [-1, 26], [1, 38], [0, 51]],
-  [[-7, -6], [-11, -10.5]], [[7, -6], [11, -10.5]], [[0, -9], [0, -15]],
+  [[-7.4, -5.6], [-10, -7.9]], [[7, -6], [11, -10.5]], [[0, -9], [0, -15]],
   [[-9, 0], [-17, 1]], [[9, 0], [17, -1]], [[-6.5, 7], [-12.5, 12.5]], [[6.5, 7], [11.5, 14]],
-  [[-8.6, -3.5], [-15.5, -6.5], [-24, -14], [-31.5, -24.5]],
+  [[-9, -1.5], [-15, -4.6], [-20.5, -9.5], [-25, -15], [-31.5, -24.5]],
   [[8.8, 3], [17, 6], [25, 8], [30.5, 11.5]],
-  [[-9, 3.5], [-16, 8], [-27, 8], [-33, 7]], [[9, -3], [15, -7], [25, -10.5], [32.5, -12]],
-  [[-0.5, 28], [-5, 31], [-11, 34]], [[0.6, 35], [9, 36], [18.5, 34]], [[5.5, -8], [8.3, -17], [8.5, -27], [10, -34.5]],
+  [[-9, 3.5], [-16, 8], [-27, 8], [-32.6, 6]], [[9, -3], [15, -7], [25, -10.5], [31.5, -12.3]],
+  [[-0.5, 28], [-5, 31], [-11, 34]], [[0.6, 35], [9, 36], [18.5, 34]], [[5.5, -8], [8.3, -17], [8.5, -27], [14, -34]],
+  // to the mine, round the town hall, and on inside
+  [[-4.6, -8.4], [-6.4, -15], [-6.6, -24], [-4.5, -33], [-3, -42], [-3, -52]],
 ];
 
 const seg = (x: number, z: number, a: [number, number], b: [number, number]) => {
@@ -47,8 +51,22 @@ export const pathDist = (x: number, z: number) => {
 /** 0 at the middle of the island, 1 at the cliff edge */
 export const edge = (x: number, z: number) => {
   const a = Math.atan2(z, x);
-  return Math.hypot(x, z) / (57 + Math.sin(a * 3 + 0.6) * 2.6 + Math.sin(a * 5 + 2) * 1.8 + Math.sin(a * 2 - 1) * 1.8 + Math.sin(a * 11) * 0.7);
+  return Math.hypot(x, z) / (57 + Math.sin(a * 3 + 0.6) * 2.6 + Math.sin(a * 5 + 2) * 1.8 + Math.sin(a * 2 - 1) * 1.8 + Math.sin(a * 11) * 0.7 + 27 * Math.exp(-(((a + Math.PI / 2 + 0.05) / 0.5) ** 4)));
 };
+// ---------- the mine: a mountain on the north headland with one big cavern in it ----------
+/** mountain radius, cavern radius, half the width and the height of the way in (which faces the village, +z) */
+export const MINE = { x: -3, z: -61, r: 19, cave: 12.4, w: 2.3, h: 3.5, top: 21, roof: 7.4 };
+const mineAt = (x: number, z: number) => { const dx = x - MINE.x, dz = z - MINE.z; return { dx, dz, d: Math.hypot(dx, dz) }; };
+/** how far inside the cavern or the way in (negative = inside) */
+export const caveSd = (x: number, z: number) => { const { dx, dz, d } = mineAt(x, z), q = Math.hypot(Math.max(Math.abs(dx) - MINE.w, 0), Math.max(-dz, 0)); return Math.min(d - MINE.cave, dz > 0 ? (Math.abs(dx) > MINE.w ? q : Math.abs(dx) - MINE.w) : q || 0.01); };
+export const inMine = (x: number, z: number) => mineAt(x, z).d < MINE.r + 0.4 && caveSd(x, z) < 1.3;
+/** distance to solid rock, seen from wherever you may stand */
+const rockSd = (x: number, z: number) => Math.max(mineAt(x, z).d - MINE.r, -caveSd(x, z));
+export const mountTop = (x: number, z: number) => { const k = mineAt(x, z).d / MINE.r; return k >= 1 ? 0 : 4.2 + (MINE.top - 4.2) * Math.pow(1 - k, 0.8); };
+export const caveTop = (x: number, z: number) => { const { dz, d } = mineAt(x, z); return d < MINE.cave ? MINE.roof - 2.2 * (d / MINE.cave) ** 2 : dz > 0 ? MINE.h : 0; };
+/** is this point inside the rock? (camera) */
+export const inRock = (x: number, y: number, z: number, pad: number) => { const h = y - ground(MINE.x, MINE.z); return h < mountTop(x, z) + pad && !(caveSd(x, z) < -pad && h < caveTop(x, z) - pad) && mineAt(x, z).d < MINE.r + pad; };
+
 const wave = (x: number, z: number) => Math.sin(x * 0.17 + 1.3) * Math.cos(z * 0.15 - 0.4) + Math.sin((x + z) * 0.09) * 0.8;
 
 function raw(x: number, z: number) {
@@ -59,7 +77,7 @@ function raw(x: number, z: number) {
 }
 const base = new Map<Spot, number>();
 const plate = (s: Spot) => { let v = base.get(s); if (v === undefined) base.set(s, (v = raw(s.x, s.z))); return v; };
-const FLAT_SPOTS: Spot[] = [...HOUSES, MILL];
+const FLAT_SPOTS: Spot[] = [...HOUSES, MILL, MINE];
 
 /** ground height (carries on past the edge; use floor() to know whether there is any) */
 export function ground(x: number, z: number) {
@@ -105,11 +123,15 @@ export class Walls {
         x = s.x + nx * c + nz * q; z = s.z - nx * q + nz * c;
       }
     }
+    for (let n = 0; n < 3; n++) { // the mountain: out along the shortest way
+      const d = rockSd(x, z); if (d >= BODY - 1e-3) break; const e = 0.02, gx = rockSd(x + e, z) - rockSd(x - e, z), gz = rockSd(x, z + e) - rockSd(x, z - e), k = (BODY - d) / (Math.hypot(gx, gz) || 1e-6); x += gx * k; z += gz * k;
+    }
     return [x, z];
   }
-  /** is this point inside something tall? (camera) */
-  /** leaf = the crown of a tree: in the way of the camera, not of feet */
+  /** is this point inside something tall? (camera)
+   *  leaf = the crown of a tree: in the way of the camera, not of feet */
   inside(x: number, y: number, z: number, pad: number) {
+    if (inRock(x, y, z, pad)) return true;
     for (const s of this.near(x, z)) {
       if (s.h < 2 || y > ground(s.x, s.z) + s.h) continue;
       if ('r' in s && s.leaf) { if (y > ground(s.x, s.z) + s.h * 0.3 && Math.hypot(x - s.x, z - s.z) < s.leaf) return true; continue; }
