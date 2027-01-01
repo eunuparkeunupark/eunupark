@@ -18,7 +18,7 @@
 
    `android.keystore`(업로드 키)와 비밀번호를 물어보면 새로 만들고 안전한 곳에 백업한다. **저장소가 공개라 키·비밀번호는 절대 커밋하지 않는다**(`.gitignore` 에도 있음).
 3. Play Console 에서 앱을 만들고(패키지 `com.eunupark.chill`) 나온 `app-release-bundle.aab` 을 내부 테스트에 올린다.
-4. **주소창 없애기**: Play Console 앱 무결성 → 앱 서명의 SHA-256 두 개(앱 서명 키, 업로드 키)를 넣고 푸시한다. 이걸 하기 전에는 위에 주소창이 보인다.
+4. **주소창 없애기**: Play Console 앱 무결성 → 앱 서명(왼쪽 메뉴 Protected with Play → Play Store protection → app signing)의 SHA-256 을 넣고 푸시한다(2027-01-01 에 넣음: 앱 서명 키가 여러 개라 "Copy all certificate fingerprints" 로 나온 셋 + 업로드 키). 이걸 하기 전에는 위에 주소창이 보인다.
 
    ```bash
    node scripts/assetlinks.mjs <앱 서명 키 지문> <업로드 키 지문>

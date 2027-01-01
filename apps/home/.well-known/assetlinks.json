@@ -1,1 +1,17 @@
-[]
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.eunupark.chill",
+      "sha256_cert_fingerprints": [
+        "15:C2:79:EB:60:13:74:34:DC:CE:C3:BE:85:4C:1D:CB:0E:00:19:5A:46:3F:68:70:DC:93:38:6C:FF:B6:31:7C",
+        "67:AA:51:F4:0B:29:C6:53:45:44:2C:E3:67:3E:0F:00:4E:C3:D1:DE:AC:13:BC:96:8E:13:DB:60:26:B4:B5:E1",
+        "AB:48:FC:BF:A9:E5:4F:9C:06:0F:79:F9:0C:6D:D2:15:FD:BB:45:87:5C:7D:D5:04:4F:1E:E3:C3:B7:4A:2D:FE",
+        "D0:AC:5D:0D:48:AE:CF:93:6A:8E:84:99:08:9B:7F:8E:98:F3:44:0C:89:01:31:1D:68:CB:38:CB:90:97:33:56"
+      ]
+    }
+  }
+]
