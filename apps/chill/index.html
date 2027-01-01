@@ -625,7 +625,7 @@ body.ingame .g-main>:is(.pt-panel,.lr-panel,.fc-panel){flex:1 0 auto}body.ingame
 .g-stop{height:30px;padding:0 18px;border:0;border-radius:12px;background:#c00;color:#fff;font:700 13px Inter,sans-serif}
 
 /* 크게 보기(게임·같이 보기·메모장·그림판 오른쪽 버튼): 위·아래 메뉴를 숨기고 캠은 맨 위에 아주 작게, 나머지를 내용이 다 쓴다(app.js 의 setZoom) */
-.g-foot{position:relative;min-height:30px}.g-foot .zm-b{position:absolute;right:0;bottom:-4px;width:38px;height:38px;padding:8px;border:1px solid var(--line);border-radius:50%;background:#fff;color:#50545c;box-shadow:var(--w-soft-1);touch-action:manipulation}
+.g-foot{position:relative;min-height:30px}.g-end~.g-foot{min-height:44px;padding-top:12px}.g-foot .zm-b{position:absolute;right:0;bottom:-4px;width:38px;height:38px;padding:8px;border:1px solid var(--line);border-radius:50%;background:#fff;color:#50545c;box-shadow:var(--w-soft-1);touch-action:manipulation}
 .pn-head .zm-b{flex:none;width:36px;height:36px;padding:7px;border:1px solid var(--line);border-radius:50%;background:#fff;color:#50545c;box-shadow:var(--w-soft-1)}
 .zm-b .ic:last-child,body.zoom .zm-b .ic:first-child{display:none}body.zoom .zm-b .ic:last-child{display:block}
 body.zoom .top,body.zoom .tabs{display:none!important}body.zoom .app{grid-template-rows:minmax(0,1fr)}
@@ -1118,7 +1118,7 @@ button.dv-t{cursor:pointer}@media (hover:hover){button.dv-t:hover{translate:0 -3
 .op-dot{position:absolute;width:104px;height:104px;margin:-52px 0 0 -52px;border-radius:50%;border:10px solid var(--c);background:#fff;pointer-events:none;animation:pulse .5s infinite alternate}
 .op-dot.win{background:var(--c);animation:none;transform:scale(1.35);transition:transform .25s}.op-dot.lose{opacity:.15;animation:none;transition:opacity .25s}
 /* Multi-Phone 방(통화 없는 방) */
-body.mp #bLock,body.mp #bSet,body.mp #rname,body.mp #bMic,body.mp #bCam,body.mp #bFx,body.mp #bHang,body.mp #bChat,body.mp #tabs,body.mp .en-dev,body.mp .t-mute,body.mp .t-q,body.mp .t-head .av,body.mp .t-head .crown,body.mp.gpick #grid{display:none!important}
+body.mp #bPip,body.mp #bLock,body.mp #bSet,body.mp #rname,body.mp #bMic,body.mp #bCam,body.mp #bFx,body.mp #bHang,body.mp #bChat,body.mp #tabs,body.mp .en-dev,body.mp .t-mute,body.mp .t-q,body.mp .t-head .av,body.mp .t-head .crown,body.mp.gpick #grid{display:none!important}
 body.mp .en-go{margin-top:16px}
 body.mp .en-room{font-size:20px;letter-spacing:.2em;color:#16181d}
 body.mp .tile .t-head{right:6%!important;justify-content:center}body.mp .t-head b{color:#666}
