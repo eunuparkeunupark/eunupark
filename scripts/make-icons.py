@@ -52,6 +52,9 @@ APPS = {
 # 설치하는 앱(웹 매니페스트, Google Play): icons/icon-192·512.png 와 maskable-512.png(기기가 동그라미 등으로 자르므로 가운데 80% 안에)
 INSTALL = {'chill', 'connect'}
 
+# 리본 앞에 검정 꺾인 띠를 두르는 앱(EP 배너의 검정 EP 조각, 사용자가 정함): 64 기준 (띠 폭, 글자를 오른쪽으로 미는 거리, 글자 크기 배율)
+BAND = {'chill': (6.8, 1, .95)}
+
 font = TTFont(FONT)
 gs = font.getGlyphSet()
 cmap = font.getBestCmap()
@@ -89,13 +92,14 @@ def mix(color, to, k=.118):
     return '#' + ''.join('%02x' % round(int(color[i:i + 2], 16) * (1 - k) + to * k) for i in (1, 3, 5))
 
 
-def svg(letter, color, size=64, bg=None, shadow=False, pad=0):
+def svg(letter, color, size=64, bg=None, shadow=False, pad=0, band=None):
     """size 크기 정사각형 SVG. pad 는 64 기준 여백(홈 화면 아이콘은 가장자리에 붙지 않게)."""
     k = (64 - 2 * pad) / 64
     pt = lambda x, y: (pad + x * k, pad + y * k)
     items, (x0, y0, x1, y1) = layout(letter)
-    s = min(CAP_H / CAP, MAX_W / WIDEST) * k
-    cx, cy = pt(CX, CY)
+    bw, dx, fs = band or (0, 0, 1)
+    s = min(CAP_H / CAP, MAX_W / WIDEST) * k * fs
+    cx, cy = pt(CX + dx, CY)
     ox = cx - (x0 + x1) / 2 * s
     oy = cy + (CAP0 + CAP1) / 2 * s  # 글꼴 좌표는 위가 + 라서 뒤집는다
     pen = SVGPathPen(gs, ntos=lambda v: ('%.2f' % v).rstrip('0').rstrip('.'))
@@ -104,12 +108,19 @@ def svg(letter, color, size=64, bg=None, shadow=False, pad=0):
     poly = ' '.join('%g,%g' % tuple(round(v, 2) for v in pt(x, y)) for x, y in RIBBON)
     grad = (f'<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="{mix(color, 255)}"/>'
             f'<stop offset="1" stop-color="{mix(color, 0)}"/></linearGradient>')
+    strip = ''
+    if band:
+        # 띠 안쪽 선은 리본 앞 끝과 나란하다. 연두가 가장자리로 새지 않게 연두 리본은 띠 밑에 깔지 않고 띠 중간부터 시작한다
+        edge = [(2, 32), (15, 8), (15 + bw, 8), (2 + bw, 32), (15 + bw, 56), (15, 56)]
+        strip = '<polygon points="%s" fill="url(#k)"/>' % ' '.join('%g,%g' % tuple(round(v, 2) for v in pt(x, y)) for x, y in edge)
+        poly = ' '.join('%g,%g' % tuple(round(v, 2) for v in pt(x + (bw / 2 if i in (0, 1, 5) else 0), y)) for i, (x, y) in enumerate(RIBBON))
+        grad += '<linearGradient id="k" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1e1e1e"/><stop offset="1" stop-color="#000000"/></linearGradient>'
     flt = ('<filter id="s" x="-10%" y="-10%" width="120%" height="130%" color-interpolation-filters="sRGB">'
             '<feDropShadow dx="0" dy="1.2" stdDeviation="1.2" flood-color="#101218" flood-opacity=".22"/></filter>') if shadow else ''
     back = f'<rect width="64" height="64" fill="{bg}"/>' if bg else ''
     g = ' filter="url(#s)"' if shadow else ''
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="{size}" height="{size}"><defs>{grad}{flt}</defs>{back}'
-            f'<g{g}><polygon points="{poly}" fill="url(#g)"/><path fill="#ffffff" d="{pen.getCommands()}"/></g></svg>\n')
+            f'<g{g}><polygon points="{poly}" fill="url(#g)"/>{strip}<path fill="#ffffff" d="{pen.getCommands()}"/></g></svg>\n')
 
 
 AVATARS = os.path.join(ROOT, 'scripts/avatars')
@@ -122,15 +133,16 @@ for app, (folder, letter, color) in APPS.items():
     d = os.path.join(ROOT, folder)
     if not os.path.isdir(d):
         continue
+    band = BAND.get(app)
     with open(os.path.join(d, 'favicon.svg'), 'w') as f:
-        f.write(svg(letter, color))
-    jobs.append({'svg': svg(letter, color, 180, bg='#ffffff', shadow=True, pad=6), 'out': os.path.join(d, 'apple-touch-icon.png'), 'px': 180})
+        f.write(svg(letter, color, band=band))
+    jobs.append({'svg': svg(letter, color, 180, bg='#ffffff', shadow=True, pad=6, band=band), 'out': os.path.join(d, 'apple-touch-icon.png'), 'px': 180})
     if '/' not in app:
-        jobs.append({'svg': svg(letter, color, 512, bg='#ffffff', shadow=True, pad=6), 'out': os.path.join(AVATARS, app + '.png'), 'px': 512})
+        jobs.append({'svg': svg(letter, color, 512, bg='#ffffff', shadow=True, pad=6, band=band), 'out': os.path.join(AVATARS, app + '.png'), 'px': 512})
     if app in INSTALL:
         os.makedirs(os.path.join(d, 'icons'), exist_ok=True)
         for name, px, pad in (('icon-192', 192, 6), ('icon-512', 512, 6), ('maskable-512', 512, 11)):
-            jobs.append({'svg': svg(letter, color, px, bg='#ffffff', shadow=True, pad=pad), 'out': os.path.join(d, 'icons', name + '.png'), 'px': px})
+            jobs.append({'svg': svg(letter, color, px, bg='#ffffff', shadow=True, pad=pad, band=band), 'out': os.path.join(d, 'icons', name + '.png'), 'px': px})
         # 푸시 알림 작은 아이콘: 안드로이드가 투명도만 보고 한 색으로 칠하므로 흰 리본에서 글자를 뚫는다
         cut = svg(letter, color, 96, pad=2)
         path = cut[cut.index('<path'):cut.index('</g></svg>')].replace('#ffffff', '#000000'); poly = cut[cut.index('<polygon'):cut.index('<path')].replace('url(#g)', '#ffffff')
