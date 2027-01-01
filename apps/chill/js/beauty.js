@@ -403,7 +403,7 @@ export function wrap(raw) {
   const s0 = raw.getVideoTracks()[0]?.getSettings?.() || {};
   let W = 0, H = 0, lastT = -1, nextAt = 0, dead = false, n = 0;
   // 내 얼굴: lm = 거른 점(그린 장 기준), lmT = 그 장을 찍은 때, vel = 점마다 빠르기(px 아님, 0~1/ms)
-  let lm = null, lmT = 0, seenAt = -1e9, vel = null, glue = true, held = null, wasF = '', miss = false; const mos = canvas(1, 1);
+  let lm = null, lmT = 0, seenAt = -1e9, vel = null, glue = true, held = null, wasF = '';
   const lit = new Float32Array(NV).fill(1); // 얼굴 점마다 밝기(얼굴 가운데값 = 1): 수염이 얼굴과 같은 빛을 받게
   let myCol = null, refL = 0.5, lightX = 0, tint = [0.12, 0.1, 0.09];
   const pos = new Float32Array(NT * 3); let rk = 0; // rk = 보정이 켜진 정도(얼굴을 놓치거나 찾을 때 부드럽게)
@@ -470,7 +470,7 @@ export function wrap(raw) {
   };
   // 찾은 결과 받기: 점을 거르고 빠르기·색을 갱신
   const take = (r, t) => {
-    miss = !r || !r.lm; if (miss) return;
+    if (!r || !r.lm) return;
     const old = performance.now() - seenAt < 400 + finder(0).ms * 2 ? lm : null, dt = t - lmT; lm = filterLm(old, r.lm, W, H);
     if (old && dt > 5 && dt < 300) { vel ||= new Float32Array(lm.length); for (let i = 0; i < lm.length; i++) vel[i] = vel[i] * 0.35 + (lm[i] - old[i]) / dt * 0.65; } else vel = null;
     lmT = t; seenAt = performance.now();
@@ -509,7 +509,6 @@ export function wrap(raw) {
     }
     G.base(W, H, FX.skin);
     if (seen && !(rk > 0)) place(ahead);
-    let ok = seen && !miss;
     if (seen) for (const f of wear) if (f !== 'swap' || (fOk && gain)) {
       const back = rings();
       if (f === 'swap') G.mesh(W, H, pos, { ov: fc, ovKey: 'f' + fKey, uv: fUV, uvKey: 'f' + fKey, alpha: swapA, aKey: 's' + aKey, mode: 2, face: true });
@@ -525,14 +524,12 @@ export function wrap(raw) {
         let dx = 0, dy = 0; const A = [[168, 0, 3.27, 5.24], [33, -4.45, 2.66, 3.17], [263, 4.45, 2.66, 3.17], [6, 0, 2.47, 5.79]];
         for (const [i, x, y, z] of A) { const q = [0, 1, 2].map((a) => T.s * (R[3 * a] * x + R[3 * a + 1] * y + R[3 * a + 2] * z)), g = D / (D - q[2]), p = P(i); dx += (p.x - (q[0] * g + T.t[0])) / 4; dy += (p.y - (q[1] * g + T.t[1])) / 4; }
         const a = P(127), b = P(356), wide = (R[0] * (b.x - a.x) + R[3] * (b.y - a.y) + R[6] * (b.z - a.z)) / T.s / 15.48;
-        const drew = G.shades(W, H, pos, T, [Math.max(0.92, Math.min(1.12, wide)), dx, dy], Math.max(0.12, Math.min(1.5, (refL / 0.62) ** 2.2)), lightX, lensOf(STYLES[f][0][styleOf(f)])); if (!drew) ok = false;
+        G.shades(W, H, pos, T, [Math.max(0.92, Math.min(1.12, wide)), dx, dy], Math.max(0.12, Math.min(1.5, (refL / 0.62) ** 2.2)), lightX, lensOf(STYLES[f][0][styleOf(f)]));
       }
     }
-    if (force && !ok) hide(glc); else c.drawImage(glc, 0, 0, W, H);
+    c.drawImage(glc, 0, 0, W, H); // 모두 얼굴 가리기 중에 얼굴을 못 찾아도 화면을 흐리게 하지 않는다(사용자가 정함: 다시 넣지 말 것)
     if (wears('beard') && got) pace();
   };
-  // 촬영용 가리기인데 얼굴을 못 찾은 장: 누군지 알 수 없게 아주 작게 줄였다 늘린다
-  const hide = (src) => { const w = 14, h = Math.max(1, Math.round(w * H / W)); if (mos.width !== w || mos.height !== h) { mos.width = w; mos.height = h; } mos.getContext('2d').drawImage(src, 0, 0, w, h); c.imageSmoothingEnabled = true; c.drawImage(mos, 0, 0, W, H); };
   // 수염을 켠 동안 장 사이가 계속 벌어지면(20장 평균 70ms 넘게) 가닥을 한 단계 줄임
   let pAt = 0, pSum = 0, pN = 0;
   const pace = () => { const t = performance.now(), d = t - pAt; pAt = t; if (d > 600 || document.hidden) { pSum = pN = 0; return; } pSum += d; if (++pN < 20) return; if (pSum / pN > 70 && hairLod < HAIR_LOD.length - 1) hairLod++; pSum = pN = 0; };
@@ -542,7 +539,7 @@ export function wrap(raw) {
     const t0 = performance.now(), f = force ? 'force' : FX.f;
     if (dead || t0 < nextAt || v.readyState < 2 || v.currentTime === lastT) return;
     if (f !== wasF) { wasF = f; if (!needFace()) lm = null; }
-    if (!G) { lastT = v.currentTime; size(); if (force) hide(v); else c.drawImage(v, 0, 0, W, H); return; }
+    if (!G) { lastT = v.currentTime; size(); c.drawImage(v, 0, 0, W, H); return; }
     const cost = () => { const d = performance.now() - t0; nextAt = t0 + Math.max(0, d * 2.5 - 33); };
     if (f === 'swap') detectFriend();
     const F = needFace() ? finder(0) : null;

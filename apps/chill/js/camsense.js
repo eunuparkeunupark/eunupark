@@ -8,6 +8,15 @@ import { makePose } from './facecore.js';
 // a = blendshape, lm = 얼굴 점 468(0~1, 원래 영상 기준), seen = 마지막으로 얼굴이 보인 시각
 export const C = { a: null, lm: null, seen: 0, yaw: 0, roll: 0, smile: 0, blink: 0, open: 0, mouth: null, fw: 0, cm: 0, orb: null, hAt: 0, motion: 0, frames: 0, fail: false, on: false, w: 0, h: 0 };
 let PL = null, pLoad = false;
+// 그래픽이 느린 기기는 GPU 로 몸을 찾을 때마다 화면이 멈춘다(줄넘기에서 제때 뛰어도 걸림): 연달아 SLOW ms 를 넘기면 CPU 로도 재서 빠른 쪽을 쓴다
+const SLOW = 60; let slow = [], tried = false;
+function pace(ms) {
+  if (tried) return; if (ms < SLOW) { slow = []; return; } slow.push(ms); if (slow.length < 3) return; tried = true;
+  const gpu = Math.min(...slow), old = PL; makePose('VIDEO', 'CPU').then((l) => {
+    let cpu = Infinity; for (let i = 0; i < 3 && video(); i++) { const t = performance.now(); ts = Math.max(ts + 1, t); l.detectForVideo(v, ts); cpu = Math.min(cpu, performance.now() - t); }
+    if (cpu < gpu) { PL = l; old.close(); } else l.close();
+  }).catch(() => {});
+}
 let v = null, src = null, L = null, loading = false, ts = 0, at = 0, want = null, call = null, onFrame = null;
 const cl = (x) => Math.max(0, Math.min(1, x));
 
@@ -87,8 +96,8 @@ setInterval(() => {
   if (want === 'hands' || want === 'jump') {
     if (!PL || now < at) return; let r = null;
     try { ts = Math.max(ts + 1, now); r = PL.detectForVideo(v, ts); } catch { return; }
-    at = performance.now() + Math.max(12, (performance.now() - now) * 0.7);
-    if (r && r.landmarks && r.landmarks[0]) (want === 'jump' ? readJump : readPose)(r.landmarks[0]);
+    const dt = performance.now() - now; at = performance.now() + Math.max(12, dt * 0.7); pace(dt);
+    if (r && r.landmarks && r.landmarks[0]) { if (want === 'jump') readJump(r.landmarks[0], Date.now() - dt); else readPose(r.landmarks[0]); } // 뛴 시각 = 찾기 시작할 때의 장면
     if (onFrame) onFrame(); return;
   }
   if (!L || now < at) return;
