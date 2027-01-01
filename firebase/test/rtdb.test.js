@@ -57,8 +57,19 @@ test('lightworld relay: world_rt 와 같은 규칙(본인 칸·받는 사람만)
   await assertSucceeds(get(ref(user('u1'), 'lightworld_rt/m/u1')))
 })
 
+test('village relay: world_rt 와 같은 규칙(본인 칸·받는 사람만)', async () => {
+  await assertSucceeds(set(ref(user('u1'), 'village_rt/s/u1'), { j: '{"x":1}', t: 1 }))
+  await assertFails(set(ref(user('u2'), 'village_rt/s/u1'), { j: '{}', t: 1 }))
+  await assertFails(get(ref(anon(), 'village_rt/s')))
+  const r = push(ref(user('u2'), 'village_rt/m/u1'))
+  await assertSucceeds(set(r, { f: 'u2', j: '{}', t: 1 }))
+  await assertFails(set(push(ref(user('u2'), 'village_rt/m/u1')), { f: 'u3', j: '{}', t: 1 }))
+  await assertFails(get(ref(user('u2'), 'village_rt/m/u1')))
+  await assertSucceeds(get(ref(user('u1'), 'village_rt/m/u1')))
+})
+
 test('relay: 정지·밴(blocked 클레임)된 계정은 못 읽고 못 쓴다', async () => {
-  for (const p of ['world_rt', 'lightworld_rt']) {
+  for (const p of ['world_rt', 'lightworld_rt', 'village_rt']) {
     const bad = user('u9', { blocked: Date.now() + 3600e3 })
     await assertFails(set(ref(bad, p + '/s/u9'), { j: '{}', t: 1 }))
     await assertFails(get(ref(bad, p + '/s')))
@@ -68,7 +79,7 @@ test('relay: 정지·밴(blocked 클레임)된 계정은 못 읽고 못 쓴다',
 })
 
 test('relay: 손님·익명은 못 들어온다(EP World 는 회원만)', async () => {
-  for (const rt of ['world_rt', 'lightworld_rt']) {
+  for (const rt of ['world_rt', 'lightworld_rt', 'village_rt']) {
     const g = user('guest_1', { guest: true })
     await assertFails(set(ref(g, `${rt}/s/guest_1`), { j: '{}', t: 1 }))
     await assertFails(get(ref(g, `${rt}/s`)))

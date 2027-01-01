@@ -1,0 +1,86 @@
+// Games Village(/village/) 브라우저 테스트: 로비·산책·시점·이모트 + EP World 식 접속·채팅·목소리 + 스캔한 얼굴. 3D 라 games.cjs 와 따로 돈다.
+const { chromium } = require('playwright');
+const fs = require('fs');
+const CLIENT = fs.readFileSync(require('path').join(__dirname, '../../apps/auth/public/client.js'), 'utf8');
+const base = 'http://whygames.eunupark.com:8795';
+const FAKE = require('./fire-fake.cjs');
+async function setup(ctx, { session, authDown }) {
+  const page = await ctx.newPage(); page.setDefaultTimeout(15000); const errors = [], reqs = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.route('**/*', r => {
+    const u = new URL(r.request().url());
+    if (['whygames.eunupark.com', '127.0.0.1'].includes(u.hostname)) return r.continue();
+    if (u.hostname === 'www.gstatic.com') return r.fulfill({ status: 200, headers: { 'content-type': 'text/javascript', 'access-control-allow-origin': '*' }, body: FAKE[u.pathname.split('/').pop()] || '' });
+    if (u.hostname === 'auth.eunupark.com') {
+      reqs.push(r.request().method() + ' ' + u.pathname);
+      if (authDown && u.pathname !== '/client.js') return r.abort(); // 정적 파일은 뜨고 API 만 실패하는 장애
+      const cors = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'cache-control': 'no-store' };
+      const J = b => r.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(b) });
+      if (u.pathname === '/client.js') return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'text/javascript' }, body: CLIENT });
+      if (u.pathname === '/api/session') return J(session.value);
+      if (u.pathname === '/api/config') return J({ apiKey: 'fake', authDomain: 'wae.firebaseapp.com', projectId: 'wae-test', appId: '1:1:web:1' });
+      if (u.pathname === '/api/logout') { session.value = { user: null }; return J({ ok: true }); }
+      if (u.pathname === '/login') return r.fulfill({ status: 200, headers: { 'content-type': 'text/html' }, body: '<h1>login</h1>' });
+    }
+    if (process.env.SHOT && /^fonts\.(googleapis|gstatic)\.com$/.test(new URL(r.request().url()).hostname)) return r.continue();
+    return r.abort();
+  });
+  return { page, errors, reqs };
+}
+const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: 'https://x/p.png' }, customToken: 'CT' };
+(async () => {
+  const out = []; const rec = (n, ok, d) => out.push([n, ok, d]);
+  // Village: 로우폴리 로비 → 섬 산책(상점·광산·생산은 잠시 뺌). 3D 라서 소프트웨어 WebGL 로 따로 연다
+  { const b3 = await chromium.launch({ args: ['--host-resolver-rules=MAP whygames.eunupark.com 127.0.0.1', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+    const ready = p => p.waitForFunction(() => window.village && !document.body.classList.contains('boot'), null, { timeout: 60000 });
+    const ctx = await b3.newContext({ viewport: { width: 900, height: 600 } }); const { page, errors } = await setup(ctx, { session: { value: U } });
+    await page.addInitScript(() => { if (!localStorage.getItem('red-border-village-v1')) localStorage.setItem('red-border-village-v1', 'OLD'); });
+    await page.goto(base + '/village/'); await ready(page);
+    const btns = await page.locator('#lobby .lb-btn').allInnerTexts();
+    await page.click('#lbLook'); await page.locator('.lk-grid .lk-card').nth(2).click(); await page.keyboard.press('Escape');
+    await page.fill('#lbName', '은우'); await page.keyboard.press('Enter'); await page.waitForFunction(() => window.village.mode === 'play');
+    const at = () => page.evaluate(() => ({ x: village.P.x, z: village.P.z, hair: village.look.hair, old: localStorage.getItem('red-border-village-v1'), tag: document.getElementById('tag').textContent }));
+    const a = await at(); await page.keyboard.down('KeyS'); await page.waitForFunction(z => village.P.z > z + 1, a.z, { timeout: 20000 }).catch(() => {}); await page.keyboard.up('KeyS'); const c = await at();
+    rec('V1 Village 로비: 캐릭터 수정·입장만 있고, 이름·머리를 정해 들어가면 걸어 다님(옛 저장은 그대로)', btns.join() === '캐릭터 수정,입장' && c.z > a.z + 1 && c.hair === 2 && c.tag === '은우' && c.old === 'OLD' && !errors.length, { btns, a, c, errors });
+    await page.evaluate(() => { Object.assign(village.P, { x: 2, z: 54 }); village.view.yaw = 0; }); await page.keyboard.down('KeyS'); const fell = await page.waitForFunction(() => village.P.y < -10, null, { timeout: 30000 }).then(() => true, () => false); await page.keyboard.up('KeyS');
+    await page.waitForFunction(() => village.P.y > 0, null, { timeout: 30000 }).catch(() => {}); const sq = await at(); await page.click('#toLobby'); const back = await page.evaluate(() => village.mode); await page.reload(); await ready(page);
+    rec('V2 Village: 섬 끝은 낭떠러지라 떨어지면 광장으로 돌아오고, 로비 버튼으로 돌아오고, 이름·머리가 남아 있음', fell && Math.hypot(sq.x, sq.z) < 10 && back === 'lobby' && await page.inputValue('#lbName') === '은우' && await page.evaluate(() => village.look.hair) === 2, { fell, sq, back });
+    await ctx.close();
+    const m = await b3.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }); const t = await setup(m, { session: { value: U } });
+    await t.page.goto(base + '/village/'); await ready(t.page); await t.page.tap('#lbGo'); await t.page.waitForFunction(() => window.village.mode === 'play');
+    const z0 = await t.page.evaluate(() => village.P.z), cdp = await m.newCDPSession(t.page), touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 90, y }] });
+    await touch('touchStart', 600); await touch('touchMove', 650); await t.page.waitForFunction(z => village.P.z > z + 1, z0, { timeout: 20000 }).catch(() => {}); const z1 = await t.page.evaluate(() => village.P.z); await touch('touchEnd');
+    rec('V3 Village 휴대폰: 왼쪽을 끌면 조이스틱으로 걷고 떼면 사라짐, 점프 버튼', z1 > z0 + 1 && await t.page.locator('#jump').isVisible() && !(await t.page.locator('#stick').isVisible()) && !t.errors.length, { z0, z1, e: t.errors });
+    await m.close();
+    // EP World 에서 옮겨 온 것: 접속·채팅·마이크·시점·앉기·이모트·신고와 차단, 그리고 스캔한 얼굴
+    const small = { viewport: { width: 640, height: 400 }, permissions: ['microphone'] }, enter = async (p, n) => { await p.fill('#lbName', n); await p.click('#lbGo'); await p.waitForFunction(() => village.mode === 'play'); };
+    { const c = await b3.newContext({ viewport: small.viewport }); await c.grantPermissions(['microphone'], { origin: 'http://127.0.0.1:8795' }).catch(() => {});
+      const { page: p, errors: e } = await setup(c, { session: { value: U } });
+      await p.addInitScript(() => { window.__seed = { 'village_players/u2': { sess: 's2', name: '친구', handle: 'f', photo: '', x: 2, z: 3, ry: 0, look: '134215', ts: Date.now() } }; });
+      await p.goto(base + '/village/'); await ready(p); await p.waitForSelector('#me .w-avatar', { timeout: 15000 }); await enter(p, '은우'); await p.waitForFunction(() => village.net && village.people.all.size === 1, null, { timeout: 20000 });
+      await p.keyboard.press('Enter'); await p.keyboard.type('hello <b>'); await p.keyboard.press('Enter'); await p.waitForSelector('#chat .msg'); await p.waitForFunction(() => /친구/.test(document.getElementById('people').textContent));
+      const r1 = await p.evaluate(() => { const d = window.__fdb.docs, k = Object.keys(d), me = d['village_players/u1']; return { me: me && [me.name, me.look], chat: k.filter(x => /^village_chat\//.test(x)).map(x => d[x].text), log: k.filter(x => /^village_chat_log\//.test(x)).length, visit: k.filter(x => /^village_visits\//.test(x)).length, line: document.querySelector('#chat .tx').textContent, people: document.getElementById('people').innerText, other: village.people.all.get('u2').look }; });
+      rec('V4 Village 접속: 로그인하면 마을에 있는 사람이 보이고, 채팅이 가고, 방문·채팅 기록이 남음', r1.me?.[0] === '은우' && /^\d{6}$/.test(r1.me[1]) && r1.chat.join() === 'hello <b>' && r1.log === 1 && r1.visit === 1 && /은우: hello <b>/.test(r1.line) && /Online 2/.test(r1.people) && r1.other === '134215' && !e.length, { r1, e });
+      const eyes = []; for (let i = 0; i < 3; i++) { await p.keyboard.press('Tab'); eyes.push(await p.evaluate(() => village.eye)); }
+      await p.keyboard.press('Shift'); const g = await p.evaluate(() => village.act.k); await p.keyboard.press('Shift'); const l = await p.evaluate(() => village.act.k); await p.keyboard.press('Space'); const up = await p.evaluate(() => village.act);
+      await p.keyboard.press('KeyR'); await p.keyboard.press('Digit3'); const dance = await p.evaluate(() => [village.act.k, document.getElementById('wheel').hidden]);
+      await p.evaluate(() => { const a = 0.39, k = 7.2; Object.assign(village.P, { x: Math.sin(a) * k, z: Math.cos(a) * k }); }); await p.keyboard.press('Space'); await p.waitForFunction(() => !village.P.air, null, { timeout: 8000 }); await p.keyboard.press('Shift'); const seat = await p.evaluate(() => village.act?.k);
+      rec('V5 Village: Tab 은 앞 → 1인칭 → 뒤, Shift 는 벤치·땅에 앉기 → 눕기, R 댄스', eyes.join() === '1,2,0' && g === 'ground' && l === 'lie' && up === null && dance.join() === 'robot,true' && seat === 'sit', { eyes, g, l, up, dance, seat });
+      await p.click('#people .ph'); await p.click('#people [data-u=u2]'); await p.waitForSelector('.w-report form'); const dlg = await p.locator('.w-report form').innerText(); await p.keyboard.press('Escape'); await p.evaluate(() => village.safety.set('u2', true, '친구')); await p.waitForFunction(() => village.people.all.size === 0, null, { timeout: 8000 });
+      await p.click('#bSet'); await p.click('#settings [data-b=lobby]'); const left = await p.evaluate(() => !village.net && !window.__fdb.docs['village_players/u1']);
+      rec('V6 Village: 목록에서 신고·차단, 차단하면 사라지고, 로비로 나가면 접속 표시도 지워짐', /신고/.test(dlg) && left && !e.length, { dlg, left, e }); await c.close(); }
+    { const c = await b3.newContext({ viewport: small.viewport }); const { page: p, errors: e } = await setup(c, { session: { value: { user: null, customToken: null } } });
+      await p.addInitScript(() => { Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: async () => { throw Object.assign(new Error('no'), { name: 'NotAllowedError' }); } } }); }); await p.route(/jsdelivr|storage\.googleapis/, r => r.abort());
+      await p.goto(base + '/village/'); await ready(p); await p.waitForSelector('#bIn:visible', { timeout: 15000 }); await p.click('#lbLook'); await p.click('#lkScan'); await p.click('#scan [data-a=go]'); await p.waitForFunction(() => /막혀/.test(document.querySelector('.sc-msg')?.textContent)); await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.getElementById('scan')); const still = await p.isVisible('#lbEdit'); await p.keyboard.press('Escape');
+      await enter(p, ''); const solo = await p.evaluate(() => ({ net: !!village.net, mic: getComputedStyle(document.getElementById('bMic')).display, w: (window.__fb?.writes ?? []).length }));
+      rec('V7 Village: 로그인 안 해도 혼자 걷고(로그인 버튼, 저장 없음), 얼굴 스캔은 카메라가 막히면 까닭을 알려 줌', !solo.net && solo.mic === 'none' && solo.w === 0 && still && !e.length, { solo, still, e }); await c.close(); }
+    { // 두 사람이 P2P 로: 스캔한 얼굴과 목소리가 상대에게 간다(*.eunupark.com 밖 데모, BroadcastChannel)
+      const c = await b3.newContext({ viewport: small.viewport }), url = 'http://127.0.0.1:8795/village/', e = [];
+      const open = async (n, face) => { const p = await c.newPage(); p.on('pageerror', x => e.push(x.message)); await p.addInitScript(f => { localStorage.setItem('village.faceOn', f ? '1' : '0'); if (!f) return; const q = new Int16Array(468 * 3); for (let i = 0; i < 468; i++) { q[3 * i] = 5000 * Math.sin(i); q[3 * i + 1] = 6000 * Math.cos(i * 1.7); q[3 * i + 2] = 5000; } const b = u => { let s = ''; for (const v of u) s += String.fromCharCode(v); return btoa(s); }, k = document.createElement('canvas'); k.width = k.height = 64; localStorage.setItem('village.face', JSON.stringify({ v: 1, p: b(new Uint8Array(q.buffer)), t: k.toDataURL('image/jpeg'), s: '#c89a80', e: b(new Uint8Array(108).fill(150)), hair: 1, hc: '#201810' })); }, face); await p.goto(url + '?name=' + n); await ready(p); await enter(p, n); return p; };
+      const a = await open('A', true), b = await open('B', false), ok = (p, f) => p.waitForFunction(f, null, { timeout: 40000 }).then(() => true, () => false);
+      await b.waitForTimeout(300); const p2p = await ok(b, () => [...village.net.remote.values()].some(r => r.via === 'p2p')), face = await ok(b, () => [...village.people.all.values()].some(o => o.face));
+      await a.bringToFront(); await a.keyboard.press('KeyM'); const mic = await ok(a, () => village.net.micOn); await b.bringToFront(); const heard = await ok(b, () => [...village.net.remote.values()].some(r => r.heard > 0.05));
+      rec('V8 Village 두 사람: P2P 로 이어져 스캔한 얼굴이 상대에게 보이고 목소리가 들림', p2p && face && mic && heard && !e.length, { p2p, face, mic, heard, e }); await c.close(); }
+    await b3.close(); }
+  for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
+})();

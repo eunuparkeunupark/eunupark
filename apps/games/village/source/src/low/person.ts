@@ -2,16 +2,20 @@
 import * as THREE from 'three';
 import { HEAD, LID_OPEN, ears, features, headMesh, makeEye, soft, wrap } from './face';
 import { Lump } from './kit';
+import { wear, type FaceData, type Worn } from '../face/build';
+import { play, rest, type Rig } from '../play/moves';
 
 export const HAIRS = ['빡빡이', '버즈컷', '뾰족머리', '단발', '똥머리', '포니테일', '뽀글머리', '가르마'];
 export const HATS = ['없음', '밀짚모자', '캡모자', '비니', '고깔모자'];
 export const HAIR_COLORS = ['#2a2320', '#6b4226', '#c08a3e', '#a8432c', '#d9d9d6'];
+/** hair colour taken from the face scan */
+export const MY_HAIR = HAIR_COLORS.length;
 export const TOPS = ['#6aa84f', '#3d78b8', '#c9483b', '#e0a13a', '#8b5aa8', '#16181d', '#f2f0ea', '#e58fa5'];
 export const PANTS = ['#3b4a63', '#6b5340', '#2b2d33', '#8d9097', '#5d7450', '#d8c7a4'];
 export const WEARS = ['체크무늬 멜빵', '티셔츠'];
 export interface Look { wear: number; hair: number; hc: number; hat: number; top: number; pants: number }
 export const PARTS: { key: keyof Look; n: number }[] = [
-  { key: 'hair', n: HAIRS.length }, { key: 'hc', n: HAIR_COLORS.length }, { key: 'hat', n: HATS.length }, { key: 'wear', n: WEARS.length }, { key: 'top', n: TOPS.length }, { key: 'pants', n: PANTS.length },
+  { key: 'hair', n: HAIRS.length }, { key: 'hc', n: HAIR_COLORS.length + 1 }, { key: 'hat', n: HATS.length }, { key: 'wear', n: WEARS.length }, { key: 'top', n: TOPS.length }, { key: 'pants', n: PANTS.length },
 ];
 export const DEFAULT_LOOK: Look = { wear: 0, hair: 0, hc: 0, hat: 0, top: 2, pants: 0 };
 /** whatever was stored, as a look we can draw */
@@ -20,6 +24,10 @@ export function cleanLook(v: unknown): Look {
   for (const { key, n } of PARTS) { const x = o[key]; if (typeof x === 'number' && Number.isInteger(x) && x >= 0 && x < n) out[key] = x; }
   return out;
 }
+/** six digits, to send along with where I am */
+const KEYS: (keyof Look)[] = ['wear', 'hair', 'hc', 'hat', 'top', 'pants'];
+export const packLook = (l: Look) => KEYS.map((k) => l[k]).join('');
+export const openLook = (s: string | null) => cleanLook(s && s.length === 6 ? Object.fromEntries(KEYS.map((k, i) => [k, +s[i]])) : null);
 
 const WHITE = '#f7f5f0', R = 0.43;
 /** hair tuft: a fat cone growing out of the head in direction (a around, e up) */
@@ -130,7 +138,7 @@ function torso(L: Lump, wear: number, top: string, pants: string) {
 }
 
 /** a bent sleeve with a hand at the end; drawn hanging from the shoulder at 0,0,0. s = side */
-function arm(L: Lump, s: number, wear: number, top: string) {
+function arm(L: Lump, s: number, wear: number, top: string, WHITE: string) {
   const path = new THREE.CatmullRomCurve3([[-0.05, 0.03, 0], [0.045, -0.06, 0], [0.105, -0.19, 0.005], [0.13, -0.3, 0.045]].map(([x, y, z]) => new THREE.Vector3(x * s, y, z))), rows = 10, seg = 16, cuff = 8, c = new THREE.Color(), white = new THREE.Color('#fbf7ee');
   const ring = (j: number, r: number) => { const t = j / rows, p = path.getPoint(t), d = path.getTangent(t), u = new THREE.Vector3(0, 0, 1).cross(d).normalize(), w = d.clone().cross(u); return Array.from({ length: seg }, (_, i) => { const a = (i / seg) * Math.PI * 2; return p.clone().addScaledVector(u, Math.cos(a) * r).addScaledVector(w, Math.sin(a) * r); }); };
   const band = (A: THREE.Vector3[], B: THREE.Vector3[], col: (i: number) => void) => { for (let i = 0; i < seg; i++) { const k = (i + 1) % seg; col(i); L.tri(A[i], A[k], B[i], c); L.tri(A[k], B[k], B[i], c); } };
@@ -142,41 +150,67 @@ function arm(L: Lump, s: number, wear: number, top: string) {
   L.ico(1, 3, WHITE, { at: [e.x + s * 0.008, e.y - 0.045, e.z + 0.008], s: [0.074, 0.09, 0.08], tint: 0 }).ico(1, 2, WHITE, { at: [e.x - s * 0.035, e.y - 0.025, e.z + 0.072], rot: [0.5, 0, s * 0.3], s: [0.029, 0.045, 0.031], tint: 0 });
 }
 
-export interface Person { root: THREE.Group; head: THREE.Group; set(l: Look): void; pose(t: number, speed: number, air: boolean, dt: number): void; blink(t: number): void }
+export interface Person {
+  root: THREE.Group; head: THREE.Group; feetY: number;
+  /** face = a scanned face to wear instead of the built-in one */
+  set(l: Look, face?: FaceData | null, done?: () => void): void;
+  /** act = a move from play/moves.ts that began `since` seconds ago */
+  pose(t: number, speed: number, air: boolean, dt: number, act?: string | null, since?: number): void;
+  /** seen from its own eyes: no head, hands held up in front */
+  inside(pitch: number): void;
+  blink(t: number): void;
+  /** how loud this one is talking, 0..1 */
+  talk(level: number, dt: number): void;
+  dispose(): void;
+}
 
-export function makePerson(look: Look): Person {
-  const root = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group(), feet: THREE.Group[] = [], arms: THREE.Group[] = [];
-  root.add(body); body.add(head); head.position.y = HEAD.eyeY; const ear = ears(); head.add(headMesh(), features(), ear);
-  const eyes = [1, -1].map((s) => { const e = makeEye(s); head.add(e.g); return e; });
+export function makePerson(look: Look, face: FaceData | null = null): Person {
+  const root = new THREE.Group(), all = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group(), feet: THREE.Group[] = [], arms: THREE.Group[] = [], plain = new THREE.Group();
+  root.add(all); all.add(body); body.add(head); head.position.y = HEAD.eyeY; head.add(plain); plain.add(headMesh(), features());
+  const eyes = [1, -1].map((s) => { const e = makeEye(s); plain.add(e.g); return e; }), mouth = soft(new Lump(3).ico(1, 2, '#3b1719', { at: [0, 0, 0], tint: 0 }), 1.3, false); mouth.position.set(0, -0.283, 0.322); mouth.visible = false; plain.add(mouth);
   for (const s of [-1, 1]) {
-    const foot = new THREE.Group(); foot.position.set(s * 0.17, 0.34, 0); root.add(foot); feet.push(foot);
+    const foot = new THREE.Group(); foot.position.set(s * 0.17, 0.34, 0); all.add(foot); feet.push(foot);
     foot.add(soft(new Lump(11).ico(1, 3, WHITE, { at: [0, -0.27, 0.08], s: [0.15, 0.078, 0.24], tint: 0 })));
     const a = new THREE.Group(); a.position.set(s * 0.18, 0.72, 0); body.add(a); arms.push(a);
   }
-  let dress: THREE.Mesh[] = [];
+  const rig: Rig = { body, head, arms, feet, all };
+  let dress: THREE.Mesh[] = [], worn: Worn | null = null, wears: FaceData | null = null;
   const put = (p: THREE.Object3D, L: Lump, crease = 0.7) => { const m = soft(L, crease); p.add(m); dress.push(m); };
-  const set = (l: Look) => {
+  const set = (l: Look, f: FaceData | null = wears, done?: () => void) => {
     for (const m of dress) { m.removeFromParent(); m.geometry.dispose(); } dress = [];
+    if (f !== wears || (f && !worn)) { if (worn) { worn.mesh.removeFromParent(); worn.dispose(); worn = null; } wears = f; if (f) { worn = wear(f, done); head.add(worn.mesh); } plain.visible = !f; }
+    const tone = f ? f.s : null;
     const t = new Lump(7); torso(t, l.wear, TOPS[l.top], PANTS[l.pants]); put(body, t);
-    arms.forEach((g, i) => { const a = new Lump(13); arm(a, i ? 1 : -1, l.wear, TOPS[l.top]); put(g, a); });
-    ear.visible = l.hair !== 3 && l.hair !== 6;
-    const h = new Lump(9); h.warp = wrap(R); hair(h, l.hair, HAIR_COLORS[l.hc], l.hat); hat(h, l.hat); if (l.hair || l.hat) put(head, h);
+    arms.forEach((g, i) => { const a = new Lump(13); arm(a, i ? 1 : -1, l.wear, TOPS[l.top], tone ?? WHITE); put(g, a); });
+    if (l.hair !== 3 && l.hair !== 6) { const e = ears(tone); head.add(e); dress.push(e); }
+    const h = new Lump(9), hue = HAIR_COLORS[l.hc] ?? f?.hc ?? HAIR_COLORS[0]; h.warp = wrap(R); hair(h, l.hair, hue, l.hat); hat(h, l.hat); if (l.hair || l.hat) put(head, h);
   };
-  set(look); for (const e of eyes) e.lid.rotation.x = LID_OPEN;
-  let phase = 0, swing = 0;
+  set(look, face); for (const e of eyes) e.lid.rotation.x = LID_OPEN;
+  let acting = false, phase = 0, swing = 0, said = 0;
   return {
-    root, head, set,
-    pose(t, speed, air, dt) {
+    root, head, set, feetY: 0,
+    pose(t, speed, air, dt, act = null, since = 0) {
+      head.visible = dress[0].visible = true; acting = !!act; rest(rig); if (act) { swing = 0; play(rig, act, since); return; }
       const k = Math.min(1, speed / 4.5); swing += (k - swing) * (1 - Math.exp(-12 * dt)); phase += dt * (5 + speed * 1.3);
       const s = Math.sin(phase) * swing;
       if (air) { feet[0].rotation.x = -0.45; feet[1].rotation.x = 0.4; arms[0].rotation.set(-0.3, 0, -1.9); arms[1].rotation.set(-0.3, 0, 1.9); }
       else {
-        feet[0].rotation.x = -s * 0.75; feet[1].rotation.x = s * 0.75; const rest = Math.sin(t * 1.9) * 0.05 * (1 - swing);
-        arms[0].rotation.set(s * 0.95, 0, -rest); arms[1].rotation.set(-s * 0.95, 0, rest);
+        feet[0].rotation.x = -s * 0.75; feet[1].rotation.x = s * 0.75; const calm = Math.sin(t * 1.9) * 0.05 * (1 - swing);
+        arms[0].rotation.set(s * 0.95, 0, -calm); arms[1].rotation.set(-s * 0.95, 0, calm);
       }
       body.position.y = Math.abs(Math.cos(phase)) * 0.05 * swing + Math.sin(t * 1.9) * 0.008 * (1 - swing);
       body.rotation.set(swing * 0.07, 0, Math.sin(phase) * 0.035 * swing); head.rotation.z = Math.sin(t * 0.9) * 0.015 * (1 - swing);
     },
-    blink(t) { const b = t % 3.9, shut = b < 0.16 ? Math.sin((b / 0.16) * Math.PI) : 0; for (const e of eyes) e.lid.rotation.x = LID_OPEN + shut * 0.62; },
+    inside(pitch) {
+      head.visible = dress[0].visible = false;
+      const c = Math.cos(pitch), n = Math.sin(pitch), y = 0.31 - 1.24, z = 0.16; body.rotation.set(pitch, 0, 0); body.position.set(0, 1.24 + y * c - z * n, y * n + z * c); // the arms turn with the view, about the eyes
+      if (!acting) for (const [i, a] of arms.entries()) a.rotation.set(-1.28 + a.rotation.x * 0.22, (i ? 1 : -1) * -0.1, (i ? 1 : -1) * -0.06);
+    },
+    blink(t) { const b = t % 3.9, shut = b < 0.16 ? Math.sin((b / 0.16) * Math.PI) : 0; if (worn) worn.blink(shut); else for (const e of eyes) e.lid.rotation.x = LID_OPEN + shut * 0.62; },
+    talk(level, dt) { // the head swells a little, as in EP World, and the mouth opens
+      said += (Math.min(1, level) - said) * (1 - Math.exp(-(level > said ? 26 : 12) * dt)); if (said < 0.01) said = 0;
+      head.scale.setScalar(1 + said * 0.14); if (worn) worn.talk(said); else { mouth.visible = said > 0.06; mouth.scale.set(0.052 - said * 0.012, 0.008 + said * 0.036, 0.022); }
+    },
+    dispose() { for (const m of dress) m.geometry.dispose(); worn?.dispose(); root.removeFromParent(); },
   };
 }

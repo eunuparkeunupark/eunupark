@@ -721,7 +721,7 @@ service cloud.firestore {
         && request.resource.data.from == request.auth.uid
         && request.resource.data.target is string && request.resource.data.target.size() >= 1 && request.resource.data.target.size() <= 128
         && request.resource.data.target != request.auth.uid
-        && request.resource.data.app in ['connect', 'chill', 'group', 'world', 'light']
+        && request.resource.data.app in ['connect', 'chill', 'group', 'world', 'light', 'village']
         && request.resource.data.kind in ['user', 'content']
         && request.resource.data.tname is string && request.resource.data.tname.size() <= 80
         && request.resource.data.ref is string && request.resource.data.ref.size() <= 300
@@ -1315,6 +1315,69 @@ service cloud.firestore {
         && request.resource.data.last is number && request.resource.data.last >= resource.data.last;
     }
     match /lightworld_chat_log/{id} {
+      allow read, delete: if waeAdmin();
+      allow create: if member()
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'handle', 'name', 'text', 'ts'])
+        && request.resource.data.uid == request.auth.uid
+        && myEmail(request.resource.data.email)
+        && request.resource.data.handle is string && request.resource.data.handle.size() <= 40
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 300
+        && request.resource.data.ts is number;
+    }
+
+    // ===== village (Games Village: village_players/{uid}·signals·chat·chat_log·visits) =====
+    // world 와 같은 방식(apps/games/village/source/src/net/store.js). look = 옷·머리 번호 여섯 자리. 스캔한 얼굴은 서버에 두지 않는다.
+    function villagePlayerOk(d) {
+      return d.keys().hasOnly(['sess', 'name', 'handle', 'photo', 'x', 'z', 'ry', 'look', 'ts'])
+        && d.name is string && d.name.size() <= 80
+        && (!('handle' in d) || (d.handle is string && d.handle.size() <= 40))
+        && (!('photo' in d) || (d.photo is string && d.photo.size() <= 1000))
+        && (!('sess' in d) || (d.sess is string && d.sess.size() <= 40))
+        && (!('ry' in d) || d.ry is number)
+        && (!('look' in d) || (d.look is string && d.look.matches('^[0-9]{6}$')))
+        && d.x is number && d.z is number && d.ts is number;
+    }
+    match /village_players/{uid} {
+      allow read: if member();
+      allow create, update: if member() && request.auth.uid == uid && villagePlayerOk(request.resource.data);
+      allow delete: if member() && request.auth.uid == uid;
+    }
+    match /village_signals/{id} {
+      allow read, delete: if member()
+        && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+      allow create: if member()
+        && request.resource.data.keys().hasOnly(['from', 'to', 'data', 'ts'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string
+        && request.resource.data.data is string && request.resource.data.data.size() < 20000;
+    }
+    match /village_chat/{id} {
+      allow read: if member();
+      allow create: if member()
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'ts'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 300
+        && request.resource.data.ts is number;
+      allow delete: if member()
+        && (resource.data.uid == request.auth.uid || resource.data.ts < request.time.toMillis() - 60000);
+    }
+    match /village_visits/{id} {
+      allow read, delete: if waeAdmin();
+      allow create: if member()
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'handle', 'name', 'at', 'last'])
+        && request.resource.data.uid == request.auth.uid
+        && myEmail(request.resource.data.email)
+        && request.resource.data.handle is string && request.resource.data.handle.size() <= 40
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.at is number && request.resource.data.last is number
+        && request.resource.data.last >= request.resource.data.at;
+      allow update: if member() && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['last'])
+        && request.resource.data.last is number && request.resource.data.last >= resource.data.last;
+    }
+    match /village_chat_log/{id} {
       allow read, delete: if waeAdmin();
       allow create: if member()
         && request.resource.data.keys().hasOnly(['uid', 'email', 'handle', 'name', 'text', 'ts'])

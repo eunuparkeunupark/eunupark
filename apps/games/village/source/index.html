@@ -14,10 +14,11 @@
 </head>
 <body class="boot">
   <canvas id="view" aria-label="Village"></canvas>
+  <div id="tags" aria-hidden="true"></div>
   <div id="tag" hidden></div>
   <header id="bar">
     <a class="w-logo" href="../" aria-label="EP Games"><span class="w-logo-name">Games</span></a>
-    <span id="barR"><button class="w-icon-btn" id="toLobby" type="button" title="로비" aria-label="로비"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 20H5V4h4M15 8l4 4-4 4M19 12H10"/></svg></button></span>
+    <span id="barR"><button class="w-icon-btn pl-only " id="bView" type="button" title="시점 바꾸기 (Tab)" aria-label="시점 바꾸기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h3l1.6-2.5h8.8L18 8h3v11H3z"/><path d="M9 14a3.2 3.2 0 0 1 5.6-2.1M15 13a3.2 3.2 0 0 1-5.6 2.1"/></svg></button><button class="w-icon-btn pl-only need" id="bMic" type="button" title="마이크 (M)" aria-label="마이크"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path class="off" d="M4 4l16 16"/></svg></button><button class="w-icon-btn pl-only need" id="bChat" type="button" title="채팅 (Enter)" aria-label="채팅"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9.5L5 20v-4H4z"/></svg></button><button class="w-icon-btn pl-only " id="bEmo" type="button" title="이모트 (E)" aria-label="이모트"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.3 14.2c1 1.5 2.2 2.2 3.7 2.2s2.7-.7 3.7-2.2M9 9.6v.2M15 9.6v.2"/></svg></button><button class="w-icon-btn pl-only " id="bSet" type="button" title="설정 (I)" aria-label="설정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></button><button class="w-icon-btn" id="toLobby" type="button" title="로비" aria-label="로비"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 20H5V4h4M15 8l4 4-4 4M19 12H10"/></svg></button><button class="w-btn w-primary w-sm" id="bIn" type="button" hidden>로그인</button><span id="me"></span></span>
   </header>
   <main id="lobby">
     <h1>EUNUPARK VILLAGE</h1>
@@ -30,8 +31,16 @@
       <div id="lkBody"></div>
     </section>
   </main>
+  <div id="people" hidden></div>
+  <div id="chat"><div class="chat-log" aria-live="polite"></div><form autocomplete="off"><input maxlength="300" placeholder="메시지" aria-label="메시지" enterkeyhint="send" /></form></div>
+  <canvas id="map" aria-hidden="true" hidden></canvas>
+  <div id="wheel" hidden></div>
+  <div id="settings" hidden></div>
+  <div id="photo" hidden><canvas></canvas><div><button type="button" data-r="1" class="w-btn">1:1</button><button type="button" data-r="0.75" class="w-btn">3:4</button><button type="button" data-r="1.7777" class="w-btn">16:9</button><button type="button" class="w-btn w-primary">다운로드</button></div></div>
+  <div id="note" role="status"></div>
   <div id="stick" hidden><i></i></div>
   <button id="jump" type="button" aria-label="점프" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 14l6-6 6 6"/></svg></button>
+  <button id="sit" type="button" aria-label="앉기" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4v9h11v7M6 13v7"/></svg></button>
   <div id="load" role="status"><i></i></div>
   <script type="module" src="./src/main.ts"></script>
 </body>

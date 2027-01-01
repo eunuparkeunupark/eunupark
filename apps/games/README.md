@@ -59,6 +59,10 @@ A low-poly village on an island in the sky in a single HTML file (three.js 0.160
 - Lobby: 3D EUNUPARK / VILLAGE signs, name, character editor (8 hairstyles, 4 hats, gingham overalls or a T-shirt, colours), Enter. `?enter` skips it.
 - Character: two heads tall, a simple body with sleeved arms and mitten hands, and a handsome square-jawed face (`face.ts`). Skin is smooth (landmarks, subdivided), but jaw line, chin, cheekbones, brow ridge and nose bridge keep crisp edges (creases). Narrow hooded eyes under low straight brows. Only the village itself is faceted.
 - Island: fountain square, twelve houses, windmill hill, pond with ducks, campfire, sheep. Around it there is nothing, just air: walk off the cliff and you fall, then drop back into the square.
+- People (from EP World): signed in, everyone is on the same island with voice, chat, speech bubbles, name tags and report/block. Without signing in you walk alone. Outside `*.eunupark.com` tabs of one browser meet each other (`?name=`, `?solo`). Needs the `village_*` Firestore rules and `village_rt` Realtime Database rules to be published.
+- Face scan: character editor → 얼굴 → the camera looks at you from the front and both sides and builds a 3D head you wear. Everything runs on the device; the head is kept in `localStorage` and handed to people on the island while you wear it.
+- Keys: WASD, Space jump, Shift sit / lie down, Tab view, M mic, Enter chat, E emotes, R dances, C photo, I settings, F full screen.
+- Code also in `src/face/` (scan, 3D head), `src/net/` (session, store, P2P, faces), `src/play/` (moves, people, HUD, sounds, settings) and `voice/` (audio worklets, loaded at run time).
 - Code: `src/main.ts` (lobby, controls, camera), `src/low/` (`kit` flat-shaded builder, `land` island shape and collisions, `village` scene, `person` and `face` character, `title` signs, `letters` made by `scripts/make-letters.py`).
 - **Set aside for now**: shops, mines, farms, production, crafting and building your own land. The code is kept in `src/main-full.ts`, `src/core/` and `src/three/` but is not bundled, and old saves (`red-border-village-*` in `localStorage`) are not touched.
 

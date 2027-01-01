@@ -146,9 +146,10 @@ export function features() {
   return soft(L, 1.3);
 }
 /** level with the eyes and the nose; left off under hair that covers them */
-export function ears() {
+export function ears(tone: string | null = null) {
+  const inner = tone ? '#' + new THREE.Color(tone).multiplyScalar(0.72).getHexString() : '#e6d3c6';
   const L = new Lump(4);
-  for (const s of [1, -1]) L.ico(1, 3, '#f6efe7', { at: [s * (HEAD.half + 0.012), -0.02, -0.06], rot: [0.12, s * 0.35, 0], s: [0.026, 0.088, 0.056], tint: 0 }).ico(1, 2, '#e6d3c6', { at: [s * (HEAD.half + 0.033), -0.015, -0.05], rot: [0.12, s * 0.35, 0], s: [0.012, 0.055, 0.03], tint: 0 });
+  for (const s of [1, -1]) L.ico(1, 3, tone ?? '#f6efe7', { at: [s * (HEAD.half + 0.012), -0.02, -0.06], rot: [0.12, s * 0.35, 0], s: [0.026, 0.088, 0.056], tint: 0 }).ico(1, 2, inner, { at: [s * (HEAD.half + 0.033), -0.015, -0.05], rot: [0.12, s * 0.35, 0], s: [0.012, 0.055, 0.03], tint: 0 });
   return soft(L, 1.3);
 }
 /** one eye: a wide, narrow, hooded almond. Two lids are half shells around the ball; where they stop is the shape of the eye */

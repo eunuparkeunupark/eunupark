@@ -308,8 +308,8 @@ async function save() {
 window.addEventListener('pagehide', () => { if (saveT) { clearTimeout(saveT); save(); } });
 
 // ================= World (Record 의 World) =================
-// 하위 탭(접두사 world_ 또는 lightworld_): 현재 온라인(world_players, 35초 안에 갱신한 사람, 10초마다 다시) · 접속 기록(world_visits) · 채팅 기록(world_chat_log) · 신고(world_reports)
-// 위 전환: 3D(world_*) / 2D(lightworld_*). 신고는 3D 에만 있다
+// 하위 탭(접두사 world_·lightworld_·village_): 현재 온라인(world_players, 35초 안에 갱신한 사람, 10초마다 다시) · 접속 기록(world_visits) · 채팅 기록(world_chat_log) · 신고(world_reports)
+// 위 전환: 3D(world_*) / 2D(lightworld_*) / Games Village(village_*). 신고는 3D 에만 있다
 let wTab = 'visits', oTimer = null, site = 'world';
 const C = (n) => `${site}_${n}`;
 function setSite(s) {
