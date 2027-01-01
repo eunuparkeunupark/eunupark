@@ -2,10 +2,10 @@
 import * as THREE from 'three';
 import { PLACE_NAMES, type PlaceId } from './land';
 
-type Id = PlaceId | 'mine' | 'way';
+type Id = Exclude<PlaceId, 'box'> | 'mine' | 'way';
 const LOOK: Record<Id, [string, string, string]> = { // words, board, letters
   shop: [PLACE_NAMES.shop, '#3f6b34', '#fff6dc'], workshop: [PLACE_NAMES.workshop, '#6a4423', '#fff1d0'], realty: [PLACE_NAMES.realty, '#163a66', '#f2cf6b'], armory: [PLACE_NAMES.armory, '#33363c', '#f0e6d2'],
-  box: [PLACE_NAMES.box, '#6b4a2b', '#fff1d0'], factory: [PLACE_NAMES.factory, '#c98a1e', '#1d1a14'], farm: [PLACE_NAMES.farm, '#8a5f3b', '#fff1d0'], mine: [PLACE_NAMES.mine, '#5a3c24', '#ffd76a'], way: ['← ' + PLACE_NAMES.mine, '#b98a57', '#2a1b10'],
+  factory: [PLACE_NAMES.factory, '#c98a1e', '#1d1a14'], farm: [PLACE_NAMES.farm, '#8a5f3b', '#fff1d0'], mine: [PLACE_NAMES.mine, '#5a3c24', '#ffd76a'], way: ['← ' + PLACE_NAMES.mine, '#b98a57', '#2a1b10'],
 };
 const IDS = Object.keys(LOOK) as Id[], W = 256, H = 84;
 let mat: THREE.MeshLambertMaterial | null = null;

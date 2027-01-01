@@ -1,0 +1,51 @@
+/* Everything you press or read in the village is cut like the world: crooked polygons, flat facets, a thick lower edge. Nothing round.
+   The element itself is clear and carries the shadow; the cut stone is its ::after (a clip would cut the shadow off). */
+:root {
+  --cut1: polygon(24% 3%, 72% 0, 100% 29%, 92% 76%, 64% 100%, 22% 93%, 0 61%, 7% 22%);
+  --cut2: polygon(36% 0, 84% 9%, 100% 47%, 84% 92%, 43% 100%, 6% 83%, 0 36%);
+  --cut3: polygon(13% 12%, 57% 0, 93% 17%, 100% 63%, 77% 97%, 29% 100%, 1% 74%);
+  --bar1: polygon(10px 0, 61% 3px, calc(100% - 14px) 0, 100% 13px, calc(100% - 5px) calc(100% - 9px), calc(100% - 17px) 100%, 33% calc(100% - 3px), 7px 100%, 0 calc(100% - 15px), 5px 11px);
+  --bar2: polygon(5px 4px, 30% 0, calc(100% - 8px) 3px, 100% calc(100% - 16px), calc(100% - 11px) 100%, 55% calc(100% - 3px), 14px 100%, 0 calc(100% - 9px), 4px 45%);
+  --slab: polygon(20px 0, 44% 5px, calc(100% - 30px) 0, 100% 24px, calc(100% - 7px) 48%, 100% calc(100% - 18px), calc(100% - 22px) 100%, 58% calc(100% - 5px), 28px 100%, 0 calc(100% - 26px), 6px 55%, 0 17px);
+  --tile: polygon(8px 0, 58% 2px, 100% 5px, calc(100% - 3px) 60%, calc(100% - 7px) 100%, 38% calc(100% - 2px), 3px calc(100% - 4px), 0 11px);
+  /* facets: shade on light stone, shine on dark, both faint on a big slab */
+  --fl: conic-gradient(from 14deg at 41% 44%, #0000 0 17%, #1e222a14 0 34%, #1e222a2b 0 49%, #1e222a17 0 63%, #1e222a08 0 80%, #ffffff00 0);
+  --fd: conic-gradient(from 14deg at 41% 44%, #ffffff38 0 17%, #ffffff1c 0 34%, #ffffff00 0 49%, #ffffff12 0 63%, #ffffff26 0 80%, #ffffff42 0);
+  --fs: conic-gradient(from 20deg at 30% 38%, #0000 0 15%, #1e222a08 0 33%, #1e222a12 0 50%, #1e222a0a 0 66%, #0000 0 84%, #1e222a06 0);
+  --edge: drop-shadow(0 0 .5px #1e222a99) drop-shadow(0 3px 0 #59606c) drop-shadow(0 3px 4px #1e222a33);
+}
+body, body * { border-radius: 0 !important; }
+svg { stroke-linecap: butt; stroke-linejoin: miter; }
+
+:where(.w-icon-btn, .w-btn, .w-menu, #purse, #got > div, #use, #sit, #jump, #tag, .tag, .bub, #note, .msg, .lb-name, .lb-btn, .lk-back, .lk-card, .lk-chip, .wh-t) { --bg: #fff; --fx: var(--fl); --cut: var(--bar1); isolation: isolate; background: none !important; border: 0 !important; box-shadow: none !important; filter: var(--edge); }
+:where(.w-icon-btn, .w-btn, .w-menu, #purse, #got > div, #use, #sit, #jump, #tag, .tag, .bub, #note, .msg, .lb-name, .lb-btn, .lk-back, .lk-card, .lk-chip, .wh-t)::after { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--fx), var(--bg); clip-path: var(--cut); pointer-events: none; }
+:is(.w-btn, .lb-btn, .lk-back, .lk-card, .lk-chip, #purse, #got > div, .msg) { position: relative; }
+:is(.w-primary, .lb-btn.go, #use, #note, .w-icon-btn.on, .tag.loud, #tag.loud) { --bg: #16181d; --fx: var(--fd); color: #fff; }
+:is(.w-primary, .lb-btn.go, #use, #note, .w-icon-btn.on) { filter: drop-shadow(0 3px 0 #000) drop-shadow(0 4px 4px #1e222a44); }
+/* pressed: down onto its own edge */
+:is(.w-icon-btn, .w-btn, #purse, #use, #sit, #jump, .lb-btn, .lk-back, .lk-card, .lk-chip):active:not(:disabled) { translate: 0 2px; filter: drop-shadow(0 1px 0 #59606c); } #use:active { translate: -50% 2px; }
+@media (hover: hover) { :is(.w-icon-btn, .w-btn, #purse, .lb-btn:not(.go), .lk-back, .lk-card):not(.w-primary, .on, :disabled):hover { --bg: #fff3c9; } }
+:is(button, a, .lb-name):is(:focus-visible, :focus-within:has(input)) { outline: 0; filter: drop-shadow(0 0 1px #16181d) drop-shadow(0 0 2px #16181d); }
+
+:is(.w-icon-btn, #sit, #jump, .lk-back) { --cut: var(--cut1); } .w-icon-btn:nth-child(3n + 2), #jump { --cut: var(--cut2); } .w-icon-btn:nth-child(3n) { --cut: var(--cut3); }
+.w-icon-btn { width: 38px; height: 38px; } .w-avatar { width: 38px; height: 38px; clip-path: var(--cut2); box-shadow: none !important; background: var(--fl), #fff; }
+:is(.w-btn, #got > div:nth-child(even), .lb-btn.go, .msg:nth-child(even), .bub, #use) { --cut: var(--bar2); } :is(.w-menu, .wh-t) { --cut: var(--tile); --fx: var(--fs); }
+.w-btn:disabled { filter: none; } .tag, #tag, .msg { --fx: var(--fs); filter: drop-shadow(0 2px 0 #59606c99); } .lb-name { --fx: var(--fs); }
+.lk-card { --bg: #f2f2ef; --cut: var(--tile); --fx: var(--fs); filter: none; } .lk-card.on::before, .lk-chip.on::before { content: ''; position: absolute; inset: -4px; z-index: -2; background: #16181d; clip-path: var(--cut); } .lk-card:nth-child(even) { --cut: var(--bar2); }
+.lk-chip { --bg: var(--c); --cut: var(--cut1); --fx: conic-gradient(from 14deg at 41% 44%, #ffffff00 0 17%, #0000001c 0 34%, #00000038 0 49%, #0000001f 0 63%, #ffffff1a 0 80%, #ffffff47 0); width: 46px; height: 46px; } .lk-chip:nth-child(even) { --cut: var(--cut3); } .lk-chip.on::before { inset: -5px; }
+
+/* windows: the dimmed world is their shadow, so they are simply cut */
+:is(.st, .sp, #lkBody, #people) { background: var(--fs), #fff; clip-path: var(--slab); box-shadow: none; } #people { clip-path: var(--tile); } #lkBody { padding: 22px 24px 26px; }
+.st { padding: 22px 24px 26px; } .sp { padding: 24px 26px 28px; }
+.st li > svg, .st .slots li { background: var(--fl), #f4f4f1; clip-path: var(--tile); box-shadow: none; } .st .slots li:nth-child(3n + 2) { clip-path: var(--bar2); } .st .slots li:nth-child(4n + 3) { clip-path: polygon(3px 6px, 40% 0, calc(100% - 9px) 2px, 100% 40%, calc(100% - 2px) calc(100% - 6px), 62% 100%, 9px calc(100% - 2px), 0 62%); } .st .slots svg { clip-path: none; background: none; }
+.st .slots b { right: 9px; top: 5px; } .st .slots li:empty { opacity: .5; } .st .slots small { letter-spacing: -.5px; } @media (max-width: 480px) { .st .slots small { font-size: 10px; } .st .slots b { font-size: 12px; right: 6px; } }
+#chat input { border: 0; background: var(--fs), #fff; clip-path: var(--bar1); } .sp select { border: 0; padding: 0 14px; background: var(--fs), #e6e6e1; clip-path: var(--bar2); } #people .pl button { clip-path: var(--tile); }
+.sp input[type=range] { appearance: none; height: 24px; background: none; } .sp input[type=range]::-webkit-slider-runnable-track { height: 8px; background: #c9c9c3; clip-path: polygon(4px 0, 100% 2px, calc(100% - 4px) 100%, 0 6px); } .sp input[type=range]::-moz-range-track { height: 8px; background: #c9c9c3; }
+.sp input[type=range]::-webkit-slider-runnable-track { height: 22px; background: linear-gradient(#0000 8px, #c9c9c3 0 14px, #0000 0); clip-path: none; } .sp input[type=range]::-webkit-slider-thumb { appearance: none; width: 22px; height: 22px; background: var(--fd), #16181d; clip-path: var(--cut2); } .sp input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 0; background: var(--fd), #16181d; clip-path: var(--cut2); }
+.sp input[type=checkbox] { appearance: none; width: 26px; height: 26px; background: #c9c9c3; clip-path: var(--cut1); } .sp input[type=checkbox]:checked { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%23fff' stroke-width='3.4' d='M6 12l4.500 5L18 7'/%3E%3C/svg%3E"), var(--fd), #16181d; }
+.wh-t button { clip-path: var(--tile); } .wh-t .on { background: var(--fd), #16181d; }
+#stick, #stick i { box-shadow: none; clip-path: var(--cut1); } #stick { background: var(--fd), #ffffff59; } #stick i { background: var(--fl), #fff; clip-path: var(--cut2); }
+#map { background: none; box-shadow: none; filter: var(--edge); }
+#wheel .fa { fill: #1e222a12; stroke: none; pointer-events: none; } #wheel .wg:is(:hover, :focus-visible) .fa { fill: #ffffff24; } #wheel svg { filter: var(--edge); } #wheel path { stroke: #c9c9c3; }
+/* above the button, never on it */
+#note { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); } @media (pointer: coarse) { #note { bottom: calc(200px + env(safe-area-inset-bottom, 0px)); } }

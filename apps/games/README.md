@@ -62,8 +62,10 @@ A low-poly village on an island in the sky in a single HTML file (three.js 0.160
 - People (from EP World): signed in, everyone is on the same island with voice, chat, speech bubbles, name tags and report/block. Without signing in you walk alone. Outside `*.eunupark.com` tabs of one browser meet each other (`?name=`, `?solo`). Needs the `village_*` Firestore rules and `village_rt` Realtime Database rules to be published.
 - Places (`places.ts`): shop, workshop, estate agency, armoury, storehouse, factory, farm. Only the shop is open; the others are buildings for now.
 - Mine (`mine.ts`): a mountain on the north headland with a cavern inside. Stone, coal, copper, iron and gold veins: hold the button (or click) to swing, a broken vein grows back after 25 to 90 s. What you dig is yours alone; others see you swing. Needs a pickaxe.
-- Shop (`play/store.ts`, rules in `play/bag.ts`): three pickaxes from the baby pickaxe (30 of the 50 coins you start with), bigger bags, sells ore. Kept in `localStorage` as `village.bag`.
-- Keys: WASD, Space jump, Shift sit / lie down, Tab view, M mic, Enter chat, E emotes, R dances, C photo, I settings, F full screen.
+- Shop (`play/store.ts`, rules in `play/bag.ts`): the wooden pickaxe (30) and the wooden axe (20) for the 50 coins you start with, better pickaxes once you have both, and it buys what you gathered. There is no limit to what you carry. Kept in `localStorage` as `village.bag`.
+- Trees (`woods.ts`): four blows with the axe fell one for 3 wood, it grows back after a minute. Leaves between you and the camera turn see-through.
+- Buttons, windows and the map are cut like stones (`low/shards.css`): crooked polygons with flat facets, nothing round.
+- Keys: WASD, Space jump, Shift sit / lie down, Tab view, M mic, Enter chat, click for whatever is in front of you (shop, vein, tree), E what you have, R emotes and dances, C photo, I settings, F full screen.
 - Code also in `src/net/` (session, store, P2P), `src/play/` (moves, people, HUD, shop, sounds, settings) and `voice/` (audio worklets, loaded at run time).
 - Code: `src/main.ts` (lobby, controls, camera), `src/low/` (`kit` flat-shaded builder, `land` island shape and collisions, `village` scene, `person` character, `title` signs, `letters` made by `scripts/make-letters.py`).
 - **Set aside for now**: production (factories, crops, workers), crafting and building your own land. The code is kept in `src/main-full.ts`, `src/core/` and `src/three/` but is not bundled, and old saves (`red-border-village-*` in `localStorage`) are not touched.

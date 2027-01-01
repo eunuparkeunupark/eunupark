@@ -22,6 +22,7 @@ export const sound = {
   /** the pickaxe on rock; the vein breaking; coins */
   pick: (far = 0) => { const f = 1500 + Math.random() * 300, k = 1 - far; tone(f, f * 0.93, 0.13, 0.07 * k); tone(f * 2.42, f * 2.3, 0.07, 0.035 * k); hiss(2600, 1.1, 0.05, 0.22 * k); hiss(380, 0.8, 0.09, 0.3 * k); },
   crack: (far = 0) => { const k = 1 - far; for (let i = 0; i < 5; i++) hiss(380 + Math.random() * 900, 0.9, 0.1, 0.24 * k, i * 0.045); tone(660, 880, 0.12, 0.06 * k, 0.1); tone(990, 1320, 0.16, 0.05 * k, 0.18); },
+  chop: (far = 0) => { const k = 1 - far; tone(210 + Math.random() * 40, 130, 0.1, 0.16 * k); hiss(900 + Math.random() * 300, 1.2, 0.06, 0.34 * k); hiss(300, 0.8, 0.1, 0.26 * k); },
   coin: () => { tone(1180, 1180, 0.09, 0.07); tone(1570, 1570, 0.26, 0.07, 0.08); },
   clap: (far = 0) => hiss(1250 + Math.random() * 300, 1.3, 0.06, 0.24 * (1 - far)), shutter: (far = 0) => { hiss(3200, 1, 0.03, 0.2 * (1 - far)); hiss(2200, 1, 0.05, 0.16 * (1 - far), 0.07); },
 };

@@ -71,7 +71,7 @@ body:not(.boot) #load { opacity: 0; visibility: hidden; pointer-events: none; }
   .lb-btn { height: 46px; font-size: 16px; border-radius: 15px; }
   .lk-grid { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
 }
-@media (prefers-reduced-motion: reduce) { #bag .up svg { animation: none !important; } #load i { animation: none; } #lobby { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #got > div { animation: none !important; } #load i { animation: none; } #lobby { transition: none; } }
 
 /* ---------- with other people ---------- */
 body:not(.play) .pl-only, body:not(.net) .need { display: none !important; }
@@ -106,22 +106,24 @@ body.net:not(.touchy) #chat { bottom: calc(18px + env(safe-area-inset-bottom, 0p
 .sp select { max-width: 55%; height: 36px; padding: 0 8px; border: 1px solid var(--w-border); border-radius: 10px; background: #fff; font: 500 14px var(--w-font); color: #16181d; } .sp-a { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; } .sp-a .w-primary { margin-left: auto; }
 #photo { background: rgba(0,0,0,.45); align-content: center; gap: 16px; } #photo canvas { max-width: min(86vw, 1100px); max-height: 70vh; box-shadow: var(--w-soft-pop); rotate: -1.2deg; } #photo div { display: flex; gap: 8px; } #photo .on { box-shadow: 0 0 0 2px #16181d; }
 
-/* ---------- mining and the shop ---------- */
-body:not(.play) :is(#bag, #use) { display: none !important; }
-#bag { position: fixed; z-index: 3; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); translate: -50% 0; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; padding: 8px 16px; background: #fff; border-radius: 16px; box-shadow: var(--w-sh-2); font-size: 15px; pointer-events: none; }
-#bag span, .st .c { display: inline-flex; align-items: center; gap: 5px; } #bag svg, .st .c svg { width: 22px; height: 22px; } #bag .room { color: #6b6f76; font-weight: 600; font-size: 13px; } #bag .room.full { color: var(--w-danger, #c9302c); } #bag .up svg { animation: vlUp .35s ease-out; }
-@keyframes vlUp { 40% { scale: 1.5; } }
+/* ---------- mining, trees and the shop ---------- */
+body:not(.play) :is(#side, #use) { display: none !important; }
+#side { position: fixed; z-index: 3; right: calc(var(--w-gutter) + env(safe-area-inset-right, 0px)); top: calc(var(--w-header-h) + 4px + env(safe-area-inset-top, 0px)); display: grid; justify-items: end; gap: 8px; pointer-events: none; }
+#purse { pointer-events: auto; display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 14px 0 10px; border: 0; border-radius: 14px; background: #fff; color: #16181d; font: 500 15px var(--w-font); box-shadow: var(--w-sh-1); cursor: pointer; transition: var(--w-t-press); } #purse:active { scale: var(--w-press-s); transition: var(--w-t-down); } #purse > svg { width: 24px; height: 24px; }
+#purse .c, .st .c { display: inline-flex; align-items: center; gap: 5px; } #purse .c svg, .st .c svg { width: 22px; height: 22px; }
+#got { display: grid; justify-items: end; gap: 6px; } #got > div { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 8px; border-radius: 13px; background: #fff; box-shadow: var(--w-sh-1); font-size: 15px; animation: vlGot .3s ease-out; } #got svg { width: 26px; height: 26px; } #got em { font-style: normal; color: #6b6f76; } #got b { min-width: 24px; text-align: right; }
+@keyframes vlGot { from { translate: 24px 0; opacity: 0; } }
 #use { position: fixed; z-index: 4; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); translate: -50% 0; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 20px; border: 0; border-radius: 15px; background: #16181d; color: #fff; font: 700 16px var(--w-font); box-shadow: var(--w-soft-2); cursor: pointer; touch-action: none; } #use:active { scale: .95; }
-.got { position: absolute; translate: -50% -100%; padding: 4px 11px; border-radius: 999px; background: #16181d; color: #fff; font-weight: 700; font-size: 15px; white-space: nowrap; animation: vlGot 1.1s ease-out forwards; } @keyframes vlGot { to { translate: -50% calc(-100% - 64px); opacity: 0; } }
-#store { position: fixed; inset: 0; z-index: 7; display: grid; place-items: center; padding: 14px; background: rgba(0,0,0,.28); } .st { width: min(430px, 100%); max-height: calc(100dvh - 28px); overflow: auto; padding: 18px 20px 20px; background: #fff; border-radius: 20px; box-shadow: var(--w-sh-pop); scrollbar-width: thin; }
+body:not(.touchy) #use::before { content: '클릭'; padding: 3px 8px; margin-left: -8px; border-radius: 8px; background: rgba(255,255,255,.18); font-size: 12px; font-weight: 600; }
+#store, #inv { position: fixed; inset: 0; z-index: 7; display: grid; place-items: center; padding: 14px; background: rgba(0,0,0,.28); } .st { width: min(430px, 100%); max-height: calc(100dvh - 28px); overflow: auto; padding: 18px 20px 20px; background: #fff; border-radius: 20px; box-shadow: var(--w-sh-pop); scrollbar-width: thin; }
 .st header { display: flex; align-items: center; gap: 14px; } .st h2 { margin: 0; font-size: 20px; flex: 1; } .st h3 { margin: 14px 0 2px; font-size: 13px; color: #6b6f76; } .st ul { list-style: none; margin: 0; padding: 0; } .st li { display: flex; align-items: center; gap: 12px; padding: 7px 0; } .st li > svg { flex: none; width: 46px; height: 46px; padding: 6px; background: #f2f2ef; border-radius: 12px; }
-.st li div { flex: 1; min-width: 0; font-size: 16px; } .st small { display: block; font-size: 13px; color: #6b6f76; } .st li .w-btn { min-width: 84px; justify-content: center; } .st .w-btn:disabled { opacity: .45; cursor: default; } .st .all { width: 100%; margin-top: 8px; justify-content: center; } .st p { margin: 6px 0 0; font-size: 15px; color: #6b6f76; }
+.st li div { flex: 1; min-width: 0; font-size: 16px; } .st small { display: block; font-size: 13px; color: #6b6f76; } .st li .w-btn { min-width: 84px; justify-content: center; } .st .w-btn:disabled { opacity: .45; cursor: default; } .st .all { width: 100%; margin-top: 8px; justify-content: center; } .st > ul:first-of-type { margin-top: 8px; }
+.st .slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 12px; } .st .slots li { position: relative; flex-direction: column; justify-content: center; gap: 2px; aspect-ratio: 1; padding: 12px 2px 2px; border-radius: 12px; background: #f2f2ef; box-shadow: inset 0 0 0 1px var(--w-border); } .st .slots svg { width: 48%; height: auto; padding: 0; background: none; } .st .slots small { font-size: 11px; white-space: nowrap; } .st .slots b { position: absolute; right: 5px; top: 3px; font-size: 13px; }
 
 @media (max-width: 640px) {
-  #bag { left: 14px; translate: none; max-width: calc(100vw - 190px); gap: 3px 10px; padding: 7px 12px; font-size: 14px; } #bag svg { width: 19px; height: 19px; }
   body.play #bar .w-logo, body.play #toLobby { display: none; } #bar { justify-content: space-between; } body.play #bar { justify-content: flex-end; } #barR { gap: 6px; }
   #people { top: calc(var(--w-header-h) + env(safe-area-inset-top, 0px)); max-width: 150px; padding: 6px 10px; font-size: 13px; }
   #chat { width: 64vw; bottom: calc(120px + env(safe-area-inset-bottom, 0px)); } #map { width: 104px; height: 104px; bottom: calc(116px + env(safe-area-inset-bottom, 0px)); }
 }
-@media (pointer: coarse) { #use { left: auto; translate: none; right: calc(24px + env(safe-area-inset-right, 0px)); bottom: calc(116px + env(safe-area-inset-bottom, 0px)); height: 64px; border-radius: 22px; } body.using #map { display: none !important; } #map { width: 104px; height: 104px; bottom: calc(116px + env(safe-area-inset-bottom, 0px)); } #chat { bottom: calc(120px + env(safe-area-inset-bottom, 0px)); } }
+@media (pointer: coarse) { #note { bottom: calc(196px + env(safe-area-inset-bottom, 0px)); width: max-content; } #use { left: auto; translate: none; right: calc(24px + env(safe-area-inset-right, 0px)); bottom: calc(116px + env(safe-area-inset-bottom, 0px)); height: 64px; border-radius: 22px; } body.using #map { display: none !important; } #map { width: 104px; height: 104px; bottom: calc(116px + env(safe-area-inset-bottom, 0px)); } #chat { bottom: calc(120px + env(safe-area-inset-bottom, 0px)); } }
 @media (max-height: 500px) { #map { bottom: auto; top: calc(var(--w-header-h) + 4px); } #people { max-height: 40vh; } #chat .chat-log { max-height: 26vh; } #chat { bottom: 12px; left: 26vw; } }

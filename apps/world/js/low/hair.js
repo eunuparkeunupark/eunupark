@@ -140,7 +140,7 @@ const side = (q, len, o = {}) => both((sd) => tail(q, [...over([sd * 0.9, 1.0], 
 
 const DRAW = {
   bald: () => {},
-  buzz: (q) => cap(q.L, q.c, q.skin, SHARP, { lift: 0.038, fade: FADE, dim: 1 }),
+  buzz: (q) => cap(q.L, q.c, q.skin, SHARP, { lift: 0.038, fade: [[9, 0]], dim: 1 }), // 페이드 없이 끝까지 머리색
   hightop: (q) => { // 옆은 페이드, 위는 평평하게 자른 기둥
     shaved(q, 0.033); const N = 16, rows = [[.2, 1.07, 1.03], [.34, 1.16, 1.14], [.47, 1.17, 1.15], [.555, 1.1, 1.08]], c = new THREE.Color(), p = (v) => Math.sign(v) * Math.abs(v) ** 0.62;
     const ring = rows.map(([y, kx, kz], j) => Array.from({ length: N }, (_, i) => { const a = (i / N) * 2 * PI, b = 1 + (q.r() - 0.5) * 0.05; return vec(p(Math.sin(a)) * 0.262 * kx * b, y + (j === 3 ? (q.r() - 0.5) * 0.02 : 0) + (j === 0 && Math.cos(a) > 0.5 ? 0.06 : 0), p(Math.cos(a)) * (Math.cos(a) > 0 ? 0.272 : 0.33) * kz * b); }));

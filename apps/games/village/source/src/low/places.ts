@@ -9,7 +9,8 @@ import { sign } from './signs';
 
 const Y = 0.34, IRON = '#4a4e55', CREAM = '#fbf3df';
 interface Out { smoke: THREE.Vector3[]; walls: Walls; group: THREE.Group }
-interface Ctx { L: Lump; h: HouseDef; r: () => number; /** front wall */ f: number; top: number; board(id: PlaceId, w: number, x: number, y: number, z: number): void; smoke(x: number, y: number, z: number): void; solid(x: number, z: number, w: number, d: number, h: number): void; put(o: THREE.Object3D, x: number, y: number, z: number, rx?: number, ry?: number, rz?: number): void }
+type Sign = Exclude<PlaceId, 'box'>;
+interface Ctx { L: Lump; h: HouseDef; r: () => number; /** front wall */ f: number; top: number; board(id: Sign, w: number, x: number, y: number, z: number): void; smoke(x: number, y: number, z: number): void; solid(x: number, z: number, w: number, d: number, h: number): void; put(o: THREE.Object3D, x: number, y: number, z: number, rx?: number, ry?: number, rz?: number): void }
 
 const crate = (L: Lump, x: number, z: number, s: number, ry = 0, y = 0) => L.at({ at: [x, y, z], rot: [0, ry, 0] }, () => { L.box(s, s, s, '#b98a57', { at: [0, s / 2, 0], tint: 0.08 }); for (const k of [-1, 1]) L.box(s * 1.05, s * 0.14, s * 1.05, WOOD, { at: [0, s / 2 + k * s * 0.44, 0] }); });
 const barrel = (L: Lump, x: number, z: number, s = 1) => L.at({ at: [x, 0, z], s }, () => { L.cyl(0.34, 0.28, 0.45, 8, WOOD, { tint: 0.1 }).cyl(0.28, 0.34, 0.45, 8, WOOD, { at: [0, 0.45, 0], tint: 0.1 }); for (const y of [0.16, 0.7]) L.cyl(0.345, 0.345, 0.07, 8, IRON, { at: [0, y, 0] }); });
@@ -22,7 +23,7 @@ const pitched = (L: Lump, h: HouseDef, top: number, r: () => number, beam: strin
 const base = ({ L, h }: Ctx, stone = STONE) => { L.box(h.w + 0.36, 1, h.d + 0.36, stone, { at: [0, Y - 0.5, 0], tint: 0.06 }).box(h.w, h.h, h.d, h.wall, { at: [0, Y + h.h / 2, 0], tint: 0.03 }); };
 const door = (L: Lump, x: number, z: number, c: string, frame = DARK) => L.box(1.34, 2, 0.22, frame, { at: [x, Y + 1, z] }).box(1.04, 1.8, 0.24, c, { at: [x, Y + 0.9, z + 0.05] }).ico(0.06, 0, '#f4c542', { at: [x + 0.36, Y + 0.9, z + 0.2] }).box(1.5, 0.22, 0.7, STONE, { at: [x, 0.08, z + 0.5] });
 /** a board standing on the eave, clear of the roof */
-const over = (c: Ctx, id: PlaceId, w: number, frame = DARK) => { const y = c.top + 0.52, z = c.f + 0.66; c.L.box(w + 0.16, w * 0.328 + 0.16, 0.12, frame, { at: [0, y, z] }); for (const s of [-1, 1]) c.L.box(0.1, 0.1, 0.5, frame, { at: [s * w * 0.4, y - 0.1, z - 0.26] }).box(0.1, 0.5, 0.1, frame, { at: [s * w * 0.4, y - 0.5, z - 0.05] }); c.board(id, w, 0, y, z + 0.075); };
+const over = (c: Ctx, id: Sign, w: number, frame = DARK) => { const y = c.top + 0.52, z = c.f + 0.66; c.L.box(w + 0.16, w * 0.328 + 0.16, 0.12, frame, { at: [0, y, z] }); for (const s of [-1, 1]) c.L.box(0.1, 0.1, 0.5, frame, { at: [s * w * 0.4, y - 0.1, z - 0.26] }).box(0.1, 0.5, 0.1, frame, { at: [s * w * 0.4, y - 0.5, z - 0.05] }); c.board(id, w, 0, y, z + 0.075); };
 const lampOn = (L: Lump, x: number, y: number, z: number) => L.box(0.08, 0.08, 0.3, IRON, { at: [x, y + 0.24, z + 0.12] }).cyl(0.13, 0.09, 0.26, 6, '#ffe39a', { at: [x, y - 0.06, z + 0.26], tint: 0.02 }).cyl(0, 0.19, 0.14, 6, IRON, { at: [x, y + 0.2, z + 0.26] });
 
 const DRAW: Record<PlaceId, (c: Ctx) => void> = {
@@ -78,8 +79,7 @@ const DRAW: Record<PlaceId, (c: Ctx) => void> = {
     const { L, h, r, f, top } = c, W = '#f4efe6'; base(c); const rise = pitched(L, h, top, r, W);
     for (let i = 0; i < 9; i++) L.box(0.05, h.h, 0.06, '#8c3129', { at: [-h.w / 2 + 0.45 + i * 0.54, Y + h.h / 2, f + 0.01] }); for (const x of [-1, 1]) for (const z of [-1, 1]) L.box(0.28, h.h, 0.28, W, { at: [x * (h.w / 2 - 0.04), Y + h.h / 2, z * (h.d / 2 - 0.04)] });
     L.box(2.7, 2.3, 0.12, '#2a1c15', { at: [0, Y + 1.12, f] }); for (const s of [-1, 1]) L.at({ at: [s * 0.95, Y + 1.1, f + 0.12] }, () => { L.box(1.24, 2.2, 0.1, '#b9483c', { tint: 0.04 }); for (const k of [-1, 1]) L.box(1.24, 0.16, 0.14, W, { at: [0, k * 1.02, 0] }).box(0.16, 2.2, 0.14, W, { at: [k * 0.54, 0, 0] }).box(0.15, 2.2, 0.13, W, { rot: [0, 0, k * 0.47] }); });
-    L.box(2.2, 0.78, 0.14, DARK, { at: [0, Y + 2.72, f + 0.1] }); c.board('box', 2.04, 0, Y + 2.72, f + 0.185);
-    L.box(0.95, 0.85, 0.12, W, { at: [0, top + rise * 0.36, f + 0.04] }).box(0.72, 0.62, 0.12, '#8c3129', { at: [0, top + rise * 0.36, f + 0.08] }).box(0.2, 0.2, 1.7, DARK, { at: [0, top + rise * 0.72, f + 0.7] }).box(0.04, 0.8, 0.04, '#c9b48a', { at: [0, top + rise * 0.72 - 0.45, f + 1.35] }); crate(L, 0, f + 1.35, 0.46, 0.3, top + rise * 0.72 - 1.3);
+        L.box(0.95, 0.85, 0.12, W, { at: [0, top + rise * 0.36, f + 0.04] }).box(0.72, 0.62, 0.12, '#8c3129', { at: [0, top + rise * 0.36, f + 0.08] }).box(0.2, 0.2, 1.7, DARK, { at: [0, top + rise * 0.72, f + 0.7] }).box(0.04, 0.8, 0.04, '#c9b48a', { at: [0, top + rise * 0.72 - 0.45, f + 1.35] }); crate(L, 0, f + 1.35, 0.46, 0.3, top + rise * 0.72 - 1.3);
     crate(L, -2.1, f + 0.8, 0.8, 0.1); crate(L, -1.35, f + 1.15, 0.62, -0.3); crate(L, -2, f + 0.85, 0.55, 0.5, 0.8); barrel(L, 2, f + 0.6); barrel(L, 2.6, f + 1.05, 0.85); c.solid(-1.8, f + 0.9, 1.7, 1, 1.5); c.solid(2.25, f + 0.8, 1.2, 0.8, 1);
   },
   // metal hall with a saw-tooth roof, two stacks, pipes and a big gear

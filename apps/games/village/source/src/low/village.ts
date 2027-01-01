@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { FLAT, Lump, clamp, rng, smooth } from './kit';
 import { HOUSES, MILL, MINE, PLAZA, POND, PATHS, Walls, canStand, edge, faceSquare, ground, inMine, pathDist, type HouseDef } from './land';
 import { buildMine, caveTone } from './mine';
+import { makeWoods } from './woods';
 import { DARK, ROCK, STONE, WOOD, roof, windowAt } from './parts';
 import { buildPlace } from './places';
 
@@ -118,6 +119,7 @@ function bench(L: Lump, x: number, z: number, ry: number) {
 }
 
 // ---------- plants ----------
+const LEAF = ['#6fb04a', '#468f52', '#8cc152', '#f0a33c', '#f2a7bd', '#5b9e4a', '#69ab48'];
 export function tree(L: Lump, kind: number, s: number, r: () => number) {
   L.at({ s, rot: [0, r() * 6.3, 0] }, () => {
     if (kind === 1) { // pine
@@ -126,7 +128,7 @@ export function tree(L: Lump, kind: number, s: number, r: () => number) {
       for (let i = 0; i < 3; i++) L.cyl(0.02, 1.25 - i * 0.3, 1.5 - i * 0.15, 7, c[i], { at: [0, 0.6 + i * 0.85, 0], rot: [0, i * 0.5, (r() - 0.5) * 0.06], tint: 0.07 });
       return;
     }
-    const top = ['#6fb04a', '', '#8cc152', '#f0a33c', '#f2a7bd', '#5b9e4a', '#69ab48'][kind], dark = new THREE.Color(top).multiplyScalar(0.84), base = new THREE.Color(top), c = new THREE.Color();
+    const top = LEAF[kind], dark = new THREE.Color(top).multiplyScalar(0.84), base = new THREE.Color(top), c = new THREE.Color();
     const leaf = (y: number) => c.copy(dark).lerp(base, clamp(y * 0.7 + 0.6, 0, 1));
     L.cyl(0.13, 0.24, 1.7, 6, WOOD, { at: [0, -0.2, 0], rot: [0, 0, (r() - 0.5) * 0.12] });
     if (kind === 2) { L.blob(1, 1, 0.1, leaf, { at: [0, 2.5, 0], s: [0.85, 1.5, 0.85] }); return; }
@@ -244,10 +246,11 @@ export function buildVillage(opts: { light: boolean }) {
   const free = (x: number, z: number, pad: number) => edge(x, z) < 0.955 && Math.hypot(x - MINE.x, z - MINE.z) > MINE.r + 0.6 + pad && !(Math.abs(x - MINE.x) < 6 && z < -34 && z > MINE.z) && pathDist(x, z) > 1.5 + pad && Math.hypot(x, z) > PLAZA + 2 + pad && Math.hypot(x - POND.x, z - POND.z) > POND.r + 1 + pad && Math.hypot(x - fx, z - fz) > 3.6 + pad
     && Math.hypot(x - wx, z - wz) > 2 + pad && HOUSES.every((h) => Math.hypot(x - h.x, z - h.z) > h.r - 0.4 + pad) && Math.hypot(x - MILL.x, z - MILL.z) > 4.5 + pad && HOUSES.every((h) => { if (!h.place) return true; const d = Math.hypot(h.x, h.z), u = (x * h.x + z * h.z) / d; return u < 0 || u > d || Math.abs(x * h.z - z * h.x) / d > h.w / 2 + 0.6 + pad; }) && taken.every((t) => Math.hypot(x - t[0], z - t[1]) > t[2] + pad);
   const spot = (pad: number): [number, number] | null => { for (let i = 0; i < 40; i++) { const x = (r() - 0.5) * 124, z = 62 - r() * 146; if (free(x, z, pad)) return [x, z]; } return null; };
+  const T = new Lump(47), grove: Parameters<typeof makeWoods>[2] = [];
   for (let i = 0; i < 300; i++) {
     const p = spot(i < 180 ? 1.3 : 0.7); if (!p) continue; const [x, z] = p, s = 0.95 + r() * 0.55, far = Math.hypot(x, z);
     const kind = z < -24 || (far > 42 && r() < 0.5) ? (r() < 0.75 ? 1 : 0) : x < -24 && z > -8 && z < 20 ? 6 : [0, 0, 5, 2, 3, 4, 0, 6][Math.floor(r() * 8)];
-    L.at({ at: [x, ground(x, z), z] }, () => tree(L, kind, s, r)); taken.push([x, z, i < 180 ? 1.1 : 0.9]); walls.add({ x, z, r: 0.28 * s, h: 4.2 * s, leaf: 1.25 * s });
+    const from = T.count; T.at({ at: [x, ground(x, z), z] }, () => tree(T, kind, s, r)); taken.push([x, z, i < 180 ? 1.1 : 0.9]); grove.push({ x, z, s, r: 0.28 * s, leaf: LEAF[kind], from, to: T.count });
   }
   for (let i = 0; i < 66; i++) { const p = spot(0.3); if (p) { const s = 0.7 + r() * 0.5; bush(L, ...p, s, ['#5f9f45', '#4f9246', '#79b04c'][i % 3]); taken.push([...p, 0.9]); walls.add({ x: p[0], z: p[1], r: 0.5 * s, h: 0.6 }); } }
   for (let i = 0; i < 36; i++) { const p = spot(0.2); if (p) { const s = 0.3 + r() * 0.5; rock(L, ...p, s); taken.push([...p, 0.8]); walls.add({ x: p[0], z: p[1], r: s * 0.85, h: 0.6 }); } }
@@ -259,7 +262,7 @@ export function buildVillage(opts: { light: boolean }) {
     for (const s of [-1, 1]) for (const y of [0.3, 0.62]) L.box(2.2, 0.1, 0.05, '#fbf7ee', { at: [s * 2.42, y, h.d / 2 + 2.3] });
   });
   for (const h of [HOUSES[5], HOUSES[9], HOUSES[10]]) { const ry = faceSquare(h.x, h.z), o = h.d / 2 + 2.3; for (const s of [-1, 1]) walls.add({ x: h.x + s * 2.42 * Math.cos(ry) + o * Math.sin(ry), z: h.z - s * 2.42 * Math.sin(ry) + o * Math.cos(ry), w: 2.2, d: 0.14, ry, h: 1 }); }
-  scene.add(L.mesh());
+  scene.add(L.mesh()); const forest = T.mesh(); scene.add(forest); const woods = makeWoods(scene, forest, grove, walls);
 
   // things that move
   const N = smokeAt.length * 5, smoke = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.42, 0), new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#aab4bd', emissiveIntensity: 0.5, flatShading: true, transparent: true, opacity: 0.9 }), N);
@@ -274,7 +277,7 @@ export function buildVillage(opts: { light: boolean }) {
 
   const o = new THREE.Object3D();
   const update = (t: number, dt: number, me: { x: number; z: number }) => {
-    mine.update(t, dt);
+    mine.update(t, dt); woods.update(t, dt);
     blades.rotation.z = -t * 0.55;
     flames.forEach((m, i) => { m.scale.set(1, 1 + Math.sin(t * (9 + i * 2.3) + i) * 0.18, 1); m.rotation.y = t * (1.5 + i); });
     smokeAt.forEach((p, h) => { for (let k = 0; k < 5; k++) { const a = (t * 0.16 + k / 5 + h * 0.13) % 1; o.position.set(p.x + Math.sin(a * 3 + h) * 0.3 + a * 1.3, p.y + a * 3.4, p.z); o.rotation.set(a * 2, h + k, 0); o.scale.setScalar(Math.sin(Math.min(1, a * 1.4) * Math.PI * 0.9) * (0.7 + a) + 0.001); o.updateMatrix(); smoke.setMatrixAt(h * 5 + k, o.matrix); } });
@@ -301,5 +304,5 @@ export function buildVillage(opts: { light: boolean }) {
     const q = 60 / sun.shadow.mapSize.x, fx2 = Math.round(me.x / q) * q, fz2 = Math.round(me.z / q) * q;
     sun.target.position.set(fx2, 0, fz2); sun.position.set(fx2 + 24, 46, fz2 + 30);
   };
-  return { scene, walls, sun, seats, mine, update, FLAT, PATHS };
+  return { scene, walls, sun, seats, mine, woods, update, FLAT, PATHS };
 }

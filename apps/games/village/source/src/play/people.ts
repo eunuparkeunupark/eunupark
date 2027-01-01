@@ -1,7 +1,7 @@
 // Everyone else: their bodies, name tags and speech bubbles.
 import * as THREE from 'three';
 import { clamp } from '../low/kit';
-import { makePerson, openLook, type Person } from '../low/person';
+import { AXE, makePerson, openLook, type Person } from '../low/person';
 import { hearK } from '../net/net.js';
 import { prefs } from './prefs';
 import { sound } from './sound';
@@ -18,8 +18,6 @@ export function makePeople(scene: THREE.Scene, layer: HTMLElement) {
     all,
     /** a line of chat floats over the head for five seconds */
     say(uid: string, text: string) { const el = document.createElement('div'); el.className = 'bub'; el.textContent = text.slice(0, 120); el.hidden = true; layer.append(el); const l = talk.get(uid) ?? []; l.push({ el, t: performance.now() }); while (l.length > 2) l.shift()!.el.remove(); talk.set(uid, l); },
-    /** a short word rises from a spot and fades: what you just dug out */
-    pop(cam: THREE.PerspectiveCamera, x: number, y: number, z: number, text: string) { const s = spot(cam, x, y, z, 40); if (!s) return; const e = document.createElement('div'); e.className = 'got'; e.textContent = text; e.style.left = s.x + 'px'; e.style.top = s.y + 'px'; layer.append(e); setTimeout(() => e.remove(), 1100); },
     bubbles(cam: THREE.PerspectiveCamera, where: (uid: string) => { x: number; y: number; z: number } | null) {
       const now = performance.now();
       for (const [uid, l] of talk) {
@@ -42,7 +40,7 @@ export function makePeople(scene: THREE.Scene, layer: HTMLElement) {
         if (r.act !== o.act) { o.act = r.act; o.began = t - (r.since || 0); o.clap = 0; }
         const d = Math.hypot(o.x - me.x, o.z - me.z); o.p.root.visible = d < 90; o.p.root.position.set(o.x, o.y, o.z); o.p.root.rotation.y = o.ry;
         o.p.pose(t, r.act ? 0 : o.speed < 0.25 ? 0 : o.speed, r.air, dt, o.act, t - o.began); o.p.blink(t + uid.charCodeAt(uid.length - 1) * 0.37); const loud = Math.max(r.lvl || 0, r.heard || 0); o.p.talk(loud, dt);
-        if (o.act?.startsWith('mine')) { o.p.tool(+o.act[4]); o.held = t + 12; } else if (o.held && t > o.held) { o.held = 0; o.p.tool(0); } // they are mining
+        if (o.act === 'chop' || o.act?.startsWith('mine')) { o.p.tool(o.act === 'chop' ? AXE : +o.act[4]); o.held = t + 12; } else if (o.held && t > o.held) { o.held = 0; o.p.tool(0); } // they are mining or felling
         if (o.speed > 1 && !r.air && !o.act) { o.step += o.speed * dt; if (o.step > 1.5) { o.step = 0; sound.step(1 - hearK(d) * 0.7); } } if (o.act === 'clap') { const n = Math.floor((t - o.began) / 0.26); if (n !== o.clap) { o.clap = n; sound.clap(1 - hearK(d)); } }
         if (o.tag.textContent !== (r.name || '…')) o.tag.textContent = r.name || '…'; o.tag.classList.toggle('loud', loud > 0.12);
         pin(o.tag, prefs.tags ? spot(cam, o.x, o.y + (o.act === 'lie' ? 1.1 : 1.78), o.z, 32) : null);

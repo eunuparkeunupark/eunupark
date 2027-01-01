@@ -6,6 +6,7 @@ import { HAIR } from '../../../../../world/js/low/hair.js';
 import { K, handAt, shapes } from '../../../../../world/js/low/folk.js';
 import { FLAT, Lump } from './kit';
 import { pickaxe } from './mine';
+import { axe } from './woods';
 import { play, rest, type Rig } from '../play/moves';
 
 export { IRISES, SKINS };
@@ -42,11 +43,12 @@ export interface Person {
   blink(t: number): void;
   /** how loud this one is talking, 0..1 */
   talk(level: number, dt: number): void;
-  /** the pickaxe in the right hand: 0 none, 1.. which one */
+  /** the tool in the right hand: 0 none, 1.. which pickaxe, AXE */
   tool(n: number): void;
   dispose(): void;
 }
 
+export const AXE = 9;
 export function makePerson(look: Look): Person {
   const root = new THREE.Group(), all = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group(), feet: THREE.Group[] = [], arms: THREE.Group[] = [];
   root.add(all); all.add(body); body.add(head); head.position.y = 1.172;
@@ -72,7 +74,7 @@ export function makePerson(look: Look): Person {
   return {
     root, head, set, feetY: 0,
     pose(t, speed, air, dt, act = null, since = 0) {
-      if (held) { if (act?.startsWith('mine')) held.rotation.set(1.35, 0, 0); else held.rotation.set(-0.25, 0, 0.5); } // carried, or swung
+      if (held) { if (act === 'chop') held.rotation.set(1.3, 0, -0.5); else if (act?.startsWith('mine')) held.rotation.set(1.35, 0, 0); else held.rotation.set(-0.25, 0, 0.5); } // carried, or swung
       head.visible = trunk.visible = true; acting = !!act; rest(rig); if (act) { swing = 0; play(rig, act, since); return; }
       const k = Math.min(1, speed / 4.5); swing += (k - swing) * (1 - Math.exp(-12 * dt)); phase += dt * (5 + speed * 1.3);
       const s = Math.sin(phase) * swing;
@@ -94,7 +96,7 @@ export function makePerson(look: Look): Person {
       said += (Math.min(1, level) - said) * (1 - Math.exp(-(level > said ? 26 : 12) * dt)); if (said < 0.01) said = 0;
       head.scale.setScalar(1 + said * 0.14); mouth.visible = said > 0.06; mouth.scale.set(0.052 - said * 0.012, 0.008 + said * 0.036, 0.024);
     },
-    tool(n) { if (n === has) return; has = n; held?.removeFromParent(); held = n ? pickaxe(n) : null; if (held) { held.scale.setScalar(1.2); held.position.set(-0.15, -0.35, 0.06); arms[0].add(held); } },
+    tool(n) { if (n === has) return; has = n; held?.removeFromParent(); held = n === AXE ? axe() : n ? pickaxe(n) : null; if (held) { held.scale.setScalar(1.2); held.position.set(-0.15, -0.35, 0.06); arms[0].add(held); } },
     dispose() { root.removeFromParent(); },
   };
 }

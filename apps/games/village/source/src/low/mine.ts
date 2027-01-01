@@ -4,6 +4,7 @@ import { Lump, clamp, rng } from './kit';
 import { MINE, ground, type Solid, type Walls } from './land';
 import { DARK, ROCK, WOOD } from './parts';
 import { sign } from './signs';
+import { makeChips } from './chips';
 
 export type OreId = 'stone' | 'coal' | 'copper' | 'ore' | 'gold';
 /** hits = swings with the smallest pickaxe, n = pieces it gives, back = seconds until it has grown back */
@@ -12,8 +13,8 @@ export const ORES: Record<OreId, { name: string; color: string; hits: number; n:
 };
 export interface Vein { kind: OreId; x: number; z: number; r: number; /** swings still needed, in hits of the smallest pickaxe */ left: number; /** clock time it comes back, 0 = here */ back: number }
 
-// ---------- pickaxes, smallest first (shared meshes) ----------
-const HEADS = [['#8f8a82', '#a9713f', 0.7], ['#c3ccd6', '#8a5f3b', 0.9], ['#f4c542', '#6b472b', 1]] as const;
+// ---------- pickaxes, the wooden one first (shared meshes) ----------
+const HEADS = [['#d3a064', '#8a5a33', 0.8], ['#c3ccd6', '#8a5f3b', 0.9], ['#f4c542', '#6b472b', 1]] as const;
 const made = new Map<number, THREE.BufferGeometry>();
 export function pickaxe(n: number) {
   const [c, wood, k] = HEADS[clamp(n, 1, HEADS.length) - 1], L = new Lump(30 + n);
@@ -98,8 +99,7 @@ export function buildMine(L: Lump, walls: Walls) {
     const [x, z] = at(a, d), m = veinMesh(kind, 200 + i), y = ground(x, z), solid: Solid = { x, z, r: r * 0.92, h: 1 }; m.position.set(x, y - 0.05, z); m.scale.setScalar(r); m.rotation.y = i * 1.3; group.add(m); walls.add(solid);
     return { kind, x, z, r, left: ORES[kind].hits, back: 0, m, y, solid, shake: 0, grow: 1 };
   });
-  const chips = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.11, 0), new THREE.MeshLambertMaterial({ flatShading: true }), 48), bits = Array.from({ length: 48 }, () => ({ p: new THREE.Vector3(0, -99, 0), v: new THREE.Vector3(), t: 9 })), o = new THREE.Object3D(); let next = 0; chips.frustumCulled = false; group.add(chips);
-  const burst = (v: (typeof veins)[number], n: number, from: { x: number; z: number }) => { const d = Math.hypot(from.x - v.x, from.z - v.z) || 1, ux = (from.x - v.x) / d, uz = (from.z - v.z) / d; for (let i = 0; i < n; i++) { const b = bits[next], k = next; next = (next + 1) % 48; b.p.set(v.x + ux * v.r * 0.9, v.y + 0.75, v.z + uz * v.r * 0.9); b.v.set(ux * 1.6 + (Math.random() - 0.5) * 3.4, 2 + Math.random() * 2.6, uz * 1.6 + (Math.random() - 0.5) * 3.4); b.t = 0; chips.setColorAt(k, c.set(i % 2 ? ORES[v.kind].color : '#8a808c')); } if (chips.instanceColor) chips.instanceColor.needsUpdate = true; };
+  const chips = makeChips(group), burst = (v: (typeof veins)[number], n: number, from: { x: number; z: number }) => { const d = Math.hypot(from.x - v.x, from.z - v.z) || 1, ux = (from.x - v.x) / d, uz = (from.z - v.z) / d; chips.burst(v.x + ux * v.r * 0.9, v.y + 0.75, v.z + uz * v.r * 0.9, ux, uz, n, ['#8a808c', ORES[v.kind].color]); };
   let clock = 0;
   return {
     group, veins,
@@ -114,7 +114,7 @@ export function buildMine(L: Lump, walls: Walls) {
         if (v.grow < 1) { v.grow = Math.min(1, v.grow + dt * 1.6); if (v.grow === 1) (v.solid as { r: number }).r = v.r * 0.92; }
         if (v.shake > 0 || v.grow < 1) { v.shake = Math.max(0, v.shake - dt * 5); const k = v.r * v.grow * (1 - v.shake * 0.06); v.m.scale.set(k * (1 + v.shake * 0.05), k, k); v.m.rotation.z = Math.sin(t * 60) * 0.05 * v.shake; }
       }
-      bits.forEach((b, i) => { if (b.t < 1.2) { b.t += dt; b.v.y -= 12 * dt; b.p.addScaledVector(b.v, dt); const f = ground(b.p.x, b.p.z) + 0.06; if (b.p.y < f) { b.p.y = f; b.v.multiplyScalar(0.4); b.v.y = Math.abs(b.v.y); } } o.position.copy(b.p); o.rotation.set(b.t * 9 + i, b.t * 7, i); o.scale.setScalar(b.t < 1.2 ? 1 - Math.max(0, b.t - 0.8) / 0.4 : 0.001); o.updateMatrix(); chips.setMatrixAt(i, o.matrix); }); chips.instanceMatrix.needsUpdate = true;
+      chips.update(dt);
     },
   };
 }

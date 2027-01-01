@@ -14,12 +14,12 @@ export const panel = {
   close() { const s = shown; if (!s) return false; shown = null; s.el.hidden = true; s.done(); return true; },
 };
 
-// ---------- emotes (E) and dances (R) ----------
+// ---------- emotes and dances (R) ----------
 export function makeWheel(onPick: (m: Move) => void, closed: () => void) {
   const box = $('wheel'), R = 150, C = 160, at = (i: number, k: number) => { const a = ((-112.5 + i * 45) * Math.PI) / 180; return `${(C + R * k * Math.cos(a)).toFixed(1)} ${(C + R * k * Math.sin(a)).toFixed(1)}`; };
-  let list = EMOTES;
+  const out = (i: number) => [1, 0.92, 1.03, 0.95][i % 4], mid = (i: number) => at(i + 0.55, i % 2 ? 0.98 : 0.9); let list = EMOTES;
   const draw = () => {
-    const wedge = (m: Move, i: number) => { const a = ((-90 + i * 45) * Math.PI) / 180, x = C + Math.cos(a) * R * 0.68, y = C + Math.sin(a) * R * 0.68; return `<g class="wg" role="button" tabindex="0" aria-label="${m.n}" data-i="${i}"><path d="M${at(i, 0.3)}L${at(i, 1)}L${at(i + 1, 1)}L${at(i + 1, 0.3)}Z"/><text x="${x}" y="${y - 9}" class="k">${i + 1}</text><text x="${x}" y="${y + 9}">${m.n}</text></g>`; };
+    const wedge = (m: Move, i: number) => { const a = ((-90 + i * 45) * Math.PI) / 180, x = C + Math.cos(a) * R * 0.68, y = C + Math.sin(a) * R * 0.68; return `<g class="wg" role="button" tabindex="0" aria-label="${m.n}" data-i="${i}"><path d="M${at(i, 0.3)}L${at(i, out(i))}L${mid(i)}L${at(i + 1, out(i + 1))}L${at(i + 1, 0.3)}Z"/><path class="fa" d="M${at(i, 0.3)}L${mid(i)}L${at(i + 1, out(i + 1))}L${at(i + 1, 0.3)}Z"/><text x="${x}" y="${y - 9}" class="k">${i + 1}</text><text x="${x}" y="${y + 9}">${m.n}</text></g>`; };
     box.innerHTML = `<div class="wh"><svg viewBox="0 0 320 320">${list.map(wedge).join('')}</svg><div class="wh-t"><button type="button" data-l="e" class="${list === EMOTES ? 'on' : ''}">감정</button><button type="button" data-l="d" class="${list === DANCES ? 'on' : ''}">댄스</button></div></div>`;
   };
   const choose = (i: number) => { const m = list[i]; if (!m) return; panel.close(); onPick(m); };
@@ -27,7 +27,8 @@ export function makeWheel(onPick: (m: Move) => void, closed: () => void) {
   box.addEventListener('keydown', (e) => { const g = (e.target as Element).closest?.('[data-i]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); choose(+g.getAttribute('data-i')!); } });
   return {
     get open() { return !box.hidden; },
-    toggle(which: 'e' | 'd') { const l = which === 'e' ? EMOTES : DANCES; if (!box.hidden && list === l) { panel.close(); return; } list = l; draw(); if (box.hidden) panel.show(box, closed); },
+    /** R: gestures, again: dances, again: shut */
+    toggle() { if (!box.hidden && list === DANCES) { panel.close(); return; } list = box.hidden ? EMOTES : DANCES; draw(); if (box.hidden) panel.show(box, closed); },
     key(code: string) { const n = /^(?:Digit|Numpad)([1-8])$/.exec(code); if (n) choose(+n[1] - 1); return !!n; },
   };
 }
@@ -81,14 +82,17 @@ export function makeList(o: { report: (uid: string, name: string) => void }) {
 export function makeMap() {
   const cv = $<HTMLCanvasElement>('map'), D = 2, W = 168, S = 2.6, N = 180; cv.width = cv.height = W * D; const g = cv.getContext('2d')!;
   const bg = document.createElement('canvas'); bg.width = bg.height = N * S * D; const b = bg.getContext('2d')!; b.scale(S * D, S * D); b.translate(N / 2, N / 2);
-  b.beginPath(); for (let i = 0; i <= 200; i++) { const a = (i / 200) * Math.PI * 2, x = Math.cos(a), z = Math.sin(a), r = 1 / edge(x, z); b.lineTo(x * r, z * r); } b.fillStyle = '#9fd07e'; b.fill();
-  b.strokeStyle = '#e2cf9f'; b.lineWidth = 2.6; b.lineCap = b.lineJoin = 'round'; for (const p of PATHS) { b.beginPath(); p.forEach(([x, z]) => b.lineTo(x, z)); b.stroke(); }
-  const dot = (x: number, z: number, r: number, c: string) => { b.beginPath(); b.arc(x, z, r, 0, 7); b.fillStyle = c; b.fill(); }; dot(0, 0, PLAZA, '#eadfc4'); dot(0, 0, 3.3, '#7fd2e6'); dot(POND.x, POND.z, POND.r, '#7fd2e6'); dot(MILL.x, MILL.z, 2.6, '#f4ead8');
+  b.beginPath(); for (let i = 0; i <= 30; i++) { const a = (i / 30) * Math.PI * 2, x = Math.cos(a), z = Math.sin(a), r = 1 / edge(x, z); b.lineTo(x * r, z * r); } b.fillStyle = '#9fd07e'; b.fill();
+  b.strokeStyle = '#e2cf9f'; b.lineWidth = 2.6; b.lineJoin = 'bevel'; for (const p of PATHS) { b.beginPath(); p.forEach(([x, z]) => b.lineTo(x, z)); b.stroke(); }
+  const dot = (x: number, z: number, r: number, c: string) => { b.beginPath(); for (let i = 0; i < 8; i++) b.lineTo(x + Math.cos(i * 0.785 + 0.3) * r * (i % 3 ? 1.06 : 0.94), z + Math.sin(i * 0.785 + 0.3) * r * (i % 3 ? 1.06 : 0.94)); b.fillStyle = c; b.fill(); }; dot(0, 0, PLAZA, '#eadfc4'); dot(0, 0, 3.3, '#7fd2e6'); dot(POND.x, POND.z, POND.r, '#7fd2e6'); dot(MILL.x, MILL.z, 2.6, '#f4ead8');
   for (const h of HOUSES) { b.save(); b.translate(h.x, h.z); b.rotate(-faceSquare(h.x, h.z)); b.fillStyle = h.roof; b.fillRect(-h.w / 2, -h.d / 2, h.w, h.d); b.restore(); }
   dot(MINE.x, MINE.z, MINE.r, '#8f877e'); dot(MINE.x + 1, MINE.z - 1, MINE.r * 0.58, '#b9b2a8'); dot(MINE.x + 1.5, MINE.z - 1.5, MINE.r * 0.26, '#f3f6f8'); b.fillStyle = '#3b2a1d'; b.fillRect(MINE.x - 2.6, MINE.z + MINE.r - 3, 5.2, 4);
+  // a cut stone, not a circle: crooked rim, faint facets
+  const RIM = [1, 0.95, 1, 0.94, 0.99, 0.96, 1, 0.93, 0.98, 0.96].map((r, i) => [Math.cos(i * 0.6283 + 0.2) * r, Math.sin(i * 0.6283 + 0.2) * r]), rim = (r: number) => { g.beginPath(); for (const [x, y] of RIM) g.lineTo((W * D * (1 + x * r)) / 2, (W * D * (1 + y * r)) / 2); g.closePath(); };
   return (me: { x: number; z: number }, yaw: number, others: Iterable<{ x: number; z: number }>) => {
-    cv.hidden = !prefs.map; if (cv.hidden) return; const k = S * D; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W * D, W * D); g.translate((W * D) / 2, (W * D) / 2); g.rotate(yaw); g.translate(-me.x * k, -me.z * k); g.drawImage(bg, (-N / 2) * k, (-N / 2) * k);
-    for (const o of others) { g.beginPath(); g.arc(o.x * k, o.z * k, 4 * D, 0, 7); g.fillStyle = '#16181d'; g.fill(); g.lineWidth = 2 * D; g.strokeStyle = '#fff'; g.stroke(); }
-    g.setTransform(1, 0, 0, 1, (W * D) / 2, (W * D) / 2); g.beginPath(); g.moveTo(0, -8 * D); g.lineTo(6 * D, 6 * D); g.lineTo(0, 3 * D); g.lineTo(-6 * D, 6 * D); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 2 * D; g.strokeStyle = '#16181d'; g.lineJoin = 'round'; g.stroke();
+    cv.hidden = !prefs.map; if (cv.hidden) return; const k = S * D; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W * D, W * D); g.fillStyle = '#fff'; rim(1); g.fill(); g.save(); rim(0.94); g.clip(); g.fillStyle = '#cfe9f4'; g.fillRect(0, 0, W * D, W * D); g.translate((W * D) / 2, (W * D) / 2); g.rotate(yaw); g.translate(-me.x * k, -me.z * k); g.drawImage(bg, (-N / 2) * k, (-N / 2) * k);
+    for (const o of others) { const x = o.x * k, y = o.z * k, q = 5 * D; g.beginPath(); g.moveTo(x, y - q); g.lineTo(x + q, y); g.lineTo(x, y + q); g.lineTo(x - q, y); g.closePath(); g.fillStyle = '#16181d'; g.fill(); g.lineWidth = 2 * D; g.strokeStyle = '#fff'; g.stroke(); }
+    g.restore(); g.setTransform(1, 0, 0, 1, 0, 0); for (const [i, a] of [[1, 0.1], [2, 0.16], [3, 0.07], [6, 0.05]] as const) { g.beginPath(); g.moveTo(W * D * 0.46, W * D * 0.47); for (const j of [i, (i + 1) % 10]) g.lineTo((W * D * (1 + RIM[j][0] * 0.94)) / 2, (W * D * (1 + RIM[j][1] * 0.94)) / 2); g.fillStyle = `rgba(30,34,42,${a})`; g.fill(); }
+    g.setTransform(1, 0, 0, 1, (W * D) / 2, (W * D) / 2); g.beginPath(); g.moveTo(0, -8 * D); g.lineTo(6 * D, 6 * D); g.lineTo(0, 3 * D); g.lineTo(-6 * D, 6 * D); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 2 * D; g.strokeStyle = '#16181d'; g.lineJoin = 'miter'; g.stroke();
   };
 }

@@ -89,6 +89,8 @@ export class Lump {
         [a, b, c, f, e, k, b, f, k, b, k, c, e, a, c, e, c, k, a, e, f, a, f, b].flat(), 3));
     }), color, { ...o, s: [w, h, d] });
   }
+  /** corners so far */
+  get count() { return this.pos.length / 3; }
   geometry() {
     return new THREE.BufferGeometry()
       .setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3))

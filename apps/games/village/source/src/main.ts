@@ -2,17 +2,19 @@
 // The old management game (buying land, production) is set aside in main-full.ts; its saves are never touched.
 import * as THREE from 'three';
 import './low/ui.css';
+import './low/shards.css';
 import { damp, clamp } from './low/kit';
 import { HOUSES, MINE, PLAZA, canStand, edge, floor, ground } from './low/land';
 import { ORES } from './low/mine';
+import { TREE } from './low/woods';
 import { doorOf } from './low/places';
-import { HAIRS, HAIR_ORDER, IRISES, SKINS, cleanLook, makePerson, packLook, type Look } from './low/person';
+import { AXE, HAIRS, HAIR_ORDER, IRISES, SKINS, cleanLook, makePerson, packLook, type Look } from './low/person';
 import { makeTitle } from './low/title';
 import { buildVillage, type Seat } from './low/village';
 import { createNet } from './net/net.js';
 import { openSession, type Session } from './net/session';
 import { makeList, makeMap, makePhoto, makeSettings, makeWheel, panel } from './play/hud';
-import { PICKS, loadBag, put, room } from './play/bag';
+import { PICKS, loadBag, put, type Good } from './play/bag';
 import { HIT_AT, MOVES } from './play/moves';
 import { makePeople } from './play/people';
 import { onPrefs, prefs } from './play/prefs';
@@ -117,32 +119,37 @@ function start() {
   const photo = makePhoto(canvas, () => { title.mesh.visible = false; renderer.render(V.scene, cam); }, relock, () => net?.broadcast({ t: 'snap' }));
   const settings = makeSettings({ closed: relock, lobby: () => { held = false; toLobby(); }, photo: () => openPanel(() => photo.shoot()), blocked: () => S.store ? S.store.safety.openList() : note('로그인하면 볼 수 있어요') });
   const talkTo = () => { if (!chat || !net) { if (S.login) note('로그인하면 채팅할 수 있어요'); return; } if (!chat.open) unlock(); chat.toggle(); };
-  $('bView').addEventListener('click', nextView); $('bMic').addEventListener('click', () => mic(!net?.micOn)); $('bChat').addEventListener('click', talkTo); $('bEmo').addEventListener('click', () => openPanel(() => wheel.toggle('e'))); $('bSet').addEventListener('click', () => openPanel(() => settings.toggle()));
+  $('bView').addEventListener('click', nextView); $('bMic').addEventListener('click', () => mic(!net?.micOn)); $('bChat').addEventListener('click', talkTo); $('bEmo').addEventListener('click', () => openPanel(() => wheel.toggle())); $('bSet').addEventListener('click', () => openPanel(() => settings.toggle()));
+  $('purse').addEventListener('click', () => openPanel(() => store.bag()));
   $('sit').addEventListener('pointerdown', (e) => { e.preventDefault(); sit(); });
   $('bar').addEventListener('click', (e) => { if (mode === 'play') (e.target as HTMLElement).closest('button')?.blur(); });
 
-  // ---------- the shop and the mine: one button for whatever is in front of me ----------
-  const own = loadBag(), use = $('use'), SHOP = doorOf('shop', HOUSES, 0, 1.6); let using = false, struck = false, at: 'shop' | 'vein' | null = null, vein: ReturnType<typeof V.mine.near> = null, told = -9;
+  // ---------- the shop, the mine and the trees: one button, or a click, for whatever is in front of me ----------
+  const own = loadBag(), use = $('use'), SHOP = doorOf('shop', HOUSES, 0, 1.6); let using = false, struck = false, at: 'shop' | 'vein' | 'tree' | null = null, vein: ReturnType<typeof V.mine.near> = null, wood: ReturnType<typeof V.woods.near> = null, told = -9; const HOUSE = HOUSES.find((h) => h.place === 'shop')!, swinging = () => act?.k === 'chop' || !!act?.k.startsWith('mine');
   const store = makeStore(own, { closed: relock, changed: () => hold() });
-  /** the pickaxe is in hand round the mine */
-  const hold = () => me.tool(mode === 'play' && own.pick && (Math.hypot(P.x - MINE.x, P.z - MINE.z) < MINE.r + 8 || act?.k.startsWith('mine')) ? own.pick : 0);
+  /** in my hand: the pickaxe round the mine, the axe elsewhere */
+  const hold = () => { const dig = act ? act.k.startsWith('mine') : Math.hypot(P.x - MINE.x, P.z - MINE.z) < MINE.r + 8; me.tool(mode !== 'play' || (act && !swinging()) ? 0 : dig ? own.pick : own.axe ? AXE : 0); };
   const clerk = makePerson({ hair: 4, skin: 2, eye: 1 }), stand = doorOf('shop', HOUSES, -0.95, 0.75); V.scene.add(clerk.root); clerk.root.rotation.y = stand.ry; clerk.root.position.set(stand.x, ground(stand.x, stand.z), stand.z); V.walls.add({ x: stand.x, z: stand.z, r: 0.3, h: 1.6 });
   const look1 = () => {
-    const v = mode === 'play' && !panel.open && !act?.seat ? V.mine.near(P.x, P.z, P.ry) : null, s = mode === 'play' && !panel.open && !v && Math.hypot(P.x - SHOP.x, P.z - SHOP.z) < 3.4, now = v ? 'vein' : s ? 'shop' : null; vein = v;
-    const text = v ? ORES[v.kind].name + ' 캐기' : s ? '상점 열기' : ''; if (use.textContent !== text) use.textContent = text; if (now !== at) { at = now; use.hidden = !at; document.body.classList.toggle('using', !!at); } hold();
+    const free = mode === 'play' && !panel.open && !act?.seat; vein = free ? V.mine.near(P.x, P.z, P.ry) : null;
+    const front = free && !vein && Math.hypot(P.x - SHOP.x, P.z - SHOP.z) < 3.4; wood = free && !vein && !front && own.axe ? V.woods.near(P.x, P.z, P.ry) : null;
+    const now = vein ? 'vein' : wood ? 'tree' : front || (free && Math.hypot(P.x - HOUSE.x, P.z - HOUSE.z) < HOUSE.r + 1.8) ? 'shop' : null, text = vein ? ORES[vein.kind].name + ' 캐기' : now === 'tree' ? '나무 베기' : now ? '상점 열기' : '';
+    if (text && use.textContent !== text) use.textContent = text; if (now !== at) { at = now; use.hidden = !at; document.body.classList.toggle('using', !!at); } hold();
   };
   const say1 = (t: string) => { if (clock - told > 2.5) { told = clock; note(t); } };
   const press = () => {
-    if (mode !== 'play' || P.air) return; if (at === 'shop') { using = false; openPanel(() => store.open()); return; } if (!vein || act?.k.startsWith('mine')) return;
-    if (!own.pick) { using = false; say1('곡괭이가 없어요. 광장 옆 상점에서 살 수 있어요'); return; } if (!room(own)) { using = false; say1('가방이 가득 찼어요. 상점에서 팔 수 있어요'); return; }
-    P.ry = Math.atan2(vein.x - P.x, vein.z - P.z); doAct('mine' + own.pick); struck = false; hold();
+    if (mode !== 'play' || P.air || panel.open) return; if (at === 'shop') { using = false; openPanel(() => store.open()); return; } const it = vein ?? wood; if (!it || swinging()) return;
+    if (vein && !own.pick) { using = false; say1('곡괭이가 없어요. 광장 옆 상점에서 살 수 있어요'); return; }
+    P.ry = Math.atan2(it.x - P.x, it.z - P.z); doAct(vein ? 'mine' + own.pick : 'chop'); struck = false; hold();
   };
+  const gain = (g: Good, n: number) => { put(own, g, n); sound.crack(); store.got(g, n); store.after(); };
   /** the blow lands part-way through the swing */
   const mining = () => {
-    if (!act?.k.startsWith('mine')) { if (using) press(); return; } if (struck || clock - act.at < HIT_AT) return; struck = true; const v = V.mine.near(P.x, P.z, P.ry); if (!v) return;
-    if (V.mine.hit(v, PICKS[own.pick - 1].power, P)) { const n = put(own, v.kind, ORES[v.kind].n); sound.crack(); people.pop(cam, v.x, v.y + 1.5, v.z, `${ORES[v.kind].name} +${n}`); store.after(); } else sound.pick();
+    if (!swinging()) { if (using) press(); return; } if (struck || clock - act!.at < HIT_AT) return; struck = true;
+    if (act!.k === 'chop') { const t = V.woods.near(P.x, P.z, P.ry); if (!t) return; if (V.woods.hit(t, P)) gain('wood', TREE.n); else sound.chop(); return; }
+    const v = V.mine.near(P.x, P.z, P.ry); if (!v) return; if (V.mine.hit(v, PICKS[own.pick - 1].power, P)) gain(v.kind, ORES[v.kind].n); else sound.pick();
   };
-  use.addEventListener('pointerdown', (e) => { e.preventDefault(); using = at === 'vein'; press(); }); use.addEventListener('click', (e) => { if (!e.detail) press(); });
+  use.addEventListener('pointerdown', (e) => { e.preventDefault(); using = at !== 'shop'; press(); }); use.addEventListener('click', (e) => { if (!e.detail) press(); });
   for (const k of ['pointerup', 'pointercancel', 'blur']) addEventListener(k, () => { using = false; });
 
   // ---------- lobby ----------
@@ -150,7 +157,7 @@ function start() {
     mem.set('village.name', nameIn.value.trim()); tag.textContent = nameIn.value.trim(); tag.hidden = !tag.textContent;
     nameIn.blur(); setEdit(false); mode = 'play'; document.body.classList.add('play'); title.mesh.visible = false;
     P.ry = spin; spin = spinV = 0; eye = 0; lens(); view.yaw = 0; view.pitch = 0.3; view.dist = back = size.h > size.w ? 9 : 7; glide(); canvas.focus(); join();
-    if (!own.pick) note('앞쪽 상점에서 아기 곡괭이를 사면 산속 광산에서 캘 수 있어요');
+    if (!own.pick) note('왼쪽 앞 상점에서 나무 곡괭이와 나무 도끼를 살 수 있어요');
   };
   const toLobby = () => {
     act = null; using = false; panel.close(); part(); if (locked()) document.exitPointerLock(); eye = 0;
@@ -202,7 +209,7 @@ function start() {
   };
 
   // ---------- input ----------
-  const keys = new Set<string>(), joy = { id: -1, x: 0, y: 0, ox: 0, oy: 0 }, drag = { id: -1, x: 0, y: 0 };
+  const keys = new Set<string>(), joy = { id: -1, x: 0, y: 0, ox: 0, oy: 0 }, drag = { id: -1, x: 0, y: 0, x0: 0, y0: 0, t: 0 };
   const typing = (e: Event) => e.target instanceof HTMLInputElement;
   const hop = () => { if (mode !== 'play') return; if (act?.seat || act?.k === 'ground' || act?.k === 'lie') { stop(); return; } if (!P.air) { act = null; P.vy = 5.4; P.air = true; sound.jump(); } };
   addEventListener('keydown', (e) => {
@@ -212,7 +219,7 @@ function start() {
     if (e.target instanceof HTMLButtonElement && (e.code === 'Space' || e.code === 'Enter')) return;
     if (!e.repeat) {
       if (wheel.open && wheel.key(e.code)) return;
-      if (e.code === 'KeyE') { openPanel(() => wheel.toggle('e')); return; } if (e.code === 'KeyR') { openPanel(() => wheel.toggle('d')); return; }
+      if (e.code === 'KeyE') { openPanel(() => store.bag()); return; } if (e.code === 'KeyR') { openPanel(() => wheel.toggle()); return; }
       if (e.code === 'KeyI') { openPanel(() => settings.toggle()); return; } if (e.code === 'KeyC') { openPanel(() => photo.shoot()); return; }
       if (e.code === 'KeyF') { document.querySelector<HTMLElement>('.w-fs')?.click(); return; }
       if (e.code === 'KeyM') { mic(!net?.micOn); return; }
@@ -229,11 +236,11 @@ function start() {
   const dropStick = () => { joy.id = -1; joy.x = joy.y = 0; stick.hidden = true; };
   canvas.addEventListener('pointerdown', (e) => {
     if (document.activeElement instanceof HTMLElement && document.activeElement !== canvas) document.activeElement.blur();
-    canvas.setPointerCapture(e.pointerId);
+    if (!locked()) canvas.setPointerCapture(e.pointerId); // throws while the mouse is locked, and every click after that was lost
     if (mode === 'play' && e.pointerType !== 'mouse' && joy.id < 0 && e.clientX < size.w * 0.45) { Object.assign(joy, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 }); stick.hidden = false; stick.style.left = e.clientX + 'px'; stick.style.top = e.clientY + 'px'; (stick.firstElementChild as HTMLElement).style.translate = '0 0'; return; }
-    if (mode === 'play' && e.pointerType === 'mouse' && e.button === 0 && at) { using = at === 'vein'; press(); if (panel.open) return; }
+    if (mode === 'play' && e.pointerType === 'mouse' && e.button === 0 && at) { using = at !== 'shop'; press(); if (panel.open) return; }
     if (mode === 'play' && e.pointerType === 'mouse' && !locked()) lock();
-    if (drag.id < 0) Object.assign(drag, { id: e.pointerId, x: e.clientX, y: e.clientY });
+    if (drag.id < 0) Object.assign(drag, { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: e.timeStamp });
   });
   const turn = (dx: number, dy: number, k: number) => { k *= prefs.sens; view.yaw -= dx * 0.0055 * k; view.pitch = clamp(view.pitch + dy * 0.004 * k * (prefs.invY ? -1 : 1), eye === 2 ? -1.35 : -0.12, eye === 2 ? 1.35 : 1.25); };
   addEventListener('mousemove', (e) => { if (mode === 'play' && locked()) turn(clamp(e.movementX, -160, 160), clamp(e.movementY, -160, 160), 0.5); });
@@ -248,7 +255,8 @@ function start() {
     }
   });
   const up = (e: PointerEvent) => { if (e.pointerId === joy.id) dropStick(); if (e.pointerId === drag.id) drag.id = -1; };
-  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  // a quick tap on the village does what the button says
+  canvas.addEventListener('pointerup', (e) => { const tap = e.pointerId === drag.id && e.pointerType !== 'mouse' && e.timeStamp - drag.t < 260 && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 10; up(e); if (tap && at) press(); }); canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (mode === 'play') view.dist = clamp(view.dist * Math.exp(clamp(e.deltaY, -120, 120) * 0.0012), 3, 16); }, { passive: false });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   jump.addEventListener('pointerdown', (e) => { e.preventDefault(); hop(); }); jump.hidden = $('sit').hidden = !touch; if (touch) document.body.classList.add('touchy');
@@ -294,7 +302,7 @@ function start() {
     me.root.position.set(P.x, P.y, P.z); me.root.rotation.y = mode === 'play' ? P.ry : spin; me.pose(t, mode === 'play' ? P.speed : 0, P.air, dt, act?.k, act ? t - act.at : 0); me.blink(t); me.talk(net?.level ?? 0, dt); if (mode === 'play' && eye === 2 && !falling) me.inside(view.pitch);
     if (act?.k === 'clap') { const n = Math.floor((t - act.at) / 0.26); if (n !== claps) { claps = n; sound.clap(); } }
     V.update(t, dt, P); if (mode === 'play') mining(); look1(); clerk.pose(t, 0, false, dt, Math.hypot(P.x - stand.x, P.z - stand.z) < 7 && t % 7 < 2.4 && mode === 'play' ? 'hello' : null, t % 7); clerk.blink(t + 1.7);
-    if (mode === 'play') playCam(dt); else lobbyCam(t);
+    if (mode === 'play') { playCam(dt); V.woods.veil(cam.position, head.set(P.x, P.y + 1.1, P.z)); } else lobbyCam(t);
     look0.position.copy(want); look0.up.set(0, 1, 0); q.setFromRotationMatrix(new THREE.Matrix4().lookAt(want, aim, look0.up));
     if (blend < 1) { blend = Math.min(1, blend + dt / 0.9); const k = blend * blend * (3 - 2 * blend); cam.position.lerpVectors(from.p, want, k); cam.quaternion.slerpQuaternions(from.q, q, k); } else { cam.position.copy(want); cam.quaternion.copy(q); }
     // while dressing up, the character moves out from under the panel
@@ -314,7 +322,7 @@ function start() {
   renderer.setAnimationLoop((now: number) => { const dt = clamp((now - last) / 1000, 0, 0.05); last = now; frame(now / 1000, dt); if (document.body.classList.contains('boot')) document.body.classList.remove('boot'); });
   document.fonts?.ready.then(resize);
   if (new URLSearchParams(location.search).has('enter')) { enter(); blend = 1; }
-  (window as unknown as Record<string, unknown>).village = { P, view, me, enter, toLobby, setEdit, renderer, people, doAct, sit, nextView, get act() { return act; }, get eye() { return eye; }, get net() { return net; }, get safety() { return S.store?.safety; }, get mode() { return mode; }, own, press, mine: V.mine, store, cam, sun: V.sun, get look() { return look; } };
+  (window as unknown as Record<string, unknown>).village = { P, view, me, enter, toLobby, setEdit, renderer, people, doAct, sit, nextView, get act() { return act; }, get eye() { return eye; }, get net() { return net; }, get safety() { return S.store?.safety; }, get mode() { return mode; }, own, press, mine: V.mine, woods: V.woods, store, cam, sun: V.sun, get look() { return look; } };
 }
 
 canvas.tabIndex = -1;

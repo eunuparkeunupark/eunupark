@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { HOUSES, MINE, Walls, canStand, floor, ground, inMine } from '../src/low/land';
 import { ORES, VEINS } from '../src/low/mine';
 import { doorOf } from '../src/low/places';
-import { PICKS, START, buy, cleanBag, put, room, sell, used } from '../src/play/bag';
+import { Group, Vector3 } from 'three';
+import { Lump } from '../src/low/kit';
+import { TREE, makeWoods } from '../src/low/woods';
+import { AXES, GOODS, PICKS, START, buy, cleanBag, put, sell, short } from '../src/play/bag';
 
 describe('the mine', () => {
   const w = new Walls();
@@ -18,14 +21,26 @@ describe('the mine', () => {
   it('the counter of the shop is on open ground near the square', () => { const d = doorOf('shop', HOUSES, 0, 1.6); expect(canStand(d.x, d.z)).toBe(true); expect(Math.hypot(d.x, d.z)).toBeLessThan(16); });
 });
 
-describe('the bag', () => {
-  it('starts with enough for the baby pickaxe, and buys only what is better and affordable', () => {
-    const b = cleanBag(null); expect(b.coins).toBe(START); expect(buy(b, 'pick', 2)).toBe(false); expect(buy(b, 'pick', 1)).toBe(true); expect(b).toMatchObject({ coins: START - PICKS[0].price, pick: 1 }); expect(buy(b, 'pick', 1)).toBe(false); expect(buy(b, 'pick', 9)).toBe(false);
+describe('what I own', () => {
+  it('the coins you start with buy both wooden tools, and only what is better and affordable', () => {
+    const b = cleanBag(null); expect(b.coins).toBe(START); expect(START).toBe(PICKS[0].price + AXES[0].price); expect(buy(b, 'pick', 2)).toBe(false); expect(buy(b, 'pick', 1)).toBe(true); expect(buy(b, 'axe', 1)).toBe(true); expect(b).toMatchObject({ coins: 0, pick: 1, axe: 1 }); for (const [k, n] of [['pick', 1], ['axe', 1], ['pick', 9], ['axe', 2]] as const) expect(buy(b, k, n)).toBe(false);
   });
-  it('holds what fits, sells it, and pays for the next pickaxe', () => {
-    const b = cleanBag({ coins: 0, pick: 1 }); expect(put(b, 'gold', 99)).toBe(15); expect(room(b)).toBe(0); expect(put(b, 'coal', 1)).toBe(0); expect(sell(b, 'all')).toBe(450); expect(used(b)).toBe(0); expect(buy(b, 'pick', 2)).toBe(true); expect(buy(b, 'bag', 1)).toBe(true); expect(b).toMatchObject({ coins: 80, pick: 2, bag: 1 });
+  it('never fills up, sells, and pays for the next pickaxe', () => {
+    const b = cleanBag({ coins: 0, pick: 1 }); for (let i = 0; i < 300; i++) put(b, 'wood', 3); put(b, 'gold', 9); expect(b.goods.wood).toBe(900); expect(sell(b, 'wood')).toBe(900 * GOODS.wood.price); expect(b.goods).toMatchObject({ wood: 0, gold: 9 }); expect(sell(b, 'all')).toBe(9 * GOODS.gold.price); expect(buy(b, 'pick', 2)).toBe(true); expect(b.pick).toBe(2);
   });
-  it('broken saves are cleaned and never leave you stuck', () => {
-    expect(cleanBag({ coins: -5, pick: 99, bag: 'x', ores: { gold: 1e9, stone: NaN } })).toMatchObject({ coins: 0, pick: 3, bag: 0, ores: { gold: 999, stone: 0 } }); expect(cleanBag({ coins: 3 }).coins).toBe(PICKS[0].price); expect(cleanBag('hi').coins).toBe(START);
+  it('big numbers are cut short', () => { for (const [n, s] of [[0, '0'], [100, '100'], [999, '999'], [1000, '1K'], [1300, '1.3K'], [1999, '1.9K'], [10000, '10K'], [12345, '12.3K'], [123456, '123K'], [2500000, '2.5M'], [4e9, '4B']] as const) expect(short(n)).toBe(s); });
+  it('older and broken saves are read, a bag bought before is paid back, and you are never stuck', () => {
+    expect(cleanBag({ coins: -5, pick: 99, axe: 'x', ores: { gold: 1e15, stone: NaN, coal: 7 } })).toMatchObject({ coins: 0, pick: 3, axe: 0, goods: { gold: 1e12, stone: 0, coal: 7, wood: 0 } }); expect(cleanBag({ coins: 5, pick: 1, bag: 1 })).toMatchObject({ coins: 125, pick: 1 }); expect(cleanBag({ coins: 3 }).coins).toBe(PICKS[0].price); expect(cleanBag('hi').coins).toBe(START);
+    const b = cleanBag(null); buy(b, 'axe', 1); put(b, 'wood', 5); expect(cleanBag(JSON.parse(JSON.stringify(b)))).toEqual(b);
+  });
+});
+
+describe('the trees', () => {
+  it('one comes down after enough blows, is out of reach, and grows back whole', () => {
+    const L = new Lump(1), at = (x: number) => { const from = L.count; L.at({ at: [x, ground(x, 30), 30] }, () => L.cyl(0.2, 0.2, 2, 6, '#885533').blob(1, 1, 0.1, '#6fb04a', { at: [0, 2.3, 0] })); return { x, z: 30, s: 1, r: 0.28, leaf: '#6fb04a', from, to: L.count }; }, list = [at(2), at(8)], mesh = L.mesh(), walls = new Walls(), w = makeWoods(new Group(), mesh, list, walls), p = mesh.geometry.attributes.position, was = p.array.slice(), me = { x: 2, z: 31 }; w.update(1, 0.02);
+    expect(w.near(2, 31, 0)).toBe(null); const t = w.near(2, 31, Math.PI)!; expect(t.x).toBe(2); for (let i = 1; i < TREE.hits; i++) expect(w.hit(t, me)).toBe(false); expect(w.hit(t, me)).toBe(true); expect(w.hit(t, me)).toBe(false); expect(w.near(2, 31, Math.PI)).toBe(null);
+    for (let i = 0; i < p.count; i++) expect(p.getY(i) === 0 && p.getX(i) === 0).toBe(i < list[0].to); // only that one left the big mesh
+    for (let i = 0; i < 200; i++) w.update(1 + i * 0.02, 0.02); expect(w.trees[0].m!.visible).toBe(false); expect(w.trees[0].stump!.visible).toBe(true); w.update(2 + TREE.back, 0.02); for (let i = 0; i < 99; i++) w.update(3 + TREE.back, 0.02); expect(w.near(2, 31, Math.PI)).toBe(t); expect(w.trees[0].stump!.visible).toBe(false); expect(w.trees[0].m).toBe(null); for (let i = 0; i < p.array.length; i++) expect(p.array[i]).toBeCloseTo(was[i], 4); // and is part of the big mesh again
+    const t2 = w.trees[1]; w.veil(new Vector3(8, t2.y + 3, 24), new Vector3(8, t2.y + 1.3, 31)); w.update(200, 0.02); expect(t2.crown.opacity).toBeLessThan(1); w.veil(new Vector3(30, 5, 30), new Vector3(30, 1, 34)); for (let i = 0; i < 60; i++) w.update(201, 0.05); expect(t2.m).toBe(null);
   });
 });

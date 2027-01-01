@@ -5,7 +5,7 @@ export interface Spot { x: number; z: number; r: number }
 /** houses face the square; w x d is the footprint */
 export interface HouseDef extends Spot { w: number; d: number; h: number; roof: string; wall: string; side?: boolean; tall?: boolean; /** one of the village's places instead of a home */ place?: PlaceId }
 export type PlaceId = 'shop' | 'workshop' | 'realty' | 'armory' | 'box' | 'factory' | 'farm';
-export const PLACE_NAMES: Record<PlaceId | 'mine', string> = { shop: '상점', workshop: '공방', realty: '부동산', armory: '무기고', box: '창고', factory: '공장', farm: '농장', mine: '광산' };
+export const PLACE_NAMES: Record<Exclude<PlaceId, 'box'> | 'mine', string> = { shop: '상점', workshop: '공방', realty: '부동산', armory: '무기고', factory: '공장', farm: '농장', mine: '광산' };
 export const HOUSES: HouseDef[] = [
   { x: 0, z: -19, r: 6.6, w: 7.6, d: 5.6, h: 3.9, roof: '#b8452f', wall: '#f3e7cd', side: true, tall: true },
   { x: -13, z: -10.5, r: 5.2, w: 6.4, d: 4.4, h: 3.3, roof: '#c9483b', wall: '#b5654a', place: 'shop' },
@@ -96,12 +96,12 @@ export const floor = (x: number, z: number) => {
 };
 
 /** things you bump into; h = how tall (the camera only cares about tall ones) */
-export type Solid = { x: number; z: number; r: number; h: number; leaf?: number } | { x: number; z: number; w: number; d: number; ry: number; h: number };
+export type Solid = { x: number; z: number; r: number; h: number } | { x: number; z: number; w: number; d: number; ry: number; h: number };
 const BODY = 0.34;
 export class Walls {
   private cells = new Map<string, Solid[]>();
   add(s: Solid) {
-    const r = 'r' in s ? Math.max(s.r, s.leaf ?? 0) : Math.hypot(s.w, s.d) / 2, c = 4;
+    const r = 'r' in s ? s.r : Math.hypot(s.w, s.d) / 2, c = 4;
     for (let i = Math.floor((s.x - r - 1) / c); i <= Math.floor((s.x + r + 1) / c); i++)
       for (let j = Math.floor((s.z - r - 1) / c); j <= Math.floor((s.z + r + 1) / c); j++) {
         const k = i + ',' + j, a = this.cells.get(k); if (a) a.push(s); else this.cells.set(k, [s]);
@@ -128,13 +128,11 @@ export class Walls {
     }
     return [x, z];
   }
-  /** is this point inside something tall? (camera)
-   *  leaf = the crown of a tree: in the way of the camera, not of feet */
+  /** is this point inside something tall? (camera; leaves turn see-through instead, see woods.ts) */
   inside(x: number, y: number, z: number, pad: number) {
     if (inRock(x, y, z, pad)) return true;
     for (const s of this.near(x, z)) {
       if (s.h < 2 || y > ground(s.x, s.z) + s.h) continue;
-      if ('r' in s && s.leaf) { if (y > ground(s.x, s.z) + s.h * 0.3 && Math.hypot(x - s.x, z - s.z) < s.leaf) return true; continue; }
       if ('r' in s) { if (s.r > 1 && Math.hypot(x - s.x, z - s.z) < s.r + pad) return true; continue; }
       const c = Math.cos(s.ry), q = Math.sin(s.ry), dx = x - s.x, dz = z - s.z;
       if (Math.abs(dx * c - dz * q) < s.w / 2 + pad && Math.abs(dx * q + dz * c) < s.d / 2 + pad) return true;
