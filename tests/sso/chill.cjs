@@ -713,7 +713,9 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
     rec('C49 유튜브 검색: 말로 찾아 길이·조회수 카드로, 이상한 값·태그는 막음, 같은 말은 한 번만 물음, 누르면 모두에게 틀고 + 는 다음 영상, 안 되면 까닭과 YouTube 링크', res === '<img src=x onerror=1> 노래/1:02:03/채널 · 조회수 1.2만회|둘/1:01/0' && once === '아이유 좋은날' && play && q && /연결되지 않았어요/.test(off) && /youtube\.com\/results\?search_query=/.test(off) && !errors.length, { res, once, play, q, off, errors });
     await ctx.close(); }
   // 지렁이 게임·줄넘기: 규칙(가짜 시계) + 캠으로 뛴 것 재기 + 두 탭에서, 크게 보기
+  // 뛴 것은 아래에서 직접 넣으므로 몸 찾기 모델은 받지 않는다(GPU 없는 CI 에서 화면이 몇 초씩 멈춰 시간을 넘김)
   { const ctx = await browser.newContext({ viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true, permissions: ['microphone', 'camera'] }); const errors = [];
+    await ctx.route(/cdn\.jsdelivr\.net|storage\.googleapis\.com/, (r) => r.abort());
     const open = async (n) => { const p = await ctx.newPage(); p.on('pageerror', (e) => errors.push(e.message)); await p.goto('http://127.0.0.1:8784/?r=snake2345ab&name=' + n); await p.waitForFunction(() => window.__chill); await p.waitForTimeout(300); await p.click('#enter .en-go'); await p.waitForFunction(() => document.getElementById('enter').hidden); return p; };
     const a = await open('Kim');
     const r = await a.evaluate(async () => {
