@@ -55,7 +55,7 @@ function makeGround() {
     for (let l = 0; l < LAYER.length; l++) { const d = down(p, l), e = down(q, l), col = LAYER[l][3]; side(b, a, d, col); side(b, d, e, col); a = d; b = e; }
     side(b, a, tip, '#5b5650');
   }
-  return L.mesh(true, true);
+  return L.cells(24);
 }
 
 // ---------- buildings ----------
@@ -173,9 +173,10 @@ export function buildVillage(opts: { light: boolean }) {
   dome.scale.setScalar(290); dome.renderOrder = -1; scene.add(dome);
   const sun = new THREE.DirectionalLight('#fff3dc', 2.35); sun.castShadow = true;
   sun.shadow.mapSize.setScalar(opts.light ? 1024 : 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06;
-  Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 120 });
+  Object.assign(sun.shadow.camera, { near: 1, far: 120 });
   scene.add(sun, sun.target, new THREE.HemisphereLight('#e9f3ff', '#c3c29a', 1.95));
-  scene.add(makeGround());
+  sun.position.set(24, 46, 30); // the way it shines; play/gfx.ts moves it along with us
+  const still = new THREE.Group(); still.add(makeGround()); scene.add(still); // never moves: its shadows are drawn once and kept
 
   const L = new Lump(40), seats: Seat[] = [], places = new THREE.Group(); scene.add(places);
   /** two places side by side; (x, z) is the middle of the seat, `out` how far it sits from there towards the front */
@@ -259,7 +260,7 @@ export function buildVillage(opts: { light: boolean }) {
     for (const s of [-1, 1]) for (const y of [0.3, 0.62]) L.box(2.2, 0.1, 0.05, '#fbf7ee', { at: [s * 2.42, y, h.d / 2 + 2.3] });
   });
   for (const h of [HOUSES[5], HOUSES[9], HOUSES[10]]) { const ry = faceSquare(h.x, h.z), o = h.d / 2 + 2.3; for (const s of [-1, 1]) walls.add({ x: h.x + s * 2.42 * Math.cos(ry) + o * Math.sin(ry), z: h.z - s * 2.42 * Math.sin(ry) + o * Math.cos(ry), w: 2.2, d: 0.14, ry, h: 1 }); }
-  scene.add(L.mesh());
+  still.add(L.cells(24));
 
   // things that move
   const N = smokeAt.length * 5, smoke = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.42, 0), new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#aab4bd', emissiveIntensity: 0.5, flatShading: true, transparent: true, opacity: 0.9 }), N);
@@ -297,9 +298,6 @@ export function buildVillage(opts: { light: boolean }) {
       s.legs.forEach((l, i) => (l.rotation.x = Math.sin(s.step + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.5));
     }
     for (const s of flock) { s.g.position.set(s.x, ground(s.x, s.z), s.z); s.g.rotation.y = s.ry; }
-    // the sun's shadow box follows whoever we watch, in whole texels so edges don't crawl
-    const q = 60 / sun.shadow.mapSize.x, fx2 = Math.round(me.x / q) * q, fz2 = Math.round(me.z / q) * q;
-    sun.target.position.set(fx2, 0, fz2); sun.position.set(fx2 + 24, 46, fz2 + 30);
   };
-  return { scene, walls, sun, seats, mine, update, FLAT, PATHS };
+  return { scene, walls, sun, still, seats, mine, update, FLAT, PATHS };
 }

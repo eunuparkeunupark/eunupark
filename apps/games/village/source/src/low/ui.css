@@ -104,6 +104,8 @@ body.net:not(.touchy) #chat { bottom: calc(18px + env(safe-area-inset-bottom, 0p
 #settings { background: rgba(0,0,0,.28); } .sp { width: min(400px, 100%); max-height: calc(100dvh - 28px); overflow: auto; padding: 20px 22px; background: #fff; border-radius: 20px; box-shadow: var(--w-sh-pop); }
 .sp h2 { margin: 0; font-size: 20px; } .sp h3 { margin: 16px 0 4px; font-size: 13px; color: #6b6f76; } .sp label { display: flex; align-items: center; gap: 12px; min-height: 38px; font-size: 15px; } .sp label span { flex: 1; } .sp input[type=range] { width: 42%; accent-color: #16181d; } .sp input[type=checkbox] { width: 20px; height: 20px; accent-color: #16181d; } .sp em { width: 44px; text-align: right; font-style: normal; font-size: 13px; color: #6b6f76; }
 .sp select { max-width: 55%; height: 36px; padding: 0 8px; border: 1px solid var(--w-border); border-radius: 10px; background: #fff; font: 500 14px var(--w-font); color: #16181d; } .sp-a { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; } .sp-a .w-primary { margin-left: auto; }
+.sp-i { margin: 4px 0 0; font-size: 13px; color: #6b6f76; }
+#perf { position: fixed; z-index: 6; left: 50%; top: calc(var(--w-header-h) + env(safe-area-inset-top, 0px)); translate: -50% 0; padding: 5px 12px; background: #fff; border-radius: 10px; box-shadow: var(--w-sh-1); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 #photo { background: rgba(0,0,0,.45); align-content: center; gap: 16px; } #photo canvas { max-width: min(86vw, 1100px); max-height: 70vh; box-shadow: var(--w-soft-pop); rotate: -1.2deg; } #photo div { display: flex; gap: 8px; } #photo .on { box-shadow: 0 0 0 2px #16181d; }
 
 /* ---------- mining and the shop ---------- */
