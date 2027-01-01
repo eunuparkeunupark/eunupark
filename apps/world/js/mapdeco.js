@@ -2,110 +2,11 @@
 // 길가 소품(쓰레기통·음수대·자전거 거치대·안내판·볼라드), 생울타리·관목·바위. 모두 정적이라 map 의 statics 에 넣어 bake 된다.
 import * as THREE from 'three';
 import { Q } from './quality.js';
-import { mk, lit, at, rng, canvasTex, boxGeo, icoGeo } from './gfx.js';
+import { mk, lit, at, rng, canvasTex, boxGeo } from './gfx.js';
+import { Patch, LEAF } from './parkkit.js';
 
 const MOBILE = Q.tex < 2048;
 export const lathe = (pts, seg = 48) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
-const hsl = (h, s, l) => `hsl(${h},${s}%,${l}%)`;
-
-// 고리 모양 블록 하나(가운데 c, 반지름 r0~r1, 각 a0~a1, 줄눈 g px)
-function sett(x, c, s, r0, r1, a0, a1, g) {
-  const ga = g / Math.max(1, r1 * s);
-  x.beginPath(); x.arc(c, c, r1 * s - g / 2, a0 + ga, a1 - ga); x.arc(c, c, r0 * s + g / 2, a1 - ga, a0 + ga, true); x.closePath(); x.fill();
-}
-
-// 분수 광장(반지름 R): 화강암 사각 돌을 동심원으로, 2m 마다 짙은 띠, 바깥 테 짙은 화강암
-export function plazaTexture(R, r0 = 4.6, lazy = false) {
-  const W = MOBILE ? 1024 : 2048;
-  return canvasTex(W, W, (x, w) => {
-    const c = w / 2, s = c / R, r = rng(41);
-    x.fillStyle = '#7d756b'; x.fillRect(0, 0, w, w);
-    const band = (rr) => Math.abs(((rr - r0) % 2.1) - 1.95) < 0.17;
-    for (let rr = r0; rr < R - 0.6; rr += 0.3) {
-      const n = Math.max(8, Math.round((2 * Math.PI * (rr + 0.15)) / 0.45)), off = r() * 6;
-      for (let i = 0; i < n; i++) {
-        const a0 = off + (i / n) * Math.PI * 2, a1 = off + ((i + 1) / n) * Math.PI * 2;
-        x.fillStyle = band(rr) ? hsl(25, 8, 38 + r() * 8) : hsl(30 + r() * 14, 8 + r() * 10, 62 + r() * 12);
-        sett(x, c, s, rr, rr + 0.3, a0, a1, 2);
-      }
-    }
-    // 분수 둘레 띠 + 바깥 테두리(짙은 화강암 두 줄)
-    for (const [a, b, l] of [[r0, r0 + 0.35, 34], [R - 0.6, R - 0.3, 30], [R - 0.3, R, 40]]) {
-      const n = Math.round((2 * Math.PI * b) / 0.6);
-      for (let i = 0; i < n; i++) { x.fillStyle = hsl(28, 6, l + r() * 6); sett(x, c, s, a, b, (i / n) * Math.PI * 2, ((i + 1) / n) * Math.PI * 2, 2); }
-    }
-    // 낡은 얼룩
-    for (let i = 0; i < 90; i++) { const px = r() * w, py = r() * w, rr = 10 + r() * 60, g = x.createRadialGradient(px, py, 0, px, py, rr); g.addColorStop(0, `rgba(60,50,40,${0.05 + r() * 0.06})`); g.addColorStop(1, 'rgba(60,50,40,0)'); x.fillStyle = g; x.fillRect(px - rr, py - rr, rr * 2, rr * 2); }
-  }, { lazy });
-}
-
-// 책상 광장(반지름 R): 붉은 벽돌 헤링본 + 책상 밑 화강암 원판(테두리 두 줄) + 바깥 세운 벽돌 테
-export function deskPlazaTexture(R, desks) {
-  const W = MOBILE ? 1024 : 2048;
-  return canvasTex(W, W, (x, w) => {
-    const c = w / 2, s = c / R, r = rng(43);
-    // 헤링본(벽돌 0.2×0.1m): 가로 벽돌 (k,k)u + 세로 벽돌 한 쌍을 (2u,-2u) 간격으로, 45도 돌려 깐다
-    const u = 0.1 * s, N = Math.ceil(w / u);
-    x.fillStyle = '#6e4a3a'; x.fillRect(0, 0, w, w);
-    x.save(); x.translate(c, c); x.rotate(Math.PI / 4);
-    for (let k = -N; k <= N; k++) for (let m = -N; m <= N; m++) {
-      const px = (k + 2 * m) * u, py = (k - 2 * m) * u;
-      if (px * px + py * py > w * w * 0.27) continue; // 둥근 광장 밖은 안 보인다
-      x.fillStyle = hsl(10 + r() * 10, 45 + r() * 15, 34 + r() * 12); x.fillRect(px + 0.8, py + 0.8, 2 * u - 1.6, u - 1.6);
-      x.fillStyle = hsl(10 + r() * 10, 45 + r() * 15, 34 + r() * 12); x.fillRect(px + 0.8, py + u + 0.8, u - 1.6, 2 * u - 1.6);
-    }
-    x.restore();
-    const ring = (cx, cy, rr, wdt, col) => { x.strokeStyle = col; x.lineWidth = wdt * s; x.beginPath(); x.arc(cx, cy, rr * s, 0, Math.PI * 2); x.stroke(); };
-    for (const [dx, dz] of desks) {
-      const cx = c + dx * s, cy = c + dz * s;
-      x.fillStyle = '#c9c1b2'; x.beginPath(); x.arc(cx, cy, 2.15 * s, 0, Math.PI * 2); x.fill();
-      // 원판도 돌 조각(동심 두 줄)
-      for (const [a, b] of [[0, 1.2], [1.2, 1.75]]) { const n = b < 1.3 ? 10 : 18; for (let i = 0; i < n; i++) { x.fillStyle = hsl(35, 10, 70 + r() * 10); x.save(); x.translate(cx - c, cy - c); sett(x, c, s, a, b, (i / n) * 6.283, ((i + 1) / n) * 6.283, 2); x.restore(); } }
-      ring(cx, cy, 1.95, 0.4, '#5f5a52'); ring(cx, cy, 2.15, 0.06, '#3f3a34');
-    }
-    // 바깥 테: 세운 벽돌(soldier course) + 화강암 줄
-    const n = Math.round((2 * Math.PI * R) / 0.1);
-    for (let i = 0; i < n; i++) { x.fillStyle = hsl(8 + r() * 8, 40, 28 + r() * 8); sett(x, c, s, R - 0.75, R - 0.35, (i / n) * 6.283, ((i + 1) / n) * 6.283, 1.5); }
-    ring(c, c, R - 0.18, 0.36, '#9d958a');
-    for (let i = 0; i < 70; i++) { const px = r() * w, py = r() * w, rr = 10 + r() * 50, g = x.createRadialGradient(px, py, 0, px, py, rr); g.addColorStop(0, 'rgba(40,30,25,.07)'); g.addColorStop(1, 'rgba(40,30,25,0)'); x.fillStyle = g; x.fillRect(px - rr, py - rr, rr * 2, rr * 2); }
-  }, { lazy: true }); // 스폰에서 안 보이는 먼 광장: 처음 보일 때 그린다
-}
-
-// 판석 길(가로 = 길 폭 전체, 세로 = 3m): 줄마다 높이가 다른 사각 판석, 짙은 줄눈. 세로로 이어진다
-export function flagTexture() {
-  return canvasTex(256, 256, (x, w, h) => {
-    const r = rng(47);
-    x.fillStyle = '#857a6a'; x.fillRect(0, 0, w, h);
-    const rows = []; let tot = 0; while (tot < h) { const rh = 34 + r() * 30; rows.push(rh); tot += rh; }
-    const k = h / tot; let y = 0;
-    for (const rh0 of rows) {
-      const rh = rh0 * k; let xx = -r() * 40;
-      while (xx < w) {
-        const sw = 50 + r() * 70, v = r();
-        x.fillStyle = hsl(32 + r() * 10, 10 + r() * 10, 62 + v * 14); x.fillRect(xx + 2, y + 2, sw - 4, rh - 4);
-        // 결·얼룩
-        for (let i = 0; i < 6; i++) { x.fillStyle = r() < 0.5 ? 'rgba(255,255,255,.08)' : 'rgba(60,50,40,.08)'; x.fillRect(xx + 2 + r() * (sw - 8), y + 2 + r() * (rh - 8), 2 + r() * 10, 1 + r() * 3); }
-        xx += sw;
-      }
-      y += rh;
-    }
-    // 가장자리 한 줄은 작은 돌(경계석 안쪽)
-    for (const ex of [0, w - 14]) for (let yy = 0; yy < h; yy += 16) { x.fillStyle = hsl(30, 8, 48 + r() * 10); x.fillRect(ex + 1, yy + 1, 12, 14); }
-  }, { repeat: [1, 1] });
-}
-
-// 분수 수반 바닥: 청록 모자이크 + 동심 띠
-export function basinTexture() {
-  return canvasTex(512, 512, (x, w) => {
-    const c = w / 2, r = rng(53), s = c / 4.0;
-    x.fillStyle = '#2f5d63'; x.fillRect(0, 0, w, w);
-    for (let rr = 0.9; rr < 4.0; rr += 0.16) {
-      const n = Math.round((2 * Math.PI * rr) / 0.16), band = Math.round(rr / 0.16) % 7 === 0;
-      for (let i = 0; i < n; i++) { x.fillStyle = band ? hsl(42, 40, 60 + r() * 10) : hsl(178 + r() * 20, 30 + r() * 20, 34 + r() * 14); sett(x, c, s, rr, rr + 0.16, (i / n) * 6.283, ((i + 1) / n) * 6.283, 1.5); }
-    }
-  });
-}
-
 // 책상 상판: 밝은 대리석 + 가운데 체스판 상감 + 테두리 띠
 export function deskTopTexture() {
   return canvasTex(512, 512, (x, w) => {
@@ -210,9 +111,9 @@ export function makeProps(iron) {
       const g = new THREE.Group();
       g.add(mk(lathe([[0, 0], [0.32, 0], [0.32, 0.12], [0.2, 0.2], [0.18, 0.32], [0.3, 0.42], [0.5, 0.6], [0.56, 0.72], [0.52, 0.76], [0, 0.7]], 28), stoneM));
       const soil = mk(new THREE.CylinderGeometry(0.5, 0.5, 0.04, 20), lit('#4a3423')); soil.position.y = 0.73; g.add(soil);
-      const bush = mk(icoGeo(0.45, 1), lit('#3f7f3a')); bush.scale.y = 0.6; bush.position.y = 0.88; g.add(bush);
-      const r = rng(61 + flowers.length);
-      for (let i = 0; i < 14; i++) { const a = r() * 6.28, d = r() * 0.38, b = mk(icoGeo(0.06, 0), flowers[Math.floor(r() * flowers.length)]); b.position.set(Math.cos(a) * d, 0.95 + r() * 0.15, Math.sin(a) * d); g.add(b); }
+      const r = rng(61 + flowers.length), L = new Patch(61); L.leaf(0.46, LEAF.bush, 0, 0.86, 0, 0.62).leaf(0.28, '#6fb04a', 0.24, 0.9, 0.16, 0.7, 2);
+      for (let i = 0; i < 12; i++) { const a = r() * 6.28, d = r() * 0.4; L.bloom(Math.cos(a) * d, Math.sin(a) * d, 0.12, flowers[Math.floor(r() * flowers.length)], { size: 0.1, y: 1.06 - d * 0.55, ry: i, rx: Math.sin(a) * d, rz: -Math.cos(a) * d }); }
+      g.add(L.mesh());
       return g;
     },
   };

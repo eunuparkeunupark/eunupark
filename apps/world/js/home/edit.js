@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { Q } from '../quality.js';
 import { lambertize } from '../gfx.js';
-import { ITEMS, CATS, FLOORS, WALLS, WALL_COLORS, ITEM_COLORS, OPENINGS, buildOpening, restZ, ridersOf, buildItem, floorCanvasOf, wallCanvasOf } from '../house/catalog.js';
+import { ITEMS, CATS, FLOORS, WALLS, WALL_COLORS, ITEM_COLORS, OPENINGS, buildOpening, restZ, ridersOf, buildItem } from '../house/catalog.js';
+import { floorCanvas, wallCanvas } from './finish.js';
 import { cross, sub } from '../house/util.js';
 import { CAT, ITEM, FLOOR, WALL, DOOR } from './names.js';
 import { IN, W, H, TI, CEIL, SKIP, DOORS, MAX_ITEMS, MAX_DATA, makeItem, emptyHome, fromPreset, pack, roomAt, roomNames } from './plan.js';
@@ -144,7 +145,7 @@ export function createEdit(A) {
         <button type="button" class="tx" data-e="clear">가구 모두 치우기</button></div>
         <div class="hm-sw">${Object.entries(part === 'fl' ? FLOORS : WALLS).map(([k, v]) => `<button type="button" data-fin="${k}"${f[part] === k ? ' class="on"' : ''}><canvas width="64" height="64"></canvas><span>${(part === 'fl' ? FLOOR : WALL)[k] || v.name}</span></button>`).join('')}</div>
         ${part === 'wf' ? `<div class="hm-cols">${WALL_COLORS.map((c) => `<button type="button" data-wc="${c}" style="--c:${c}" aria-label="${c}"${c === f.wc ? ' class="on"' : ''}></button>`).join('')}</div>` : ''}`;
-      queue = [...listEl.querySelectorAll('[data-fin]')].map((b) => () => { const c = part === 'fl' ? floorCanvasOf(b.dataset.fin, 128) : wallCanvasOf(b.dataset.fin, 128), x = b.querySelector('canvas')?.getContext('2d'); if (!x) return; x.drawImage(c, 0, 0, 64, 64); if (part === 'wf') { x.globalCompositeOperation = 'multiply'; x.fillStyle = st.fin[room].wc; x.fillRect(0, 0, 64, 64); } });
+      queue = [...listEl.querySelectorAll('[data-fin]')].map((b) => () => { const c = part === 'fl' ? floorCanvas(b.dataset.fin, 128) : wallCanvas(b.dataset.fin, 128), x = b.querySelector('canvas')?.getContext('2d'); if (!x) return; x.drawImage(c, 0, 0, 64, 64); if (part === 'wf') { x.globalCompositeOperation = 'multiply'; x.fillStyle = st.fin[room].wc; x.fillRect(0, 0, 64, 64); } });
       return;
     }
     const q = query.trim().toLowerCase().replace(/\s/g, ''), L = q ? all.filter((t) => (nameOf(t) + ITEMS[t].name + (CAT[ITEMS[t].cat] || '')).toLowerCase().replace(/\s/g, '').includes(q)) : all.filter((t) => ITEMS[t].cat === cat || (cat === 'Decor' && ITEMS[t].cat === 'Structure'));

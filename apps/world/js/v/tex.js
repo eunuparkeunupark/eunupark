@@ -1,5 +1,6 @@
 // Village(apps/games/village/source/src/three/tex.ts)에서 타입만 벗겨 옮긴 것. 그림체를 맞추려면 Village 쪽과 같이 고친다.
 import * as THREE from "three";
+import * as CUT from '../cut.js';
 import { rng } from "./kit.js";
 const base = /* @__PURE__ */ new Map();
 const mats = /* @__PURE__ */ new Map();
@@ -199,16 +200,16 @@ const dirt = (x, w, h, r) => {
   }
 };
 const KINDS = {
-  barn: [256, 256, planks("#9A3A26", 7)],
-  wood: [256, 256, planks("#A87444", 6)],
-  darkwood: [256, 256, planks("#5E3F27", 5)],
-  door: [128, 256, planks("#8A5634", 4)],
-  brick: [256, 256, bricks("#A9573B")],
-  stone: [256, 256, stone("#8E8A84")],
-  roofRed: [256, 256, shingles("#B23A2A")],
-  roofBlue: [256, 256, shingles("#2C5C93")],
-  roofSlate: [256, 256, shingles("#5C6168")],
-  stucco: [256, 256, stucco("#F3E2B3")],
+  barn: [256, 256, CUT.paint(CUT.planks, "#b5482f", 6)],
+  wood: [256, 256, CUT.paint(CUT.planks, "#b9824c", 5)],
+  darkwood: [256, 256, CUT.paint(CUT.planks, "#6b472b", 4)],
+  door: [128, 256, CUT.paint(CUT.planks, "#96603a", 4)],
+  brick: [256, 256, CUT.paint(CUT.bricks, "#b5654a", { rows: 6, cols: 3 })],
+  stone: [256, 256, CUT.paint(CUT.slabs, ["#a39b8f", "#b0a89b", "#978f84"], { nx: 3, ny: 4, jitter: 0.6 })],
+  roofRed: [256, 256, CUT.paint(CUT.bricks, "#c8503a", { rows: 6, cols: 4, amp: 0.08 })],
+  roofBlue: [256, 256, CUT.paint(CUT.bricks, "#3f76b5", { rows: 6, cols: 4, amp: 0.08 })],
+  roofSlate: [256, 256, CUT.paint(CUT.bricks, "#6c727b", { rows: 6, cols: 4, amp: 0.08 })],
+  stucco: [256, 256, CUT.paint(CUT.shards, ["#f3e2b3"], 5, 3, 0.025)],
   metal: [256, 128, metal("#AEB6BE")],
   crate: [256, 256, crateDraw("#C4975C")],
   grass: [512, 512, grass("#3E8A37", true)],

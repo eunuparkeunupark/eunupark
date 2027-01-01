@@ -8,6 +8,7 @@
 //   펀치(클릭 → 점수판)·레이싱/격투/댄스(arcadegames.js 화면 게임, 기계 화면에도 그대로)·네컷(사진기 안에서 클릭 → 4장 찍어 세로 사진 띠).
 // 다른 사람에게는 P2P {t:'arc'}: 집게 위치(cl)·가챠 손잡이(gc)·펀치 점수(bx)·누가 하는 중(play).
 import * as THREE from 'three';
+import * as CUT from './cut.js';
 import { flattenSteps } from './aquarium.js';
 import { lotMid, FRONT_X } from './lots.js';
 import { tex, M, box, cyl, plane, frame, rng, glowTex, roomSeen } from './bkit.js';
@@ -45,9 +46,8 @@ const label = (t, { w = 512, h = 128, font = '900 84px Impact, "Arial Black", sa
 const signPlane = (p, t, w, h, x, y, z, o = {}) => { const m = plane(p, w, h, new THREE.MeshBasicMaterial({ map: label(t, o), transparent: true, toneMapped: false, depthWrite: false }), x, y, z, o.ry || 0); m.renderOrder = 3; return m; };
 
 // ── 텍스처 ──
-const carpetTex = () => tex(1024, 1024, (x, w, h) => {
-  const r = rng(11); x.fillStyle = '#120c2c'; x.fillRect(0, 0, w, h);
-  for (let i = 0; i < 14000; i++) { x.fillStyle = `rgba(${r() < 0.5 ? '0,0,0' : '120,100,200'},${0.12 * r()})`; x.fillRect(r() * w, r() * h, 2, 2); }
+const carpetTex = () => tex(1024, 1024, CUT.cut((x, w, h) => {
+  const r = rng(11); CUT.shards(x, w, h, ['#1d1442', '#241a50', '#191038'], 9, 11, 0.03);
   const C = ['#ff2fd6', '#00e5ff', '#ffe600', '#39ff14', '#ff7a1a'];
   x.lineWidth = 7; x.lineCap = 'round';
   for (let i = 0; i < 70; i++) {
@@ -59,8 +59,8 @@ const carpetTex = () => tex(1024, 1024, (x, w, h) => {
     else { x.fillRect(-s * 0.15, -s, s * 0.3, s * 2); x.fillRect(-s, -s * 0.15, s * 2, s * 0.3); }
     x.restore();
   }
-}, [5, 5]);
-const wallTex = (c0, rep) => tex(256, 256, (x, w, h) => { x.fillStyle = c0; x.fillRect(0, 0, w, h); const r = rng(5); for (let i = 0; i < 3000; i++) { x.fillStyle = r() < 0.5 ? `rgba(0,0,0,${0.06 * r()})` : `rgba(255,255,255,${0.05 * r()})`; x.fillRect(r() * w, r() * h, 2, 2); } }, rep);
+}), [5, 5]);
+const wallTex = (c0, rep) => tex(256, 256, CUT.paint(CUT.shards, [c0], 6, 5, 0.04), rep);
 
 // ── 기계: 인형뽑기 ──
 const CLAW_COLS = ['#ff4fa3', '#3ec8ff', '#ffd23e', '#7c5cff', '#39d98a', '#ff7a1a'];
@@ -257,8 +257,9 @@ function buildBooth(sp, lp, m) {
 
 // ── 바깥 ──
 function* exterior(g, dyn) {
-  const wallM = new THREE.MeshStandardMaterial({ map: wallTex(PURPLE, [8, 3]), roughness: 0.75 }), deep = M('#3d2a6e', { rough: 0.6 }), E = W - 0.03;
+  const wallM = new THREE.MeshStandardMaterial({ map: wallTex(PURPLE, [1, 1]), roughness: 0.75 }), deep = M('#3d2a6e', { rough: 0.6 }), E = W - 0.03;
   const WX0 = 3.1, WX1 = 13.4, WY0 = 0.9, WY1 = 3.7;
+  wallM.userData.wuv = [6, 6];
   for (const s of [-1, 1]) { const seg = (a, b, y0, y1) => box(g, b - a, y1 - y0, 0.4, wallM, s * (a + b) / 2, (y0 + y1) / 2, -0.2); seg(DOOR + 0.1, WX0, 0, H); seg(WX1, E, 0, H); seg(WX0, WX1, 0, WY0); seg(WX0, WX1, WY1, H); yield; } yield;
   box(g, 2 * DOOR + 0.2, H - 3.2, 0.4, wallM, 0, 3.2 + (H - 3.2) / 2, -0.2);
   box(g, 0.4, H, D - 0.4, wallM, -E + 0.2, H / 2, -D / 2 - 0.2); box(g, 0.4, H, D - 0.4, wallM, E - 0.2, H / 2, -D / 2 - 0.2); box(g, 2 * E - 0.8, H, 0.4, wallM, 0, H / 2, -D + 0.2);
@@ -298,7 +299,7 @@ function* interior(g, L, M2) {
   const rects = [], seats = [], mach = [];
   const fl = plane(g, 2 * IW, D - 0.8, new THREE.MeshStandardMaterial({ map: carpetTex(), roughness: 0.95 }), 0, 0.02, -D / 2 - 0.2); fl.rotation.x = -HP;
   const ce = plane(g, 2 * IW, D - 0.8, M('#0b0816', { rough: 0.9 }), 0, GH, -D / 2 - 0.2); ce.rotation.x = HP;
-  const wM = new THREE.MeshStandardMaterial({ map: wallTex('#3a2566', [6, 2]), roughness: 0.8, emissive: '#1a0f33', emissiveIntensity: 0.6 });
+  const wM = new THREE.MeshStandardMaterial({ map: wallTex('#3a2566', [3, 1]), roughness: 0.8, emissive: '#1a0f33', emissiveIntensity: 0.6 });
   plane(g, D - 0.8, GH, wM, -IW, GH / 2, -D / 2 - 0.2, HP); plane(g, D - 0.8, GH, wM, IW, GH / 2, -D / 2 - 0.2, -HP); yield; plane(g, 2 * IW, GH, wM, 0, GH / 2, -D + 0.45);
   for (const s of [-1, 1]) { box(g, 0.25, GH, 0.2, wM, s * (DOOR + 0.2), GH / 2, -0.5); yield; } yield;
   plane(g, 2 * IW, GH - 3.3, wM, 0, 3.3 + (GH - 3.3) / 2, -0.42);

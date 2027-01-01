@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Q } from './quality.js';
 
-const N = Q.lights | 0;
+const N = Q.lights | 0, K = 0.42; // 톤 매핑이 없으니(gfx.js) 빛을 약하게: 세면 색이 하얗게 날아간다
 const lights = [];
 const cands = new Map(); // key → { x, y, z, color, i, d, decay, w }
 let scene = null;
@@ -30,7 +30,7 @@ export function updateLights(cam) {
   for (let i = 0; i < N; i++) {
     const l = lights[i], c = list[i];
     if (!c) { if (l.intensity) l.intensity = 0; continue; }
-    l.position.set(c.x, c.y, c.z); l.intensity = c.i; l.distance = c.d; l.decay = c.decay;
+    l.position.set(c.x, c.y, c.z); l.intensity = c.i * K; l.distance = c.d; l.decay = c.decay;
     if (l.userData.c !== c.color) { l.userData.c = c.color; l.color.copy(col.set(c.color)); }
   }
 }

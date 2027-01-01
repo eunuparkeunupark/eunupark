@@ -17,13 +17,13 @@ const GRADE = {
     void main() {
       vec3 c = texture2D(tDiffuse, vUv).rgb;
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      c = mix(vec3(l), c, 1.14);                    // 채도
-      c = (c - 0.5) * 1.07 + 0.5;                   // 대비
-      c *= mix(vec3(1.0), mix(vec3(1.045, 1.0, 0.93), vec3(1.0), night), smoothstep(0.35, 1.0, l)); // 낮: 밝은 곳 따뜻하게
+      c = mix(vec3(l), c, 1.04);                    // 채도
+      c = (c - 0.5) * 1.02 + 0.5;                   // 대비
+      c *= mix(vec3(1.0), mix(vec3(1.02, 1.0, 0.97), vec3(1.0), night), smoothstep(0.35, 1.0, l)); // 낮: 밝은 곳 따뜻하게
       c *= mix(vec3(1.0), vec3(0.9, 0.97, 1.1), (1.0 - smoothstep(0.0, 0.45, l)) * (0.35 + 0.65 * night)); // 어두운 곳 푸르게(밤에 더)
-      vec2 d = vUv - 0.5; c *= 1.0 - dot(d, d) * 0.5; // 비네트
+      vec2 d = vUv - 0.5; c *= 1.0 - dot(d, d) * 0.22; // 비네트
       float n = fract(sin(dot(vUv * vec2(1234.5, 987.6) + time, vec2(12.9898, 78.233))) * 43758.5453);
-      c += (n - 0.5) * 0.016;                       // 필름 그레인
+      c += (n - 0.5) * 0.006;                       // 필름 그레인
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
     }`,
 };

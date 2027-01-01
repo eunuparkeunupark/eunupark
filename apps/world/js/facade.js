@@ -1,7 +1,8 @@
 // 거리 건물 부품: 벽돌·석재 재질(노멀·거칠기), 입체 창문, 현관, 1층 상점(유리 너머 가게 안).
 // 모두 statics 에 넣어 재질별로 합쳐진다(bake). 움직이는 문짝만 'live-door' 로 남긴다.
 import * as THREE from 'three';
-import { rng, textTexture, boxGeo, icoGeo, whenShown } from './gfx.js';
+import * as CUT from './cut.js';
+import { rng, textTexture, boxGeo, icoGeo, whenShown, surface } from './gfx.js';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 import { surfaceMaps } from './v/tex.js';
 import { Q } from './quality.js';
@@ -26,7 +27,7 @@ export function worldUV(geo, tu, tv) {
 
 export function texMat(key, w, h, draw, { tu = 1, tv = 1, rough = 0.9, bump = 1 } = {}) {
   return once(key, () => {
-    const c = document.createElement('canvas'); c.width = w; c.height = h; const paint = () => draw(c.getContext('2d'), w, h);
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const paint = () => surface(draw)(c.getContext('2d'), w, h);
     const map = new THREE.CanvasTexture(c); if (Q.lambert) whenShown(map, c, paint); else paint(); // Lambert 단계는 노멀·거칠기를 안 읽으니 벽 그림도 처음 보일 때 그린다
     map.colorSpace = THREE.SRGBColorSpace;
     const [nm, rm] = surfaceMaps(c);
@@ -37,34 +38,14 @@ export function texMat(key, w, h, draw, { tu = 1, tv = 1, rough = 0.9, bump = 1 
     return m;
   });
 }
-// 벽돌(플랑드르 쌓기 느낌: 줄마다 반 장 어긋남, 장마다 색·밝기 차이, 가끔 그을린 벽돌)
+const shadeHex = (c, k) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
+// 벽돌: 큼직한 각진 벽돌(장마다 두 면·밝기 차이)
 export function brick(color, mortar = '#cdbfae') {
-  return texMat('brick' + color + mortar, 512, 512, (x, w, h) => {
-    const r = rng(color.length * 31 + color.charCodeAt(2)), b = hsl(color);
-    x.fillStyle = mortar; x.fillRect(0, 0, w, h);
-    const rows = 16, bh = h / rows, bw = w / 6;
-    for (let j = 0; j < rows; j++) for (let i = -1; i < 7; i++) {
-      const ox = (j % 2) * bw / 2, burnt = r() < 0.06;
-      x.fillStyle = col(b.h + (r() - 0.5) * 0.02, b.s * (0.85 + r() * 0.3), b.l * (burnt ? 0.62 : 0.82 + r() * 0.3));
-      x.fillRect(i * bw + ox + 3, j * bh + 3, bw - 6, bh - 5);
-      x.fillStyle = 'rgba(255,255,255,.07)'; x.fillRect(i * bw + ox + 3, j * bh + 3, bw - 6, 3);
-      x.fillStyle = 'rgba(0,0,0,.12)'; x.fillRect(i * bw + ox + 3, j * bh + bh - 5, bw - 6, 2);
-      for (let k = 0; k < 6; k++) { x.fillStyle = r() < 0.5 ? 'rgba(0,0,0,.08)' : 'rgba(255,255,255,.06)'; x.fillRect(i * bw + ox + 4 + r() * (bw - 10), j * bh + 4 + r() * (bh - 9), 3, 2); }
-    }
-  }, { tu: 1.3, tv: 1.0, rough: 0.92, bump: 0.9 });
+  return texMat('brick' + color + mortar, 512, 512, CUT.paint(CUT.bricks, color, { rows: 6, cols: 3, joint: shadeHex(color, 0.8), seed: color.charCodeAt(2), gap: 0.045, amp: 0.1 }), { tu: 1.3, tv: 1.0, rough: 0.92, bump: 0.9 });
 }
-// 석재(브라운스톤·석회암): 큰 블록, 옅은 줄눈, 얼룩
+// 석재(브라운스톤·석회암): 큰 블록, 옅은 줄눈
 export function stone(color, rows = 4) {
-  return texMat('stone' + color + rows, 512, 512, (x, w, h) => {
-    const r = rng(color.charCodeAt(1) * 7 + rows), b = hsl(color);
-    x.fillStyle = col(b.h, b.s, b.l * 0.8); x.fillRect(0, 0, w, h);
-    const bh = h / rows;
-    for (let j = 0; j < rows; j++) {
-      let cx = -r() * 120;
-      while (cx < w) { const bw = 150 + r() * 120; x.fillStyle = col(b.h + (r() - 0.5) * 0.015, b.s * (0.9 + r() * 0.2), b.l * (0.93 + r() * 0.12)); x.fillRect(cx + 2, j * bh + 2, bw - 4, bh - 4); cx += bw; }
-    }
-    for (let i = 0; i < 1400; i++) { x.fillStyle = r() < 0.5 ? 'rgba(0,0,0,.05)' : 'rgba(255,255,255,.05)'; x.fillRect(r() * w, r() * h, 2 + r() * 3, 2 + r() * 3); }
-  }, { tu: 2.4, tv: rows * 0.45, rough: 0.85, bump: 0.5 });
+  return texMat('stone' + color + rows, 512, 512, CUT.paint(CUT.slabs, [color], { nx: 2, ny: rows, joint: shadeHex(color, 0.84), gap: 0.018, seed: color.charCodeAt(1) * 7 + rows, amp: 0.035, jitter: 0.6 }), { tu: 2.4, tv: rows * 0.45, rough: 0.85, bump: 0.5 });
 }
 export const plain = (c, rough = 0.7, metal = 0) => once('p' + c + rough + metal, () => new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: metal }));
 export const glassDark = (k) => once('gl' + k, () => new THREE.MeshStandardMaterial({ color: ['#26323d', '#2e3a44', '#1f2a33'][k], roughness: 0.18, metalness: 0.15, envMapIntensity: 1.0 }));

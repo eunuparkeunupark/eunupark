@@ -1331,6 +1331,8 @@ export async function start(store) {
       const gOff = P.petCat ? -0.5 : P.ground === 1 ? -0.6 : P.ground === 2 ? -1.0 : 0;
       const tx = P.x, ty = HEAD_Y + gy + P.y * (P.fly ? 1 : 0.6) + (P.sit ? 0.25 : P.bump != null ? 0.45 : P.bike != null ? 0.55 : P.back != null ? 0.37 : 0) + gOff, tz = P.z;
       let want = camView === 'front' ? 4.5 : 5.6;
+      const bowl = (x, y, z) => { const r = Math.hypot(x - map.fountain.x, z - map.fountain.z); return r < 2.35 && y > 1.7 && y < 2.9 || r < 1.4 && y < 4.3; }, eye = (w) => [tx - sgn * fx * Math.cos(elev) * w, ty + Math.sin(elev) * w, tz - sgn * fz * Math.cos(elev) * w]; // 분수 접시 속으로 들어가면 화면 아래가 돌로 가려진다
+      if (!act) while (want > 1.8 && bowl(...eye(want))) want -= 0.2;
       if (!act) while (want > 1.8 && inLeaves(tx - sgn * fx * Math.cos(elev) * want, ty + Math.sin(elev) * want, tz - sgn * fz * Math.cos(elev) * want)) want -= 0.4;
       camDist = want < camDist ? want : camDist + (want - camDist) * Math.min(1, dt * 3);
       let dist = camDist;
@@ -1390,7 +1392,7 @@ export async function start(store) {
     pf.mark('table'); cat.update(t, dt, P.x, P.z);
     water.update(dt, camera); pf.mark('cat');
     city.update(t, dt); pf.mark('city'); street.update(t, dt, camera); pf.mark('street');
-    aq.update(t, dt, people, camera.position, P); pf.mark('aq'); studio.showNear(camera.position.x, camera.position.z); rest.showNear(camera.position.x, camera.position.z); if (P.sit !== restSit) { restSit = P.sit; rest.onSit(P.sit); if (P.sit?.startsWith('rs:')) camPitch = Math.min(camPitch, -0.35); } rest.update(dt); for (const h of houses) { h.showNear(camera.position.x, camera.position.z); h.update?.(t, dt, P); } indoor.intensity = indoorAt(P.x, P.z) ? NOW.lamp * 1.6 : 0; sound.shower(spa.showerLevel); spaStep(dt); /* 사우나: 물소리·옷·샤워·방 열기/냉기·출구 */ pf.mark('houses'); amuse.tick(t, dt, P, camera.position, P.sit, camera); pf.mark('amuse'); easels?.update(dt); flor?.update(dt); arcade?.update(dt); if (cafe) { if (P.sit !== cafeSit) { cafeSit = P.sit; cafe.onSit(P.sit); if (cafe.hasTray() && P.sit?.startsWith('cf:')) camPitch = -0.6; } /* 카페 테이블에 앉으면 트레이 쪽으로 고개 */ cafe.update(dt, view === 'first'); } sound.setAquarium(aq.zoneK()); pf.mark('shops');
+    aq.update(t, dt, people, camera.position, P); pf.mark('aq'); studio.showNear(camera.position.x, camera.position.z); rest.showNear(camera.position.x, camera.position.z); if (P.sit !== restSit) { restSit = P.sit; rest.onSit(P.sit); if (P.sit?.startsWith('rs:')) camPitch = Math.min(camPitch, -0.35); } rest.update(dt); for (const h of houses) { h.showNear(camera.position.x, camera.position.z); h.update?.(t, dt, P); } { const ins = indoorAt(P.x, P.z); indoor.intensity = ins ? NOW.lamp * 1.6 : 0; look.inside = ins || houses[0].inside?.(P.x, P.z) || spa.inside?.(P.x, P.z) || false; } sound.shower(spa.showerLevel); spaStep(dt); /* 사우나: 물소리·옷·샤워·방 열기/냉기·출구 */ pf.mark('houses'); amuse.tick(t, dt, P, camera.position, P.sit, camera); pf.mark('amuse'); easels?.update(dt); flor?.update(dt); arcade?.update(dt); if (cafe) { if (P.sit !== cafeSit) { cafeSit = P.sit; cafe.onSit(P.sit); if (cafe.hasTray() && P.sit?.startsWith('cf:')) camPitch = -0.6; } /* 카페 테이블에 앉으면 트레이 쪽으로 고개 */ cafe.update(dt, view === 'first'); } sound.setAquarium(aq.zoneK()); pf.mark('shops');
     streamT -= dt;
     if (streamT <= 0) { // 0.25초마다: 칸 스트리밍·먼 차 숨기기, 하 단계는 2초마다 새로 생긴 메시를 Lambert 로
       streamT = 0.25; const cx = camera.position.x, cz = camera.position.z;
@@ -1538,7 +1540,7 @@ export async function start(store) {
 
   window.__world = { prep,
     P, net, map, others, camera, renderer, scene, arenas, aq,
-    get view() { return view; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; },
+    get view() { return view; }, set view(v) { view = v; document.documentElement.dataset.view = v; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; },
     get camPitch() { return camPitch; }, set camPitch(v) { camPitch = v; },
     spa, spaClick, get spaT() { return spa.target(spaRay(), P); }, get books() { return books; },
     toggleSit, boardRide, amuse, RF, controls, bikes, rest, get radios() { return radios; }, get flor() { return flor; }, get bowl() { return bowl; }, houses, minimap, get party() { return party; }, notice, boards, emote, bubbles, panel, cat, street, city, critters, fruit, get hoops() { return arenas[0]; }, mine, me, hands, bots, juice, settings, get table() { return table; }, get concert() { return concert; }, get swings() { return swings; }, get cafe() { return cafe; }, sound, get arcade() { return arcade; }, get police() { return police; }, chatLog, punch,

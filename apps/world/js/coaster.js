@@ -2,6 +2,7 @@
 // 길은 coasterpath.js(순수 계산)가 만들고 여기서는 모양·운행만.
 // 사람이 탔을 때만 운행: amuse.js 가 넘기는 세션 시작 t0 로 B 초 탑승 대기 → RUN 초 한 바퀴 → 역 자리로 정확히 돌아옴.
 import * as THREE from 'three';
+import * as CUT from './cut.js';
 import { mk } from './gfx.js';
 import { Q } from './quality.js';
 import { NOW } from './daytime.js';
@@ -291,10 +292,7 @@ export function* flume(add, scene) {
   const { n, P, U, R, tab } = K;
   const low = (i) => ['station', 'water', 'tunnel', 'splash'].includes(raw[i].tag);
   const g = new THREE.Group(); add(g);
-  const waterT = tex(128, 256, (x, w, h) => {
-    const gr = x.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#d8f3ff'); gr.addColorStop(0.12, '#4fb0e0'); gr.addColorStop(0.5, '#2f8fcf'); gr.addColorStop(0.88, '#4fb0e0'); gr.addColorStop(1, '#d8f3ff'); x.fillStyle = gr; x.fillRect(0, 0, w, h);
-    for (let i = 0; i < 90; i++) { x.strokeStyle = `rgba(255,255,255,${0.12 + Math.random() * 0.3})`; x.lineWidth = 1.5 + Math.random() * 2; const y = Math.random() * h, xx = Math.random() * w; x.beginPath(); x.moveTo(xx, y); x.quadraticCurveTo(xx + 8, y + 5, xx + 18, y); x.stroke(); }
-  }, [1, 1]); yield;
+  const waterT = tex(128, 256, CUT.paint(CUT.shards, ['#4fb7d8', '#3fa9cf', '#6fcbe3', '#8fdcec'], 4, 9), [1, 1]); yield;
   waterT.wrapS = waterT.wrapT = THREE.RepeatWrapping;
   const waterM = new THREE.MeshStandardMaterial({ map: waterT, color: '#bfe9ff', roughness: 0.06, metalness: 0.15, transparent: true, opacity: 0.92, side: THREE.DoubleSide });
   const wallM = M('#cfc7b8', { rough: 0.85, side: THREE.DoubleSide }), capM = M('#ece6da', { rough: 0.7, side: THREE.DoubleSide }), troughM = M('#0b5394', { rough: 0.35, metal: 0.25, side: THREE.DoubleSide });
@@ -345,14 +343,14 @@ export function* flume(add, scene) {
   const FX = FLUME.x - 10, FZ = FLUME.z;
   g.add(put(mk(new THREE.BoxGeometry(18, 0.14, 2.5), deck), { position: V(FX, 0.07, FZ - 3.35) }));
   for (const x of [FX - 8.5, FX - 2.8, FX + 2.8, FX + 8.5]) for (const z of [FZ - 4.4, FZ + 3.8]) { g.add(put(mk(new THREE.CylinderGeometry(0.16, 0.18, 4.4, 8), wood), { position: V(x, 2.2, z) })); colliders.push({ x, z, r: 0.25 }); } yield;
-  const roofT = tex(256, 128, (x, w, h) => { x.fillStyle = '#5a3d1a'; x.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 12) { x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(0, y, w, 2); } }, [6, 2]);
+  const roofT = tex(256, 128, CUT.paint(CUT.bricks, '#7a5230', { rows: 4, cols: 3 }), [6, 2]);
   const roof = mk(new THREE.CylinderGeometry(4.6, 4.6, 19.6, 3, 1, false), M('#fff', { map: roofT, rough: 0.8 })); roof.geometry.rotateZ(Math.PI / 2); roof.scale.set(1, 0.55, 1); roof.position.set(FX, 5.4, FZ); g.add(roof);
   const sign = fontTex(1024, 192, (x, w, h) => { x.fillStyle = '#0b5394'; x.fillRect(0, 0, w, h); x.strokeStyle = '#fff'; x.lineWidth = 8; x.strokeRect(8, 8, w - 16, h - 16); x.fillStyle = '#fff'; x.font = '800 118px Outfit, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('LOG FLUME', w / 2, h / 2 + 6); }); yield;
   const sgm = new THREE.Mesh(new THREE.PlaneGeometry(8, 1.5), new THREE.MeshStandardMaterial({ map: sign, roughness: 0.5, emissive: '#ffffff', emissiveMap: sign, emissiveIntensity: 0.2 })); sgm.position.set(FX, 4.1, FZ - 4.1); sgm.rotation.y = Math.PI; g.add(sgm);
   const dl = []; for (let x = FX - 9; x <= FX + 9; x += 1.1) dl.push(V(x, 4.0, FZ - 3.9)); yield; const dLights = bulbs(dl, 0.5, '#ffe2a0'); scene.add(dLights);
   // 배 8척
   const NB = 8, BL = 4.8, S0 = 10, B = 8;
-  const bark = tex(256, 128, (x, w, h) => { x.fillStyle = '#6e4a28'; x.fillRect(0, 0, w, h); for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(${Math.random() < 0.5 ? '40,25,10' : '150,110,70'},.35)`; x.fillRect(0, Math.random() * h, w, 1 + Math.random() * 3); } }, [2, 1]);
+  const bark = tex(256, 128, CUT.paint(CUT.planks, '#7a5230', 5, { across: true, cuts: 2 }), [2, 1]);
   const logM = M('#fff', { map: bark, rough: 0.8, side: THREE.DoubleSide }), inM = M('#4e321c', { rough: 0.85 }), ringM = M('#c79a63', { rough: 0.7 }); yield;
   const boatProto = (() => {
     const root = new THREE.Group(), bg = new THREE.Group(); bg.position.y = 0.32; root.add(bg); // 물 위로 띄움

@@ -5,8 +5,8 @@ import { Q } from './quality.js';
 
 export function createSplash(scene, low) {
   const N = low ? 220 : 650;
-  const dropM = new THREE.MeshStandardMaterial({ color: '#e9f6ff', roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.85, depthWrite: false });
-  const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(1, low ? 5 : 8, low ? 4 : 6), dropM, N);
+  const dropM = new THREE.MeshLambertMaterial({ color: '#d6f3fb', emissive: '#5bb5d6', emissiveIntensity: 0.35, flatShading: true });
+  const drops = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1.2, 0), dropM, N);
   drops.name = 'live-splash'; drops.frustumCulled = false; drops.count = 0; scene.add(drops);
   const D = Array.from({ length: N }, () => ({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s: 0, f: 0 }));
   let di = 0;
@@ -21,7 +21,7 @@ export function createSplash(scene, low) {
   let mi = 0, si = 0;
   // 물결 고리
   const ringM = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false });
-  const rings = []; for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 40).rotateX(-Math.PI / 2), ringM.clone()); m.visible = false; scene.add(m); rings.push({ m, t: 9 }); }
+  const rings = []; for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 9).rotateX(-Math.PI / 2), ringM.clone()); m.visible = false; scene.add(m); rings.push({ m, t: 9 }); }
   let ri = 0;
   const mt = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pv = new THREE.Vector3();
   const drop = (x, y, z, vx, vy, vz, s, f) => { const d = D[di]; di = (di + 1) % N; Object.assign(d, { on: true, x, y, z, vx, vy, vz, s, f }); };

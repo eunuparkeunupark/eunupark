@@ -4,6 +4,7 @@
 // 로컬 좌표: x ±18, z ±14, +z 가 앞(남). 방 = 3열(x -18..-6, -6..6, 6..18) × 2줄(z 0..14 남, -14..0 북).
 // 길: 입구(가운데 남, 인형 복도) → 서 응접실 → 북 부엌 → 가운데 거울 방 → 동 묘지 → 남 병원 → 동쪽 출구.
 import * as THREE from 'three';
+import * as CUT from './cut.js';
 import { mk } from './gfx.js';
 import { M, tex } from './bkit.js';
 import { put, mats, rod, bulbs, fontTex, mergeGroup } from './rides.js';
@@ -54,8 +55,8 @@ export function* buildScary(add, scene, cx, cz) {
   const tile = B('#ffffff', shade('#4a5248', (x, w, h) => { x.strokeStyle = 'rgba(0,0,0,.45)'; x.lineWidth = 3; for (let i = 0; i <= w; i += 32) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, h); x.stroke(); x.beginPath(); x.moveTo(0, i); x.lineTo(w, i); x.stroke(); } for (let k = 0; k < 10; k++) { x.fillStyle = 'rgba(110,0,0,.55)'; x.fillRect(Math.random() * w, Math.random() * h, 4, 30 + Math.random() * 80); } }));
   const stone = B('#ffffff', shade('#30343a', (x, w, h) => { for (let r = 0; r < 8; r++) for (let c = 0; c < 5; c++) { x.strokeStyle = 'rgba(0,0,0,.5)'; x.lineWidth = 3; x.strokeRect(c * 56 + (r % 2) * 28, r * 32, 56, 32); } })); yield;
   const hosp = B('#ffffff', shade('#5a6460', (x, w, h) => { x.fillStyle = 'rgba(30,40,35,.6)'; x.fillRect(0, h * 0.62, w, h * 0.38); for (let k = 0; k < 4; k++) { x.fillStyle = 'rgba(120,0,0,.6)'; x.save(); x.translate(Math.random() * w, h * 0.45); for (let f = 0; f < 4; f++) x.fillRect(f * 9, 0, 5, 50 + Math.random() * 30); x.restore(); } }));
-  const wood = B('#2a1d14'), floorM = B('#ffffff', tex(256, 256, (x, w, h) => { x.fillStyle = '#1c1714'; x.fillRect(0, 0, w, h); for (let i = 0; i < h; i += 24) { x.fillStyle = 'rgba(0,0,0,.5)'; x.fillRect(0, i, w, 2); } }, [12, 10])), ceilM = B('#0b0a0c'); yield;
-  const dirt = B('#ffffff', tex(256, 256, (x, w, h) => { x.fillStyle = '#231d17'; x.fillRect(0, 0, w, h); for (let k = 0; k < 600; k++) { x.fillStyle = `rgba(${60 + Math.random() * 40},${50 + Math.random() * 30},30,.5)`; x.fillRect(Math.random() * w, Math.random() * h, 3, 3); } }, [3, 3]));
+  const wood = B('#2a1d14'), floorM = B('#ffffff', tex(256, 256, CUT.paint(CUT.planks, '#2a221d', 8, { across: true, cuts: 2, amp: 0.16 }), [12, 10])), ceilM = B('#0b0a0c'); yield;
+  const dirt = B('#ffffff', tex(256, 256, CUT.paint(CUT.shards, ['#2b241c', '#352c22', '#241e18'], 8), [3, 3]));
   // 바닥·천장
   inner.add(put(mk(new THREE.PlaneGeometry(W * 2, D * 2), floorM), { rotation: new THREE.Euler(-Math.PI / 2, 0, 0), position: V(cx, 0.03, cz) }));
   inner.add(put(mk(new THREE.PlaneGeometry(12, 14), dirt), { rotation: new THREE.Euler(-Math.PI / 2, 0, 0), position: V(cx + 12, 0.04, cz - 7) })); yield;

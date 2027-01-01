@@ -5,6 +5,7 @@
 //  'lime' 석회암 보자르: 러스티케이션 1층 + 아치 창·아치 현관, 2층 발코니 난간·삼각/둥근 박공 창, 필라스터, 까치발 코니스 + 난간 파라펫, 구리 테 망사드·둥근 도머
 // 앞면 local z=0(+z 가 거리), 안쪽 -z. 모두 statics(bake) 로 들어가 재질별로 합쳐진다.
 import * as THREE from 'three';
+import * as CUT from './cut.js';
 import { box, plain, brick, stone, texMat, windowUnit, doorway, glassPane, glassDark, worldUV, storefront } from './facade.js';
 import { rng, icoGeo } from './gfx.js';
 
@@ -14,36 +15,9 @@ const cache = new Map(), once = (k, f) => (cache.has(k) ? cache.get(k) : (cache.
 
 // ── 재질 ──
 // 슬레이트 지붕: 엇갈린 사각 슬레이트 + 네 줄마다 물고기 비늘 줄(Back Bay 망사드 무늬)
-export const slate = (color = '#4b4f57') => texMat('slate' + color, 512, 512, (x, w, h) => {
-  const r = rng(91), b = hsl(color), rows = 16, rh = h / rows, sw = w / 10;
-  x.fillStyle = col(b.h, b.s, b.l * 0.55); x.fillRect(0, 0, w, h);
-  for (let j = 0; j < rows; j++) {
-    const fish = j % 5 === 2, off = (j % 2) * sw / 2;
-    for (let i = -1; i < 11; i++) {
-      x.fillStyle = col(b.h + (r() - 0.5) * 0.03, b.s * (0.8 + r() * 0.4), b.l * (0.82 + r() * 0.32) * (fish ? 1.08 : 1));
-      const X0 = i * sw + off + 1.5, Y0 = j * rh + 1;
-      if (fish) { x.beginPath(); x.moveTo(X0, Y0); x.lineTo(X0 + sw - 3, Y0); x.lineTo(X0 + sw - 3, Y0 + rh * 0.45); x.arc(X0 + (sw - 3) / 2, Y0 + rh * 0.45, (sw - 3) / 2, 0, Math.PI); x.closePath(); x.fill(); }
-      else x.fillRect(X0, Y0, sw - 3, rh - 2.5);
-      x.fillStyle = 'rgba(255,255,255,.06)'; x.fillRect(X0, Y0, sw - 3, 2);
-    }
-  }
-  for (let i = 0; i < 500; i++) { x.fillStyle = `rgba(${r() < 0.5 ? '0,0,0' : '255,255,255'},.05)`; x.fillRect(r() * w, r() * h, 2, 2); }
-}, { tu: 2.2, tv: 2.2, rough: 0.55, bump: 0.8 });
+export const slate = (color = '#4b4f57') => texMat('slate' + color, 512, 512, CUT.paint(CUT.bricks, color, { rows: 8, cols: 5, joint: '#' + new THREE.Color(color).multiplyScalar(0.62).getHexString(), gap: 0.05, amp: 0.13, seed: 91 }), { tu: 2.2, tv: 2.2, rough: 0.55, bump: 0.8 });
 // 러스티케이션(석회암 1층): 깊은 가로 홈 + 성긴 세로 홈
-export const rustic = (color = '#d8cdb6') => texMat('rustic' + color, 512, 512, (x, w, h) => {
-  const r = rng(17), b = hsl(color), rows = 3, rh = h / rows;
-  x.fillStyle = col(b.h, b.s, b.l * 0.45); x.fillRect(0, 0, w, h);
-  for (let j = 0; j < rows; j++) {
-    let cx = j % 2 ? -w / 4 : 0;
-    while (cx < w) {
-      const bw = w / 2;
-      const g = x.createLinearGradient(0, j * rh, 0, j * rh + rh); g.addColorStop(0, col(b.h, b.s, b.l * 1.04)); g.addColorStop(0.85, col(b.h, b.s, b.l * 0.96)); g.addColorStop(1, col(b.h, b.s, b.l * 0.8));
-      x.fillStyle = g; x.fillRect(cx + 5, j * rh + 7, bw - 10, rh - 18);
-      for (let k = 0; k < 220; k++) { x.fillStyle = `rgba(${r() < 0.5 ? '60,50,40' : '255,255,255'},${0.03 + r() * 0.04})`; x.fillRect(cx + 5 + r() * (bw - 10), j * rh + 7 + r() * (rh - 18), 1 + r() * 3, 1 + r() * 2); }
-      cx += bw;
-    }
-  }
-}, { tu: 2.6, tv: 1.35, rough: 0.8, bump: 1.6 });
+export const rustic = (color = '#d8cdb6') => texMat('rustic' + color, 512, 512, CUT.paint(CUT.bricks, color, { rows: 2, cols: 2, joint: '#' + new THREE.Color(color).multiplyScalar(0.62).getHexString(), gap: 0.045, amp: 0.035, seed: 17 }), { tu: 2.6, tv: 1.35, rough: 0.8, bump: 1.6 });
 const ironM = () => plain('#15171a', 0.42, 0.55);
 const copperM = () => plain('#5f9c84', 0.45, 0.35);
 const flatRoofM = () => plain('#3d3f42', 0.9);

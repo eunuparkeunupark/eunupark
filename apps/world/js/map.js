@@ -3,7 +3,7 @@
 //  · 둘레는 검은 철 울타리(넘어갈 수 없음). 울타리 밖 인도·차도·빌딩은 city.js(보기만)
 import * as THREE from 'three';
 import { Q } from './quality.js';
-import { C, mk, lit, at, rng, textTexture, canvasTex, floor, roundedBox, blobTexture, boxGeo, icoGeo } from './gfx.js';
+import { C, mk, lit, at, rng, textTexture, canvasTex, floor, blobTexture, boxGeo, icoGeo } from './gfx.js';
 import { tmat } from './v/tex.js';
 import { quack } from './sound.js';
 import { wind } from './v/sway.js';
@@ -13,9 +13,10 @@ import { K, SDX } from './layout.js';
 import { concertClear, onStage } from './concert.js';
 import { nearPlay, SPOTS } from './swings.js';
 import { buildPond } from './pond.js';
+import { Flat, Patch, FLAT, flatAt, groundGrid, grassTone, polySnap, waterDisc, waterMat, ringStones, pathStones, seeded, STONES, BRICKS, DIRT, LEAF } from './parkkit.js';
 import { onGolf } from './golf.js';
 import { amuseDeco, amSurface, PATHS as AM_PATHS_L, PATHS_W as AM_PATHS, PLAZAS_W as AM_PLAZAS, amW, AMX } from './amlayout.js';
-import { plazaTexture, deskPlazaTexture, flagTexture, basinTexture, deskTopTexture, fountainParts, deskParts, makeProps, mapBoardTexture, lathe } from './mapdeco.js';
+import { deskTopTexture, fountainParts, deskParts, makeProps, mapBoardTexture, lathe } from './mapdeco.js';
 import { offer, withdraw } from './lightpool.js';
 
 export const PARK = { x0: -80 * K, x1: 80 * K, z0: -60 * K, z1: 60 * K }; // 1.5배(240×180m)
@@ -71,34 +72,16 @@ export function buildMap(scene) {
   let R = rng(11);
 
   // ── 바닥 ──
-  // 풀뿌리 바닥: 옅은 얼룩 + 짧은 풀결 + 군데군데 흙(대비는 낮게, 풀잎이 위를 덮는다)
-  const meadow = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, map: canvasTex(512, 512, (x, w, h) => {
-    x.fillStyle = '#2f7a1c'; x.fillRect(0, 0, w, h);
-    const r = rng(5);
-    for (let i = 0; i < 60; i++) { const cx = r() * w, cy = r() * h, rr = 30 + r() * 70, g = x.createRadialGradient(cx, cy, 0, cx, cy, rr);
-      const c = r() < 0.5 ? '90,160,45' : '40,100,25'; g.addColorStop(0, `rgba(${c},.22)`); g.addColorStop(1, `rgba(${c},0)`);
-      x.fillStyle = g; x.fillRect(cx - rr, cy - rr, rr * 2, rr * 2); }
-    // 촘촘한 잔디결: 짧은 선을 아주 많이(어두운 결 위에 밝은 잎끝)
-    x.lineWidth = 1;
-    for (let i = 0; i < 26000; i++) { const px = r() * w, py = r() * h, l = 2 + r() * 4, a = -1.57 + (r() - 0.5) * 1.6, v = r();
-      x.strokeStyle = v < 0.4 ? 'rgba(25,70,15,.45)' : v < 0.85 ? 'rgba(110,185,55,.45)' : 'rgba(170,220,90,.5)';
-      x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); x.stroke(); }
-  }, { repeat: [(PARK.x1 - PARK.x0) / 3, (PARK.z1 - PARK.z0) / 3] }) });
-  { // 잔디 바닥: 연못 자리는 구멍(수영하는 몸이 바닥 면에 가려 투명해 보이지 않게)
-    const s = new THREE.Shape(); s.moveTo(PARK.x0, PARK.z0); s.lineTo(PARK.x1, PARK.z0); s.lineTo(PARK.x1, PARK.z1); s.lineTo(PARK.x0, PARK.z1); s.closePath();
-    const h = new THREE.Path(); h.absellipse(POND.x, -POND.z, POND.rx, POND.rz, 0, Math.PI * 2, true); s.holes.push(h);
-    const g = new THREE.ShapeGeometry(s, 64), p = g.attributes.position, uv = g.attributes.uv;
-    for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) - PARK.x0) / (PARK.x1 - PARK.x0), (p.getY(i) - PARK.z0) / (PARK.z1 - PARK.z0));
-    live(floor(g, meadow, 0));
+  // 잔디: 세모 면마다 초록이 조금씩 다른 땅(parkkit.js). 연못 자리는 구멍(수영하는 몸이 바닥 면에 가려 투명해 보이지 않게)
+  const gstep = Q.touch || Q.tier === 'low' ? 3.2 : 2.1;
+  {
+    const snap = (x, z) => { const d = pondDist(x, z); return d.e > 8 ? null : { out: -d.e, x: POND.x + d.nx * (d.r + 0.05), z: POND.z + d.nz * (d.r + 0.05) }; };
+    const g = groundGrid(PARK, { step: gstep, color: grassTone, snap }).mesh(); g.name = 'live-grass'; live(g);
   }
-  const gravel = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (x, w, h) => {
-    x.fillStyle = C.path; x.fillRect(0, 0, w, h);
-    const r = rng(3);
-    for (let i = 0; i < 2600; i++) { const v = r(); x.fillStyle = v > 0.5 ? 'rgba(255,255,255,.18)' : 'rgba(90,70,40,.16)'; x.fillRect(r() * w, r() * h, 1 + r() * 2.5, 1 + r() * 2.5); }
-  }, { repeat: [1, 1] }), roughness: 0.95 });
+  const gravel = flatAt(2);
 
   // 길: 판석 포장 곡선 띠(uv 는 길이 방향으로 반복) + 양옆 경계석
-  const flags = new THREE.MeshStandardMaterial({ map: flagTexture(), roughness: 0.9 }), curbM = lit('#b8b1a4', { flat: false, rough: 0.8 });
+  const flags = new THREE.MeshLambertMaterial({ color: '#a8936f' }), curbM = lit('#b8ae9c', { flat: false, rough: 0.8 });
   const pathPts = [], curves = [], curbRuns = [];
   for (const p of PATHS) {
     // 길끼리 겹치는 갈림목·둘레길·스포츠 바닥과 깊이가 섞이지 않게 길마다 polygonOffset 층을 따로(재질 복제, 텍스처는 공유)
@@ -144,50 +127,64 @@ export function buildMap(scene) {
       add(mk(cg, curbM, { cast: false }));
     }
   }
+  // 돌판: 광장·먼저 깐 길 위는 비우고 길마다 한 줄씩(세모 두 개짜리 단색 면)
+  {
+    const F = new Flat(31);
+    curves.forEach(({ curve, p }, pi) => pathStones(F, curve, p.w - 0.06, { skip: (x, z) => {
+      for (const q of [PLAZA, DESKS]) if (Math.hypot(x - q.x, z - q.z) < q.r) return true;
+      if (!p.sports && x > 82.4 && z > SPORTS.z0 && z < SPORTS.z1) return true;
+      for (const b of curbRuns) if (b.pi < pi) for (const v of b.P) if ((v.x - x) ** 2 + (v.z - z) ** 2 < (b.p.w / 2 - 0.1) ** 2) return true;
+      return false;
+    } }));
+    const m = F.mesh(flatAt(12), 0.016); add(m);
+  }
   // 둘레길(둥근 직사각형 띠)
   {
     const s = new THREE.Shape(), h = new THREE.Path(), W = LOOP_W;
     const rr = (sh, X, Z, r) => { sh.moveTo(-X + r, -Z); sh.lineTo(X - r, -Z); sh.quadraticCurveTo(X, -Z, X, -Z + r); sh.lineTo(X, Z - r); sh.quadraticCurveTo(X, Z, X - r, Z); sh.lineTo(-X + r, Z); sh.quadraticCurveTo(-X, Z, -X, Z - r); sh.lineTo(-X, -Z + r); sh.quadraticCurveTo(-X, -Z, -X + r, -Z); };
     rr(s, LOOP.x + W / 2, LOOP.z + W / 2, LOOP.r + W / 2); rr(h, LOOP.x - W / 2, LOOP.z - W / 2, LOOP.r - W / 2); s.holes.push(h);
-    const g = new THREE.ShapeGeometry(s, 8); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 3, uv.getY(i) / 3);
-    add(floor(g, gravel, 0.01, 2));
+    const F = new Flat(37), T = ['#d5b37c', '#cfab72', '#dcbc88', '#c9a469'], O = s.getPoints(10), I = h.getPoints(10); // 흙길: 바깥·안쪽 테두리 사이를 세모로(중간에도 한 줄)
+    { const n = Math.min(O.length, I.length), at3 = (A, i) => A[((i % n) + n) % n], mid = (i, k) => { const a = at3(O, i), b = at3(I, i); return [a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k]; }, r = F.r;
+      for (let i = 0; i < n; i++) { const a = mid(i, 0), b = mid(i + 1, 0), c = mid(i, 1), d = mid(i + 1, 1), L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.round(L / 1.9)), lp = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; let pc = lp(mid(i, 0.5), mid(i + 1, 0.5), 0);
+        for (let k = 0; k < m; k++) { const A = lp(a, b, k / m), B = lp(a, b, (k + 1) / m), C2 = lp(c, d, k / m), D = lp(c, d, (k + 1) / m), nc = k === m - 1 ? lp(mid(i, 0.5), mid(i + 1, 0.5), 1) : lp(lp(a, b, (k + 1) / m), lp(c, d, (k + 1) / m), 0.3 + r() * 0.4), t = () => T[Math.floor(r() * 4)];
+          F.tri(...A, ...B, ...pc, t()); F.tri(...B, ...nc, ...pc, t()); F.tri(...C2, ...D, ...pc, t()); F.tri(...D, ...nc, ...pc, t()); pc = nc; } } }
+    add(F.mesh(gravel, 0.01));
   }
   // 광장: 벽돌 포장 + 돌 테두리
   // 분수 광장은 동심원 화강암, 책상 광장은 헤링본 벽돌 + 책상 밑 원판(mapdeco.js)
   const deskSpots = [[0, 0], ...[0, 1, 2, 3, 4, 5].map((i) => { const a = (i / 6) * Math.PI * 2; return [Math.cos(a) * DESK_RING, Math.sin(a) * DESK_RING]; })];
-  for (const [p, tex] of [[PLAZA, plazaTexture(PLAZA.r)], [DESKS, deskPlazaTexture(DESKS.r, deskSpots)]]) {
-    const m = floor(new THREE.CircleGeometry(p.r, 96), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.88 }), 0.026, 14); m.position.x = p.x; m.position.z = p.z; add(m);
-    add(at(mk(lathe([[p.r + 0.2, 0], [p.r + 0.2, 0.05], [p.r + 0.15, 0.07], [p.r - 0.02, 0.07], [p.r - 0.04, 0.02]], 128), C.stone, { flat: false }), p.x, 0, p.z));
+  // 분수 광장은 모래빛 돌판, 책상 광장은 벽돌빛 돌판 + 책상 밑 밝은 원판. 밑에 줄눈 색 원판 한 장
+  for (const [p, r0, tones, edge, under] of [[PLAZA, 4.6, STONES, '#a8936f', '#a08a68'], [DESKS, 0, BRICKS, '#a8936f', '#95593d']]) {
+    const m = floor(new THREE.CircleGeometry(p.r, 96), new THREE.MeshLambertMaterial({ color: under }), 0.022, 13); m.position.x = p.x; m.position.z = p.z; add(m);
+    const F = new Flat(p === PLAZA ? 41 : 43), onPad = p === DESKS ? (x, z) => deskSpots.some(([dx, dz]) => Math.hypot(x - p.x - dx, z - p.z - dz) < 2.25) : null;
+    if (p === DESKS) { ringStones(F, p.x, p.z, 0.02, p.r, { row: 1.15, len: 1.35, tones, edge, skip: onPad }); for (const [dx, dz] of deskSpots) { ringStones(F, p.x + dx, p.z + dz, 0.05, 1.35, { row: 1.3, len: 1, edge: null, tones: ['#e4d8bf', '#dccfb2', '#ebe0ca'] }); ringStones(F, p.x + dx, p.z + dz, 1.35, 2.2, { row: 0.85, len: 1.05, edge: '#cbbb99' }); } }
+    else ringStones(F, p.x, p.z, r0, p.r, { tones, edge });
+    add(F.mesh(flatAt(14), 0.026));
+    add(at(mk(lathe([[p.r + 0.2, 0], [p.r + 0.2, 0.05], [p.r + 0.15, 0.07], [p.r - 0.02, 0.07], [p.r - 0.04, 0.02]], 128), '#d9d2c4', { flat: false }), p.x, 0, p.z));
   }
   // 스포츠 구역 바닥(밝은 콘크리트)
-  { const X0 = 82.4; const m = floor(new THREE.PlaneGeometry(SPORTS.x1 - X0, SPORTS.z1 - SPORTS.z0), lit('#c9c4b8', { rough: 0.95 }).clone(), 0.005, 1); m.position.x = (SPORTS.x1 + X0) / 2; m.position.z = (SPORTS.z0 + SPORTS.z1) / 2; add(m); }
+  { const X0 = 82.4, g = groundGrid({ x0: X0, x1: SPORTS.x1, z0: SPORTS.z0, z1: SPORTS.z1 }, { step: 2.6, seed: 19, color: (x, z, r) => ['#d6cdb9', '#cfc5b0', '#ddd5c3'][Math.floor(r() * 3)], tilt: 0.05 }).mesh(flatAt(1), 0.005); add(g); }
 
   // ── 분수(Brewer Fountain 풍: 넓은 수반, 기둥, 접시 두 단) ──
-  const stone = lit('#d9d2c3', { flat: false, rough: 0.7 }), stone2 = lit('#bfb6a4', { flat: false, rough: 0.7 });
-  const waterNormal = canvasTex(256, 256, (x, w, h) => { // 잔물결 노멀맵(파란 바탕에 둥근 물결)
-    x.fillStyle = 'rgb(128,128,255)'; x.fillRect(0, 0, w, h); const r = rng(31);
-    for (let i = 0; i < 90; i++) { const cx = r() * w, cy = r() * h, rr = 6 + r() * 26; const g = x.createRadialGradient(cx - rr * 0.3, cy - rr * 0.3, 1, cx, cy, rr); g.addColorStop(0, 'rgba(160,160,255,.55)'); g.addColorStop(1, 'rgba(96,96,255,0)'); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, rr, 0, 7); x.fill(); }
-  }, { repeat: [3, 3] });
-  waterNormal.colorSpace = THREE.NoColorSpace;
-  const water = new THREE.MeshStandardMaterial({ color: '#2f7fb8', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.82, normalMap: waterNormal, normalScale: new THREE.Vector2(0.6, 0.6), depthWrite: false });
-  water.name = 'water';
+  const stone = lit('#e9e3d6', { flat: false, rough: 0.7 }), stone2 = lit('#d3cab8', { flat: false, rough: 0.7 });
+  const water = waterMat({ amp: 0.012, glow: 0.12 });
   {
     const f = new THREE.Group(); f.position.set(PLAZA.x, 0, PLAZA.z);
     // 수반(몰딩 테두리·계단·장식 기둥·갈빗대 접시·꼭대기 항아리는 mapdeco.js) + 모자이크 바닥(0.12), 물은 0.5 높이까지
     fountainParts(f, stone, stone2);
-    f.add(floor(new THREE.CircleGeometry(4.0, 64), new THREE.MeshStandardMaterial({ map: basinTexture(), roughness: 0.6 }), 0.121));
-    const pool = floor(new THREE.CircleGeometry(4.0, 64), water, 0.5); pool.name = 'live-water'; live(pool); pool.position.x = PLAZA.x; pool.position.z = PLAZA.z;
-    for (const [y, r] of [[2.46, 1.75], [3.8, 0.9]]) { const w = floor(new THREE.CircleGeometry(r, 40), water, y); w.position.x = PLAZA.x; w.position.z = PLAZA.z; live(w); }
-    // 접시 가장자리에서 떨어지는 물줄기(반투명 원뿔 띠)
-    // 흐르는 줄무늬(세로 물결 알파맵, 아래로 흐름) + 가장자리 반짝임
-    const streak = canvasTex(256, 128, (x, w, h) => {
-      x.fillStyle = '#4a4a4a'; x.fillRect(0, 0, w, h);
-      for (let i = 0; i < 120; i++) { const sx = R() * w, sw = 1 + R() * 3, a = 0.3 + R() * 0.7; x.fillStyle = `rgba(255,255,255,${a})`; x.fillRect(sx, R() * h * 0.3, sw, h * (0.4 + R() * 0.8)); }
-    }, { repeat: [10, 1] });
-    const sheetMat = new THREE.MeshStandardMaterial({ color: '#e3f3ff', roughness: 0.03, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false, normalMap: waterNormal, alphaMap: streak, envMapIntensity: 2.2 });
-    updaters.push((t) => { streak.offset.y = (t * 1.6) % 1; });
-    for (const [y, r0, r1, h] of [[3.78, 0.95, 1.2, 1.3], [2.44, 1.8, 2.2, 1.9]]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 40, 1, true), sheetMat); c.position.set(PLAZA.x, y - h / 2, PLAZA.z); live(c); }
-    updaters.push((t) => { waterNormal.offset.set(t * 0.03, t * 0.02); });
+    f.add(floor(new THREE.CircleGeometry(4.0, 64), new THREE.MeshLambertMaterial({ color: '#2f93b8' }), 0.121));
+    for (const [y, r, rings, seg] of [[0.5, 4.0, 4, 20], [2.46, 1.75, 2, 12], [3.8, 0.9, 1, 8]]) { const w = new THREE.Mesh(waterDisc(r, r, { rings, seg, edge: '#6fcbe3', mid: '#3fa9cf' }), water); w.position.set(PLAZA.x, y, PLAZA.z); w.name = 'live-water'; w.renderOrder = 2; live(w); }
+    // 접시 가장자리에서 떨어지는 물줄기: 길쭉한 마름모 물방울(Village 분수와 같음)이 곡선을 따라 흐른다
+    const ARC = Q.tier === 'low' ? 60 : Q.touch ? 90 : 170, arcs = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.06, 0), new THREE.MeshLambertMaterial({ color: '#c9f0fb', emissive: '#5bb5d6', emissiveIntensity: 0.35, flatShading: true }), ARC), o = new THREE.Object3D();
+    arcs.name = 'live-arcs'; arcs.position.set(PLAZA.x, 0, PLAZA.z); arcs.frustumCulled = false; live(arcs);
+    updaters.push((t) => {
+      for (let i = 0; i < ARC; i++) {
+        const top = i % 3 === 0, jet = i % 3 === 1 && i % 2, n = top ? 10 : jet ? 6 : 16, a = ((i % n) / n) * Math.PI * 2 + (top ? 0.3 : 0), f = (t * (top ? 0.75 : 0.6) + i * 0.137) % 1;
+        const [r0, y0, r1, up, dn] = jet ? [0.12, 4.55, 0.8, 1.9, 2.7] : top ? [0.95, 3.84, 1.45, 0.25, 1.65] : [1.9, 2.5, 2.9, 0.35, 2.35], q = r0 + (r1 - r0) * f, y = y0 + up * f - dn * f * f;
+        o.position.set(Math.cos(a) * q, y, Math.sin(a) * q); o.rotation.set(f * 3, -a, 0.4); o.scale.set(1, 1.55, 1); o.updateMatrix(); arcs.setMatrixAt(i, o.matrix);
+      }
+      arcs.instanceMatrix.needsUpdate = true;
+    });
     add(f);
     // 떨어지는 물방울·튀는 물은 water.js(createWater 의 fountain)가 그린다
   }
@@ -267,10 +264,7 @@ export function buildMap(scene) {
 
   // ── 벤치(갈색 나무살 + 검은 철 다리), 3자리 ──
   const benches = [];
-  const slat = new THREE.MeshStandardMaterial({ roughness: 0.75, map: canvasTex(256, 32, (x, w, h) => {
-    x.fillStyle = '#8a5a32'; x.fillRect(0, 0, w, h); const r = rng(17);
-    for (let i = 0; i < 40; i++) { x.strokeStyle = r() > 0.5 ? 'rgba(60,32,14,.35)' : 'rgba(200,150,100,.25)'; x.lineWidth = 1 + r(); x.beginPath(); const y = r() * h; x.moveTo(0, y); x.bezierCurveTo(w * 0.3, y + (r() - 0.5) * 6, w * 0.7, y + (r() - 0.5) * 6, w, y + (r() - 0.5) * 4); x.stroke(); }
-  }) }), ironM = lit(C.iron, { flat: false, rough: 0.45 });
+  const slat = lit('#a9713f'), ironM = lit(C.iron, { flat: false, rough: 0.45 });
   const slatGeo = boxGeo(2.6, 0.05, 0.11), backGeo = boxGeo(2.66, 0.05, 0.11);
   const up = new THREE.Vector3(0, 1, 0);
   function bench(x, z, ry) {
@@ -351,15 +345,15 @@ export function buildMap(scene) {
   }
 
   // ── 가로등(가스등 모양) ──
-  const lampPost = lit('#1d2024', { flat: false, rough: 0.4 }), lampGlass = new THREE.MeshStandardMaterial({ color: '#fff4d6', emissive: '#ffe1a0', emissiveIntensity: 0.6, roughness: 0.2 });
+  const lampPost = lit('#2f3a36', { flat: false, rough: 0.4 }), lampGlass = new THREE.MeshStandardMaterial({ color: '#ffe9a8', emissive: '#ffe1a0', emissiveIntensity: 0.25, roughness: 0.2 });
   const lamps = [];
   function lamp(x, z) {
     if (loopDist(x, z) < LOOP_W / 2 + 0.5) return; // 둘레길 위에는 두지 않는다
     const g = new THREE.Group(); g.position.set(x, 0, z);
     g.add(at(mk(new THREE.CylinderGeometry(0.16, 0.2, 0.5, 10), lampPost), 0, 0.25, 0));
     g.add(at(mk(new THREE.CylinderGeometry(0.06, 0.09, 3.2, 10), lampPost), 0, 2.0, 0));
-    g.add(at(mk(new THREE.CylinderGeometry(0.22, 0.12, 0.55, 6), lampGlass, { cast: false }), 0, 3.85, 0));
-    g.add(at(mk(new THREE.ConeGeometry(0.3, 0.3, 6), lampPost), 0, 4.27, 0));
+    g.add(at(mk(new THREE.CylinderGeometry(0.27, 0.15, 0.55, 6), lampGlass, { cast: false }), 0, 3.85, 0));
+    g.add(at(mk(new THREE.ConeGeometry(0.38, 0.34, 6), lampPost), 0, 4.27, 0));
     g.add(at(mk(new THREE.SphereGeometry(0.06, 8, 6), lampPost), 0, 4.47, 0));
     add(g); lamps.push(g); colliders.push({ x, z, r: 0.28, k: 'lamp' });
   }
@@ -459,40 +453,30 @@ export function buildMap(scene) {
   // ── 나무: 8가지(느릅·참나무·둥근·소나무·자작·포플러·단풍·벚꽃). 크기는 예전의 0.7배 ──
   const trees = [];
   const TREE_K = 0.7;
-  const bark = lit('#6b4a2b', { rough: 0.9 }), barkDark = lit('#4f3620', { rough: 0.9 });
-  const birchBark = new THREE.MeshStandardMaterial({ roughness: 0.8, map: canvasTex(64, 256, (x, w, h) => {
-    x.fillStyle = '#efece4'; x.fillRect(0, 0, w, h); const r = rng(21);
-    for (let i = 0; i < 26; i++) { x.fillStyle = r() > 0.3 ? '#2b2b2b' : '#8a8478'; x.fillRect(r() * w * 0.7, r() * h, 6 + r() * 22, 2 + r() * 4); }
-  }) });
-  const leafHex = ['#3e8e3e', '#4c9f45', '#5aae4c', '#367f3b', '#2f7a3e', '#6dbb55', '#2d6e35', '#7fbf5a', '#45953f'];
-  const leaves = leafHex.map((c) => lit(c));
-  const autumn = ['#e07b28', '#d0452b', '#f0b43c', '#c9622a'].map((c) => lit(c));
-  const blossom = ['#f7b7cc', '#f49ab6', '#fbd3e0', '#ffffff'].map((c) => lit(c));
-  const UPV = new THREE.Vector3(0, 1, 0), tmpQ = new THREE.Quaternion();
+  // 잎 색은 Village 와 같은 팔레트. 나무 하나 = 정점 색 덩어리(Patch) 하나, 재질은 모든 나무가 하나
+  const bark = LEAF.bark, barkDark = LEAF.dark, birchBark = '#ece7da';
+  const leaves = ['#6fb04a', '#69ab48', '#8cc152', '#5b9e4a', '#468f52', '#8cc152', '#3f8a4f', '#a3cc5c', '#5b9e4a'];
+  const autumn = ['#f0a33c', '#e0703a', '#f2bb4a', '#d9573b'], blossom = ['#f2a7bd', '#f08fb0', '#f7c6d4', '#fbe3ea'];
+  const UPV = new THREE.Vector3(0, 1, 0), tmpQ = new THREE.Quaternion(), tmpE = new THREE.Euler();
   const pick = (arr) => arr[Math.floor(R() * arr.length)];
+  const stick = (g, r1, r0, len, seg, col, y) => g.L.cyl(r1, r0, len, seg, col, { at: [0, y, 0], tint: 0.08 });
   // 줄기 꼭대기(y0)에서 바깥으로 비스듬히 뻗는 가지. 끝 좌표를 돌려준다
   function branch(g, y0, a, len, tilt, r0, r1, m = bark) {
     const dir = new THREE.Vector3(Math.cos(a) * Math.sin(tilt), Math.cos(tilt), Math.sin(a) * Math.sin(tilt)).normalize();
-    const b = mk(new THREE.CylinderGeometry(r1, r0, len, 6), m);
-    b.quaternion.copy(tmpQ.setFromUnitVectors(UPV, dir));
-    b.position.set(dir.x * len / 2, y0 + dir.y * len / 2, dir.z * len / 2);
-    g.add(b);
+    g.L.cyl(+r1.toFixed(2), +r0.toFixed(2), 1, 5, m, { at: [0, y0, 0], q: tmpQ.setFromUnitVectors(UPV, dir), s: [1, len, 1], tint: 0.08 });
     return new THREE.Vector3(dir.x * len, y0 + dir.y * len, dir.z * len);
   }
-  const blob = (g, r, m, x, y, z, sy = 0.85, detail = 1) => { const b = mk(icoGeo(r, detail), m); b.scale.set(1, sy, 1); b.rotation.y = R() * 6; g.add(at(b, x, y, z)); return b; };
+  const blob = (g, r, m, x, y, z, sy = 0.85) => { const ry = R() * 6; g.L.leaf(r * 1.04, m, x, y, z, sy, ry); };
   const TOPS = { // 3인칭 카메라가 잎 속에 들어가지 않게 쓰는 잎 범위(k=1 기준)
     pine: { r: 2.0, bot: 1.1, top: 6.5 }, elm: { r: 3.4, bot: 4.0, top: 8 }, oak: { r: 3.6, bot: 3.0, top: 6.6 }, round: { r: 2.3, bot: 2.0, top: 5.3 },
     birch: { r: 1.6, bot: 2.8, top: 7.2 }, poplar: { r: 1.2, bot: 1.4, top: 8.2 }, maple: { r: 2.6, bot: 2.4, top: 6.2 }, cherry: { r: 2.6, bot: 2.0, top: 5.0 },
   };
   // 흔들기: 나무 재질만 복제해 셰이더를 붙인다. aTree(나무 번호+1)가 uTS[i].x 와 같은 나무만 높이에 비례해 감쇠 진동
   const shake = { uTS: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -99, 0, 1)) }, uTD: { value: [0, 1, 2, 3].map(() => new THREE.Vector2(1, 0)) }, uNow: { value: 0 } };
-  const treeMats = new Map();
-  const treeMat = (m) => {
-    let c = treeMats.get(m); if (c) return c;
-    c = Q.lambert && m.isMeshStandardMaterial ? new THREE.MeshLambertMaterial({ color: m.color.clone(), map: m.map, vertexColors: m.vertexColors, flatShading: m.flatShading, side: m.side }) : m.clone(); // 하: Lambert
-    c.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, shake);
-      sh.vertexShader = 'attribute float aTree; uniform vec4 uTS[4]; uniform vec2 uTD[4]; uniform float uNow;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  const treeMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  treeMat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, shake);
+    sh.vertexShader = 'attribute float aTree; uniform vec4 uTS[4]; uniform vec2 uTD[4]; uniform float uNow;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
   for (int i = 0; i < 4; i++) {
     if (aTree > 0.5 && abs(aTree - uTS[i].x) < 0.5) {
       float dt = uNow - uTS[i].y;
@@ -504,21 +488,19 @@ export function buildMap(scene) {
       }
     }
   }`);
-    };
-    c.customProgramCacheKey = () => 'eptree';
-    treeMats.set(m, c); return c;
   };
+  treeMat.customProgramCacheKey = () => 'eptree';
   function tree(x, z, k0, kind) {
     const k = k0 * TREE_K;
-    const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(k); g.rotation.y = R() * 6;
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(k); g.rotation.y = R() * 6; g.L = new Patch(trees.length * 7 + 3);
     const T = TOPS[kind]; g.userData = { r: T.r * k, bot: T.bot * k, top: T.top * k, kind };
     if (kind === 'pine') {
-      g.add(at(mk(new THREE.CylinderGeometry(0.16, 0.28, 1.8, 7), barkDark), 0, 0.9, 0));
+      stick(g, 0.16, 0.28, 1.8, 7, barkDark, 0);
       const c1 = pick([leaves[3], leaves[4], leaves[6]]), c2 = pick([leaves[4], leaves[6]]);
       const n = 4 + Math.floor(R() * 2);
-      for (let i = 0; i < n; i++) { const c = mk(new THREE.ConeGeometry(2.0 - i * (1.6 / n), 2.0, 8), i % 2 ? c2 : c1); c.rotation.y = R() * 3; c.rotation.z = (R() - 0.5) * 0.08; g.add(at(c, 0, 2.0 + i * (4.4 / n), 0)); }
+      for (let i = 0; i < n; i++) { const ry = R() * 3, rz = (R() - 0.5) * 0.08; g.L.skirt(2.15 - i * (1.6 / n), 2.1, i % 2 ? c2 : c1, 0, 1.0 + i * (4.4 / n), 0, ry, 7, rz); }
     } else if (kind === 'elm') { // 꽃병 모양: 굵은 줄기 위로 가지 3~4개가 바깥으로 벌어지고 그 끝에 잎
-      g.add(at(mk(new THREE.CylinderGeometry(0.3, 0.5, 3.2, 9), bark), 0, 1.6, 0));
+      stick(g, 0.3, 0.5, 3.2, 7, bark, 0);
       const col = pick(leaves), n = 3 + Math.floor(R() * 2);
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + R() * 0.5, e = branch(g, 3.0, a, 2.4 + R() * 0.6, 0.55 + R() * 0.2, 0.22, 0.1);
@@ -526,7 +508,7 @@ export function buildMap(scene) {
       }
       branch(g, 3.0, 0, 2.2, 0, 0.2, 0.1); blob(g, 2.0, col, 0, 6.2, 0, 0.7);
     } else if (kind === 'oak') { // 짧고 굵은 줄기, 옆으로 길게 갈라진 가지, 넓고 납작한 잎
-      g.add(at(mk(new THREE.CylinderGeometry(0.42, 0.62, 2.4, 9), barkDark), 0, 1.2, 0));
+      stick(g, 0.42, 0.62, 2.4, 7, barkDark, 0);
       const col = pick([leaves[0], leaves[3], leaves[6], leaves[8]]);
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2 + R() * 0.6, e = branch(g, 2.2, a, 2.0 + R() * 0.8, 0.95 + R() * 0.25, 0.24, 0.1, barkDark);
@@ -537,28 +519,28 @@ export function buildMap(scene) {
       const n = 1 + Math.floor(R() * 3), col = pick([leaves[5], leaves[7], leaves[2]]);
       for (let i = 0; i < n; i++) {
         const a = R() * 6.28, lean = n > 1 ? 0.12 + R() * 0.1 : 0.03, h = 5.0 + R() * 1.2;
-        const e = branch(g, 0, a, h, lean, 0.15, 0.08, birchBark);
+        const e = branch(g, 0, a, h, lean, 0.15, 0.08, birchBark); for (let q = 0; q < 5; q++) { const f = 0.12 + q * 0.13, b = q * 2.1 + i; g.L.box(0.1, 0.05, 0.03, '#4a4640', { at: [e.x * f + Math.cos(b) * 0.13, e.y * f, e.z * f + Math.sin(b) * 0.13], rot: [0, Math.PI / 2 - b, 0] }); }
         for (let j = 0; j < 3; j++) blob(g, 0.9 + R() * 0.35, col, e.x * (0.6 + j * 0.2) + (R() - 0.5) * 0.6, e.y - 1.6 + j * 0.9, e.z * (0.6 + j * 0.2) + (R() - 0.5) * 0.6, 1.25);
       }
     } else if (kind === 'poplar') { // 기둥처럼 길쭉
-      g.add(at(mk(new THREE.CylinderGeometry(0.14, 0.24, 1.6, 7), bark), 0, 0.8, 0));
+      stick(g, 0.14, 0.24, 1.6, 7, bark, 0);
       const col = pick([leaves[4], leaves[6], leaves[1]]);
       for (let i = 0; i < 4; i++) blob(g, 1.15 - i * 0.18, i % 2 ? col : pick(leaves), (R() - 0.5) * 0.25, 2.2 + i * 1.45, (R() - 0.5) * 0.25, 1.7);
     } else if (kind === 'maple') { // 단풍이 섞인 둥근 나무
-      g.add(at(mk(new THREE.CylinderGeometry(0.2, 0.34, 3.4, 8), bark), 0, 1.7, 0));
+      stick(g, 0.2, 0.34, 3.4, 7, bark, 0);
       const autumnal = R() < 0.55;
       for (let i = 0; i < 3; i++) { const e = branch(g, 1.9, (i / 3) * 6.28 + R(), 1.3, 0.6, 0.14, 0.07); blob(g, 1.2 + R() * 0.4, autumnal ? pick(autumn) : pick(leaves), e.x * 1.2, e.y + 0.7, e.z * 1.2, 0.85); }
       blob(g, 1.6, autumnal ? pick(autumn) : pick(leaves), 0, 4.4, 0, 0.85);
       if (autumnal) blob(g, 0.9, pick(leaves), (R() - 0.5) * 1.2, 3.6, (R() - 0.5) * 1.2, 0.85);
     } else if (kind === 'cherry') { // 낮게 퍼진 분홍 꽃
-      g.add(at(mk(new THREE.CylinderGeometry(0.18, 0.3, 1.6, 8), barkDark), 0, 0.8, 0));
+      stick(g, 0.18, 0.3, 1.6, 7, barkDark, 0);
       for (let i = 0; i < 4; i++) {
         const e = branch(g, 1.5, (i / 4) * 6.28 + R() * 0.6, 1.6 + R() * 0.5, 0.9 + R() * 0.3, 0.13, 0.06, barkDark);
         blob(g, 1.0 + R() * 0.4, pick(blossom), e.x * 1.1, e.y + 0.45, e.z * 1.1, 0.7);
       }
       branch(g, 1.5, 0, 1.6, 0, 0.15, 0.08, barkDark); blob(g, 1.4, pick(blossom), 0, 3.6, 0, 0.7);
     } else { // round: 줄기가 가운데 잎 속까지 올라가고, 옆 잎덩이마다 가지가 닿는다
-      g.add(at(mk(new THREE.CylinderGeometry(0.2, 0.36, 3.6, 8), bark), 0, 1.8, 0));
+      stick(g, 0.2, 0.36, 3.6, 7, bark, 0);
       const col = pick(leaves), n = 3 + Math.floor(R() * 2);
       blob(g, 1.7, pick(leaves), 0, 4.0, 0, 0.9);
       for (let i = 0; i < n; i++) {
@@ -567,7 +549,7 @@ export function buildMap(scene) {
       }
     }
     const id = trees.length + 1;
-    g.traverse((o) => { if (!o.isMesh) return; o.material = treeMat(o.material); o.geometry.setAttribute('aTree', new THREE.Float32BufferAttribute(new Float32Array(o.geometry.attributes.position.count).fill(id), 1)); });
+    { const m = g.L.mesh(treeMat); m.geometry.setAttribute('aTree', new THREE.Float32BufferAttribute(new Float32Array(m.geometry.attributes.position.count).fill(id), 1)); g.add(m); g.L = null; }
     g.userData.trunk = (kind === 'elm' || kind === 'oak' ? 0.55 : 0.4) * k;
     add(g); trees.push(g); colliders.push({ x, z, r: g.userData.trunk, k: 'tree' });
   }
@@ -588,9 +570,9 @@ export function buildMap(scene) {
   }
   // ── 놀이공원(amlayout.js): 공원과 똑같은 잔디·판석 길·광장·벤치·가스등·나무를 깐다(공원 쪽 배치가 바뀌지 않게 난수만 따로) ──
   {
-    let amLay = 40;
+    let amLay = 0; const amF = [];
     const amPath = (pts, w) => {
-      const pm = flags.clone(), lay = amLay++; pm.polygonOffset = true; pm.polygonOffsetFactor = -lay * 0.25; pm.polygonOffsetUnits = -lay;
+      const pm = flags.clone(); pm.polygonOffset = true; pm.polygonOffsetFactor = -3; pm.polygonOffsetUnits = -12; const pi = amLay++;
       const curve = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'catmullrom', 0.2);
       const len = curve.getLength(), N = Math.max(8, Math.round(len / 1.5)), P = curve.getSpacedPoints(N);
       const pos = [], uv = [], idx = [];
@@ -602,6 +584,7 @@ export function buildMap(scene) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
       if (g.attributes.normal.getY(0) < 0) { g.setIndex(idx.map((v, i) => idx[i - (i % 3) + [0, 2, 1][i % 3]])); g.computeVertexNormals(); }
       const m = new THREE.Mesh(g, pm); m.position.y = 0.014; m.receiveShadow = true; add(m);
+      amF.push({ curve, w, pts, pi });
       curves.push({ curve, p: { w, pts, am: true } });
       // 경계석: 광장·다른 길 위로 들어가는 칸은 끊는다
       const inside = (x, z) => AM_PLAZAS.some((q) => Math.hypot(x - q.x, z - q.z) < q.r + 0.3) || AM_PATHS.some((q) => q.pts !== pts && q.pts.some(([qx, qz], j) => { const r = q.pts[j + 1]; if (!r) return false; const dx = r[0] - qx, dz = r[1] - qz, l2 = dx * dx + dz * dz, u = Math.max(0, Math.min(1, ((x - qx) * dx + (z - qz) * dz) / l2)); return Math.hypot(x - qx - dx * u, z - qz - dz * u) < q.w / 2 + 0.35; }));
@@ -620,13 +603,13 @@ export function buildMap(scene) {
       }
     };
     const amPlaza = (x, z, r) => {
-      const m = floor(new THREE.CircleGeometry(r, 96), new THREE.MeshStandardMaterial({ map: plazaTexture(r, undefined, true), roughness: 0.88 }), 0.03, 16); m.position.x = x; m.position.z = z; add(m);
-      add(at(mk(lathe([[r + 0.2, 0], [r + 0.2, 0.05], [r + 0.15, 0.07], [r - 0.02, 0.07], [r - 0.04, 0.02]], 128), C.stone, { flat: false }), x, 0, z));
+      const m = floor(new THREE.CircleGeometry(r, 96), new THREE.MeshLambertMaterial({ color: '#a08a68' }), 0.022, 13); m.position.x = x; m.position.z = z; add(m);
+      const F = new Flat(Math.round(x * 3 + z)); ringStones(F, x, z, 0.05, r, { row: 1, len: 1.3 }); add(F.mesh(flatAt(16), 0.03));
+      add(at(mk(lathe([[r + 0.2, 0], [r + 0.2, 0.05], [r + 0.15, 0.07], [r - 0.02, 0.07], [r - 0.04, 0.02]], 128), '#d9d2c4', { flat: false }), x, 0, z));
     };
     const amGround = (fn) => {
-      const g = new THREE.ShapeGeometry(fn(THREE), 24), p = g.attributes.position, uv = g.attributes.uv;
-      for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) - PARK.x0) / (PARK.x1 - PARK.x0), (p.getY(i) - PARK.z0) / (PARK.z1 - PARK.z0));
-      live(floor(g, meadow, 0));
+      const pts = fn(THREE).getPoints(24).map((p) => [p.x, -p.y]), xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
+      const g = groundGrid({ x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }, { step: gstep * 1.15, seed: 23, color: grassTone, snap: polySnap(pts) }).mesh(); g.name = 'live-grass'; live(g);
     };
     const R0 = R; R = rng(77);
     // amlayout 은 놀이공원 local 좌표 → 세계(공원 남쪽)로 돌려서 깐다
@@ -641,36 +624,36 @@ export function buildMap(scene) {
       // 모양 좌표는 (x, -z): local (xs, ys) = (lx, -lz) → 세계 (-lz, lx + oz) → 모양 (ys, -(xs + oz))
       ground: (fn) => amGround((S) => { const sh = fn(S), pts = sh.getPoints(24).map((p) => new S.Vector2(p.y, -(p.x + AMX.oz))); return new S.Shape(pts); }),
     });
+    { // 놀이공원 길 돌판: 광장·먼저 깐 길 위는 비운다
+      const F = new Flat(53), near = (q, x, z) => q.pts.some(([qx, qz], j) => { const r = q.pts[j + 1]; if (!r) return false; const dx = r[0] - qx, dz = r[1] - qz, u = Math.max(0, Math.min(1, ((x - qx) * dx + (z - qz) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - qx - dx * u, z - qz - dz * u) < q.w / 2 - 0.1; });
+      for (const a of amF) pathStones(F, a.curve, a.w - 0.06, { row: 1.15, skip: (x, z) => AM_PLAZAS.some((q) => Math.hypot(x - q.x, z - q.z) < q.r) || amF.some((q) => q.pi < a.pi && near(q, x, z)) });
+      add(F.mesh(flatAt(12), 0.016));
+    }
     R = R0;
   }
   // 하(실그림자 없음): 나무 밑에 동그란 그림자 판 한 장씩(인스턴스 하나)
   if (!Q.shadow) live(blobs(trees.map((t) => ({ x: t.position.x, z: t.position.z, r: 1.6 + t.scale.x * 1.2 })), 0.45));
   // 꽃 화단(분수 광장 둘레)
   {
-    const petals = ['#e84a6b', '#ffb3c7', '#f2c94c', '#ffffff', '#b07ad6'].map((c) => lit(c)), leaf = lit('#3a7d3a');
+    const petals = ['#e5484d', '#f08fb0', '#f4c542', '#f7f6f2', '#b583d6'];
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2 + 0.2, rr = PLAZA.r + 2.2, x = PLAZA.x + Math.cos(a) * rr, z = PLAZA.z + Math.sin(a) * rr;
       if (busy(x, z, -1.5)) continue;
-      const g = new THREE.Group(); g.position.set(x, 0, z);
-      const l = mk(icoGeo(0.75, 1), leaf); l.scale.y = 0.6; g.add(at(l, 0, 0.35, 0));
-      for (let k = 0; k < 9; k++) { const b = mk(icoGeo(0.11, 0), petals[(i + k) % 5]); b.position.set((R() - 0.5) * 1.1, 0.55 + R() * 0.2, (R() - 0.5) * 1.1); g.add(b); }
-      add(g); colliders.push({ x, z, r: 0.8 });
+      const g = new Patch(900 + i); g.leaf(0.72, LEAF.bush, 0, 0.3, 0, 0.62).leaf(0.45, '#6fb04a', 0.5, 0.2, 0.25, 0.7).leaf(0.42, '#5b9e4a', -0.48, 0.2, -0.22, 0.7);
+      for (let k = 0; k < 9; k++) { const px = (R() - 0.5) * 1.1, py = 0.55 + R() * 0.2, pz = (R() - 0.5) * 1.1, d = Math.hypot(px, pz); g.bloom(px, pz, 0.14, petals[(i + k) % 5], { size: 0.13, y: py - 0.06 - d * 0.28, ry: k, rx: pz * 0.7, rz: -px * 0.7 }); }
+      add(at(g.mesh(), x, 0, z)); colliders.push({ x, z, r: 0.8 });
     }
   }
 
   // ── 꽃밭(잔디 빈 곳, 나비·벌이 모인다. critters.js) ──
   const beds = [];
   {
-    const cols = ['#e84a6b', '#ffb3c7', '#f2c94c', '#ffffff', '#b07ad6', '#ff8a3d', '#6fa8ff'].map((c) => lit(c, { flat: false, rough: 0.6 }));
-    const stemM = lit('#3f8a35', { flat: false }), mid = lit('#f6c431', { flat: false }), leafM = lit('#357a30');
-    const stemG = new THREE.CylinderGeometry(0.014, 0.018, 1, 5), petalG = new THREE.SphereGeometry(0.05, 6, 4), midG = new THREE.SphereGeometry(0.035, 6, 4), leafG = icoGeo(0.16, 0);
-    // 한 송이: 줄기 + 꽃잎 5장 + 가운데
+    const cols = ['#e5484d', '#f08fb0', '#f4c542', '#f7f6f2', '#b583d6', '#f0883a', '#6f9fe8'];
+    // 한 송이: 줄기 + 별 모양 꽃잎 + 가운데(parkkit Patch.bloom)
     const flower = (g, fx, fz, c, h, out) => {
-      const st = mk(stemG, stemM); st.scale.y = h; st.position.set(fx, h / 2, fz); st.castShadow = false; g.add(st);
-      const hd = new THREE.Group(); hd.position.set(fx, h, fz); hd.rotation.set((R() - 0.5) * 0.5, R() * 6, (R() - 0.5) * 0.5); g.add(hd);
-      for (let k = 0; k < 5; k++) { const pa = (k / 5) * Math.PI * 2, p = mk(petalG, c); p.scale.set(1, 0.4, 0.7); p.position.set(Math.cos(pa) * 0.055, 0, Math.sin(pa) * 0.055); p.rotation.y = -pa; p.castShadow = false; hd.add(p); }
-      const m = mk(midG, mid); m.position.y = 0.012; m.castShadow = false; hd.add(m);
-      if (out) out.push({ x: g.position.x + fx, y: h + 0.03, z: g.position.z + fz, c: '#' + c.color.getHexString() });
+      const rx = (R() - 0.5) * 0.5, ry = R() * 6, rz = (R() - 0.5) * 0.5;
+      g.bloom(fx, fz, h, c, { ry, rx, rz, n: c === '#f7f6f2' ? 7 : 5, size: 0.1 });
+      if (out) out.push({ x: g.x + fx, y: h + 0.03, z: g.z + fz, c });
     };
     const spotOk = (x, z, m) => !busy(x, z, m) && !lamps.some((l) => Math.hypot(l.position.x - x, l.position.z - z) < 1.8) && !concertClear(x, z, 0.5) && !trees.some((t) => Math.hypot(t.position.x - x, t.position.z - z) < 2.2) && !(Math.abs(x) < 10 && z > 12 && z < DESKS.z - DESKS.r);
     const X0 = PARK.x0 + 4, X1 = Math.min(SPORTS.x0 + 4, PARK.x1 - 4), Z0 = PARK.z0 + 4, Z1 = PARK.z1 - 4;
@@ -682,32 +665,30 @@ export function buildMap(scene) {
       const n = 12 + Math.floor(R() * 13), rad = 0.6 + R() * 0.7, nc = 1 + Math.floor(R() * 3);
       const pal = Array.from({ length: nc }, () => cols[Math.floor(R() * cols.length)]);
       const subs = Array.from({ length: 2 + Math.floor(R() * 3) }, () => { const a = R() * Math.PI * 2, d = R() * rad * 0.55; return [Math.cos(a) * d, Math.sin(a) * d, 0.16 + R() * 0.18]; });
-      const bed = { x, z, r: rad + 0.35, flowers: [] }, g = new THREE.Group(); g.position.set(x, 0, z);
+      const bed = { x, z, r: rad + 0.35, flowers: [] }, g = new Patch(beds.length + 11); g.x = x; g.z = z;
       for (let i = 0; i < n; i++) {
         const [sx, sz, sr] = subs[i % subs.length], a = R() * Math.PI * 2, d = Math.sqrt(R()) * sr;
         const fx = sx + Math.cos(a) * d, fz = sz + Math.sin(a) * d;
         flower(g, fx, fz, pal[i % 5 === 0 ? Math.floor(R() * nc) : 0], 0.16 + R() * 0.24, bed.flowers);
-        if (i % 3 === 0) { const l = mk(leafG, leafM); l.scale.set(0.8, 0.4, 0.8); l.position.set(fx + 0.07, 0.05, fz); l.castShadow = false; g.add(l); }
+        if (i % 2 === 0) g.cyl(0, 0.055, 0.2 + (i % 5) * 0.03, 3, i % 4 ? '#4f8f3c' : '#6fb04a', { at: [fx + 0.07, -0.02, fz], rot: [0.3, i, 0.35], tint: 0.1 });
       }
-      add(g); beds.push(bed);
+      add(at(g.mesh(FLAT, false), x, 0, z)); beds.push(bed);
     }
   }
 
   // ── 디테일 소품(mapdeco.js): 책상 광장 생울타리·돌 화분, 분수 광장 볼라드·화분, 길가 쓰레기통·음수대·자전거 거치대·안내판, 잔디 관목·바위 ──
   {
-    const MOB = Q.touch || Q.tier === 'low', props = makeProps(ironM), flowerM = ['#e84a6b', '#f2c94c', '#ffffff', '#b07ad6', '#ff8a3d'].map((c) => lit(c));
+    const MOB = Q.touch || Q.tier === 'low', props = makeProps(ironM), flowerM = ['#e5484d', '#f4c542', '#f7f6f2', '#b583d6', '#f0883a'];
     const clear = (x, z, r) => !colliders.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + r) && !beds.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + r) && !lamps.some((l) => Math.hypot(l.position.x - x, l.position.z - z) < r + 0.4);
     const put = (o, x, z, ry, cs) => { o.position.set(x, 0, z); o.rotation.y = ry; add(o); for (const c of cs) colliders.push(c); };
     // 책상 광장 생울타리(회양목): 바깥 12.7m, 60도마다 틈(남북 길 쪽 포함)
-    const hedgeM = lit('#2e5e2c', { rough: 0.95 }), hedgeG = roundedBox(0.6, 0.72, 1.3, 0.2);
     { const RR = DESKS.r + 1.2, n = Math.round((2 * Math.PI * RR) / 1.3);
       for (let i = 0; i < n; i++) {
         const a = ((i + 0.5) / n) * Math.PI * 2, gapD = Math.min(...[0, 1, 2, 3, 4, 5].map((k) => Math.abs(Math.atan2(Math.sin(a - Math.PI / 2 - (k * Math.PI) / 3), Math.cos(a - Math.PI / 2 - (k * Math.PI) / 3)))));
         if (gapD * RR < 1.6) continue;
         const x = DESKS.x + Math.cos(a) * RR, z = DESKS.z + Math.sin(a) * RR;
         if (!clear(x, z, 0.4)) continue;
-        const h = mk(hedgeG, hedgeM); h.position.y = 0.36; const g = new THREE.Group(); g.add(h);
-        for (let k = 0; k < 3; k++) { const b = mk(icoGeo(0.24 + R() * 0.06, 1), hedgeM); b.position.set((R() - 0.5) * 0.2, 0.62, (R() - 0.5) * 0.9); b.scale.set(1.1, 0.45, 1.3); g.add(b); }
+        const g = new THREE.Group(), L = new Patch(i + 400); for (let k = 0; k < 3; k++) { const a1 = R(), b1 = R(), c1 = R(); L.leaf(0.42 + a1 * 0.05, k % 2 ? '#5b9e4a' : '#4f9044', (b1 - 0.5) * 0.1, 0.34, (k - 1) * 0.44 + (c1 - 0.5) * 0.06, 0.95, k * 2); } g.add(L.mesh());
         put(g, x, z, -a, [{ x, z, r: 0.42, k: 'hedge', ry: -a }]);
       }
     }
@@ -738,23 +719,36 @@ export function buildMap(scene) {
       }
     }
     // 잔디: 관목 무더기·바위
-    const shrubM = ['#2f6b2f', '#3d7a34', '#285a2a'].map((c) => lit(c)), rockM = [lit('#9a958b'), lit('#b3ada2'), lit('#86817a')];
+    const shrubC = ['#5f9f45', '#6fb04a', '#4f9044'], rockC = ['#a39b8f', '#b5ada0', '#938b80'];
     let ns = 0, nr = 0, tries = 0; const NS = MOB ? 35 : 80, NR = MOB ? 18 : 40;
     while ((ns < NS || nr < NR) && tries++ < 6000) {
       const x = PARK.x0 + 6 + R() * (PARK.x1 - PARK.x0 - 12), z = PARK.z0 + 6 + R() * (PARK.z1 - PARK.z0 - 12);
       if (busy(x, z, 1.2) || concertClear(x, z, 1) || (Math.abs(x) < 10 && z > 12 && z < DESKS.z - DESKS.r) || x > SPORTS.x0 + 4 || !clear(x, z, 1.3)) continue;
       const g = new THREE.Group();
       if (ns < NS && (nr >= NR || R() < 0.65)) {
-        const n = 3 + Math.floor(R() * 4), m = shrubM[Math.floor(R() * 3)];
-        for (let k = 0; k < n; k++) { const b = mk(icoGeo(0.35 + R() * 0.3, 1), m); b.position.set((R() - 0.5) * 1.3, 0.25 + R() * 0.2, (R() - 0.5) * 1.3); b.scale.y = 0.7 + R() * 0.3; g.add(b); }
-        if (R() < 0.5) for (let k = 0; k < 6; k++) { const f = mk(icoGeo(0.05, 0), flowerM[Math.floor(R() * flowerM.length)]); f.position.set((R() - 0.5) * 1.2, 0.55 + R() * 0.2, (R() - 0.5) * 1.2); g.add(f); }
+        const n = 3 + Math.floor(R() * 4), m = shrubC[Math.floor(R() * 3)], L = new Patch(tries);
+        for (let k = 0; k < n; k++) { const rr = 0.35 + R() * 0.3, px = (R() - 0.5) * 1.3, py = 0.25 + R() * 0.2, pz = (R() - 0.5) * 1.3, sy = 0.7 + R() * 0.3; L.leaf(rr, m, px, py, pz, sy, k); }
+        if (R() < 0.5) for (let k = 0; k < 6; k++) { const fc = flowerM[Math.floor(R() * flowerM.length)], px = (R() - 0.5) * 1.2, py = 0.55 + R() * 0.2, pz = (R() - 0.5) * 1.2; L.bloom(px, pz, 0.1, fc, { size: 0.1, y: py - 0.08, ry: k }); }
+        g.add(L.mesh());
         put(g, x, z, R() * 6, [{ x, z, r: 0.75, k: 'shrub' }]); ns++;
       } else {
         const n = 1 + Math.floor(R() * 3);
-        for (let k = 0; k < n; k++) { const b = mk(new THREE.DodecahedronGeometry(0.22 + R() * 0.35, 0), rockM[Math.floor(R() * 3)]); b.position.set((R() - 0.5) * 0.9, 0.05, (R() - 0.5) * 0.9); b.scale.set(1, 0.5 + R() * 0.3, 0.8 + R() * 0.4); b.rotation.set(R() * 0.4, R() * 6, R() * 0.3); g.add(b); }
+        const L = new Patch(tries);
+        for (let k = 0; k < n; k++) { const rr = 0.22 + R() * 0.35, rc = rockC[Math.floor(R() * 3)], px = (R() - 0.5) * 0.9, pz = (R() - 0.5) * 0.9, sy = 0.5 + R() * 0.3, sz = 0.8 + R() * 0.4; R(); const ry = R() * 6; R(); L.rock(rr * 1.15, rc, px, 0.08, pz, [1.1, sy * 1.25, sz], ry); }
+        g.add(L.mesh());
         put(g, x, z, 0, [{ x, z, r: 0.55, k: 'rock' }]); nr++;
       }
     }
+  }
+
+  // ── 뾰족한 풀 무더기(잔디 빈 곳, 24m 칸마다 한 덩어리) ──
+  {
+    const r = seeded(71), cell = new Map(), n = Q.tier === 'low' ? 160 : Q.touch ? 260 : 620;
+    for (let i = 0, t = 0; i < n && t < n * 8; t++) {
+      const x = PARK.x0 + 3 + r() * (PARK.x1 - PARK.x0 - 6), z = PARK.z0 + 3 + r() * (PARK.z1 - PARK.z0 - 6); if (busy(x, z, 0.3)) continue; i++;
+      const k = Math.floor(x / 24) + ',' + Math.floor(z / 24); let L = cell.get(k); if (!L) cell.set(k, (L = new Patch(i + 7))); L.tuft(x, z, r); if (r() < 0.35) L.tuft(x + 0.3, z + 0.2, r);
+    }
+    for (const L of cell.values()) add(L.mesh(FLAT, false));
   }
 
   // ── 구름 ──
@@ -822,7 +816,7 @@ export function buildMap(scene) {
   let lampAt = -9, cloudK = -1;
   function night(N, x, z, t) {
     pondK.night(N);
-    lampGlass.emissiveIntensity = 0.6 + N.lamp * 4.5;
+    lampGlass.emissiveIntensity = 0.25 + N.lamp * 4.5;
     pools.visible = halos.visible = N.lamp > 0.01; poolMat.opacity = N.lamp * 0.55; haloMat.opacity = N.lamp * 0.9;
     if (Math.abs(cloudK - N.night) > 0.01) { cloudK = N.night; cloudMat.emissiveIntensity = 0.35 * (1 - N.night * 0.85); cloudMat.color.setScalar(1 - N.night * 0.75); }
     if (t - lampAt > 0.5 || !N.lamp) {

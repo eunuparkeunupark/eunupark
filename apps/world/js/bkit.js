@@ -1,18 +1,20 @@
 // 새 건물(의회 내부·도서관·꽃집·볼링장)이 같이 쓰는 도구: 텍스처·상자·재질, 건물 local ↔ 세계 좌표, 걷기 제한·카메라 상자.
 // 건물 local: 앞면 z=0, 안쪽 -z, 앞에서 볼 때 오른쪽 +x. rot 0 = 앞면이 세계 +z(북쪽 줄), rot 1 = 앞면이 세계 -z(남쪽 줄), rot 2 = 앞면이 세계 +x(서쪽 줄), rot 3 = 앞면이 세계 -x(동쪽 줄).
 import * as THREE from 'three';
-import { mk, lazyTex, boxGeo } from './gfx.js';
+import { mk, lazyTex, boxGeo, surface } from './gfx.js';
 import { Q } from './quality.js';
 
 export const tex = (w, h, draw, rep) => {
-  const t = lazyTex(w, h, draw); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const t = lazyTex(w, h, rep ? surface(draw) : draw); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); }
   return t;
 };
 export const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: o.rough ?? 0.7, metalness: o.metal ?? 0, ...(o.map ? { map: o.map } : {}),
   ...(o.emissive ? { emissive: o.emissive, emissiveIntensity: o.ei ?? 1 } : {}), ...(o.side ? { side: o.side } : {}),
   ...(o.transparent ? { transparent: true, opacity: o.opacity, depthWrite: false } : {}), ...(o.tm === false ? { toneMapped: false } : {}) });
-export const box = (p, w, h, d, m, x, y, z) => { const o = mk(boxGeo(w, h, d), m); o.position.set(x, y, z); p.add(o); return o; };
+// 재질에 userData.wuv = [가로 m, 세로 m] 가 있으면 무늬를 상자 크기에 맞춰 늘리지 않고 실제 크기(m)로 이어 붙인다(벽돌·조각이 벽마다 같은 크기)
+const wuv = (g, [tu, tv], x, y, z) => { const p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv; for (let i = 0; i < p.count; i++) { const ax = Math.abs(n.getX(i)) > 0.5, ay = Math.abs(n.getY(i)) > 0.5, a = p.getX(i) + x, b = p.getY(i) + y, c = p.getZ(i) + z; u.setXY(i, (ax ? c : a) / tu, (ay ? c : b) / tv); } return g; };
+export const box = (p, w, h, d, m, x, y, z) => { const gm = boxGeo(w, h, d), o = mk(m?.userData?.wuv ? wuv(gm, m.userData.wuv, x, y, z) : gm, m); o.position.set(x, y, z); p.add(o); return o; };
 export const cyl = (p, rt, rb, h, m, x, y, z, seg = 16) => { const o = mk(new THREE.CylinderGeometry(rt, rb, h, seg), m); o.position.set(x, y, z); p.add(o); return o; };
 export const plane = (p, w, h, m, x, y, z, ry = 0) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.position.set(x, y, z); o.rotation.y = ry; p.add(o); return o; };
 export const rng = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);

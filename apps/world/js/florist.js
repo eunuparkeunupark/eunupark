@@ -9,6 +9,7 @@
 // 꽃다발은 fruit.js 의 던지기 물건(kind 'bq:<꽃>')이라 꾹 눌러 던지고, 받은 사람이 클릭으로 주우면 꽃말 카드가 뜬다.
 // 좌표: bkit frame(rot 0): 세계 = (x + lx, Z0 + lz).
 import * as THREE from 'three';
+import * as CUT from './cut.js';
 import { PARK } from './map.js';
 import { flattenSteps } from './aquarium.js';
 import { lotMid } from './lots.js';
@@ -326,17 +327,14 @@ function* interior(g, F) {
   const glass = new THREE.MeshStandardMaterial({ color: '#e6f3f8', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide });
   const DZ = D - 0.43;
   // 바닥: 테라코타 타일 + 줄눈
-  const tile = tex(512, 512, (x, w, h) => { const n = 4, t = w / n, r = rng(9); x.fillStyle = '#d8cfc0'; x.fillRect(0, 0, w, h);
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const v = r(); x.fillStyle = ['#b86a45', '#c4774f', '#ad6140', '#bf7350', '#b26745'][Math.floor(v * 5)]; x.fillRect(i * t + 4, j * t + 4, t - 8, t - 8);
-      const gr = x.createRadialGradient(i * t + t * r(), j * t + t * r(), 2, i * t + t / 2, j * t + t / 2, t * 0.8); gr.addColorStop(0, 'rgba(255,230,200,.12)'); gr.addColorStop(1, 'rgba(60,20,0,.12)'); x.fillStyle = gr; x.fillRect(i * t + 4, j * t + 4, t - 8, t - 8); } }, [7, 7]); yield;
+  const tile = tex(512, 512, CUT.paint(CUT.slabs, ['#b86a45', '#c4774f', '#ad6140', '#bf7350'], { nx: 4, ny: 4, joint: '#e0d5c3', gap: 0.05 }), [7, 7]); yield;
   const fl = plane(g, 2 * IW, DZ - 0.3, new THREE.MeshStandardMaterial({ map: tile, roughness: 0.55 }), 0, 0.02, -(DZ + 0.3) / 2); fl.rotation.x = -HP;
   const mat = plane(g, 1.4, 0.8, M('#3a2f27', { rough: 1 }), 0, 0.025, -0.9); mat.rotation.x = -HP;
   // 천장 + 들보
   const ce = plane(g, 2 * IW, DZ - 0.3, M('#fbf8f2', { emissive: '#bcb5a8', ei: 0.7 }), 0, GH - 0.1, -(DZ + 0.3) / 2); ce.rotation.x = HP;
   for (let z = -1.4; z > -DZ + 0.4; z -= 1.7) { box(g, 2 * IW, 0.2, 0.22, oakD, 0, GH - 0.2, z); yield; } yield;
   // 흰 벽돌 벽
-  const brick = (rw) => tex(512, 512, (x, w, h) => { x.fillStyle = '#d9d5cf'; x.fillRect(0, 0, w, h); const r = rng(3), bh = h / 16, bw = w / 6;
-    for (let j = 0; j < 16; j++) for (let i = -1; i < 7; i++) { const v = 238 + Math.floor(r() * 14); x.fillStyle = `rgb(${v},${v - 3},${v - 8})`; x.fillRect(i * bw + (j % 2) * bw / 2 + 3, j * bh + 3, bw - 6, bh - 6); } }, [rw, GH / 2]);
+  const brick = (rw) => tex(512, 512, CUT.paint(CUT.bricks, '#f3efe6', { rows: 8, cols: 4, joint: '#d6cfc1', amp: 0.03 }), [rw, GH / 2]);
   const wallS = new THREE.MeshStandardMaterial({ map: brick(D / 2), roughness: 0.9 }), wallB = new THREE.MeshStandardMaterial({ map: brick(W), roughness: 0.9 }); yield;
   plane(g, DZ - 0.15, GH, wallS, -IW, GH / 2, -(DZ + 0.15) / 2, HP); plane(g, DZ - 0.15, GH, wallS, IW, GH / 2, -(DZ + 0.15) / 2, -HP);
   plane(g, 2 * IW, GH, wallB, 0, GH / 2, -DZ);
@@ -390,9 +388,9 @@ function* interior(g, F) {
     rects.push(Fm.rectW(cx - cw / 2 - 0.1, cx + cw / 2 + 0.05, -DZ - 0.1, cz + cd / 2 + 0.1)); } yield;
   // 오른쪽 카운터: 녹색 판넬 몸 + 대리석 상판 + 계산대·포장지·리본·꽃병
   const CX = 3.6, CZ = -7.4;
-  { const bead = tex(256, 128, (x, w, h) => { x.fillStyle = '#2d5240'; x.fillRect(0, 0, w, h); for (let i = 0; i < w; i += 16) { x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(i, 0, 2, h); x.fillStyle = 'rgba(255,255,255,.08)'; x.fillRect(i + 2, 0, 2, h); } }, [3, 1]);
+  { const bead = tex(256, 128, CUT.paint(CUT.planks, '#335c49', 8, { cuts: 1 }), [3, 1]);
     box(g, 2.6, 0.92, 1.0, new THREE.MeshStandardMaterial({ map: bead, roughness: 0.5 }), CX, 0.46, CZ);
-    const marble = tex(256, 128, (x, w, h) => { x.fillStyle = '#f3f1ec'; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(120,120,120,.25)'; const rr = rng(4); for (let i = 0; i < 9; i++) { x.lineWidth = 1 + rr() * 1.5; x.beginPath(); x.moveTo(rr() * w, 0); for (let j = 1; j < 6; j++) x.lineTo(rr() * w, j * h / 5); x.stroke(); } }); yield;
+    const marble = tex(256, 128, CUT.paint(CUT.marble, '#f3f1ec', { n: 6 })); yield;
     box(g, 2.72, 0.05, 1.1, new THREE.MeshStandardMaterial({ map: marble, roughness: 0.25 }), CX, 0.945, CZ);
     box(g, 2.64, 0.08, 1.04, oakD, CX, 0.04, CZ);
     box(g, 0.34, 0.16, 0.3, black, CX + 0.8, 1.05, CZ - 0.1); const scr = box(g, 0.3, 0.2, 0.02, M('#111', { emissive: '#3c6e8c', ei: 0.6 }), CX + 0.8, 1.22, CZ - 0.05); scr.rotation.x = -0.3;

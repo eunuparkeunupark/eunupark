@@ -8,6 +8,7 @@
 // 물리는 2D(공·핀 원판 충돌, 마찰, 거터, 피트)이고 발사 값(lane·u0·각·속도·훅·남은 핀)만 P2P 로 보내 모두가 같은 계산을 돌린다. 결과(쓰러진 핀·점수)는 레인 주인이 정해 보낸다.
 // 10프레임 점수(스트라이크·스페어·10프레임 보너스)는 레인 위 모니터 캔버스에. P2P {t:'bowl', a:'own'|'hb'|'free'|'roll'|'res'}.
 import * as THREE from 'three';
+import * as CUT from './cut.js';
 import { PARK } from './map.js';
 import { flattenSteps } from './aquarium.js';
 import { lotMid } from './lots.js';
@@ -40,10 +41,7 @@ function pinGeo(h = 0.5) {
 const pinMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3 });
 // 레인: 메이플 판(39장) — 앞(파울 쪽) 밝은 메이플, 화살표·점, 핀 덱 쪽 점
 const laneTex = () => tex(256, 2048, (x, w, h) => {
-  const r = rng(11);
-  for (let i = 0; i < 39; i++) { const c = 214 + ((i * 37) % 19) - 9; x.fillStyle = `rgb(${c + 22},${c - 6},${c - 58})`; x.fillRect(i * w / 39, 0, w / 39 + 1, h); x.fillStyle = 'rgba(90,50,15,.22)'; x.fillRect(i * w / 39, 0, 1, h);
-    for (let k = 0; k < 30; k++) { x.fillStyle = `rgba(120,70,25,${0.05 + r() * 0.06})`; x.fillRect(i * w / 39 + r() * 4, r() * h, 1.5, 20 + r() * 60); } }
-  const sh = x.createLinearGradient(0, 0, w, 0); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.5, 'rgba(255,255,255,.12)'); sh.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = sh; x.fillRect(0, 0, w, h);
+  CUT.planks(x, w, h, '#eccf98', 10, { cuts: 3, amp: 0.05, dark: 0.86, seed: 11 });
   x.fillStyle = '#4a1e08';
   for (let k = 0; k < 7; k++) { const cx = w / 2 + (k - 3) * w / 8, cy = h * 0.8 - Math.abs(k - 3) * 30; x.beginPath(); x.moveTo(cx, cy - 26); x.lineTo(cx - 8, cy + 10); x.lineTo(cx + 8, cy + 10); x.fill(); }
   for (let k = 0; k < 10; k++) { x.beginPath(); x.arc(w / 2 + (k - 4.5) * w / 11, h * 0.94, 3.5, 0, 7); x.fill(); }
@@ -51,32 +49,12 @@ const laneTex = () => tex(256, 2048, (x, w, h) => {
 });
 // 어프로치(파울 라인 앞): 밝은 메이플 + 발 위치 점
 const appTex = () => tex(512, 256, (x, w, h) => {
-  for (let i = 0; i < 64; i++) { const c = 226 + ((i * 29) % 15) - 7; x.fillStyle = `rgb(${c + 18},${c},${c - 48})`; x.fillRect(i * w / 64, 0, w / 64 + 1, h); x.fillStyle = 'rgba(90,50,15,.2)'; x.fillRect(i * w / 64, 0, 1, h); }
+  CUT.planks(x, w, h, '#f1d9a6', 16, { cuts: 1, amp: 0.05, dark: 0.86, seed: 12 });
   x.fillStyle = '#4a1e08'; for (const yy of [0.25, 0.6]) for (let k = 0; k < 5; k++) { x.beginPath(); x.arc(w * (0.3 + k * 0.1), h * yy, 3, 0, 7); x.fill(); }
 });
 // 라운지 카펫: 짙은 먹색 바탕에 은은한 아르데코 격자(가는 금선 마름모 + 청록 작은 마름모), 결은 잔 노이즈
-const plankTex = () => tex(1024, 1024, (x, w, h) => { // 따뜻한 참나무 마루(판 길이·색 다르게, 결·틈)
-  const r = rng(21), rows = 16, rh = h / rows;
-  for (let j = 0; j < rows; j++) { let cx = -r() * 300;
-    while (cx < w) { const pl = 220 + r() * 380, l = 34 + r() * 12; x.fillStyle = `hsl(${26 + r() * 8},${42 + r() * 14}%,${l}%)`; x.fillRect(cx, j * rh, pl, rh);
-      for (let k = 0; k < 14; k++) { x.strokeStyle = `rgba(${r() < 0.5 ? '60,30,10' : '255,220,170'},${0.06 + r() * 0.08})`; x.lineWidth = 1 + r(); x.beginPath(); const y = j * rh + r() * rh; x.moveTo(cx, y); x.bezierCurveTo(cx + pl * 0.3, y + (r() - 0.5) * 6, cx + pl * 0.7, y + (r() - 0.5) * 6, cx + pl, y + (r() - 0.5) * 4); x.stroke(); }
-      x.fillStyle = 'rgba(30,15,5,.55)'; x.fillRect(cx, j * rh, 2, rh); cx += pl; }
-    x.fillStyle = 'rgba(30,15,5,.5)'; x.fillRect(0, j * rh, w, 2); }
-  const sh = x.createLinearGradient(0, 0, w, h); sh.addColorStop(0, 'rgba(255,255,255,.05)'); sh.addColorStop(1, 'rgba(0,0,0,.05)'); x.fillStyle = sh; x.fillRect(0, 0, w, h);
-});
-const carpetTex = () => tex(1024, 1024, (x, w, h) => {
-  const r = rng(5); x.fillStyle = '#171a26'; x.fillRect(0, 0, w, h);
-  for (let i = 0; i < 26000; i++) { const v = r(); x.fillStyle = v < 0.5 ? `rgba(0,0,0,${0.18 * r()})` : `rgba(120,130,170,${0.07 * r()})`; x.fillRect(r() * w, r() * h, 1.5, 1.5); }
-  const n = 4, c = w / n;
-  for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
-    const cx = i * c, cy = j * c;
-    x.strokeStyle = 'rgba(176,141,87,.55)'; x.lineWidth = 3; x.beginPath(); x.moveTo(cx, cy - c / 2); x.lineTo(cx + c / 2, cy); x.lineTo(cx, cy + c / 2); x.lineTo(cx - c / 2, cy); x.closePath(); x.stroke();
-    x.strokeStyle = 'rgba(176,141,87,.25)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx, cy - c / 2 + 18); x.lineTo(cx + c / 2 - 18, cy); x.lineTo(cx, cy + c / 2 - 18); x.lineTo(cx - c / 2 + 18, cy); x.closePath(); x.stroke();
-    x.fillStyle = 'rgba(46,110,120,.55)'; x.beginPath(); x.moveTo(cx, cy - 16); x.lineTo(cx + 16, cy); x.lineTo(cx, cy + 16); x.lineTo(cx - 16, cy); x.fill();
-    const ox = cx + c / 2, oy = cy + c / 2; x.fillStyle = 'rgba(176,141,87,.45)'; x.beginPath(); x.arc(ox, oy, 5, 0, 7); x.fill();
-    x.strokeStyle = 'rgba(46,110,120,.35)'; x.lineWidth = 2; x.beginPath(); x.arc(ox, oy, 26, 0, 7); x.stroke();
-  }
-}, [7, 3]);
+const plankTex = () => tex(1024, 1024, CUT.paint(CUT.planks, '#9a6238', 10, { across: true, cuts: 3, seed: 21 }));
+const carpetTex = () => tex(512, 512, CUT.cut((x, w, h) => { CUT.slabs(x, w, h, ['#262b40', '#2c3249'], { nx: 4, ny: 4, check: true, gap: 0.004, seed: 5 }); CUT.diamonds(x, w, h, 4, 0.5, '#31384f', '#b08d57'); CUT.diamonds(x, w, h, 4, 0.14, '#2f8594', '#b08d57'); }), [7, 3]);
 // 벽 네온 그림(핀·공·별)
 const neonArt = (kind) => tex(512, 512, (x, w, h) => {
   x.clearRect(0, 0, w, h); x.lineCap = 'round'; x.lineJoin = 'round';
@@ -94,7 +72,7 @@ const neonMat = (map, op = 1) => new THREE.MeshBasicMaterial({ map, transparent:
 
 function* exterior(g, dyn) {
   const E = W - LI;
-  const paint = M('#ffffff', { map: tex(256, 256, (x, w, h) => { x.fillStyle = '#c4161c'; x.fillRect(0, 0, w, h); const r = rng(3); for (let i = 0; i < 2200; i++) { x.fillStyle = r() < 0.5 ? `rgba(0,0,0,${0.05 * r()})` : `rgba(255,255,255,${0.05 * r()})`; x.fillRect(r() * w, r() * h, 2, 2); } }, [8, 3]), rough: 0.55 });
+  const paint = M('#ffffff', { map: tex(256, 256, CUT.paint(CUT.shards, ['#cc1f25'], 6, 3, 0.04), [1, 1]), rough: 0.55 }); paint.userData.wuv = [6, 6];
   const white = M('#f7f5f0', { rough: 0.45 }), navy = M('#0f2a6b', { rough: 0.4 }), chrome = M('#d9dde2', { rough: 0.15, metal: 0.9 }), dark = M('#1c1d22', { rough: 0.4, metal: 0.5 }); yield;
   const glass = new THREE.MeshStandardMaterial({ color: '#cfe6f0', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.28, depthWrite: false });
   // 벽: 앞(문 자리 비움) — 옆벽은 앞벽 뒤에서 시작, 뒷벽은 옆벽 사이
@@ -203,7 +181,7 @@ function* interior(g) {
   const ballCols = BALL_COLS;
   // 레인 둘마다: 볼 리턴(공이 후드에서 굴러 나와 레일 끝에 멈춤) + 점수 콘솔 + 반원 가죽 부스 + 대리석 탁자
   const LEATHER = ['#2b3d63', '#6b1f2a', '#1f4f4a'], walnut = M('#3b2416', { rough: 0.45 }), lacq = M('#14151b', { rough: 0.3, metal: 0.3 }), led = M('#ffffff', { emissive: '#5fb7ff', ei: 1.8, tm: false });
-  const marble = M('#ffffff', { map: tex(256, 256, (x, w, h) => { x.fillStyle = '#ece8e1'; x.fillRect(0, 0, w, h); const r = rng(8); x.lineWidth = 1.2; for (let i = 0; i < 9; i++) { x.strokeStyle = `rgba(120,110,100,${0.15 + r() * 0.25})`; x.beginPath(); let px = r() * w, py = r() * h, a = r() * 6; x.moveTo(px, py); for (let k = 0; k < 20; k++) { a += (r() - 0.5) * 0.8; px += Math.cos(a) * 12; py += Math.sin(a) * 12; x.lineTo(px, py); } x.stroke(); } }), rough: 0.2 }); yield;
+  const marble = M('#ffffff', { map: tex(256, 256, CUT.paint(CUT.marble, '#ece8e1', { n: 5 })), rough: 0.2 }); yield;
   const ringSector = (ri, ro, a0, a1, h, bev = 0.03) => { // 위에서 본 각 0 = -z(레인 쪽), 시계 방향 → +x
     const sh = new THREE.Shape(), N = 40, pt = (rr, a) => [Math.sin(a) * rr, Math.cos(a) * rr];
     for (let k = 0; k <= N; k++) { const [x, y] = pt(ro, a0 + (a1 - a0) * k / N); k ? sh.lineTo(x, y) : sh.moveTo(x, y); }
@@ -242,7 +220,7 @@ function* interior(g) {
   for (let x = -IW + 0.2; x <= IW - 0.1; x += 1.25) { cyl(g, 0.035, 0.04, 1.0, chromeM, x, 0.5, BAR_Z, 10); yield; } yield;
   rects.push(Fm.rectW(-IW, IW, BAR_Z - 0.12, BAR_Z + 0.12)); lbox.push([-IW, IW, BAR_Z - 0.12, BAR_Z + 0.12]);
   // 왼쪽 앞: 신발 대여 카운터(호두나무 세로 판재 앞면·흰 대리석 상판·크롬 발판) + 뒤 칸칸 신발장 + 백라이트 SHOES
-  const slatTex = (base) => tex(512, 128, (x, w, h) => { const b = new THREE.Color(base); for (let i = 0; i < 32; i++) { const k = 0.85 + ((i * 37) % 11) / 40; x.fillStyle = `rgb(${b.r * 255 * k | 0},${b.g * 255 * k | 0},${b.b * 255 * k | 0})`; x.fillRect(i * w / 32, 0, w / 32, h); x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(i * w / 32, 0, 2, h); } });
+  const slatTex = (base) => tex(512, 128, CUT.paint(CUT.planks, base, 12, { cuts: 1 }));
   const counter = (cx, cz, wdt) => {
     box(g, wdt, 1.0, 0.66, M('#ffffff', { map: slatTex('#4a2d1a'), rough: 0.5 }), cx, 0.5, cz); rbox(g, wdt + 0.12, 0.06, 0.8, 0.02, marble, cx, 1.03, cz); box(g, wdt - 0.1, 0.03, 0.02, led, cx, 0.06, cz - 0.34);
     const rail = cyl(g, 0.025, 0.025, wdt - 0.2, chromeM, cx, 0.2, cz - 0.42, 10); rail.rotation.z = Math.PI / 2;

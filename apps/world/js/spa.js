@@ -8,6 +8,7 @@
 // 남탕·여탕 사이 가운데 벽: 서로 목소리가 안 들린다(zone → main.js mixAudio).
 // 좌표: bkit frame(rot 0): 세계 = (x + lx, Z0 + lz), 안쪽이 -lz. 왼쪽(lx<0) = 남, 오른쪽(lx>0) = 여.
 import * as THREE from 'three';
+import * as CUT from './cut.js';
 import { PARK } from './map.js';
 import { flattenSteps } from './aquarium.js';
 import { lotMid } from './lots.js';
@@ -41,10 +42,7 @@ const TAU = Math.PI * 2;
 const LOW = Q.touch || Q.tier === 'low';
 
 // ── 텍스처 ──
-const tileTex = (base, grout, n = 8, rep = [1, 1], jit = 0.04) => tex(256, 256, (x, w, h) => {
-  x.fillStyle = grout; x.fillRect(0, 0, w, h); const s = w / n, r = rng(n * 31 + base.length);
-  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const c = new THREE.Color(base); c.offsetHSL(0, 0, (r() - 0.5) * jit); x.fillStyle = '#' + c.getHexString(); x.fillRect(i * s + 1.5, j * s + 1.5, s - 3, s - 3); }
-}, rep);
+const tileTex = (base, grout, n = 8, rep = [1, 1], jit = 0.04) => tex(256, 256, CUT.paint(CUT.slabs, [base], { nx: Math.max(2, Math.round(n / 2)), ny: Math.max(2, Math.round(n / 2)), joint: grout, gap: 0.03, seed: n, amp: 0.04 }), rep);
 // 실제 원목: 판재마다 색·결이 다르고, 늦은재(어두운 결)·물관 점·가끔 옹이, 판 이음 홈
 // 그리기가 무거워(결 선 수천 줄) 512 캔버스에 한 번 그려 캐시하고, 쓰는 곳 크기로 늘려 붙인다
 const WOOD = new Map();
@@ -53,66 +51,11 @@ function woodDraw(x, w, h, c0, plank, seed, grainK = 1) {
   if (!cv) { cv = document.createElement('canvas'); cv.width = cv.height = 512; woodPaint(cv.getContext('2d'), 512, 512, c0, plank, seed, grainK); WOOD.set(key, cv); }
   x.drawImage(cv, 0, 0, w, h);
 }
-function woodPaint(x, w, h, c0, plank, seed, grainK = 1) {
-  const r = rng(seed), ph = h / plank;
-  for (let i = 0; i < plank; i++) {
-    const y0 = i * ph, base = new THREE.Color(c0); base.offsetHSL((r() - 0.5) * 0.025, (r() - 0.5) * 0.1, (r() - 0.5) * 0.09);
-    const g = x.createLinearGradient(0, y0, 0, y0 + ph); const hi = base.clone().offsetHSL(0, 0, 0.04), lo = base.clone().offsetHSL(0, 0.02, -0.05);
-    g.addColorStop(0, '#' + lo.getHexString()); g.addColorStop(0.5, '#' + hi.getHexString()); g.addColorStop(1, '#' + lo.getHexString()); x.fillStyle = g; x.fillRect(0, y0, w, ph);
-    x.save(); x.beginPath(); x.rect(0, y0, w, ph); x.clip();
-    const dark = base.clone().offsetHSL(0.005, 0.08, -0.22), light = base.clone().offsetHSL(0, -0.05, 0.12);
-    const f1 = 0.004 + r() * 0.006, f2 = 0.015 + r() * 0.02, ph1 = r() * 9, cy = y0 + ph * (0.3 + r() * 0.4), arch = r() < 0.5;
-    const nL = Math.round(22 * grainK) + 10;
-    for (let k = 0; k < nL; k++) { // 결
-      const off = (k / nL - 0.5) * ph * 1.6, late = k % 3 === 0;
-      x.strokeStyle = '#' + (late ? dark : light).getHexString(); x.globalAlpha = late ? 0.22 + r() * 0.2 : 0.08 + r() * 0.08; x.lineWidth = late ? 0.8 + r() * 1.8 : 0.6 + r();
-      x.beginPath();
-      for (let xx = -8; xx <= w + 8; xx += 8) {
-        const u = xx / w, archY = arch ? Math.pow(Math.abs(u - 0.5) * 2, 2) * ph * 0.5 * Math.sign(off || 1) : 0;
-        const y = cy + off * (1 + (arch ? 0.6 * (1 - Math.abs(u - 0.5) * 2) : 0)) + archY * 0.4 + Math.sin(xx * f1 + ph1 + k * 0.15) * ph * 0.12 + Math.sin(xx * f2 + k) * 1.2;
-        xx < 0 ? x.moveTo(xx, y) : x.lineTo(xx, y);
-      }
-      x.stroke();
-    }
-    x.globalAlpha = 0.16; x.fillStyle = '#' + dark.getHexString(); // 물관 점
-    for (let k = 0; k < w * ph / 90; k++) x.fillRect(r() * w, y0 + r() * ph, 1.5 + r() * 4, 0.8);
-    if (r() < 0.22) { // 옹이
-      const kx = r() * w, ky = y0 + ph * (0.3 + r() * 0.4), kr = ph * (0.08 + r() * 0.1);
-      for (let q = 6; q >= 0; q--) { x.globalAlpha = 0.18 + (6 - q) * 0.06; x.fillStyle = '#' + dark.clone().offsetHSL(0, 0, -q * 0.01).getHexString(); x.beginPath(); x.ellipse(kx, ky, kr * (1 + q * 0.5), kr * 0.55 * (1 + q * 0.35), 0, 0, TAU); x.fill(); }
-    }
-    x.restore(); x.globalAlpha = 1;
-    x.fillStyle = 'rgba(30,16,4,.55)'; x.fillRect(0, y0, w, 1.6); // 판 이음
-    x.fillStyle = 'rgba(255,240,215,.12)'; x.fillRect(0, y0 + 1.6, w, 1);
-    const cut = r() * w; x.fillStyle = 'rgba(30,16,4,.45)'; x.fillRect(cut, y0, 1.6, ph);
-  }
-  // 바니시 광택 얼룩
-  const r2 = rng(seed + 7); x.globalAlpha = 0.05; for (let k = 0; k < 24; k++) { const gx = r2() * w, gy = r2() * h, rr = 20 + r2() * 80, gg = x.createRadialGradient(gx, gy, 0, gx, gy, rr); gg.addColorStop(0, '#fff'); gg.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gg; x.fillRect(gx - rr, gy - rr, rr * 2, rr * 2); } x.globalAlpha = 1;
-}
-const woodTex = (c0, rep, plank = 8, grainK = 1, seed = 3) => tex(512, 512, (x, w, h) => woodDraw(x, w, h, c0, plank, plank * 7 + seed, grainK), rep);
+function woodPaint(x, w, h, c0, plank, seed) { CUT.planks(x, w, h, c0, Math.max(1, Math.round(plank * 0.75)), { across: true, seed, cuts: plank < 3 ? 5 : 2, amp: 0.075, dark: plank < 3 ? 0.9 : 0.72 }); }
+const woodTex = (c0, rep, plank = 8, grainK = 1, seed = 3) => tex(512, 512, CUT.cut((x, w, h) => woodDraw(x, w, h, c0, plank, plank * 7 + seed, grainK)), rep);
 // 대리석: 구름 같은 바탕 + 흐릿한 굵은 결 + 또렷한 가는 결(갈라지며 흐름), 판 이음(tiles 칸)
 function marbleTex(base, vein, { rep = [1, 1], tiles = 0, seed = 1, cloud = 0.12, veins = 14, gold = null } = {}) {
-  return tex(1024, 1024, (x, w, h) => {
-    const r = rng(seed * 97 + 13), b = new THREE.Color(base);
-    x.fillStyle = base; x.fillRect(0, 0, w, h);
-    for (let k = 0; k < 220; k++) { const gx = r() * w, gy = r() * h, rr = 60 + r() * 260, c = b.clone().offsetHSL(0, 0, (r() - 0.5) * cloud * 2), gg = x.createRadialGradient(gx, gy, 0, gx, gy, rr); gg.addColorStop(0, `rgba(${c.r * 255 | 0},${c.g * 255 | 0},${c.b * 255 | 0},.35)`); gg.addColorStop(1, `rgba(${c.r * 255 | 0},${c.g * 255 | 0},${c.b * 255 | 0},0)`); x.fillStyle = gg; x.fillRect(gx - rr, gy - rr, rr * 2, rr * 2); }
-    const path = (lw, a, col, blur) => {
-      x.filter = blur ? `blur(${blur}px)` : 'none';
-      for (let k = 0; k < veins; k++) {
-        let px = r() * w, py = r() * h, ang = -0.6 + (r() - 0.5) * 0.9, len = 300 + r() * 900;
-        x.strokeStyle = col; x.globalAlpha = a * (0.5 + r() * 0.6); x.lineWidth = lw * (0.4 + r());
-        x.beginPath(); x.moveTo(px, py);
-        for (let s = 0; s < len; s += 8) {
-          ang += (r() - 0.5) * 0.35; px += Math.cos(ang) * 8; py += Math.sin(ang) * 8; x.lineTo(px, py);
-          if (r() < 0.012) { x.stroke(); x.lineWidth *= 0.6; x.beginPath(); x.moveTo(px, py); ang += (r() - 0.5) * 1.4; }
-        }
-        x.stroke();
-      }
-      x.filter = 'none'; x.globalAlpha = 1;
-    };
-    path(10, 0.18, vein, 6); path(2.2, 0.55, vein, 0.6); path(0.8, 0.7, vein, 0);
-    if (gold) path(1.4, 0.7, gold, 0);
-    if (tiles) { const s = w / tiles; x.fillStyle = 'rgba(0,0,0,.18)'; for (let i = 0; i <= tiles; i++) { x.fillRect(i * s - 1, 0, 2, h); x.fillRect(0, i * s - 1, w, 2); } x.fillStyle = 'rgba(255,255,255,.18)'; for (let i = 0; i <= tiles; i++) { x.fillRect(i * s + 1, 0, 1, h); x.fillRect(0, i * s + 1, w, 1); } }
-  }, rep);
+  return tex(1024, 1024, CUT.paint(CUT.marble, base, { n: 7, tiles, seed }), rep);
 }
 // 원목 결(글자 칠하기)
 function grainFill(x, w, h, c = '#BC9062') { woodDraw(x, w, h, c, 1, 41, 2.2); }
@@ -151,50 +94,20 @@ function futonM(bg, fg, seed) {
 }
 // 이음새 없이 이어지는 흰 대리석: 결을 위·아래·옆으로 겹쳐 그려 가장자리가 맞물림(세계 m 단위 UV 로 붙여 벽 전체가 한 판처럼)
 function marbleSeam(base, vein, seed = 1, veins = 9) {
-  return tex(1024, 1024, (x, w, h) => {
-    const r = rng(seed * 131 + 7), b = new THREE.Color(base);
-    x.fillStyle = base; x.fillRect(0, 0, w, h);
-    const wrap = (fn) => { for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) { x.save(); x.translate(ox, oy); fn(); x.restore(); } };
-    const blobs = []; for (let k = 0; k < 120; k++) blobs.push([r() * w, r() * h, 80 + r() * 260, (r() - 0.5) * 0.06]);
-    wrap(() => { for (const [gx, gy, rr, l] of blobs) { const c = b.clone().offsetHSL(0, 0, l), gg = x.createRadialGradient(gx, gy, 0, gx, gy, rr), s = `${c.r * 255 | 0},${c.g * 255 | 0},${c.b * 255 | 0}`; gg.addColorStop(0, `rgba(${s},.4)`); gg.addColorStop(1, `rgba(${s},0)`); x.fillStyle = gg; x.fillRect(gx - rr, gy - rr, rr * 2, rr * 2); } });
-    const paths = []; for (let k = 0; k < veins; k++) { const pts = []; let px = r() * w, py = r() * h, ang = -0.5 + (r() - 0.5) * 0.8; const len = 500 + r() * 900; for (let t = 0; t < len; t += 8) { ang += (r() - 0.5) * 0.3; px += Math.cos(ang) * 8; py += Math.sin(ang) * 8; pts.push(px, py); } paths.push({ pts, a: 0.5 + r() * 0.6, lw: 0.5 + r() }); }
-    const draw = (lw, a, blur) => { x.filter = blur ? `blur(${blur}px)` : 'none'; x.strokeStyle = vein; wrap(() => { for (const q of paths) { x.globalAlpha = a * q.a; x.lineWidth = lw * q.lw; x.beginPath(); x.moveTo(q.pts[0], q.pts[1]); for (let i = 2; i < q.pts.length; i += 2) x.lineTo(q.pts[i], q.pts[i + 1]); x.stroke(); } }); x.filter = 'none'; x.globalAlpha = 1; };
-    draw(9, 0.12, 6); draw(1.8, 0.4, 0.6); draw(0.7, 0.55, 0);
-  }, [1, 1]);
+  return tex(1024, 1024, CUT.paint(CUT.marble, base, { n: 6, seed }), [1, 1]);
 }
 // 회색 화강암(물갈기): 작은 알갱이 네 가지 색 + 흐릿한 구름, tiles 칸마다 얇은 줄눈
 function graniteTex(base, { seed = 1, tiles = 0, dots = 26000, polish = false } = {}) {
-  return tex(1024, 1024, (x, w, h) => {
-    const r = rng(seed * 53 + 3), b = new THREE.Color(base); x.fillStyle = base; x.fillRect(0, 0, w, h);
-    for (let k = 0; k < 60; k++) { const gx = r() * w, gy = r() * h, rr = 60 + r() * 200, c = b.clone().offsetHSL(0, 0, (r() - 0.5) * 0.08), s = `${c.r * 255 | 0},${c.g * 255 | 0},${c.b * 255 | 0}`, gg = x.createRadialGradient(gx, gy, 0, gx, gy, rr); gg.addColorStop(0, `rgba(${s},.5)`); gg.addColorStop(1, `rgba(${s},0)`); x.fillStyle = gg; x.fillRect(gx - rr, gy - rr, rr * 2, rr * 2); }
-    const cols = [b.clone().offsetHSL(0, 0, -0.32), b.clone().offsetHSL(0, 0, -0.18), b.clone().offsetHSL(0, 0, 0.14), b.clone().offsetHSL(0.02, 0.05, 0.05)].map((c) => '#' + c.getHexString());
-    for (let k = 0; k < (Q.touch ? dots / 3 : dots); k++) { const q = r(); x.globalAlpha = 0.5 + r() * 0.5; x.fillStyle = cols[q < 0.35 ? 0 : q < 0.6 ? 1 : q < 0.9 ? 2 : 3]; const sz = 1 + r() * (q < 0.35 ? 3.2 : 2.2); x.fillRect(r() * w, r() * h, sz, sz * (0.6 + r() * 0.8)); }
-    x.globalAlpha = 1;
-    if (polish) { x.globalAlpha = 0.06; for (let k = 0; k < 10; k++) { const gx = r() * w, gy = r() * h, rr = 100 + r() * 200, gg = x.createRadialGradient(gx, gy, 0, gx, gy, rr); gg.addColorStop(0, '#fff'); gg.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gg; x.fillRect(gx - rr, gy - rr, rr * 2, rr * 2); } x.globalAlpha = 1; }
-    if (tiles) { const s = w / tiles; x.fillStyle = 'rgba(40,40,40,.55)'; for (let i = 0; i <= tiles; i++) { x.fillRect(i * s - 1.5, 0, 3, h); x.fillRect(0, i * s - 1.5, w, 3); } }
-  }, [1, 1]);
+  return tex(1024, 1024, CUT.paint(CUT.marble, base, { n: 7, tiles, seed }), [1, 1]);
 }
 // 황토 미장: 황토색 얼룩 + 지푸라기 결
-const clayTex = () => tex(512, 512, (x, w, h) => {
-  const r = rng(77); x.fillStyle = '#c98a4e'; x.fillRect(0, 0, w, h);
-  for (let k = 0; k < 90; k++) { const gx = r() * w, gy = r() * h, rr = 20 + r() * 90, c = new THREE.Color('#c98a4e').offsetHSL((r() - 0.5) * 0.02, 0, (r() - 0.5) * 0.12), s = `${c.r * 255 | 0},${c.g * 255 | 0},${c.b * 255 | 0}`, gg = x.createRadialGradient(gx, gy, 0, gx, gy, rr); gg.addColorStop(0, `rgba(${s},.6)`); gg.addColorStop(1, `rgba(${s},0)`); x.fillStyle = gg; x.fillRect(gx - rr, gy - rr, rr * 2, rr * 2); }
-  for (let k = 0; k < 700; k++) { const a = r() * TAU, l = 4 + r() * 14, px = r() * w, py = r() * h; x.strokeStyle = r() < 0.5 ? 'rgba(236,206,140,.75)' : 'rgba(120,80,40,.45)'; x.lineWidth = 0.8 + r() * 0.8; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); x.stroke(); }
-}, [1, 1]);
+const clayTex = () => tex(512, 512, CUT.paint(CUT.shards, ['#c98a4e', '#d0945a', '#c28247'], 7, 77), [1, 1]);
 // 불가마 벽돌: 그을린 붉은 내화 벽돌 + 검은 그을음
-const kilnTex = () => tex(512, 512, (x, w, h) => {
-  const r = rng(88); x.fillStyle = '#3a2418'; x.fillRect(0, 0, w, h); const bw = 64, bh = 28;
-  for (let j = 0; j < h / bh; j++) for (let i = -1; i < w / bw + 1; i++) { const c = new THREE.Color('#8a4a2a').offsetHSL((r() - 0.5) * 0.03, (r() - 0.5) * 0.2, (r() - 0.5) * 0.18); x.fillStyle = '#' + c.getHexString(); x.fillRect(i * bw + (j % 2) * bw / 2 + 2, j * bh + 2, bw - 4, bh - 4); }
-  for (let k = 0; k < 40; k++) { const gx = r() * w, gy = r() * h * 0.7, rr = 30 + r() * 120, gg = x.createRadialGradient(gx, gy, 0, gx, gy, rr); gg.addColorStop(0, 'rgba(10,6,4,.55)'); gg.addColorStop(1, 'rgba(10,6,4,0)'); x.fillStyle = gg; x.fillRect(gx - rr, gy - rr, rr * 2, rr * 2); }
-}, [1, 1]);
+const kilnTex = () => tex(512, 512, CUT.paint(CUT.bricks, '#8a4a2a', { rows: 8, cols: 4, joint: '#4a2c1c', amp: 0.16 }), [1, 1]);
 // 가마니(짚 돗자리)
 const burlapTex = () => tex(256, 256, (x, w, h) => { x.fillStyle = '#b08a52'; x.fillRect(0, 0, w, h); const r = rng(5); for (let i = 0; i < w; i += 4) { x.fillStyle = `rgba(${90 + r() * 60 | 0},${60 + r() * 40 | 0},20,.35)`; x.fillRect(i, 0, 2, h); } for (let j = 0; j < h; j += 4) { x.fillStyle = `rgba(240,210,150,${0.15 + r() * 0.2})`; x.fillRect(0, j, w, 2); } }, [1, 1]);
 // 얼음 블록: 연한 하늘색 + 블록 줄눈 + 금
-const iceTex = () => tex(512, 512, (x, w, h) => {
-  const r = rng(99), g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#d8f0fb'); g.addColorStop(1, '#a9d6f0'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-  for (let k = 0; k < 50; k++) { const gx = r() * w, gy = r() * h, rr = 20 + r() * 80, gg = x.createRadialGradient(gx, gy, 0, gx, gy, rr); gg.addColorStop(0, 'rgba(255,255,255,.5)'); gg.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gg; x.fillRect(gx - rr, gy - rr, rr * 2, rr * 2); }
-  x.strokeStyle = 'rgba(255,255,255,.7)'; x.lineWidth = 1; for (let k = 0; k < 40; k++) { let px = r() * w, py = r() * h; x.beginPath(); x.moveTo(px, py); for (let s = 0; s < 6; s++) { px += (r() - 0.5) * 40; py += (r() - 0.5) * 40; x.lineTo(px, py); } x.stroke(); }
-  x.fillStyle = 'rgba(120,170,200,.6)'; for (let j = 0; j <= 4; j++) x.fillRect(0, j * h / 4 - 2, w, 4); for (let j = 0; j < 4; j++) for (let i = 0; i <= 2; i++) x.fillRect(i * w / 2 + (j % 2) * w / 4 - 2, j * h / 4, 4, h / 4);
-}, [1, 1]);
+const iceTex = () => tex(512, 512, CUT.paint(CUT.bricks, '#c4e6f6', { rows: 4, cols: 2, joint: '#8fc3de', amp: 0.05, gap: 0.02, odd: ['#d8f1fb'] }), [1, 1]);
 const mU = (mat, uvm) => { mat.userData.uvm = uvm; return mat; };
 // 세계(방) m 단위 UV: 면 방향(법선)으로 축을 골라 칸마다 같은 무늬가 이어짐
 const _fp = new THREE.Vector3(), _fn = new THREE.Vector3(), _nm = new THREE.Matrix3();

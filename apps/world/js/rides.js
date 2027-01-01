@@ -5,6 +5,7 @@
 //             pick(taken,px,pz) → 자리 번호|null, exit(i) → {x,z,ry}, arms(i,now,t0) → 포즈 }
 // Date.now() 로만 정하니 모두에게 같다.
 import * as THREE from 'three';
+import * as CUT from './cut.js';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 import { mk, plainKey, plainMat, fuse } from './gfx.js';
 import { Q } from './quality.js';
@@ -333,9 +334,9 @@ export function* viking(add, scene, cx, cz) {
     for (const sx of [-11, 11]) { rod(dg, V(sx, DY + 1.0, 7.05), V(sx, DY + 1.0, 9.6), 0.04, m.gold, 6); yield; } yield;
   } yield;
   const ship = new THREE.Group(); const hullY = -11.4;
-  const plank = tex(512, 256, (x, w, h) => { x.fillStyle = '#5e2f22'; x.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 21) { x.fillStyle = `rgba(0,0,0,${0.2 + (y % 42 ? 0.05 : 0)})`; x.fillRect(0, y, w, 2); for (let k = 0; k < 6; k++) { x.fillStyle = 'rgba(255,200,150,.06)'; x.fillRect((k * 97 + y * 3) % w, y + 4, 60, 3); } } for (let i = 0; i < 20; i++) { x.fillStyle = 'rgba(30,10,5,.5)'; x.beginPath(); x.arc((i * 61) % w, 10 + (i * 37) % h, 2, 0, TAU); x.fill(); } }, [2, 1]); yield;
+  const plank = tex(512, 256, CUT.paint(CUT.planks, '#6b3828', 6, { across: true, cuts: 3 }), [2, 1]); yield;
   // 용 비늘: 반원 비늘을 엇갈려 그린 텍스처
-  const scaleT = tex(256, 256, (x, w, h) => { x.fillStyle = '#1d4a2a'; x.fillRect(0, 0, w, h); for (let r = -1; r < 9; r++) for (let c = -1; c < 10; c++) { const sx = c * 32 + (r % 2 ? 16 : 0), sy = r * 30 + 6; const g = x.createRadialGradient(sx, sy + 4, 2, sx, sy + 8, 22); g.addColorStop(0, '#7cc77a'); g.addColorStop(0.6, '#2f7a3e'); g.addColorStop(1, '#173d22'); x.fillStyle = g; x.beginPath(); x.arc(sx, sy, 17, 0, Math.PI); x.closePath(); x.fill(); x.strokeStyle = 'rgba(8,25,12,.7)'; x.lineWidth = 2; x.stroke(); } }, [4, 2]); yield;
+  const scaleT = tex(256, 256, CUT.cut((x, w, h) => { const C = ['#3f8a4f', '#4f9a59', '#357a45']; x.fillStyle = '#2c6b3b'; x.fillRect(0, 0, w, h); for (let r = 8; r >= -1; r--) for (let c = -1; c < 9; c++) { const sx = c * 32 + (r % 2 ? 16 : 0), sy = r * 32, k = (((c + 8) % 8) * 5 + ((r + 8) % 8) * 3) % 3; x.fillStyle = C[k]; x.beginPath(); x.moveTo(sx, sy); x.lineTo(sx + 32, sy); x.lineTo(sx + 16, sy + 44); x.fill(); x.fillStyle = 'rgba(255,255,255,.1)'; x.beginPath(); x.moveTo(sx, sy); x.lineTo(sx + 16, sy); x.lineTo(sx + 16, sy + 44); x.fill(); } }), [4, 2]); yield;
   const hullM = M('#fff', { map: plank, rough: 0.7 }), trim = M('#e2b04a', { rough: 0.3, metal: 0.7 }), dark = M('#3e2617', { rough: 0.8 });
   const drag = M('#fff', { map: scaleT, rough: 0.42, metal: 0.25 }), belly = M('#e3c873', { rough: 0.5 }), horn = M('#f3ead2', { rough: 0.35 }), mouth = M('#7a1010', { rough: 0.6 }), tooth = M('#fffbe8', { rough: 0.25 }), memb = M('#b8262a', { rough: 0.6, side: THREE.DoubleSide }), eyeM = M('#ffd21a', { emissive: '#ffb000', ei: 0.9, rough: 0.2 }), black = M('#111'); yield;
   const prof = new THREE.Shape();

@@ -15,17 +15,18 @@ const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
 export function nightAt(h) { return 1 - Math.min(ss(4.9, 6.4, h), 1 - ss(18.2, 19.8, h)); }
 
 // 하늘·빛 키프레임: [시각, 하늘 위·가운데·아래, 안개, 반구광 하늘·땅·세기, 해(달)빛 색·세기, 노출]
+// 값은 Games Village(village.ts 의 해 2.35·반구광 1.95·하늘 #4f9fe0 → #cfeaf6)에서 출발. 톤 매핑을 쓰지 않으므로(gfx.js) 여기 색이 그대로 보인다
 const KF = [
-  [0, '#08102a', '#16244a', '#2a3a62', '#1e2a46', '#5a6fa8', '#1e3320', 0.55, '#9fb2ff', 0.85, 1.05],
-  [4.8, '#08102a', '#16244a', '#2a3a62', '#1e2a46', '#5a6fa8', '#1e3320', 0.55, '#9fb2ff', 0.85, 1.05],
-  [5.6, '#2c3f78', '#b77a8c', '#f2b48c', '#a8909a', '#c6b0c8', '#3a3a32', 0.5, '#ffae78', 1.2, 0.95],
-  [6.8, '#5a95d2', '#a8cde8', '#e8eef0', '#c6d8e4', '#e4f0ff', '#3e5a2e', 0.9, '#ffe0b0', 3.3, 1.0],
-  [12, '#4f8fd0', '#9cc8ea', '#dcebf2', '#c9dce8', '#e4f0ff', '#3e5a2e', 0.95, '#ffe6be', 3.9, 1.0],
-  [16.8, '#4d89c8', '#a3c9e4', '#e6ebe6', '#cdd9e0', '#eef0f4', '#44582e', 0.92, '#ffdcaa', 3.5, 1.0],
-  [18.3, '#3a5a9a', '#e39a6c', '#ffcf8c', '#ddb28e', '#f0c8a8', '#4a3a2a', 0.68, '#ff9a50', 2.1, 1.0],
-  [19.2, '#141c3e', '#4a3e6a', '#a86a6a', '#3a3550', '#5f68a0', '#1e2a20', 0.6, '#a8b0ff', 0.85, 1.03],
-  [20.2, '#08102a', '#16244a', '#2a3a62', '#1e2a46', '#5a6fa8', '#1e3320', 0.55, '#9fb2ff', 0.85, 1.05],
-  [24, '#08102a', '#16244a', '#2a3a62', '#1e2a46', '#5a6fa8', '#1e3320', 0.55, '#9fb2ff', 0.85, 1.05],
+  [0, '#16224c', '#2b3c78', '#4a5f9c', '#3b4f86', '#a9baf0', '#5b6a86', 1.2, '#b9c6ff', 0.95, 1],
+  [4.8, '#16224c', '#2b3c78', '#4a5f9c', '#3b4f86', '#a9baf0', '#5b6a86', 1.2, '#b9c6ff', 0.95, 1],
+  [5.6, '#4a5f9e', '#c99aa8', '#f7c8a4', '#d3aeb0', '#e6d2e0', '#9a8f86', 1.35, '#ffb98a', 1.3, 1],
+  [6.8, '#4f9fe0', '#9fd0ee', '#d9eef4', '#cfe6f2', '#e9f3ff', '#c3c29a', 1.85, '#ffe6c0', 2.1, 1],
+  [12, '#4f9fe0', '#8fc9ee', '#cfeaf6', '#cbe6f3', '#e9f3ff', '#c3c29a', 1.95, '#fff3dc', 2.35, 1],
+  [16.8, '#4f9bd8', '#a0cfe9', '#e0eeea', '#d6e6e8', '#eff1f2', '#c5bd94', 1.9, '#ffe7bf', 2.25, 1],
+  [18.3, '#5a73b4', '#f0ab82', '#ffd79e', '#eec3a0', '#f6d4ba', '#a98f74', 1.5, '#ffb070', 1.7, 1],
+  [19.2, '#283468', '#6a5c94', '#c08a90', '#5d5680', '#b0b2e0', '#6a6a80', 1.25, '#c0c4ff', 0.95, 1],
+  [20.2, '#16224c', '#2b3c78', '#4a5f9c', '#3b4f86', '#a9baf0', '#5b6a86', 1.2, '#b9c6ff', 0.95, 1],
+  [24, '#16224c', '#2b3c78', '#4a5f9c', '#3b4f86', '#a9baf0', '#5b6a86', 1.2, '#b9c6ff', 0.95, 1],
 ].map((k) => k.map((v) => (typeof v === 'string' ? new THREE.Color(v) : v)));
 
 const out = { top: new THREE.Color(), mid: new THREE.Color(), bot: new THREE.Color(), fog: new THREE.Color(), hSky: new THREE.Color(), hGnd: new THREE.Color(), hI: 1, lCol: new THREE.Color(), lI: 1, exp: 1, dir: new THREE.Vector3(), moon: false, night: 0 };

@@ -2,6 +2,7 @@
 // 비트를 고르면 공연이 시작된다. 공연자는 1인칭으로 서고, 공중에 뜬 패널(재생바·시간·톱니)과 End 를 가운데 + 로 조준해 누른다.
 // 소리: 비트 + 오토튠·보컬 이펙트(chain)한 목소리를 공연자 쪽에서 섞어 리미터를 거쳐 음성 트랙으로 보낸다(net.stage). 관객은 가까이 오면 BGM 이 꺼지고 C 로 박수.
 import * as THREE from 'three';
+import * as CUT from './cut.js';
 import { mk, lit, at, textTexture, canvasTex, rng } from './gfx.js';
 import { BEATS, beatById, loadBeat, scaleOf, parseKey, keyName, NOTE_NAMES } from './beats.js';
 
@@ -39,21 +40,13 @@ export function buildConcert(statics, scene) {
   const add = (o) => (statics.add(o), o);
   const std = (o) => new THREE.MeshStandardMaterial(o);
   // ── 재질: 무대 판자, 검은 스커트 천, 은색 트러스, 벨벳 커튼, 스피커 그릴 ──
-  const plank = std({ roughness: 0.7, map: canvasTex(512, 512, (x, w, h) => {
-    x.fillStyle = '#7a5a3c'; x.fillRect(0, 0, w, h); const r = rng(41), bh = h / 8;
-    for (let i = 0; i < 8; i++) for (let xx = -(i % 2) * 96; xx < w; xx += 192) {
-      x.fillStyle = `hsl(${26 + r() * 6},${34 + r() * 10}%,${30 + r() * 9}%)`; x.fillRect(xx + 2, i * bh + 2, 188, bh - 4);
-      for (let k = 0; k < 10; k++) { x.strokeStyle = `rgba(40,22,10,${0.08 + r() * 0.12})`; x.lineWidth = 1; const yy = i * bh + 4 + r() * (bh - 8); x.beginPath(); x.moveTo(xx + 4, yy); x.bezierCurveTo(xx + 60, yy + (r() - 0.5) * 6, xx + 130, yy + (r() - 0.5) * 6, xx + 186, yy); x.stroke(); }
-    }
-  }, { repeat: [3, 1.5] }) });
-  const skirt = std({ roughness: 1, color: '#ffffff', map: canvasTex(256, 64, (x, w, h) => {
-    const g = x.createLinearGradient(0, 0, w, 0); for (let i = 0; i <= 16; i++) g.addColorStop(i / 16, i % 2 ? '#0c0c0c' : '#222222'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-  }, { repeat: [10, 1] }) });
+  const plank = std({ roughness: 0.7, map: canvasTex(512, 512, CUT.paint(CUT.planks, '#8d6540', 6, { across: true, cuts: 3, seed: 41 }), { repeat: [3, 1.5] }) });
+  const skirt = std({ roughness: 1, color: '#ffffff', map: canvasTex(256, 64, CUT.cut((x, w, h) => { for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? '#1b1b1d' : '#2a2a2d'; x.fillRect((i * w) / 16, 0, w / 16 + 1, h); } }), { repeat: [10, 1] }) });
   const deckMats = [skirt, skirt, plank, skirt, skirt, skirt];
   const deck = (g) => { const m = new THREE.Mesh(g, deckMats); m.castShadow = m.receiveShadow = true; return m; };
   const silver = std({ color: '#c7cace', metalness: 0.85, roughness: 0.32 });
   const black = std({ color: '#131313', roughness: 0.55 }), dark = std({ color: '#262626', roughness: 0.5, metalness: 0.3 });
-  const grill = std({ roughness: 0.8, map: canvasTex(128, 128, (x, w, h) => { x.fillStyle = '#1b1b1b'; x.fillRect(0, 0, w, h); x.fillStyle = '#070707'; for (let yy = 2; yy < h; yy += 6) for (let xx = (yy / 6) % 2 ? 3 : 0; xx < w; xx += 6) { x.beginPath(); x.arc(xx, yy, 1.6, 0, 7); x.fill(); } }, { repeat: [2, 2] }) });
+  const grill = std({ roughness: 0.8, map: canvasTex(128, 128, CUT.paint(CUT.shards, ['#1c1c1e', '#242427'], 6), { repeat: [2, 2] }) });
   const velvet = std({ color: '#b30b12', roughness: 0.95, side: THREE.DoubleSide });
   // ── 무대 바닥(판자 위·검은 천 옆)과 계단, 앞 가장자리 흰 띠 ──
   add(at(deck(new THREE.BoxGeometry(S.w, S.h, S.d)), S.x, S.h / 2, S.z));

@@ -57,11 +57,12 @@
 <link rel="stylesheet" media="print" id="fontCss" href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;800;900&family=JetBrains+Mono:wght@800&family=Inter:wght@400;500;600;700;800&family=Asta+Sans:wght@400;600;800&display=swap" onload="this.media='all'">
 <script>window.__fonts = new Promise((r) => { const l = document.getElementById('fontCss'); if (l.sheet && l.media === 'all') r(); l.addEventListener('load', () => r()); l.addEventListener('error', () => r()); setTimeout(r, 8000); });</script>
 <link rel="stylesheet" href="wae/wae.css">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/"}}</script>
+<script type="importmap">{"imports":{"three":"./js/three-low.js","three/addons/":"./vendor/"}}</script>
 <!-- modulepreload:start (tools/make-preload.mjs) -->
 <link rel="modulepreload" href="./js/quality.js">
 <link rel="modulepreload" href="./vendor/three.module.min.js">
-<link rel="modulepreload" href="./vendor/RoomEnvironment.js">
+<link rel="modulepreload" href="./js/three-low.js">
+<link rel="modulepreload" href="./js/cut.js">
 <link rel="modulepreload" href="./js/v/kit.js">
 <link rel="modulepreload" href="./js/daytime.js">
 <link rel="modulepreload" href="./js/later.js">
@@ -79,7 +80,8 @@
 <link rel="modulepreload" href="./js/beats.js">
 <link rel="modulepreload" href="./js/concert.js">
 <link rel="modulepreload" href="./js/swings.js">
-<link rel="modulepreload" href="./vendor/objects/Reflector.js">
+<link rel="modulepreload" href="./js/low/kit.js">
+<link rel="modulepreload" href="./js/parkkit.js">
 <link rel="modulepreload" href="./js/pond.js">
 <link rel="modulepreload" href="./js/games/arena.js">
 <link rel="modulepreload" href="./js/golf.js">
@@ -89,7 +91,6 @@
 <link rel="modulepreload" href="./js/lightpool.js">
 <link rel="modulepreload" href="./js/map.js">
 <link rel="modulepreload" href="./js/lots.js">
-<link rel="modulepreload" href="./js/low/kit.js">
 <link rel="modulepreload" href="./js/low/face.js">
 <link rel="modulepreload" href="./js/low/hair.js">
 <link rel="modulepreload" href="./js/low/wear.js">
@@ -750,6 +751,7 @@ html.lobby:has(#lobby.editing) #people{display:none}
 .lb-dim a{transition:var(--w-t-press)}
 @media (prefers-reduced-motion:reduce){.tbtn:active,.tb:active{scale:1}}
 </style>
+<link rel="stylesheet" href="./shards.css">
 <!-- Vercel Web Analytics (방문자·페이지뷰, 대시보드 Analytics 탭). 프로젝트에서 Web Analytics 를 켜야 /_vercel/insights 가 생김 -->
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
 <script defer src="/_vercel/insights/script.js"></script>

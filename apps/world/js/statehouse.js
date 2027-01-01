@@ -6,6 +6,7 @@
 //   → 동쪽: 대통령 갤러리(초상화·샹들리에·소파) → 타원형 집무실.
 // 좌표: 건물 local(앞면 z=0 이 공원(남쪽)을 봄, 안쪽 -z), 세계 = (SH.x + lx, SH.Z0 + lz). 바닥(안)은 B.
 import * as THREE from 'three';
+import * as CUT from './cut.js';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 import { PARK } from './map.js';
 import { mk, boxGeo } from './gfx.js';
@@ -38,34 +39,11 @@ export function stateGround(x, z) {
 }
 
 // ── 텍스처 ──
-export const ashlarTex = (base, joint, seed) => tex(512, 512, (x, w, h) => { // 4m × 4m: 1m × 0.5m 돌
-  const r = rng(seed); x.fillStyle = base; x.fillRect(0, 0, w, h);
-  for (let j = 0; j < 8; j++) for (let i = 0; i < 4; i++) { const off = j % 2 ? 64 : 0; x.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '120,110,95'},${0.03 + r() * 0.05})`; x.fillRect(i * 128 + off, j * 64, 128, 64); x.fillRect(i * 128 + off - w, j * 64, 128, 64); }
-  for (let k = 0; k < 2500; k++) { x.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '90,80,70'},${r() * 0.06})`; x.fillRect(r() * w, r() * h, 2, 2); }
-  x.strokeStyle = joint; x.lineWidth = 2;
-  for (let j = 0; j <= 8; j++) { x.beginPath(); x.moveTo(0, j * 64); x.lineTo(w, j * 64); x.stroke(); }
-  for (let j = 0; j < 8; j++) for (let i = 0; i <= 4; i++) { const xx = i * 128 + (j % 2 ? 64 : 0); x.beginPath(); x.moveTo(xx % w, j * 64); x.lineTo(xx % w, j * 64 + 64); x.stroke(); }
-}, [1, 1]);
-const fluteTex = () => tex(64, 8, (x, w, h) => { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#fbfaf6'); g.addColorStop(0.18, '#d9d4c8'); g.addColorStop(0.5, '#ece8de'); g.addColorStop(0.82, '#fdfcf8'); g.addColorStop(1, '#fbfaf6'); x.fillStyle = g; x.fillRect(0, 0, w, h); }, [20, 1]);
-const brecciaTex = () => tex(512, 512, (x, w, h) => {
-  const r = rng(91); x.fillStyle = '#8b847a'; x.fillRect(0, 0, w, h);
-  for (let i = 0; i < 260; i++) { x.fillStyle = ['#9d968b', '#77706a', '#a8a093', '#6d6862', '#b3aa9a'][i % 5]; x.globalAlpha = 0.35 + r() * 0.4; x.beginPath(); const cx = r() * w, cy = r() * h, s = 8 + r() * 40; x.moveTo(cx, cy - s); for (let k = 1; k < 6; k++) { const a = k / 6 * Math.PI * 2; x.lineTo(cx + Math.sin(a) * s * (0.6 + r() * 0.6), cy - Math.cos(a) * s * (0.6 + r() * 0.6)); } x.closePath(); x.fill(); }
-  x.globalAlpha = 0.5; x.strokeStyle = '#ece6da'; x.lineWidth = 1.2; for (let i = 0; i < 40; i++) { x.beginPath(); let px = r() * w, py = r() * h; x.moveTo(px, py); for (let k = 0; k < 6; k++) { px += (r() - 0.5) * 60; py += (r() - 0.3) * 50; x.lineTo(px, py); } x.stroke(); }
-  x.globalAlpha = 1;
-}, [1, 1]);
-const checkerTex = () => tex(512, 512, (x, w, h) => { // 0.8m 칸 × 4 = 3.2m
-  const n = 4, s = w / n, r = rng(5);
-  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { x.fillStyle = (i + j) % 2 ? '#1d1c1e' : '#eeebe4'; x.fillRect(i * s, j * s, s, s); }
-  for (let k = 0; k < 60; k++) { x.strokeStyle = `rgba(${r() < 0.5 ? '255,255,255' : '120,120,120'},.18)`; x.lineWidth = 1; x.beginPath(); let px = r() * w, py = r() * h; x.moveTo(px, py); for (let q = 0; q < 4; q++) { px += (r() - 0.5) * 50; py += (r() - 0.5) * 50; x.lineTo(px, py); } x.stroke(); }
-  x.strokeStyle = 'rgba(0,0,0,.25)'; for (let i = 0; i <= n; i++) { x.beginPath(); x.moveTo(i * s, 0); x.lineTo(i * s, h); x.stroke(); x.beginPath(); x.moveTo(0, i * s); x.lineTo(w, i * s); x.stroke(); }
-}, [1, 1]);
-const tileTex = () => tex(512, 512, (x, w, h) => { // 크림 대리석 1.2m 칸(2.4m 반복) + 회갈색 띠 + 모서리 검은 마름모
-  const r = rng(8); x.fillStyle = '#e9e0cf'; x.fillRect(0, 0, w, h);
-  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#efe7d6' : '#e3d7c1'; x.fillRect(i * 256 + 14, j * 256 + 14, 228, 228); }
-  for (let k = 0; k < 40; k++) { x.strokeStyle = 'rgba(160,140,110,.16)'; x.beginPath(); let px = r() * w, py = r() * h; x.moveTo(px, py); for (let q = 0; q < 4; q++) { px += (r() - 0.5) * 70; py += (r() - 0.5) * 70; x.lineTo(px, py); } x.stroke(); }
-  x.fillStyle = '#9b8466'; for (let i = 0; i <= 2; i++) { x.fillRect(i * 256 - 7, 0, 14, h); x.fillRect(0, i * 256 - 7, w, 14); }
-  x.fillStyle = '#1e1c1b'; for (let i = 0; i <= 2; i++) for (let j = 0; j <= 2; j++) { x.beginPath(); x.moveTo(i * 256, j * 256 - 22); x.lineTo(i * 256 + 22, j * 256); x.lineTo(i * 256, j * 256 + 22); x.lineTo(i * 256 - 22, j * 256); x.closePath(); x.fill(); }
-}, [1, 1]);
+export const ashlarTex = (base, joint, seed) => tex(512, 512, CUT.paint(CUT.bricks, base, { joint: '#' + new THREE.Color(base).multiplyScalar(0.86).getHexString(), rows: 6, cols: 3, gap: 0.018, amp: 0.028, seed }), [1, 1]);
+const fluteTex = () => tex(64, 8, CUT.cut((x, w, h) => { for (const [a, b, c] of [[0, 0.3, '#d6cfbf'], [0.3, 0.7, '#f3efe4'], [0.7, 1, '#e6e0d1']]) { x.fillStyle = c; x.fillRect(w * a, 0, w * (b - a) + 1, h); } }), [20, 1]);
+const brecciaTex = () => tex(512, 512, CUT.paint(CUT.shards, ['#8f8b86', '#a7a29b', '#7c7a78', '#b8afa4'], 9, 6), [1, 1]);
+const checkerTex = () => tex(512, 512, CUT.paint(CUT.slabs, ['#eeebe4', '#2c2a2c'], { nx: 4, ny: 4, check: true, gap: 0.012 }), [1, 1]);
+const tileTex = () => tex(512, 512, CUT.cut((x, w, h) => { CUT.slabs(x, w, h, ['#efe7d6', '#e3d7c1'], { nx: 2, ny: 2, check: true, joint: '#a8916f', gap: 0.05, seed: 8 }); CUT.diamonds(x, w, h, 2, 0.09, '#2b2827'); }), [1, 1]);
 const rotFloorTex = (n) => tex(n, n, (x, w) => { // 로툰다 바닥: 동심원 사암·대리석 띠 + 가운데 나침반 별
   const c = w / 2, R = w / 2, rings = [[1, '#cdbb98'], [0.93, '#8e7a5c'], [0.91, '#e9dfc8'], [0.74, '#b9a27c'], [0.72, '#efe7d4'], [0.5, '#7d2f2a'], [0.48, '#e7dcc4'], [0.3, '#8e7a5c'], [0.285, '#f1eadb']];
   for (const [k, col] of rings) { x.fillStyle = col; x.beginPath(); x.arc(c, c, R * k, 0, 7); x.fill(); }
@@ -170,19 +148,13 @@ const tympTex = () => tex(1024, 200, (x, w, h) => { // 박공 부조: 가운데 
     x.beginPath(); x.moveTo(0, -60); x.quadraticCurveTo(70, -110, 130, -40); x.quadraticCurveTo(60, -50, 10, -20); x.closePath(); x.fill();
     x.beginPath(); x.ellipse(0, -40, 18, 34, 0, 0, 7); x.fill(); x.beginPath(); x.arc(0, -80, 12, 0, 7); x.fill(); x.fillRect(-30, -10, 60, 18); x.restore(); }
 });
-const domeTex = () => tex(1024, 1024, (x, w, h) => { // 바깥 돔: 금박(가로 금박 장 줄눈 + 결 + 띠 둘)
-  x.fillStyle = '#e9bb4a'; x.fillRect(0, 0, w, h);
-  for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) { const t = Math.random(); x.fillStyle = `rgba(${t < 0.5 ? '255,236,170' : '150,100,20'},${0.04 + Math.random() * 0.08})`; x.fillRect(i * 16, j * 16, 16, 16); }
-  x.strokeStyle = 'rgba(140,95,20,.25)'; x.lineWidth = 1; for (let j = 0; j <= 64; j++) { x.beginPath(); x.moveTo(0, j * 16); x.lineTo(w, j * 16); x.stroke(); }
-  const Y = (v) => h * (1 - v);
-  for (const v of [0.04, 0.5]) { x.fillStyle = '#b8862a'; x.fillRect(0, Y(v) - 6, w, 12); x.fillStyle = '#ffe9a6'; x.fillRect(0, Y(v) - 8, w, 3); }
-});
-const ceilTex = () => tex(256, 256, (x, w, h) => { // 평천장 격자(2m 칸)
+const domeTex = () => tex(1024, 1024, CUT.cut((x, w, h) => { CUT.shards(x, w, h, ['#eebf4c', '#e5b240', '#f4cb61'], 16, 5, 0.04); const Y = (v) => h * (1 - v); for (const v of [0.04, 0.5]) { x.fillStyle = '#c08e2e'; x.fillRect(0, Y(v) - 6, w, 12); } }));
+const ceilTex = () => tex(256, 256, CUT.cut((x, w, h) => { // 평천장 격자(2m 칸)
   x.fillStyle = '#f6f1e4'; x.fillRect(0, 0, w, h);
   for (let k = 0; k < 4; k++) { const ins = 16 + k * 14; x.fillStyle = ['#ded3bb', '#efe7d4', '#d2c4a6', '#faf6ec'][k]; x.fillRect(ins, ins, w - ins * 2, h - ins * 2); }
   x.fillStyle = '#c9a14a'; x.beginPath(); x.arc(w / 2, h / 2, 22, 0, 7); x.fill(); x.fillStyle = '#f3dc9a'; x.beginPath(); x.arc(w / 2 - 3, h / 2 - 3, 9, 0, 7); x.fill();
   x.fillStyle = '#c9a14a'; x.fillRect(0, 0, w, 4); x.fillRect(0, 0, 4, h);
-}, [1, 1]);
+}), [1, 1]);
 const rugTex = () => tex(512, 768, (x, w, h) => { // 갤러리 카펫: 진홍 바탕·남색 테두리·금 메달리온
   x.fillStyle = '#7d1d22'; x.fillRect(0, 0, w, h); x.fillStyle = '#1d2d54'; x.fillRect(0, 0, w, 40); x.fillRect(0, h - 40, w, 40); x.fillRect(0, 0, 40, h); x.fillRect(w - 40, 0, 40, h);
   x.strokeStyle = '#c9a14a'; x.lineWidth = 6; x.strokeRect(46, 46, w - 92, h - 92); x.strokeRect(20, 20, w - 40, h - 40);

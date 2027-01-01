@@ -3,6 +3,7 @@
 // 계속 누르면 더 빨리 돌다가 앞 위로 날아간다. W 연타는 덤. 흔들의자는 세게 흔들려도 돌지도 날아가지도 않는다.
 // 진자: θ'' = -(g/L)·sinθ - 감쇠. θ>0 이 앞(앉은 사람이 보는 쪽). 매다는 축 그룹은 rotation.y = ry, rotation.x = -θ(YXZ).
 import * as THREE from 'three';
+import * as CUT from './cut.js';
 import { mk, at, canvasTex } from './gfx.js';
 
 // 자리: [x, z]. 방향은 공원 가운데를 보게. (빈 잔디를 스크립트로 골라 박은 값)
@@ -68,7 +69,7 @@ export function buildPlayground(statics, scene) {
 
   // ── 흔들의자(갈색 나무 A자 틀에 매단 벤치) ──
   let ws = 3; const wr = () => ((ws = (ws * 16807) % 2147483647) / 2147483647);
-  const wood = std({ color: '#6a3a14', roughness: 0.75, map: canvasTex(64, 256, (x, w, h) => { x.fillStyle = '#8a5530'; x.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { x.strokeStyle = `rgba(50,25,10,${0.15 + wr() * 0.2})`; x.beginPath(); const xx = wr() * w; x.moveTo(xx, 0); x.bezierCurveTo(xx + 6, h / 3, xx - 6, (2 * h) / 3, xx + 2, h); x.stroke(); } }) });
+  const wood = std({ color: '#6a3a14', roughness: 0.75, map: canvasTex(64, 256, CUT.paint(CUT.planks, '#8a5530', 1, { cuts: 3 })) });
   function rocker(id, cx, cz, ry) {
     const H = 2.3, X = 1.45, Z = 0.95, L = KINDS.bench.L, PY = H - 0.06;
     const g = new THREE.Group(); g.position.set(cx, 0, cz); g.rotation.y = ry; add(g);

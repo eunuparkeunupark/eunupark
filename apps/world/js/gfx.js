@@ -2,7 +2,7 @@
 // 해(DirectionalLight) 그림자는 내 캐릭터를 따라다니고, 멀리는 안개로 흐려진다.
 import * as THREE from 'three';
 import { Q } from './quality.js';
-import { RoomEnvironment } from 'three/addons/RoomEnvironment.js';
+import { facet } from './cut.js';
 import { mat } from './v/kit.js';
 import { skyAt } from './daytime.js';
 import { runAll } from './later.js';
@@ -64,6 +64,10 @@ export function textTexture(lines, { w = 512, h = 256, bg = null, color = '#fff'
 // 늦게 그리는 캔버스 텍스처: 그리기(draw)는 처음 화면에 올릴 때(three 가 source.data 를 읽을 때) 하거나, 로딩이 끝난 뒤 남는 시간에
 // drainLazy 가 조금씩 한다. 건물 안 벽지·간판처럼 들어올 때 안 보이는 텍스처 수백 장을 로딩 중에 그리지 않으려고.
 const LAZY = [];
+// 반복되는 무늬는 모두 로우폴리 조각으로(cut.js). draw.cut = true 인 것(planks·bricks·slabs 로 이미 조각으로 그린 것)은 그대로
+export const cells = (w) => (w >= 512 ? 11 : w >= 256 ? 8 : 6);
+export const surface = (draw) => (draw.cut ? draw : (x, w, h) => { draw(x, w, h); facet(x, w, h, cells(w)); });
+export const cut = (f) => { f.cut = true; return f; };
 export function lazyTex(w, h, draw) {
   const k = Q.touch && w * h >= 131072 ? 0.5 : 1; // 휴대폰: 큰 것은 절반 해상도(canvasTex 와 같은 방식). 텍스처 메모리 약 520MB 의 대부분이 건물 안이었다
   const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
@@ -91,10 +95,10 @@ export function drainLazy(ms = 4, renderer = null) {
 // 캔버스로 그린 바닥 텍스처(평면 메시용)
 // 휴대폰: 큰 텍스처(256×256 이상)는 캔버스를 절반 크기로 만들고 좌표계만 0.5배로 줄여 같은 그림을 그린다(그리기·GPU 업로드 1/4).
 // 그리는 함수는 원래 w·h 를 그대로 받으므로 고칠 필요 없음(픽셀 데이터 getImageData 를 쓰는 그림은 여기로 넘기지 말 것)
-export function canvasTex(w, h, draw, { repeat = null, aniso = 8, lazy = false } = {}) { // lazy: 처음 화면에 올릴 때 그린다(lazyTex 와 같음)
+export function canvasTex(w, h, draw, { repeat = null, aniso = 8, lazy = false, raw = false } = {}) { // lazy: 처음 화면에 올릴 때 그린다(lazyTex 와 같음)
   const k = Q.touch && w * h >= 65536 ? 0.5 : 1;
   const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
-  const paint = () => { const ctx = c.getContext('2d'); if (k !== 1) ctx.scale(k, k); draw(ctx, w, h); };
+  const paint = () => { const ctx = c.getContext('2d'); if (k !== 1) ctx.scale(k, k); draw(ctx, w, h); if (repeat && !raw && !draw.cut) facet(ctx, w, h, cells(w)); };
   if (!lazy) paint();
   const t = new THREE.CanvasTexture(c); if (lazy) whenShown(t, c, paint); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(aniso, Q.aniso);
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
@@ -341,7 +345,7 @@ export function sortFrontToBack(renderer, camera) {
 // 합친 정적 메시만 다룬다(따로 남긴 부품은 각자 visible 을 켜고 끄므로 건드리지 않는다). 반지름이 아주 큰 메시(바닥 판)는 늘 보인다. view 0 = 전부.
 export function stream(groups, view) {
   const list = [];
-  const addG = (g) => g.traverse((o) => { const c = o.userData.cell; if (c && c.radius < 70) list.push({ o, x: c.center.x, z: c.center.z, r: c.radius, far: o.userData.far || 0 }); });
+  const addG = (g) => g.traverse((o) => { const c = o.userData.cell; if (c && c.radius < 70) list.push({ o, x: c.center.x, z: c.center.z, r: c.radius, far: o.userData.far || (c.center.y > 20 ? view * 1.7 : 0) }); }); // 높이 있는 칸(돔·종탑·지붕)은 더 멀리서도: 조각만 남아 떠 보이지 않게
   for (const g of groups) addG(g);
   let all = false, lx = 0, lz = 0;
   const api = {
@@ -386,22 +390,29 @@ export function lambertize(root) {
 // 하늘·빛·안개 (Village world.ts 와 같은 값에서 출발, 공원이 넓어서 그림자 범위만 다르다)
 export function setupLook(renderer, scene) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+  renderer.toneMapping = THREE.NoToneMapping; // Village 와 같음: 칠한 색이 그대로(맑고 밝게) 보인다
   renderer.shadowMap.enabled = Q.shadow > 0; renderer.shadowMap.type = Q.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  if (Q.env) scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  if (!Q.skyEnv) pmrem.dispose();
-  // 하늘: 세 가지 색 그라데이션 캔버스를 시간에 맞춰 다시 그린다(daytime.js)
-  const skyC = document.createElement('canvas'); skyC.width = 4; skyC.height = 256; const skyX = skyC.getContext('2d');
-  const skyT = new THREE.CanvasTexture(skyC); skyT.colorSpace = THREE.SRGBColorSpace;
-  scene.background = skyT;
+  // 하늘: 세모 면으로 깎은 돔(Village 와 같음). 높이(aY)에 따라 시간별 세 가지 색을 섞고 면마다 밝기가 조금 다르다. 카메라를 따라다닌다
+  const sky3 = { top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, bot: { value: new THREE.Color() } };
+  const dome = (() => {
+    const g = new THREE.IcosahedronGeometry(100, 3), p = g.attributes.position, a = new Float32Array(p.count * 2); let sd = 6; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < p.count; i += 3) { const y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 300, k = r(); for (let j = 0; j < 3; j++) { a[(i + j) * 2] = y; a[(i + j) * 2 + 1] = k; } }
+    g.setAttribute('aY', new THREE.BufferAttribute(a, 2)); for (const k of ['normal', 'uv']) g.deleteAttribute(k);
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: sky3, depthWrite: false, depthTest: false, fog: false,
+      vertexShader: 'attribute vec2 aY; varying vec2 vY; void main(){ vY = aY; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform vec3 top, mid, bot; varying vec2 vY; void main(){ float y = vY.x; vec3 c = y < 0.22 ? mix(bot, mid, smoothstep(-0.12, 0.22, y)) : mix(mid, top, smoothstep(0.22, 0.75, y)); gl_FragColor = vec4(c * (0.985 + 0.03 * vY.y), 1.0);\n#include <colorspace_fragment>\n}' }));
+    m.name = 'sky-dome'; m.frustumCulled = false; m.renderOrder = -10; m.userData.never = true; return m;
+  })();
+  scene.add(dome); scene.background = new THREE.Color();
   scene.fog = new THREE.Fog(C.haze, Q.fogNear, Q.fogFar);
   const hemi = new THREE.HemisphereLight('#e4f0ff', '#3e5a2e', 0.95);
   // 반구광은 장면에 하나만: 하늘빛과 건물 안 빛(live-indoor·amwarm·spalight·shlight)은 숨긴 묶음에 두고(이름으로 찾아 쓰던 코드는 그대로),
   // 그리기 직전에 색×세기를 더해 하나로 합친다. 방향이 모두 위쪽이라 결과는 수식상 같고, 픽셀마다 5번 하던 계산이 1번이 된다
   const hemiParts = new THREE.Group(); hemiParts.name = 'hemi-parts'; hemiParts.visible = false; hemiParts.userData.never = true; hemiParts.add(hemi); scene.add(hemiParts);
   const hemiSum = new THREE.HemisphereLight('#ffffff', '#ffffff', 1); scene.add(hemiSum);
-  const mixHemi = () => { const a = hemiSum.color.setRGB(0, 0, 0), b = hemiSum.groundColor.setRGB(0, 0, 0); for (const l of hemiParts.children) if (l.intensity > 0) { const i = l.intensity; a.r += l.color.r * i; a.g += l.color.g * i; a.b += l.color.b * i; b.r += l.groundColor.r * i; b.g += l.groundColor.g * i; b.b += l.groundColor.b * i; } };
+  // inside(0~1): 건물 안이면 하늘빛·햇빛을 조금 줄인다(톤 매핑이 없어 흰 벽이 날아가지 않게)
+  let inside = 0, sunI = 1;
+  const mixHemi = () => { inside += ((look.inside ? 1 : 0) - inside) * 0.12; sun.intensity = sunI * (1 - 0.28 * inside); const a = hemiSum.color.setRGB(0, 0, 0), b = hemiSum.groundColor.setRGB(0, 0, 0); for (const l of hemiParts.children) if (l.intensity > 0) { const i = l.intensity * (l === hemi ? 1 - 0.08 * inside : 0.8); a.r += l.color.r * i; a.g += l.color.g * i; a.b += l.color.b * i; b.r += l.groundColor.r * i; b.g += l.groundColor.g * i; b.b += l.groundColor.b * i; } };
   scene.onBeforeRender = mixHemi; // 그리기 직전(어디서 그리든)
   // 해(낮)·달(밤)은 같은 DirectionalLight 하나. 그림자는 늘 빛 반대쪽으로 진다
   const sun = new THREE.DirectionalLight('#ffe6be', 3.9);
@@ -414,14 +425,9 @@ export function setupLook(renderer, scene) {
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; sun.shadow.radius = Q.tier === 'high' ? 4 : 3;
   scene.add(sun); scene.add(sun.target);
   const texel = (2 * S) / sm;
-  // 하늘의 해·달: 빛나는 원반 + 둘레의 빛무리. 안개·톤매핑을 받지 않고 늘 카메라에서 같은 거리(하늘 끝)에 그린다
-  const glowTex = (core, halo) => canvasTex(256, 256, (x) => {
-    const g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
-    g.addColorStop(0, core); g.addColorStop(0.16, core); g.addColorStop(0.2, halo(0.75));
-    g.addColorStop(0.4, halo(0.28)); g.addColorStop(0.7, halo(0.08)); g.addColorStop(1, halo(0));
-    x.fillStyle = g; x.fillRect(0, 0, 256, 256);
-  }, { aniso: 1 });
-  const sunTex = glowTex('rgba(255,253,244,1)', (a) => `rgba(255,232,180,${a})`), moonTex = glowTex('rgba(246,248,255,1)', (a) => `rgba(190,205,255,${a * 0.5})`);
+  // 하늘의 해·달: 각진 원반 + 둘레의 옅은 각진 테 두 겹. 안개·톤매핑을 받지 않고 늘 카메라에서 같은 거리(하늘 끝)에 그린다
+  const gem = (core, halo) => canvasTex(256, 256, (x) => { for (const [n, r, c, o] of [[9, 126, halo(0.14), 0.2], [10, 80, halo(0.3), 0.5], [10, 46, core, 0]]) { x.fillStyle = c; x.beginPath(); for (let i = 0; i < n; i++) { const a = o + (i / n) * Math.PI * 2; x.lineTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r); } x.closePath(); x.fill(); } }, { aniso: 1 });
+  const sunTex = gem('rgba(255,250,228,1)', (a) => `rgba(255,240,196,${a})`), moonTex = gem('rgba(246,248,255,1)', (a) => `rgba(200,212,255,${a})`);
   const disc = new THREE.Sprite(new THREE.SpriteMaterial({ map: sunTex, fog: false, toneMapped: false, depthWrite: false, transparent: true }));
   disc.scale.setScalar(150); disc.renderOrder = -1; disc.frustumCulled = false;
   scene.add(disc);
@@ -432,53 +438,27 @@ export function setupLook(renderer, scene) {
   const starG = new THREE.BufferGeometry(); starG.setAttribute('position', new THREE.BufferAttribute(sp, 3));
   const stars = new THREE.Points(starG, new THREE.PointsMaterial({ color: '#ffffff', size: mobile ? 1.6 : 1.4, sizeAttenuation: false, fog: false, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
   stars.frustumCulled = false; stars.renderOrder = -2; scene.add(stars);
-  // 상: 하늘색으로 만든 환경맵(PMREM). 공원 시간이 15분 넘게 바뀔 때만 다시 굽는다
-  let skyEnv = null, envH = -9, envRT = null;
-  if (Q.skyEnv) {
-    const es = new THREE.Scene();
-    const u = { top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, bot: { value: new THREE.Color() }, gnd: { value: new THREE.Color('#3a4a2c') }, sd: { value: new THREE.Vector3(0, 1, 0) }, sc: { value: new THREE.Color() } };
-    es.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: u, depthWrite: false,
-      vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: `uniform vec3 top, mid, bot, gnd, sc; uniform vec3 sd; varying vec3 vD;
-        void main(){ vec3 d = normalize(vD); float y = d.y; vec3 c = y > 0.0 ? mix(mid, top, pow(clamp(y,0.0,1.0), 0.6)) : mix(bot, gnd, smoothstep(0.0, 0.25, -y));
-          c = mix(c, bot, (1.0 - smoothstep(0.0, 0.12, abs(y))) * 0.6);
-          c += sc * (pow(max(dot(d, sd), 0.0), 48.0) * 6.0 + pow(max(dot(d, sd), 0.0), 4.0) * 0.35);
-          gl_FragColor = vec4(max(c, vec3(0.1, 0.12, 0.16)), 1.0); }` })));
-    skyEnv = (k) => {
-      u.top.value.copy(k.top); u.mid.value.copy(k.mid); u.bot.value.copy(k.bot); u.gnd.value.copy(k.hGnd).multiplyScalar(0.6);
-      u.sd.value.copy(k.dir); u.sc.value.copy(k.lCol).multiplyScalar(Math.min(1.5, k.lI / 3));
-      const rt = pmrem.fromScene(es, 0.02); if (envRT) envRT.dispose(); envRT = rt; scene.environment = rt.texture;
-    };
-  }
   let lastH = -1, cx = 0, cz = 0; const LOW_GND = new THREE.Color('#56683a'), LOW_WARM = new THREE.Color('#ffd9a8');
   const setTime = (h) => {
     if (Math.abs(h - lastH) < 0.004) return; lastH = h;
     const k = skyAt(h);
-    const g = skyX.createLinearGradient(0, 0, 0, 256);
-    g.addColorStop(0, '#' + k.top.getHexString()); g.addColorStop(0.5, '#' + k.mid.getHexString()); g.addColorStop(1, '#' + k.bot.getHexString());
-    skyX.fillStyle = g; skyX.fillRect(0, 0, 4, 256); skyT.needsUpdate = true;
+    sky3.top.value.copy(k.top); sky3.mid.value.copy(k.mid); sky3.bot.value.copy(k.bot); scene.background.copy(k.bot);
     scene.fog.color.copy(k.fog);
     hemi.color.copy(k.hSky); hemi.groundColor.copy(k.hGnd); hemi.intensity = k.hI;
-    sun.color.copy(k.lCol); sun.intensity = k.lI; DIR.copy(k.dir);
-    renderer.toneMappingExposure = k.exp;
-    // 하: 환경맵·가스등 실제 빛이 없는 만큼 밤에 '상'처럼 따뜻하게 밝힌다(반구광을 가스등 빛 색으로 세게, 땅빛은 잔디 초록, 노출 조금 더)
-    if (Q.lambert && k.night > 0) {
-      const n = k.night;
-      hemi.color.lerp(LOW_WARM, n * 0.55); hemi.intensity += n * 2.9; hemi.groundColor.lerp(LOW_GND, n * 0.75);
-      sun.intensity += n * 0.6; renderer.toneMappingExposure += n * 0.3;
-    }
-    if (skyEnv && Math.abs(h - envH) > 0.25 && Math.abs(h - envH) < 23.75) { envH = h; skyEnv(k); }
-    disc.material.map = k.moon ? moonTex : sunTex; disc.scale.setScalar(k.moon ? 70 : 150);
+    sun.color.copy(k.lCol); sun.intensity = sunI = k.lI; DIR.copy(k.dir);
+    // 실제 빛이 적은 단계(하·휴대폰): 밤에 가스등 빛 색으로 조금 더 밝힌다
+    if (Q.warm && k.night > 0) { const n = k.night; hemi.color.lerp(LOW_WARM, n * 0.4); hemi.intensity += n * 0.5; hemi.groundColor.lerp(LOW_GND, n * 0.5); }
+    disc.material.map = k.moon ? moonTex : sunTex; disc.scale.setScalar(k.moon ? 80 : 130);
     disc.material.opacity = k.moon ? 0.95 : Math.min(1, 0.35 + k.lI / 3);
     stars.material.opacity = Math.max(0, k.night - 0.25) / 0.75 * 0.9;
     stars.visible = stars.material.opacity > 0.01;
     look.follow(cx, cz);
   };
   const look = {
-    sun, disc, hemi, setTime, addHemi: (l) => hemiParts.add(l),
+    sun, disc, hemi, inside: false, setTime, addHemi: (l) => hemiParts.add(l),
     // 해 원반을 카메라 기준 하늘 끝(600m)에. 건물·나무 뒤로는 가려진다
     // 카메라 far 가 짧은 단계(하)에서는 하늘 끝을 far 안쪽으로 당기고 그만큼 작게
-    sky(camera) { const d = Math.min(600, camera.far * 0.9), f = d / 600; disc.position.copy(camera.position).addScaledVector(DIR, d); disc.scale.setScalar((disc.material.map === moonTex ? 70 : 150) * f); stars.position.copy(camera.position); stars.scale.setScalar(Math.min(1, d / 500)); },
+    sky(camera) { const d = Math.min(600, camera.far * 0.9), f = d / 600; disc.position.copy(camera.position).addScaledVector(DIR, d); disc.scale.setScalar((disc.material.map === moonTex ? 80 : 130) * f); dome.position.copy(camera.position); stars.position.copy(camera.position); stars.scale.setScalar(Math.min(1, d / 500)); },
     // 그림자 상자를 (x,z) 중심으로. 텍셀 단위로 맞춰서 움직일 때 그림자 가장자리가 떨리지 않게
     follow(x, z) {
       cx = x; cz = z;

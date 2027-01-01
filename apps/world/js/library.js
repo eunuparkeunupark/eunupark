@@ -7,6 +7,7 @@
 //     2층: 흰 ㄷ자 복도(양옆·뒤) + 흰 난간, 벽 책장 위까지 + 바퀴 달린 사다리. 높은 천장 들보 + 큰 펜던트.
 // 좌표: bkit frame(rot 0, 북쪽 줄): local 앞면 z=0, 안쪽 -z, 세계 = (x + lx, Z0 + lz).
 import * as THREE from 'three';
+import * as CUT from './cut.js';
 import { PARK } from './map.js';
 import { flattenSteps } from './aquarium.js';
 import { NOW } from './daytime.js';
@@ -124,21 +125,7 @@ function bagMesh() {
 }
 // 판자 바닥(길이·색이 다른 참나무 판, 나뭇결·옹이·틈)
 function plankTex() {
-  return tex(1024, 1024, (x, w, h) => {
-    const r = rng(53), rows = 8, ph = h / rows; x.fillStyle = '#a77a4a'; x.fillRect(0, 0, w, h);
-    for (let j = 0; j < rows; j++) {
-      let cx = -r() * 300;
-      while (cx < w) {
-        const L = 260 + r() * 420, t = 0.82 + r() * 0.3, hue = r();
-        x.fillStyle = `rgb(${(176 + hue * 24) * t | 0},${(126 + hue * 14) * t | 0},${(78 + hue * 6) * t | 0})`; x.fillRect(cx, j * ph, L, ph);
-        for (let k = 0; k < 26; k++) { const yy = j * ph + r() * ph; x.strokeStyle = `rgba(${70 + r() * 40 | 0},${40 + r() * 20 | 0},15,${0.1 + r() * 0.18})`; x.lineWidth = 0.6 + r() * 1.4; x.beginPath(); x.moveTo(cx, yy); for (let q = 1; q <= 6; q++) x.lineTo(cx + L * q / 6, yy + Math.sin(q * 1.3 + k) * (2 + r() * 3)); x.stroke(); }
-        if (r() < 0.45) { const kx = cx + 30 + r() * (L - 60), ky = j * ph + ph * (0.3 + r() * 0.4); x.fillStyle = 'rgba(70,40,15,.55)'; x.beginPath(); x.ellipse(kx, ky, 5 + r() * 6, 3 + r() * 2, 0, 0, Math.PI * 2); x.fill(); x.strokeStyle = 'rgba(80,45,15,.3)'; x.lineWidth = 1; for (let q = 1; q < 4; q++) { x.beginPath(); x.ellipse(kx, ky, 6 + q * 6, 3 + q * 3, 0, 0, Math.PI * 2); x.stroke(); } }
-        const sh = x.createLinearGradient(0, j * ph, 0, j * ph + ph); sh.addColorStop(0, 'rgba(255,240,210,.10)'); sh.addColorStop(0.5, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.12)'); x.fillStyle = sh; x.fillRect(cx, j * ph, L, ph);
-        x.fillStyle = 'rgba(40,22,8,.75)'; x.fillRect(cx, j * ph, 2, ph); cx += L;
-      }
-      x.fillStyle = 'rgba(40,22,8,.8)'; x.fillRect(0, j * ph, w, 2);
-    }
-  }, [5, 9]);
+  return tex(512, 512, CUT.paint(CUT.planks, '#b98350', 5, { across: true, cuts: 2, seed: 53 }), [5, 9]);
 }
 
 function armchair(p, c, x, z, ry) {
@@ -153,16 +140,7 @@ function armchair(p, c, x, z, ry) {
 // 바깥: 보자르 양식 석조 도서관 — 화강암 밑단, 1층은 가로 홈 러스티케이션 + 아치 창(쐐기돌), 2층은 매끈한 석회암 + 붙은 기둥 사이 큰 아치 창(작은 난간),
 // 처마(치형) 위 다락 벽에 호두나무 간판(금 테·금 LIBRARY) + 양옆 빼곡한 책꽂이(거대한 입체 책), 꼭대기 코니스 + 지붕 난간·항아리.
 // 가운데는 코린트 기둥 넷 현관(받침대, 위 처마·난간) + 아치 청동 유리문(부채꼴 채광창), 양옆 청동 등.
-const rustTex = () => tex(512, 512, (x, w, h) => { // 4m × 4m: 0.5m 줄마다 깊은 가로 홈
-  const r = rng(5); x.fillStyle = '#ddd2bc'; x.fillRect(0, 0, w, h);
-  for (let j = 0; j < 8; j++) {
-    for (let i = 0; i < 3; i++) { const off = j % 2 ? 85 : 0; x.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '110,95,75'},${0.04 + r() * 0.06})`; x.fillRect(i * 171 + off, j * 64, 171, 64); x.fillRect(i * 171 + off - w, j * 64, 171, 64); }
-    const g = x.createLinearGradient(0, j * 64, 0, j * 64 + 12); g.addColorStop(0, 'rgba(60,50,38,.75)'); g.addColorStop(1, 'rgba(60,50,38,0)'); x.fillStyle = g; x.fillRect(0, j * 64, w, 12);
-    x.fillStyle = 'rgba(255,250,240,.35)'; x.fillRect(0, j * 64 + 60, w, 4);
-    x.fillStyle = 'rgba(90,75,55,.25)'; for (let i = 0; i < 3; i++) x.fillRect((i * 171 + (j % 2 ? 85 : 0)) % w, j * 64, 2, 64);
-  }
-  for (let k = 0; k < 3000; k++) { x.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '80,70,55'},${r() * 0.07})`; x.fillRect(r() * w, r() * h, 2, 2); }
-}, [1, 1]);
+const rustTex = () => tex(512, 512, CUT.paint(CUT.bricks, '#ddd2bc', { rows: 6, cols: 2, joint: '#a89a80', gap: 0.04, amp: 0.035 }), [1, 1]);
 const signTex = () => tex(1024, 192, (x, w, h) => { // 호두나무 판 + 금 글자
   const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#3a2414'); g.addColorStop(0.5, '#4d311b'); g.addColorStop(1, '#2e1c0f'); x.fillStyle = g; x.fillRect(0, 0, w, h);
   const r = rng(3); for (let i = 0; i < 90; i++) { x.strokeStyle = `rgba(${r() < 0.5 ? '20,10,4' : '120,80,45'},${0.15 + r() * 0.2})`; x.lineWidth = 1 + r() * 2; x.beginPath(); const y = r() * h; x.moveTo(0, y); x.bezierCurveTo(w * 0.3, y + (r() - 0.5) * 30, w * 0.7, y + (r() - 0.5) * 30, w, y + (r() - 0.5) * 20); x.stroke(); }
@@ -263,14 +241,14 @@ function* interior(g) {
   const fl = plane(g, 2 * IW, D - 0.9, floorM, 0, 0.02, -D / 2); yield; fl.rotation.x = -Math.PI / 2;
   // 천장: 호두나무 격자 들보(가로·세로) 사이 우물 반자(크림 판 + 몰딩 + 금 로제트), 샹들리에 자리엔 둥근 메달리온
   const NCX = 12, NCZ = 7, cwx = 2 * IW / NCX, cwz = (D - 0.9) / NCZ;
-  const cofT = tex(256, 256, (x, w, h) => {
+  const cofT = tex(256, 256, CUT.cut((x, w, h) => {
     x.fillStyle = '#6a4226'; x.fillRect(0, 0, w, h);
     const fr = (i, c) => { x.fillStyle = c; x.fillRect(i, i, w - 2 * i, h - 2 * i); };
     fr(10, '#c9a46a'); fr(16, '#8a5a32'); fr(22, '#f1e2c4'); fr(30, '#e6d2ac'); fr(36, '#f6ead2');
     x.strokeStyle = '#c9a23a'; x.lineWidth = 3; x.strokeRect(46, 46, w - 92, h - 92); x.lineWidth = 1; x.strokeRect(54, 54, w - 108, h - 108);
     x.fillStyle = '#c9a23a'; x.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, r = i % 2 ? 9 : 20; x.lineTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r); } x.fill();
     x.fillStyle = '#f6ead2'; x.beginPath(); x.arc(128, 128, 6, 0, Math.PI * 2); x.fill();
-  }); yield;
+  })); yield;
   cofT.wrapS = cofT.wrapT = THREE.RepeatWrapping; cofT.repeat.set(NCX, NCZ);
   const ceM = new THREE.MeshStandardMaterial({ map: cofT, roughness: 0.85, emissive: '#ffe2b0', emissiveMap: cofT, emissiveIntensity: 0.5 });
   const ce = plane(g, 2 * IW, D - 0.9, ceM, 0, CE, -D / 2); ce.rotation.x = Math.PI / 2;

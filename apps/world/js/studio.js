@@ -6,8 +6,9 @@
 // P2P stx 로 주고받아 '상대가 그려 준 나'를 폴라로이드로 보여 주고 PNG 로 받을 수 있다. 서버에 남기지 않는다.
 // 좌표: 건물 local(앞면 +z = 세계 -z(공원), 입구 z=0, 안쪽 -z), 건물은 y 축으로 π 돌아 있음: 세계 = (x0 - lx, Z0 - lz).
 import * as THREE from 'three';
+import * as CUT from './cut.js';
 import { PARK } from './map.js';
-import { mk, rng, lazyTex, boxGeo } from './gfx.js';
+import { mk, rng, lazyTex, surface, boxGeo } from './gfx.js';
 import { tmat } from './v/tex.js';
 import { flattenSteps } from './aquarium.js';
 import { makeAvatar } from './avatar.js';
@@ -31,25 +32,11 @@ const toW = (b, lx, lz) => ({ x: b.x + SG * lx, z: Z0 + SG * lz });
 const toL = (b, x, z) => ({ lx: SG * (x - b.x), lz: SG * (z - Z0) });
 const rectW = (b, lx0, lx1, lz0, lz1) => { const a = toW(b, lx0, lz0), c = toW(b, lx1, lz1); return { x0: Math.min(a.x, c.x), x1: Math.max(a.x, c.x), z0: Math.min(a.z, c.z), z1: Math.max(a.z, c.z) }; };
 
-const tex = (w, h, draw, rep) => { const t = lazyTex(w, h, draw); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); } return t; };
+const tex = (w, h, draw, rep) => { const t = lazyTex(w, h, rep ? surface(draw) : draw); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); } return t; };
 const noise = (x, w, h, n, a, r) => { for (let i = 0; i < n; i++) { x.fillStyle = r() < 0.5 ? `rgba(0,0,0,${a * r()})` : `rgba(255,255,255,${a * r()})`; x.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); } };
-const plaster = (c, rep, seed = 1) => tex(256, 256, (x, w, h) => { x.fillStyle = c; x.fillRect(0, 0, w, h); const r = rng(seed); noise(x, w, h, 2600, 0.07, r); for (let i = 0; i < 30; i++) { x.fillStyle = `rgba(255,255,255,${0.03 * r()})`; x.beginPath(); x.ellipse(r() * w, r() * h, 20 + r() * 50, 8 + r() * 20, r() * 3, 0, 7); x.fill(); } }, rep);
-const planks = (c, rep, seed = 3, vert = false) => tex(512, 512, (x, w, h) => {
-  const r = rng(seed), rows = 8, rh = h / rows; const base = new THREE.Color(c);
-  x.fillStyle = '#' + base.clone().multiplyScalar(0.92).getHexString(); x.fillRect(0, 0, w, h);
-  for (let i = 0; i < rows; i++) {
-    let off = r() * w;
-    for (let k = -1; k < 3; k++) {
-      const len = 160 + r() * 200, sh = 0.85 + r() * 0.3, cc = base.clone().multiplyScalar(sh);
-      x.fillStyle = '#' + cc.getHexString(); const xx = (off + k * 260) % w;
-      if (vert) x.fillRect(i * rh, xx, rh - 3, len); else x.fillRect(xx, i * rh, len, rh - 3);
-    }
-    x.fillStyle = 'rgba(0,0,0,.35)'; if (vert) x.fillRect(i * rh + rh - 3, 0, 3, h); else x.fillRect(0, i * rh + rh - 3, w, 3);
-    for (let k = 0; k < 14; k++) { x.strokeStyle = `rgba(0,0,0,${0.06 + r() * 0.08})`; x.lineWidth = 1; x.beginPath(); const y = i * rh + r() * rh; if (vert) { x.moveTo(y, 0); x.lineTo(y + (r() - 0.5) * 6, h); } else { x.moveTo(0, y); x.lineTo(w, y + (r() - 0.5) * 6); } x.stroke(); }
-  }
-  noise(x, w, h, 3000, 0.08, r);
-}, rep);
-const tiles = (a, b, rep) => tex(256, 256, (x, w, h) => { const n = 4, s = w / n; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { x.fillStyle = (i + j) % 2 ? b : a; x.fillRect(i * s, j * s, s, s); } x.strokeStyle = 'rgba(80,60,40,.35)'; x.lineWidth = 3; for (let i = 0; i <= n; i++) { x.beginPath(); x.moveTo(i * s, 0); x.lineTo(i * s, h); x.stroke(); x.beginPath(); x.moveTo(0, i * s); x.lineTo(w, i * s); x.stroke(); } noise(x, w, h, 2000, 0.07, rng(9)); }, rep);
+const plaster = (c, rep, seed = 1) => tex(256, 256, CUT.paint(CUT.shards, [c], 5, seed, 0.025), rep);
+const planks = (c, rep, seed = 3, vert = false) => tex(512, 512, CUT.paint(CUT.planks, c, 5, { across: !vert, seed, cuts: 2 }), rep);
+const tiles = (a, b, rep) => tex(256, 256, CUT.paint(CUT.slabs, [a, b], { nx: 4, ny: 4, check: true, gap: 0.02 }), rep);
 const signTex = (text, { w = 1024, h = 256, bg, fg, border, font = "900 {px}px Georgia, 'Noto Sans KR', serif", size = 150 }) => tex(w, h, (x) => {
   if (bg) { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, bg[0]); g.addColorStop(1, bg[1]); x.fillStyle = g; x.fillRect(0, 0, w, h); }
   if (border) { x.strokeStyle = border; x.lineWidth = 14; x.strokeRect(20, 20, w - 40, h - 40); x.lineWidth = 3; x.strokeRect(38, 38, w - 76, h - 76); }

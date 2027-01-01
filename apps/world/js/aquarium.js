@@ -4,6 +4,7 @@
 // 오른쪽 입구 옆 카운터에 물고기 모자를 쓴 직원. 생물은 sealife.js(Date.now() 기준이라 모두에게 같음).
 // 좌표: 건물 local(앞면 +z, 입구 z=0, 안쪽 -z), 건물은 y 축으로 π/2 돌아 local +z = 세계 +x.
 import * as THREE from 'three';
+import * as CUT from './cut.js';
 import { PARK } from './map.js';
 import { lotMid } from './lots.js';
 import { Q } from './quality.js';
@@ -239,7 +240,7 @@ export function* buildAquarium(statics, scene) {
   const ext = new THREE.Group(); ext.position.set(AQ.x, 0, AQ.z); ext.rotation.y = AQ.ry; statics.add(ext);
   const W = AQ.W, D = AQ.D, H = AQ.H;
   const wallM = lit('#0b5394', { rough: 0.7 }), darkM = lit('#083a69', { rough: 0.8 }), whiteM = lit('#f4f7fb', { rough: 0.5 });
-  const granT = tex(256, 256, (x, w, h) => { x.fillStyle = '#8d9299'; x.fillRect(0, 0, w, h); const r = rng(5); for (let i = 0; i < 2600; i++) { const v = 90 + r() * 110 | 0; x.fillStyle = `rgba(${v},${v},${v + 6},.55)`; x.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); } }); yield;
+  const granT = tex(256, 256, CUT.paint(CUT.marble, '#9aa0a8', { n: 4 })); yield;
   granT.wrapS = granT.wrapT = THREE.RepeatWrapping; granT.repeat.set(8, 1);
   const granM = new THREE.MeshStandardMaterial({ map: granT, roughness: 0.55 });
   const brassM = new THREE.MeshStandardMaterial({ color: '#c99a3c', metalness: 0.85, roughness: 0.3 });
@@ -316,7 +317,7 @@ export function* buildAquarium(statics, scene) {
   // ── 안(움직이는 쪽 그룹: 직접 그림, 멀면 숨김) ──
   const room = new THREE.Group(); room.position.set(AQ.x, 0, AQ.z); room.rotation.y = AQ.ry; room.name = 'aquarium'; scene.add(room);
   const inner = new THREE.Group();
-  const floorT = tex(128, 128, (x, w, h) => { x.fillStyle = '#1a2d47'; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(255,255,255,.06)'; x.lineWidth = 2; x.strokeRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.03)'; x.fillRect(0, 0, w / 2, h / 2); x.fillRect(w / 2, h / 2, w / 2, h / 2); }); yield; floorT.wrapS = floorT.wrapT = THREE.RepeatWrapping; floorT.repeat.set(17, 20);
+  const floorT = tex(128, 128, CUT.paint(CUT.slabs, ['#213a5c', '#1c3150'], { nx: 2, ny: 2, check: true, gap: 0.02 })); yield; floorT.wrapS = floorT.wrapT = THREE.RepeatWrapping; floorT.repeat.set(17, 20);
   const floorM = new THREE.MeshStandardMaterial({ map: floorT, roughness: 0.25, metalness: 0.15 });
   { const f = plane(2 * W - 0.3, D - 0.3, floorM); f.rotation.x = -Math.PI / 2; f.position.set(0, 0.055, -D / 2); inner.add(f); }
   const ceilM = new THREE.MeshBasicMaterial({ color: '#0f2440' });
@@ -358,7 +359,7 @@ export function* buildAquarium(statics, scene) {
   room.add(new THREE.Mesh(ribbon([[OUTX, NOOK], [HX, NOOK]], Y0, YT, { col: zoneColor }), wallBM)); yield;
   const uGeo = uShape();
   { const lid = new THREE.Mesh(uGeo, new THREE.MeshBasicMaterial({ color: '#1d4f7d', side: THREE.DoubleSide })); lid.position.y = YT; room.add(lid); }
-  const sandT = tex(128, 128, (x, w, h) => { x.fillStyle = '#e9d9a8'; x.fillRect(0, 0, w, h); const r = rng(8); for (let i = 0; i < 900; i++) { x.fillStyle = r() < 0.5 ? 'rgba(160,130,80,.25)' : 'rgba(255,255,255,.3)'; x.fillRect(r() * w, r() * h, 2, 2); } }); sandT.wrapS = sandT.wrapT = THREE.RepeatWrapping; sandT.repeat.set(0.4, 0.4); yield;
+  const sandT = tex(128, 128, CUT.paint(CUT.shards, ['#e9d9a8', '#e2cf98', '#f0e3b8'], 6)); sandT.wrapS = sandT.wrapT = THREE.RepeatWrapping; sandT.repeat.set(0.4, 0.4); yield;
   { // 모래: 해파리 팔 쪽은 어둡게(정점 색)
     const g = uGeo.clone(), p = g.attributes.position, c = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), k = x > 0 ? (1 - smooth(-39, -47, z)) * smooth(2, 9, x) : 0, v = 1 - k * 0.62; c[i * 3] = v * (1 - k * 0.1); c[i * 3 + 1] = v; c[i * 3 + 2] = v + k * 0.1; yield; } yield;

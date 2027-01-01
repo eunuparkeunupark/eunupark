@@ -5,6 +5,7 @@
 //   가운데 오른쪽 큰 흰 안내 데스크(경찰관 둘), 대기 의자·수배 전단·깃발·정수기·화분, 뒤쪽 사무실(책상·모니터·서류함·유리 칸막이).
 // 안내 데스크를 보고 클릭 → 신고: ① 누구(접속 중인 사람 + 최근 채팅에 나온 사람) ② 무엇(유형 + 설명) ③ 그 사람 채팅 줄 고르기 → world_reports.
 import * as THREE from 'three';
+import * as CUT from './cut.js';
 import { flattenSteps } from './aquarium.js';
 import { lotMid, FRONT_X } from './lots.js';
 import { tex, M, box, cyl, plane, frame, rng, roomSeen } from './bkit.js';
@@ -22,15 +23,9 @@ const NAVY = '#0B5394';
 const basic = (c) => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
 const glassM = new THREE.MeshStandardMaterial({ color: '#d8eef8', roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.25, depthWrite: false });
 
-const stoneTex = (rep) => tex(512, 512, (x, w, h) => { // 돌 줄눈(가로 긴 블록)
-  x.fillStyle = '#e4e4e4'; x.fillRect(0, 0, w, h); const r = rng(8), bh = h / 8;
-  for (let j = 0; j < 8; j++) for (let i = -1; i < 4; i++) { const v = 236 + Math.floor(r() * 12); x.fillStyle = `rgb(${v},${v},${v - 1})`; x.fillRect(i * w / 3 + (j % 2) * w / 6 + 2, j * bh + 2, w / 3 - 4, bh - 4); }
-  for (let i = 0; i < 2500; i++) { x.fillStyle = `rgba(0,0,0,${0.04 * r()})`; x.fillRect(r() * w, r() * h, 2, 2); }
-}, rep);
-const tileTex = () => tex(512, 512, (x, w, h) => { const n = 8, s = w / n; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { x.fillStyle = (i + j) % 2 ? '#c9d3de' : '#7f98b5'; x.fillRect(i * s, j * s, s, s); }
-  const r = rng(4); for (let i = 0; i < 6000; i++) { x.fillStyle = `rgba(255,255,255,${0.15 * r()})`; x.fillRect(r() * w, r() * h, 2, 2); } x.strokeStyle = 'rgba(0,0,0,.12)'; x.lineWidth = 2; for (let i = 0; i <= n; i++) { x.beginPath(); x.moveTo(i * s, 0); x.lineTo(i * s, h); x.moveTo(0, i * s); x.lineTo(w, i * s); x.stroke(); } }, [6, 6]);
-const brickTex = (rep) => tex(512, 512, (x, w, h) => { x.fillStyle = '#7a1a14'; x.fillRect(0, 0, w, h); const r = rng(6), bh = h / 16, bw = w / 6;
-  for (let j = 0; j < 16; j++) for (let i = -1; i < 7; i++) { const v = r(); x.fillStyle = `rgb(${180 + v * 40 | 0},${30 + v * 25 | 0},${24 + v * 18 | 0})`; x.fillRect(i * bw + (j % 2) * bw / 2 + 3, j * bh + 3, bw - 6, bh - 6); } }, rep);
+const stoneTex = (rep) => tex(512, 512, CUT.paint(CUT.bricks, '#ececec', { rows: 6, cols: 2, joint: '#cfd2d6', gap: 0.02, amp: 0.025 }), rep);
+const tileTex = () => tex(512, 512, CUT.paint(CUT.slabs, ['#7f98b5', '#c9d3de'], { nx: 6, ny: 6, check: true, gap: 0.02 }), [6, 6]);
+const brickTex = (rep) => tex(512, 512, CUT.paint(CUT.bricks, '#b93a30', { rows: 8, cols: 4, joint: '#7a211b' }), rep);
 const textT = (t, o = {}) => tex(o.w || 1024, o.h || 192, (x, w, h) => { if (o.bg) { x.fillStyle = o.bg; x.fillRect(0, 0, w, h); } x.font = o.font || '900 150px "Arial Black", Inter, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = o.fg || '#fff'; x.fillText(t, w / 2, h / 2 + 6); });
 const wanted = (i) => tex(256, 340, (x, w, h) => { x.fillStyle = '#efe3c2'; x.fillRect(0, 0, w, h); x.fillStyle = '#3a2a18'; x.font = '900 46px Georgia, serif'; x.textAlign = 'center'; x.fillText('WANTED', w / 2, 52);
   x.fillStyle = '#fff'; x.fillRect(48, 72, 160, 160); x.strokeStyle = '#3a2a18'; x.lineWidth = 3; x.strokeRect(48, 72, 160, 160);
@@ -53,7 +48,8 @@ function catEmblem(p, x, y, z, s) {
 }
 
 function* exterior(g, dyn) {
-  const stone = new THREE.MeshStandardMaterial({ map: stoneTex([6, 4]), roughness: 0.75 }), E = W - 0.03, white = M('#f3f3f3', { rough: 0.5 }), navy = M(NAVY, { rough: 0.45 });
+  const stone = new THREE.MeshStandardMaterial({ map: stoneTex([1, 1]), roughness: 0.75 }), E = W - 0.03, white = M('#f3f3f3', { rough: 0.5 }), navy = M(NAVY, { rough: 0.45 });
+  stone.userData.wuv = [3, 2.7];
   const WY0 = 1.0, WY1 = 3.6, wins = [[-11, -7.4], [-5.8, -3.1], [3.1, 5.8], [7.4, 11]];
   // 앞벽(문·창 자리 비움)
   const segs = [[-E, wins[0][0]], [wins[0][1], wins[1][0]], [wins[1][1], -DOOR - 0.6], [DOOR + 0.6, wins[2][0]], [wins[2][1], wins[3][0]], [wins[3][1], E]];

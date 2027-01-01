@@ -13,11 +13,11 @@ export function startLoadChar() {
   try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch { return; }
   const W = box.clientWidth || 200, H = box.clientHeight || 170;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(W, H);
-  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.NoToneMapping;
   const cv = renderer.domElement; cv.className = 'ld-3d'; box.appendChild(cv);
   const scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight(0xdfefff, 0x8a9a7a, 1.6));
-  const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(2, 4, 5); scene.add(sun);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xb9c4a8, 1.8));
+  const sun = new THREE.DirectionalLight(0xfff6e6, 1.7); sun.position.set(2, 4, 5); scene.add(sun);
   const cam = new THREE.PerspectiveCamera(30, W / H, 0.1, 50); cam.position.set(0, 1.08, 4.6); cam.lookAt(0, 0.9, 0);
   const av = makeAvatar({ seed: 'loading', look });
   av.g.rotation.y = Math.PI / 2; // 얼굴(+z)이 화면 오른쪽(+x)

@@ -11,8 +11,9 @@
 //     자리 주인이 P2P {t:'rsv', s, c, x, a, it, b, e, l} 로 상태를 보내고(바뀔 때 + 3초마다), 웨이터 움직임은 모두가 같은 상태로 똑같이 계산한다.
 // 좌표: 건물 local(앞면 z=0, 안쪽 -z), 돌리지 않음: 세계 = (RS.x + lx, RS.Z0 + lz).
 import * as THREE from 'three';
+import * as CUT from './cut.js';
 import { PARK } from './map.js';
-import { mk, rng, lazyTex, boxGeo, icoGeo } from './gfx.js';
+import { mk, rng, lazyTex, surface, boxGeo, icoGeo } from './gfx.js';
 import { flattenSteps } from './aquarium.js';
 import { NOW } from './daytime.js';
 import { Q } from './quality.js';
@@ -38,7 +39,7 @@ const toL = (x, z) => ({ lx: x - RS.x, lz: z - RS.Z0 });
 const rectW = (lx0, lx1, lz0, lz1) => ({ x0: RS.x + lx0, x1: RS.x + lx1, z0: RS.Z0 + lz0, z1: RS.Z0 + lz1 });
 
 // ── 텍스처 ──
-const tex = (w, h, draw, rep) => { const t = lazyTex(w, h, draw); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); } return t; };
+const tex = (w, h, draw, rep) => { const t = lazyTex(w, h, rep ? surface(draw) : draw); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); } return t; };
 const noise = (x, w, h, n, a, r) => { for (let i = 0; i < n; i++) { x.fillStyle = r() < 0.5 ? `rgba(0,0,0,${a * r()})` : `rgba(255,255,255,${a * r()})`; x.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); } };
 function veins(x, w, h, r, col, n, wid) { // 대리석 결: 흔들리는 가는 선
   for (let i = 0; i < n; i++) {
@@ -48,37 +49,12 @@ function veins(x, w, h, r, col, n, wid) { // 대리석 결: 흔들리는 가는 
     x.stroke();
   }
 }
-const marbleTex = (base, vein, rep, seed, slabs = 2) => tex(1024, 1024, (x, w, h) => {
-  const r = rng(seed); x.fillStyle = base; x.fillRect(0, 0, w, h);
-  for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(255,255,255,${0.04 * r()})`; x.beginPath(); x.ellipse(r() * w, r() * h, 60 + r() * 160, 20 + r() * 60, r() * 3, 0, 7); x.fill(); }
-  veins(x, w, h, r, vein, 26, 2.2); noise(x, w, h, 6000, 0.035, r);
-  if (slabs) { x.strokeStyle = 'rgba(60,45,30,.28)'; x.lineWidth = 2; const s = w / slabs; for (let i = 1; i < slabs; i++) { x.beginPath(); x.moveTo(i * s, 0); x.lineTo(i * s, h); x.stroke(); x.beginPath(); x.moveTo(0, i * s); x.lineTo(w, i * s); x.stroke(); } }
-}, rep);
-const blackMarble = (rep, seed) => tex(1024, 512, (x, w, h) => {
-  const r = rng(seed); x.fillStyle = '#121112'; x.fillRect(0, 0, w, h);
-  veins(x, w, h, r, 'rgba(230,220,205,A)', 22, 1.4); veins(x, w, h, r, 'rgba(200,160,90,A)', 8, 1.0);
-  for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(214,175,96,${0.3 + r() * 0.5})`; x.fillRect(r() * w, r() * h, 1.5, 1.5); } // 금빛 반짝이
-  noise(x, w, h, 4000, 0.05, r);
-}, rep);
-const slats = (base, rep, seed) => tex(512, 512, (x, w, h) => { // 세로 판재
-  const r = rng(seed), n = 16, s = w / n, b = new THREE.Color(base);
-  for (let i = 0; i < n; i++) { const c = b.clone().multiplyScalar(0.85 + r() * 0.3); x.fillStyle = '#' + c.getHexString(); x.fillRect(i * s, 0, s, h);
-    for (let k = 0; k < 10; k++) { x.strokeStyle = `rgba(0,0,0,${0.05 + r() * 0.1})`; x.lineWidth = 1; x.beginPath(); const xx = i * s + r() * s; x.moveTo(xx, 0); x.bezierCurveTo(xx + (r() - 0.5) * 8, h / 3, xx + (r() - 0.5) * 8, h * 2 / 3, xx + (r() - 0.5) * 6, h); x.stroke(); }
-    x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(i * s + s - 3, 0, 3, h); x.fillStyle = 'rgba(255,220,170,.08)'; x.fillRect(i * s, 0, 2, h); }
-  noise(x, w, h, 3000, 0.05, r);
-}, rep);
-const planks = (base, rep, seed) => tex(512, 512, (x, w, h) => {
-  const r = rng(seed), rows = 8, rh = h / rows, b = new THREE.Color(base);
-  for (let i = 0; i < rows; i++) { let off = r() * w; for (let k = -1; k < 3; k++) { const c = b.clone().multiplyScalar(0.85 + r() * 0.3); x.fillStyle = '#' + c.getHexString(); x.fillRect((off + k * 260) % w, i * rh, 200 + r() * 160, rh - 2); }
-    x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(0, i * rh + rh - 2, w, 2); }
-  noise(x, w, h, 3000, 0.06, r);
-}, rep);
-const bricks = (rep, seed) => tex(512, 512, (x, w, h) => {
-  const r = rng(seed); x.fillStyle = '#d9c2a3'; x.fillRect(0, 0, w, h); const bw = 64, bh = 24;
-  for (let yy = 0; yy < h; yy += bh) for (let xx = -bw; xx < w; xx += bw) { const o = (yy / bh) % 2 ? bw / 2 : 0; x.fillStyle = `hsl(${14 + r() * 14},${40 + r() * 18}%,${36 + r() * 14}%)`; x.fillRect(xx + o + 2, yy + 2, bw - 4, bh - 4); x.fillStyle = `rgba(0,0,0,${r() * 0.12})`; x.fillRect(xx + o + 2, yy + bh - 7, bw - 4, 5); }
-  noise(x, w, h, 5000, 0.07, r);
-}, rep);
-const plaster = (c, rep, seed) => tex(256, 256, (x, w, h) => { x.fillStyle = c; x.fillRect(0, 0, w, h); const r = rng(seed); noise(x, w, h, 2600, 0.06, r); for (let i = 0; i < 30; i++) { x.fillStyle = `rgba(255,255,255,${0.04 * r()})`; x.beginPath(); x.ellipse(r() * w, r() * h, 20 + r() * 50, 8 + r() * 20, r() * 3, 0, 7); x.fill(); } }, rep);
+const marbleTex = (base, vein, rep, seed, slabs = 2) => tex(1024, 1024, CUT.paint(CUT.marble, base, { n: 6, tiles: slabs, seed }), rep);
+const blackMarble = (rep, seed) => tex(1024, 512, CUT.paint(CUT.shards, ['#1d1c1e', '#262427', '#2e2b2d'], 8, seed), rep);
+const slats = (base, rep, seed) => tex(512, 512, CUT.paint(CUT.planks, base, 9, { cuts: 1, seed }), rep);
+const planks = (base, rep, seed) => tex(512, 512, CUT.paint(CUT.planks, base, 6, { across: true, seed }), rep);
+const bricks = (rep, seed) => tex(512, 512, CUT.paint(CUT.bricks, '#b5654a', { rows: 8, cols: 4, joint: '#8a4c38', seed }), rep);
+const plaster = (c, rep, seed) => tex(256, 256, CUT.paint(CUT.shards, [c], 5, seed, 0.025), rep);
 const velvet = (c, rep) => tex(256, 256, (x, w, h) => { // 단추 누빔(체스터필드)
   x.fillStyle = c; x.fillRect(0, 0, w, h); const r = rng(77);
   for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const cx = (i + (j % 2) * 0.5) * 64, cy = j * 64 + 32; const g = x.createRadialGradient(cx, cy, 2, cx, cy, 40); g.addColorStop(0, 'rgba(0,0,0,.45)'); g.addColorStop(0.15, 'rgba(0,0,0,.1)'); g.addColorStop(0.7, 'rgba(255,230,200,.07)'); g.addColorStop(1, 'rgba(0,0,0,.12)'); x.fillStyle = g; x.fillRect(cx - 40, cy - 40, 80, 80); }
@@ -111,30 +87,15 @@ function archWall(x0, x1, h, arches) {
 const extrude = (shape, depth, m, uvk) => { const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 24 }); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * uvk, uv.getY(i) * uvk); return mk(g, m); };
 
 // 바닥 대리석: 1.2m 크림 타일(타일마다 밝기·결이 조금 다름) + 모서리마다 검은 다이아몬드 상감(금 테)
-const floorTex = (seed) => tex(1024, 1024, (x, w, h) => {
-  const r = rng(seed), n = 4, s = w / n;
-  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-    const v = 232 + (r() - 0.5) * 14; x.fillStyle = `rgb(${v},${v - 9},${v - 22})`; x.fillRect(i * s, j * s, s, s);
-    x.save(); x.beginPath(); x.rect(i * s, j * s, s, s); x.clip(); veins(x, w, h, r, 'rgba(150,120,90,A)', 3, 1.6); x.restore();
-  }
-  noise(x, w, h, 5000, 0.03, r);
-  x.strokeStyle = 'rgba(120,100,80,.35)'; x.lineWidth = 2; for (let i = 0; i <= n; i++) { x.beginPath(); x.moveTo(i * s, 0); x.lineTo(i * s, h); x.stroke(); x.beginPath(); x.moveTo(0, i * s); x.lineTo(w, i * s); x.stroke(); }
-  const dm = s * 0.17;
-  for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) { const cx = i * s, cy = j * s;
-    x.fillStyle = '#c9a14a'; x.beginPath(); x.moveTo(cx, cy - dm - 5); x.lineTo(cx + dm + 5, cy); x.lineTo(cx, cy + dm + 5); x.lineTo(cx - dm - 5, cy); x.fill();
-    x.fillStyle = '#16120f'; x.beginPath(); x.moveTo(cx, cy - dm); x.lineTo(cx + dm, cy); x.lineTo(cx, cy + dm); x.lineTo(cx - dm, cy); x.fill(); }
-});
-const tileTex = (base, grout, bw, bh, seed, rep) => tex(512, 512, (x, w, h) => { // 서브웨이 타일(엇갈림)
-  const r = rng(seed); x.fillStyle = grout; x.fillRect(0, 0, w, h);
-  for (let yy = 0, k = 0; yy < h; yy += bh, k++) for (let xx = -bw; xx < w + bw; xx += bw) { const o = k % 2 ? bw / 2 : 0, c = new THREE.Color(base).multiplyScalar(0.94 + r() * 0.08);
-    x.fillStyle = '#' + c.getHexString(); x.fillRect(xx + o + 2, yy + 2, bw - 4, bh - 4); x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(xx + o + 4, yy + 3, bw - 10, 3); }
-}, rep);
-const squareTile = (a, b, rep) => tex(256, 256, (x, w, h) => { const s = w / 4; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? a : b; x.fillRect(i * s, j * s, s, s); } x.strokeStyle = 'rgba(0,0,0,.5)'; x.lineWidth = 2; for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(i * s, 0); x.lineTo(i * s, h); x.stroke(); x.beginPath(); x.moveTo(0, i * s); x.lineTo(w, i * s); x.stroke(); } noise(x, w, h, 1500, 0.06, rng(9)); }, rep);
-const damask = (c, rep) => tex(256, 512, (x, w, h) => { // 실크 다마스크: 은은한 무늬 반복
+const floorTex = (seed) => tex(1024, 1024, CUT.cut((x, w, h) => { CUT.slabs(x, w, h, ['#efe7d6', '#e9dfca', '#f3ecde'], { nx: 4, ny: 4, joint: '#cdbf9f', gap: 0.016, seed }); CUT.diamonds(x, w, h, 4, 0.17, '#2b2622', '#d3ab55'); }));
+const h0 = (bh) => 512 / bh / 3.2;
+const tileTex = (base, grout, bw, bh, seed, rep) => tex(512, 512, CUT.paint(CUT.bricks, base, { rows: Math.max(2, 2 * Math.round(h0(bh))), cols: Math.max(2, Math.round(512 / bw / 1.6)), joint: grout, gap: 0.04, amp: 0.04, seed }), rep);
+const squareTile = (a, b, rep) => tex(256, 256, CUT.paint(CUT.slabs, [b, a], { nx: 4, ny: 4, check: true, gap: 0.02 }), rep);
+const damask = (c, rep) => tex(256, 512, CUT.cut((x, w, h) => { // 실크 다마스크: 은은한 무늬 반복
   x.fillStyle = c; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.07)';
   for (const [cx, cy] of [[w / 2, h / 4], [0, h * 3 / 4], [w, h * 3 / 4]]) { x.beginPath(); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; x.ellipse(cx + Math.cos(a) * 26, cy + Math.sin(a) * 40, 16, 34, a, 0, 7); } x.fill(); x.beginPath(); x.ellipse(cx, cy, 20, 54, 0, 0, 7); x.fill(); }
   noise(x, w, h, 2000, 0.04, rng(17));
-}, rep);
+}), rep);
 const clothTex = () => tex(256, 64, (x, w, h) => { x.fillStyle = '#f8f5ee'; x.fillRect(0, 0, w, h); for (let i = 0; i < 24; i++) { const xx = (i / 24) * w; const g = x.createLinearGradient(xx, 0, xx + w / 24, 0); g.addColorStop(0, 'rgba(0,0,0,.0)'); g.addColorStop(0.5, 'rgba(0,0,0,.07)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(xx, 0, w / 24, h); } }, [1, 1]);
 
 const sph = (r, m, x, y, z, p, ws = 12, hs = 8) => { const o = mk(new THREE.SphereGeometry(r, ws, hs), m); o.position.set(x, y, z); if (p) p.add(o); return o; };

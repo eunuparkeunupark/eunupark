@@ -12,6 +12,9 @@ const PPM = MOB ? 3 : 5;   // 바탕 캔버스: 1m = PPM px
 const VIEW_M = 32;         // 미니맵 반지름(m)
 const KEY = 'epw.map';
 
+/* 둥근 지도 대신 깎은 돌 모양(shards.css 의 --round 와 같은 꼴) */
+const CUT = [[50, 1], [73, 5], [92, 22], [99, 47], [94, 71], [77, 92], [52, 99], [27, 94], [8, 77], [1, 53], [5, 29], [24, 8]];
+const cutPath = (c, R) => { c.beginPath(); for (const [a, b] of CUT) c.lineTo(a * R / 50, b * R / 50); c.closePath(); };
 export function createMinimap({ root, btn, map, extra = [], renderer = null, scene = null, labels = [], streamer = null, ready = () => true, onBig = null, isAdmin = null, onTeleport = null }) {
   const park = map.park, X0 = -200, X1 = 200, Z0 = -205, Z1 = 380; // 그릴 범위(북쪽 건물 줄 ~ 남쪽 놀이공원 끝)
   const bg = document.createElement('canvas'); bg.width = (X1 - X0) * PPM; bg.height = (Z1 - Z0) * PPM;
@@ -114,7 +117,7 @@ export function createMinimap({ root, btn, map, extra = [], renderer = null, sce
   function drawRound(c, R, me, fx, fz, people, viewM, dpr, xf, ctr) {
     const o = ctr || me; // 지도의 가운데(큰 지도는 공원 가운데, 작은 지도는 나)
     const s = R / (viewM * PPM), rot = -Math.PI / 2 - Math.atan2(fz, fx), U = Math.min(R, 110 * dpr); // U: 글자·얼굴 크기 기준(큰 지도에서 너무 커지지 않게)
-    c.save(); c.beginPath(); c.arc(R, R, R, 0, Math.PI * 2); c.clip();
+    c.save(); cutPath(c, R); c.clip();
     c.fillStyle = '#c9bfb2'; c.fillRect(0, 0, 2 * R, 2 * R);
     c.translate(R, R); c.rotate(rot); c.scale(s, s); c.translate(-X(o.x), -Z(o.z));
     c.drawImage(bg, 0, 0);
@@ -171,7 +174,7 @@ export function createMinimap({ root, btn, map, extra = [], renderer = null, sce
     bc.setTransform(1, 0, 0, 1, 0, 0); bc.clearRect(0, 0, W, H);
     bc.translate(W / 2 - R, H / 2 - R);
     drawRound(bc, R, me, fx, fz, people, bigM, dpr, bigXf, BIG_C); bigXf.ox = (W / 2 - R) / dpr; bigXf.oy = (H / 2 - R) / dpr; bigXf.dpr = dpr;
-    bc.lineWidth = 3 * dpr; bc.strokeStyle = 'rgba(255,255,255,.92)'; bc.beginPath(); bc.arc(R, R, R, 0, Math.PI * 2); bc.stroke();
+    bc.lineWidth = 3 * dpr; bc.strokeStyle = 'rgba(255,255,255,.92)'; cutPath(bc, R); bc.stroke();
   }
   bcv.addEventListener('wheel', (e) => { e.preventDefault(); bigM = Math.max(60, Math.min(320, bigM * Math.exp(e.deltaY * 0.0012))); lastBig = 0; }, { passive: false });
   // 관리자: 지도 더블클릭 = 그 자리로 순간이동

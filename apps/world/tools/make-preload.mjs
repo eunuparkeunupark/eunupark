@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const APP = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ROOTS = ['js/main.js', 'js/loadchar.js', 'js/store-fire.js', 'wae/wae-shell.js'];
-const MAP = { three: 'vendor/three.module.min.js', 'three/addons/': 'vendor/' }; // index.html 의 importmap 과 같게
+const MAP = { three: 'js/three-low.js', 'three/addons/': 'vendor/' }; // index.html 의 importmap 과 같게
 const START = '<!-- modulepreload:start (tools/make-preload.mjs) -->', END = '<!-- modulepreload:end -->';
 
 const seen = new Set();

@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { Q } from '../quality.js';
 import { lambertize } from '../gfx.js';
 import { wallGeo, opensOf, openPos, finishOf, sideRoom } from '../house/plan.js';
-import { buildOpening, floorTexture, floorBump, FLOORS, WALLS, wallTexture, wallBump, M } from '../house/catalog.js';
+import { floorTex, wallTex } from './finish.js';
+import { buildOpening, FLOORS, WALLS, M } from '../house/catalog.js';
 import { rb, fuse } from '../house/kit.js';
 import { CEIL, W, H } from './plan.js';
 import { inPoly } from '../house/util.js';
@@ -21,10 +22,10 @@ function flat(pts, y, up = true) {
   for (let k = 0; k < p.count; k++) p.setXYZ(k, p.getX(k), y, p.getY(k));
   return faceUp(g, new V3(0, up ? 1 : -1, 0));
 }
-const mats = new Map(), rich = !Q.lambert; // Lambert 단계에서는 요철 무늬를 만들지 않는다
+const mats = new Map();
 const once = (k, f) => { if (!mats.has(k)) mats.set(k, f()); return mats.get(k); };
-const wallMat = ({ f, c }) => once('w' + f + c, () => { const w = WALLS[f] || WALLS.paint; return new THREE.MeshStandardMaterial({ color: c, map: wallTexture(f), bumpMap: rich ? wallBump(f) : null, bumpScale: w.bump ?? 1.4, roughness: w.rough ?? 0.85 }); });
-const floorMat = (id) => once('f' + id, () => new THREE.MeshStandardMaterial({ map: floorTexture(id), bumpMap: rich ? floorBump(id) : null, bumpScale: 1.4, roughness: FLOORS[id].rough ?? 0.6 }));
+const wallMat = ({ f, c }) => once('w' + f + c, () => new THREE.MeshLambertMaterial({ color: c, map: wallTex(f) }));
+const floorMat = (id) => once('f' + id, () => new THREE.MeshLambertMaterial({ map: floorTex(id) }));
 const ceilMat = () => once('ceil', () => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, emissive: '#ffffff', emissiveIntensity: 0.12 }));
 
 // 걸레받이·천장 몰딩: 방을 보는 벽 면을 따라, 문 자리는 끊어서

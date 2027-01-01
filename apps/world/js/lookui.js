@@ -24,10 +24,10 @@ function makeThumbs() {
     const cv = document.createElement('canvas'); cv.width = cv.height = 192;
     r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true });
   } catch { return thumbs; }
-  r.setSize(192, 192, false); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
+  r.setSize(192, 192, false); r.toneMapping = THREE.NoToneMapping;
   const sc = new THREE.Scene();
-  sc.add(new THREE.HemisphereLight('#ffffff', '#c9c2b8', 1.6));
-  const dl = new THREE.DirectionalLight('#ffffff', 2.2); dl.position.set(2, 4, 3); sc.add(dl);
+  sc.add(new THREE.HemisphereLight('#ffffff', '#c9c2b8', 1.75));
+  const dl = new THREE.DirectionalLight('#fff6e6', 1.7); dl.position.set(2, 4, 3); sc.add(dl);
   const fl = new THREE.DirectionalLight('#ffffff', 0.7); fl.position.set(-3, 1, -2); sc.add(fl);
   const cam = new THREE.PerspectiveCamera(28, 1, 0.05, 20);
   const base = { hs: 1, hc: 2, top: 1, tc: 5, bot: 0, bc: 7 };

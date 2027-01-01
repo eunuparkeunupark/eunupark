@@ -25,7 +25,7 @@ const res = await esbuild.build({
   absWorkingDir: APP, entryPoints: ENTRY, outdir: 'b', bundle: true, splitting: true, format: 'esm', minify: true, target: ['es2022'], charset: 'utf8', metafile: true, legalComments: 'none',
   entryNames: '[name]-[hash]', chunkNames: 'c-[hash]', external: ['https://*'], logLevel: 'warning',
   plugins: [{ name: 'epw', setup(b) {
-    b.onResolve({ filter: /^three$/ }, () => ({ path: join(APP, 'vendor/three.module.min.js') }));
+    b.onResolve({ filter: /^three$/ }, () => ({ path: join(APP, 'js/three-low.js') }));
     b.onResolve({ filter: /^three\/addons\// }, (a) => ({ path: join(APP, 'vendor', a.path.slice('three/addons/'.length)) }));
     // 워클릿·데이터 경로(import.meta.url 기준)는 원래 파일 자리를 가리키게: b/ 는 js/ 와 같은 깊이
     b.onLoad({ filter: /\/js\/.*\.js$/ }, (a) => { const s = readFileSync(a.path, 'utf8'); return { loader: 'js', contents: s.replaceAll('import.meta.url', `new URL(${JSON.stringify('../' + relative(APP, a.path).split('\\').join('/'))}, import.meta.url)`) }; });

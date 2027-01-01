@@ -3,12 +3,13 @@
 // 걷기: WASD·방향키, 끌어서 둘러보기, Shift 앉기/눕기, Tab 시점. 꾸미기(B)는 EP House 처럼 공중에서 각도를 돌려 보는 3D(edit.js)이고, 그동안에도 WASD 로 캐릭터가 걷는다. 집 모양 plan.js·shell.js, 창밖 view.js, 가구는 EP Studio House 것(js/house, scripts/sync-furniture.sh).
 // 오른쪽 위 버튼(캡처·감정·댄스·마이크·설정·전체화면)은 menu.js 가 공원 것을 빌려 쓴다.
 // 저장: Firestore world_homes/{uid} { uid, data(글자), ts, + 프로필(who.js) } + 이 브라우저(localStorage epw.home.<uid>)
+import './finish.js'; // 맨 먼저: 가구 결을 로우폴리로 넣어 둔다
 import * as THREE from 'three';
 import { Q } from '../quality.js';
 import { lambertize, sortFrontToBack } from '../gfx.js';
 import { tick as dayTick, skyAt } from '../daytime.js';
 import { prefs, onPrefs } from '../settings.js';
-import { ITEMS, buildItem, prefetch, ridersOf } from '../house/catalog.js';
+import { ITEMS, buildItem, ridersOf } from '../house/catalog.js';
 import { opensOf } from '../house/plan.js';
 import { buildPlan, emptyHome, pack, unpack, ENTRY, W, H, CEIL } from './plan.js';
 import { buildShell } from './shell.js';
@@ -60,8 +61,7 @@ export async function runHome(A) {
 
   /* ---------- 장면 ---------- */
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, 0.06, 80);
-  const saved = { exp: R.toneMappingExposure, auto: R.shadowMap.autoUpdate, parent: mine.g.parent, pos: mine.g.position.clone(), ry: mine.g.rotation.y };
-  scene.environment = A.scene.environment;
+  const saved = { auto: R.shadowMap.autoUpdate, parent: mine.g.parent, pos: mine.g.position.clone(), ry: mine.g.rotation.y };
   const hemi = new THREE.HemisphereLight('#ffffff', '#cdbfae', 1), sun = new THREE.DirectionalLight('#fff3e2', 2.4); scene.add(hemi, sun, sun.target);
   sun.castShadow = Q.shadow > 0; sun.shadow.mapSize.setScalar(Math.max(256, Math.min(2048, Q.shadow))); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
   { const c = sun.shadow.camera; c.left = c.bottom = -10.6; c.right = c.top = 10.6; c.near = 1; c.far = 55; }
@@ -259,20 +259,19 @@ export async function runHome(A) {
   const view = createView({ renderer: R, park: A.scene, gfx: A.gfx, streamer: A.streamer, map: A.map, prep: A.prep });
   function light() {
     const N = dayTick(), k = skyAt(N.h), n = N.night, sh = Q.shadow > 0;
-    sun.color.copy(k.lCol); hemi.color.set('#ffffff').lerp(warm, n * 0.7); hemi.groundColor.set('#cdbfae');
-    if (editing) { sun.color.set('#fff3e2'); sun.intensity = sh ? 2 : 1.3; sun.position.set(W / 200 + 8, 18, H / 200 + 9); hemi.intensity = 1.25; R.toneMappingExposure = 1; }
+    sun.color.copy(k.lCol); hemi.color.set('#ffffff').lerp(warm, n * 0.7); hemi.groundColor.set('#e4d9c8');
+    if (editing) { sun.color.set('#fff3e2'); sun.intensity = sh ? 1.5 : 1; sun.position.set(W / 200 + 8, 18, H / 200 + 9); hemi.intensity = 2; }
     else { // 해는 남서쪽 창으로만 들어온다(그림자가 없는 단계에서는 천장이 못 막으니 약하게)
-      sun.intensity = sh ? k.lI * 0.95 : 0.5; sun.position.set(W / 200 - 11 * Math.max(0.15, Math.abs(k.dir.x)), 8 + k.dir.y * 8, H / 200 + 15); hemi.intensity = (sh ? 1.5 : 2.1) - n * 0.55; R.toneMappingExposure = 1.02;
+      sun.intensity = sh ? k.lI * 0.6 : 0.5; sun.position.set(W / 200 - 11 * Math.max(0.15, Math.abs(k.dir.x)), 8 + k.dir.y * 8, H / 200 + 15); hemi.intensity = (sh ? 2.3 : 2.5) - n * 0.5;
     }
     sun.target.position.set(W / 200, 0, H / 200);
     scene.background = editing ? plain : view.texture; scene.backgroundIntensity = editing ? 1 : k.exp;
     // 실제 빛은 몇 개만: 가까운 조명부터
-    if (lamps.length) { const L = lights.map((i) => [Math.hypot(i.x / 100 - P.x, i.y / 100 - P.z), i]).sort((a, b) => a[0] - b[0]); lamps.forEach((l, i) => { const q = L[i]?.[1]; l.intensity = q ? (editing ? 0.6 : 1.1 + n * 1.9) : 0; if (q) l.position.set(q.x / 100, Math.min((q.z + q.h * (q.z > 100 ? 0.05 : 0.8)) / 100, CEIL / 100 - 0.35), q.y / 100); }); }
+    if (lamps.length) { const L = lights.map((i) => [Math.hypot(i.x / 100 - P.x, i.y / 100 - P.z), i]).sort((a, b) => a[0] - b[0]); lamps.forEach((l, i) => { const q = L[i]?.[1]; l.intensity = q ? (editing ? 0.25 : 0.4 + n * 0.6) : 0; if (q) l.position.set(q.x / 100, Math.min((q.z + q.h * (q.z > 100 ? 0.05 : 0.8)) / 100, CEIL / 100 - 0.35), q.y / 100); }); }
   }
   const warm = new THREE.Color('#ffe3bd');
 
   /* ---------- 들어오기 ---------- */
-  const flo = new Set(), wal = new Set(); for (const f of Object.values(st.fin)) { flo.add(f.fl); wal.add(f.wf); } if (!Q.lambert) prefetch(flo, wal);
   await breathe(0.1); build(); await breathe(0.25);
   let t0 = performance.now(); for (let i = 0; i < st.items.length; i++) { draw(st.items[i]); if (performance.now() - t0 > 24) { await breathe(0.25 + 0.55 * (i + 1) / st.items.length); t0 = performance.now(); } }
   if (visit) { const a = Math.random() * 6.283, q = 0.3 + Math.random() * 0.9; P.x += Math.cos(a) * q; P.z += Math.sin(a) * q; stand(P.x, P.z); } // 놀러 온 사람끼리 한자리에 겹쳐 서지 않게
@@ -341,7 +340,7 @@ export async function runHome(A) {
   for (const id of [...items.keys()]) drop(id); for (const m of porches) m.geometry.dispose(); shell.dispose(); view.dispose(); sun.shadow.map?.dispose();
   // 이 장면에서만 쓴 재질·무늬를 GPU 에서 내린다(다시 들어오면 저절로 다시 올라간다)
   for (const m of used) { for (const k of ['map', 'bumpMap', 'emissiveMap']) m[k]?.dispose(); m.dispose(); }
-  R.toneMappingExposure = saved.exp; R.shadowMap.autoUpdate = saved.auto; R.shadowMap.needsUpdate = true; sortFrontToBack(R, A.camera); A.streamer.update(0, 0); A.prep.playing = wasPlaying;
+  R.shadowMap.autoUpdate = saved.auto; R.shadowMap.needsUpdate = true; sortFrontToBack(R, A.camera); A.streamer.update(0, 0); A.prep.playing = wasPlaying;
   de.classList.remove('home'); setTimeout(() => ui.remove(), 250);
   if (window.__home) delete window.__home;
   return to;

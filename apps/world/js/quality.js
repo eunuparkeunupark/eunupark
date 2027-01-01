@@ -38,4 +38,6 @@ const TABLE = {
     ao: !touch, reflect: !touch, skyEnv: true,
   },
 };
-export const Q = { tier: TIER, touch, ...TABLE[TIER] };
+// 그림체는 로우폴리(Games Village 와 같음): 모든 단계가 무광 Lambert 이고 환경맵 반사가 없다. warm = 실제 빛이 적은 단계라 밤을 반구광으로 더 밝힌다
+const row = TABLE[TIER];
+export const Q = { tier: TIER, touch, ...row, warm: row.lambert, lambert: true, env: false, skyEnv: false };

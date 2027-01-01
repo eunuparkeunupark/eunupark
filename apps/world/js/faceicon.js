@@ -16,10 +16,10 @@ function setup() {
     const cv = document.createElement('canvas'); cv.width = cv.height = PX;
     R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true });
   } catch { failed = true; return false; }
-  R.setSize(PX, PX, false); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
+  R.setSize(PX, PX, false); R.toneMapping = THREE.NoToneMapping;
   sc = new THREE.Scene();
-  sc.add(new THREE.HemisphereLight('#ffffff', '#c9c2b8', 1.6));
-  const dl = new THREE.DirectionalLight('#ffffff', 2.2); dl.position.set(2, 4, 3); sc.add(dl);
+  sc.add(new THREE.HemisphereLight('#ffffff', '#c9c2b8', 1.75));
+  const dl = new THREE.DirectionalLight('#fff6e6', 1.7); dl.position.set(2, 4, 3); sc.add(dl);
   const fl = new THREE.DirectionalLight('#ffffff', 0.7); fl.position.set(-3, 1, -2); sc.add(fl);
   cam = new THREE.PerspectiveCamera(28, 1, 0.05, 20);
   // 정면 약간 위에서 머리를 본다(머리·머리카락이 원을 채우고 아래에 어깨·깃이 조금)

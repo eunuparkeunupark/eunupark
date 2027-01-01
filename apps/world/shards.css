@@ -1,0 +1,117 @@
+/* 버튼·창·지도를 Games Village(apps/games/village/source/src/low/shards.css)처럼 깨진 돌 모양으로: 삐뚤한 다각형·면 음영·두꺼운 아래 모서리. 둥근 것 없음.
+   index.html 의 <style> 과 home.css 는 자리·크기만 정하고 모양은 여기서 덮는다. 새 버튼·창은 아래 목록(돌·창·속 단추)에 넣을 것.
+   돌: 요소는 투명하고 그림자만, 깎인 돌은 ::after(잘라 내면 그림자까지 잘려서). */
+:root{
+  --cut1:polygon(24% 3%,72% 0,100% 29%,92% 76%,64% 100%,22% 93%,0 61%,7% 22%);
+  --cut2:polygon(36% 0,84% 9%,100% 47%,84% 92%,43% 100%,6% 83%,0 36%);
+  --cut3:polygon(13% 12%,57% 0,93% 17%,100% 63%,77% 97%,29% 100%,1% 74%);
+  --bar1:polygon(10px 0,61% 3px,calc(100% - 14px) 0,100% 13px,calc(100% - 5px) calc(100% - 9px),calc(100% - 17px) 100%,33% calc(100% - 3px),7px 100%,0 calc(100% - 15px),5px 11px);
+  --bar2:polygon(5px 4px,30% 0,calc(100% - 8px) 3px,100% calc(100% - 16px),calc(100% - 11px) 100%,55% calc(100% - 3px),14px 100%,0 calc(100% - 9px),4px 45%);
+  --slab:polygon(20px 0,44% 5px,calc(100% - 30px) 0,100% 24px,calc(100% - 7px) 48%,100% calc(100% - 18px),calc(100% - 22px) 100%,58% calc(100% - 5px),28px 100%,0 calc(100% - 26px),6px 55%,0 17px);
+  --tile:polygon(8px 0,58% 2px,100% 5px,calc(100% - 3px) 60%,calc(100% - 7px) 100%,38% calc(100% - 2px),3px calc(100% - 4px),0 11px);
+  --round:polygon(50% 1%,73% 5%,92% 22%,99% 47%,94% 71%,77% 92%,52% 99%,27% 94%,8% 77%,1% 53%,5% 29%,24% 8%);
+  --fl:conic-gradient(from 14deg at 41% 44%,#0000 0 17%,#1e222a14 0 34%,#1e222a2b 0 49%,#1e222a17 0 63%,#1e222a08 0 80%,#ffffff00 0);
+  --fd:conic-gradient(from 14deg at 41% 44%,#ffffff38 0 17%,#ffffff1c 0 34%,#ffffff00 0 49%,#ffffff12 0 63%,#ffffff26 0 80%,#ffffff42 0);
+  --fs:conic-gradient(from 20deg at 30% 38%,#0000 0 15%,#1e222a08 0 33%,#1e222a12 0 50%,#1e222a0a 0 66%,#0000 0 84%,#1e222a06 0);
+  --fc:conic-gradient(from 14deg at 41% 44%,#ffffff00 0 17%,#0000001c 0 34%,#00000038 0 49%,#0000001f 0 63%,#ffffff1a 0 80%,#ffffff47 0);
+  --edge:drop-shadow(0 0 .5px #1e222a99) drop-shadow(0 3px 0 #59606c) drop-shadow(0 3px 4px #1e222a33);
+}
+body,body *{border-radius:0!important}
+
+/* ── 돌 ── */
+:where(.tbtn,.tb,.w-icon-btn,.w-btn,.w-menu,.lb-name,.lb-btn,.lb-dim,.lb-msg,#lbBack,#lbReset,.lk-tab,.lk-card,.lk-chip,.bm-x,.pt-card,.sn-dl,.sn-rat button,#hint,#tblStat,#cafeCart,#easel,
+  .hm-b,.hm-act,.hm-toast,.hm-list2 button,.hm-who,.hm-sel,.hm-cols button,.hm-sel .c button,.es-c){--bg:#fff;--fx:var(--fl);--cut:var(--bar1)}
+html:not(#_#_) body :is(.tbtn,.tb,.w-icon-btn,.w-btn,.w-menu,.lb-name,.lb-btn,.lb-dim,.lb-msg,#lbBack,#lbReset,.lk-tab,.lk-card,.lk-chip,.bm-x,.pt-card,.sn-dl,.sn-rat button,#hint,#tblStat,#cafeCart,#easel,
+  .hm-b,.hm-act,.hm-toast,.hm-list2 button,.hm-who,.hm-sel,.hm-cols button,.hm-sel .c button,.es-c){isolation:isolate;background:none!important;border:0!important;box-shadow:none!important;outline-offset:3px;filter:var(--edge)}
+:is(.tbtn,.tb,.w-icon-btn,.w-btn,.w-menu,.lb-name,.lb-btn,.lb-dim,.lb-msg,#lbBack,#lbReset,.lk-tab,.lk-card,.lk-chip,.bm-x,.pt-card,.sn-dl,.sn-rat button,#hint,#tblStat,#cafeCart,#easel,
+  .hm-b,.hm-act,.hm-toast,.hm-list2 button,.hm-who,.hm-sel,.hm-cols button,.hm-sel .c button,.es-c)::after{content:'';position:absolute;inset:0;z-index:-1;background:var(--fx),var(--bg);clip-path:var(--cut);pointer-events:none}
+:is(.tbtn,.w-btn,.w-icon-btn,.lb-btn,.lk-tab,.lk-card,.lk-chip,.pt-card,.sn-dl,.sn-rat button,.hm-b,.hm-list2 button,.hm-cols button,.hm-sel .c button,.es-c){position:relative}
+/* 검은 돌 */
+html:not(#_#_) body :is(.w-primary,.lb-btn.go,.lb-msg,.tbtn.on,.w-icon-btn.on,.lk-tab.on,.hm-b.go,.hm-toast,.sn-rat button.on){--bg:#16181d;--fx:var(--fd);color:#fff!important;filter:drop-shadow(0 3px 0 #000) drop-shadow(0 4px 4px #1e222a44)}
+html:not(#_#_) body #partyBtn.on{--bg:#6AA84F;--fx:var(--fc);filter:drop-shadow(0 3px 0 #3c6b2b) drop-shadow(0 4px 4px #1e222a44)}
+/* 누르면 제 모서리까지 내려간다 */
+html:not(#_#_) body :is(.tbtn,.tb,.w-icon-btn,.w-btn,.lb-btn,#lbBack,#lbReset,.lk-tab,.lk-card,.lk-chip,.bm-x,.sn-dl,.sn-rat button,.hm-b,.hm-act,.hm-list2 button):active:not(:disabled){scale:1;translate:0 2px;filter:drop-shadow(0 1px 0 #59606c)}
+@media (hover:hover){:is(.tbtn,.w-icon-btn,.w-btn,.lb-btn,#lbBack,#lbReset,.lk-tab,.lk-card,.bm-x,.sn-dl,.sn-rat button,.hm-b,.hm-act,.hm-list2 button):not(.on,.go,.w-primary,:disabled):hover{--bg:#fff3c9}}
+:is(button,a,.lb-name):is(:focus-visible,:focus-within:has(input)){outline:0}
+html:not(#_#_) body :is(.tbtn,.w-btn,.w-icon-btn,.lb-btn,.lk-tab,.lk-card,.lk-chip,.hm-b,.hm-act):focus-visible,html:not(#_#_) body .lb-name:focus-within{filter:drop-shadow(0 0 1px #16181d) drop-shadow(0 0 2px #16181d)}
+/* 작은 둥근 단추는 조각돌 셋을 번갈아 */
+:is(.tbtn,.tb,#lbBack,.bm-x,.w-icon-btn){--cut:var(--cut1)}
+.tbtn:nth-child(3n+2),.tb.jump,.tb.view{--cut:var(--cut2)}.tbtn:nth-child(3n){--cut:var(--cut3)}
+.tbtn{width:38px;height:38px}.w-avatar{clip-path:var(--cut2);box-shadow:none!important;background:var(--fl),#fff}
+:is(.lb-btn.go,.lk-tab:nth-child(even),.sn-rat button:nth-child(even),.hm-list2 button:nth-child(even),.hm-toast,#tblStat,.w-btn){--cut:var(--bar2)}
+:is(.w-menu,.lk-card,.pt-card,#cafeCart,.hm-who,.hm-sel){--cut:var(--tile);--fx:var(--fs)}.lk-card:nth-child(even){--cut:var(--bar2)}#easel{--cut:var(--slab);--fx:var(--fs);padding:16px}#easel .es-cv{height:min(50vh,500px)}.lb-name{--fx:var(--fs)}
+.lk-card{filter:drop-shadow(0 2px 0 #59606c)!important}.pt-card,.hm-who{padding:12px 14px!important}
+.tb.sit.ready{--bg:#dff0d5}
+/* 고른 것: 둘레에 검은 돌 한 겹 */
+:is(.lk-card,.lk-chip,.hm-cols button,.hm-sel .c button,.es-c).on::before{content:'';position:absolute;inset:-4px;z-index:-2;background:#16181d;clip-path:var(--cut)}
+:is(.lk-chip,.hm-cols button,.hm-sel .c button,.es-c){--bg:var(--c);--fx:var(--fc);--cut:var(--cut1)}:is(.lk-chip,.hm-cols button,.hm-sel .c button,.es-c):nth-child(even){--cut:var(--cut3)}
+html:not(#_#_) body :is(.hm-cols button,.hm-sel .c button,.es-c){filter:none}html:not(#_#_) body .lk-chip.on{outline:0}
+/* 단축키 글자는 버튼 아래 작은 돌에 */
+.tbtn.kb svg{width:18px;height:18px;margin:0}
+.tbtn .key{position:absolute;left:50%;top:calc(100% + 4px);translate:-50% 0;margin:0;padding:2px 6px;opacity:1;background:#16181d;color:#fff;font:700 10px/12px var(--w-font);clip-path:polygon(3px 0,100% 1px,calc(100% - 2px) 100%,0 calc(100% - 2px))}
+#party{top:calc(84px + env(safe-area-inset-top,0px))}.touch #party{top:calc(66px + env(safe-area-inset-top,0px))}
+/* 제목 깃발 */
+.hl.k{background:var(--fd),#16181d;clip-path:polygon(4px 0,100% 2px,100% 100%,0 calc(100% - 2px))}.hl.g{background:var(--fc),#6AA84F;clip-path:polygon(0 2px,100% 0,calc(100% - 5px) 100%,0 100%)}
+/* 2D / 3D */
+.lb-dim>*{clip-path:var(--bar2)}.lb-dim .on{background:var(--fd),#16181d}
+
+/* ── 창 ── (어두운 막이 그림자라 그냥 잘라 낸다) */
+html:not(#_#_) body :is(.sp,.cc-card,.wp-card,.hd-card),#tbl#tbl#tbl{background-image:var(--fs);background-color:#fff;border:0;box-shadow:none;clip-path:var(--slab)}
+html:not(#_#_) body :is(.sp,.cc-card,.wp-card,.hd-card){padding:26px 28px 28px}html:not(#_#_) body #tbl{padding:20px 24px 20px;clip-path:var(--tile)}
+html:not(#_#_) body .wp-board{background:var(--fs),#c9a06c}html:not(#_#_) body .wp-paper{background-image:repeating-linear-gradient(#0000 0 31px,#e3ecf7 31px 32px);padding-bottom:70px}html:not(#_#_) body .rd-card{border-top:0}
+html:not(#_#_) body .wp-x{right:20px;top:18px}
+html:not(#_#_) body .wp-card:has(>.wp-wheel),html:not(#_#_) body .wp-wheel{clip-path:none}
+/* ── 창 속 단추·칸 ── */
+html:not(#_#_) body :is(.gfx button,.btns button,.cc-beat,.cc-k,.wp-btn,.wp-x,.wp-del,.rd-song,.rd-vb,.hd-pick,.hd-me button,.hd-b,.hd-go,.hd-seg button,.tb-g,.tb-btn,.tb-x,.tb-who span,.tb-p,.tb-over,.cf-q button,.es-row button,.es-swap,.eg-row button,.hm-card,.hm-row .tx,.hm-cats button,.seg button,.hm-sel .r button,.pt-y,.pt-x,.pt-leave,.pp-add,.pp-rp){border:0;box-shadow:none;clip-path:var(--tile)}
+html:not(#_#_) body :is(.gfx button,.cc-beat,.cc-k,.wp-x,.rd-song,.rd-vb,.hd-pick,.hd-me button,.hd-b,.hd-seg button,.tb-g,.tb-x,.hm-card,.hm-row .tx,.es-row button,.cf-q button,.btns button,.wp-btn.alt,.pt-x):not(.on,.go,.hd-go){background:var(--fl),#eeeee9}
+html:not(#_#_) body :is(.wp-btn:not(.alt),.btns .go,.pt-y,.pp-add:not(.wait,.mem),.es-swap:not(.on,:disabled)){background:var(--fc),#6AA84F}
+html:not(#_#_) body :is(.gfx button.on,.hd-go,.hd-seg .on,.cc-beat.on,.cc-k.on,.hm-cats button.on,.seg button.on,.es-row button.on,.tb-btn:not(.hot,.sel,.bell)){background:var(--fd),#16181d;color:#fff!important}
+html:not(#_#_) body .cc-beat.on span{color:#c9ccd2}html:not(#_#_) body .rd-song.on{background:var(--fd),#cc0000}
+html:not(#_#_) body :is(.gfx button,.cc-beat,.cc-k,.rd-song,.hd-seg button,.hd-pick,.tb-g,.hm-card):nth-child(even){clip-path:var(--bar2)}
+html:not(#_#_) body :is(.wp-x,.rd-vb,.pt-leave,.pp-add,.pp-rp){clip-path:var(--cut1)}
+@media (hover:hover){html:not(#_#_) body :is(.gfx button,.cc-beat,.cc-k,.wp-x,.rd-song,.rd-vb,.hd-pick,.hd-me button,.hd-b,.hd-seg button,.tb-g,.tb-x,.hm-card,.hm-row .tx,.es-row button,.btns button):not(.on,.go,.hd-go):hover{background:var(--fl),#fff3c9}}
+html:not(#_#_) body :is(.hm-card).on{background:var(--fl),#ffe28a}
+html:not(#_#_) body :is(.hd-in,.hd-f textarea,.wp-form input,.wp-form textarea,.sp select,.tb-form input,.hm-find input){border:0;background:var(--fs),#eeeee9;clip-path:var(--bar2);box-shadow:none}
+.hd-pick .hd-ic svg{stroke-linejoin:miter;stroke-linecap:butt}
+.seg{background:none}html:not(#_#_) body .hm-sw canvas{box-shadow:none;clip-path:var(--tile)}html:not(#_#_) body .hm-sw .on{color:#16181d;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px}html:not(#_#_) body .hm-sw .on canvas{clip-path:none;box-shadow:0 0 0 3px #16181d}
+html:not(#_#_) body .hm-panel{background:var(--fs),#fff;border:0;box-shadow:none;padding-top:18px;clip-path:polygon(0 8px,7% 0,24% 7px,46% 1px,63% 8px,82% 2px,100% 9px,100% 100%,0 100%)}
+html:not(#_#_) body .hm-len{clip-path:var(--bar2)}
+/* 조절 막대·체크 */
+html:not(#_#_) body :is(.sp,.wp-card) input[type=range]{appearance:none;-webkit-appearance:none;height:24px;background:none}
+html:not(#_#_) body :is(.sp,.wp-card) input[type=range]::-webkit-slider-runnable-track{height:22px;background:linear-gradient(#0000 8px,#c9c9c3 0 14px,#0000 0)}
+html:not(#_#_) body :is(.sp,.wp-card) input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;background:var(--fd),#16181d;clip-path:var(--cut2)}
+html:not(#_#_) body :is(.sp,.wp-card) input[type=range]::-moz-range-track{height:6px;background:#c9c9c3}html:not(#_#_) body :is(.sp,.wp-card) input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;background:var(--fd),#16181d;clip-path:var(--cut2)}
+html:not(#_#_) body .sp input[type=checkbox]{appearance:none;-webkit-appearance:none;width:26px;height:26px;background:#c9c9c3;clip-path:var(--cut1)}
+html:not(#_#_) body .sp input[type=checkbox]:checked{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%23fff' stroke-width='3.4' d='M6 12l4.5 5L18 7'/%3E%3C/svg%3E"),var(--fd),#16181d}
+html:not(#_#_) body .cc-sl{clip-path:var(--bar2)}html:not(#_#_) body .cc-fill{background:var(--fd),#16181d}html:not(#_#_) body .cc-knob{top:0;height:40px;color:#16181d;background:var(--fl),#fff;box-shadow:none;clip-path:var(--bar1)}
+
+/* ── 공원 위에 뜨는 것 ── */
+#minimap{box-shadow:none;background:#fff;clip-path:var(--round);overflow:visible}#minimap canvas{position:absolute;inset:3px;width:calc(100% - 6px);height:calc(100% - 6px);clip-path:var(--round)}
+.joy{box-shadow:none;background:var(--fd),#ffffff59;clip-path:var(--cut1)}.knob{box-shadow:none;background:var(--fl),#fff;clip-path:var(--cut2)}
+html:not(#_#_) body .hm-joy,html:not(#_#_) body .hm-joy2{box-shadow:none;background:var(--fd),#ffffff8c;clip-path:var(--cut1)}html:not(#_#_) body :is(.hm-joy,.hm-joy2) i{box-shadow:none;background:var(--fl),#fff;clip-path:var(--cut2)}
+#chat,html:not(#_#_) body .hm-chat{clip-path:var(--tile)}html:not(#_#_) body :is(#chat,.hm-chat) input{clip-path:var(--bar2)}
+#bigmap canvas{clip-path:none}
+#offline{clip-path:var(--bar2)}
+.bub{isolation:isolate;background:none;box-shadow:none;filter:drop-shadow(0 2px 0 #59606c99)}.bub::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--fs),#fff;clip-path:var(--bar1)}.bub.s1::before{clip-path:var(--bar2)}
+.bub::after{width:18px;height:18px;z-index:-1}.bub.s0::after{left:-5px;bottom:-4px}.bub.s1::after{right:-5px;top:-4px}
+#bbScore{border:0;outline:0;box-shadow:none;background:var(--fd),#16181d;clip-path:var(--tile);padding:11px 20px 10px}#bbScore b{box-shadow:none;clip-path:var(--tile)}.bb-team,.bb-sc{clip-path:polygon(4px 0,100% 1px,calc(100% - 3px) 100%,0 calc(100% - 2px))}
+.bb-dot,.bx-kd{clip-path:var(--cut1)}#bbGauge,.bx-hp{clip-path:polygon(5px 0,100% 2px,calc(100% - 5px) 100%,0 calc(100% - 2px));box-shadow:none}
+.sk{border:0;box-shadow:none;background:var(--fl),#fff;clip-path:var(--cut1)}.sk:nth-child(even){clip-path:var(--cut2)}.sk.on{background:var(--fd),#16181d}
+#wcCard{box-shadow:none;clip-path:var(--tile)}.tb-mine{border:0;clip-path:none;border-radius:0}
+.pt-mem canvas{border:0;background:var(--c,#fff);box-shadow:none;padding:4px;clip-path:var(--cut2)}.pt-mem.talk canvas{background:#34c759;box-shadow:none}
+#win .wn-ban{letter-spacing:0}
+.sn-photo{clip-path:none}
+html:not(#_#_) body .wp-wheel{filter:var(--edge)}
+/* 로딩: 하늘도 깎인 면 */
+#loadUI{background:conic-gradient(from 210deg at 32% 58%,#ffffff1f 0 13%,#ffffff00 0 31%,#ffffff2b 0 47%,#ffffff12 0 66%,#00305a0d 0 82%,#ffffff17 0),conic-gradient(from 40deg at 74% 30%,#00305a0f 0 19%,#ffffff1c 0 42%,#ffffff00 0 63%,#ffffff24 0 85%,#00305a0a 0),linear-gradient(#4f9fe0,#8fc9ee 55%,#cfeaf6)}
+.ld-bar{border:0;box-shadow:none;height:20px;padding:4px;background:#fff;clip-path:var(--bar2)}.ld-bar i{background:var(--fc),#6AA84F;clip-path:polygon(0 1px,100% 0,calc(100% - 4px) 100%,3px calc(100% - 1px))}
+@media (max-width:560px){.touch .tbtn{width:36px;height:36px}html:not(#_#_) body :is(.sp,.cc-card,.wp-card,.hd-card){padding:22px 20px 24px}}
+@media (pointer:coarse){.tbtn .key{display:none}}
+/* ── 가게·책·식당·오락기 ── */
+html:not(#_#_) body .bk-tabs button{border:0;background:var(--fl),#eeeee9;clip-path:var(--bar2);padding:8px 16px}html:not(#_#_) body .bk-tabs button.on{background:var(--fd),#16181d}
+html:not(#_#_) body .bk-card .cv{background:var(--fc),var(--c);box-shadow:none;clip-path:polygon(0 1%,96% 0,100% 3%,99% 98%,95% 100%,1% 99%)}html:not(#_#_) body .bk-cover{background:var(--fc),var(--bkc,#5a3b22);box-shadow:none;clip-path:var(--tile)}
+html:not(#_#_) body .bk-l{background:linear-gradient(to left,#5a3c1938,#0000 9%),var(--fs),#fbf4e3}html:not(#_#_) body .bk-r{background:linear-gradient(to right,#5a3c193d,#0000 9%),var(--fs),#fbf4e3}html:not(#_#_) body .bk-x{background:var(--fl),#fff;clip-path:var(--cut1)}
+html:not(#_#_) body .rs-menu{background:var(--fs),#fbf7ee;border:0;outline:0;box-shadow:none;clip-path:var(--slab);padding:34px 38px 30px}html:not(#_#_) body .rs-no{border:0;background:var(--fc),#c9a04c;color:#fff;clip-path:var(--cut1);width:24px;height:24px}html:not(#_#_) body .rs-q{clip-path:var(--cut2)}
+html:not(#_#_) body .rs-foot button{background:var(--fd),#2a1f16;clip-path:var(--bar1)}html:not(#_#_) body #rsWait{border:0;background:var(--fd),#2a1f16;clip-path:var(--bar2)}
+html:not(#_#_) body .ao-cab{background:var(--fd),#241d3a!important;box-shadow:none!important;padding:24px 26px 22px!important;clip-path:var(--slab)}
+#cafeCart{--bg:#fffaf2}

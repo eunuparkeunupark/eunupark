@@ -3,17 +3,7 @@
 import * as THREE from 'three';
 import { Q as GQ } from './quality.js';
 
-function dropMaterial() {
-  const m = new THREE.MeshStandardMaterial({ color: '#e4f4ff', roughness: 0.02, metalness: 0, transparent: true, opacity: 0.5, envMapIntensity: 2.6, depthWrite: false });
-  // 가장자리(시선과 비스듬한 면)는 진하고 밝게, 가운데는 거의 투명: 물방울처럼 보이게
-  m.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
-      float fres = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.2);
-      gl_FragColor.rgb += vec3(0.55, 0.65, 0.75) * fres;
-      gl_FragColor.a = clamp(0.18 + fres * 0.85, 0.0, 0.95);`);
-  };
-  return m;
-}
+const dropMaterial = () => new THREE.MeshLambertMaterial({ color: '#c9f0fb', emissive: '#5bb5d6', emissiveIntensity: 0.35, flatShading: true });
 function mistTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 32);
@@ -25,13 +15,13 @@ function mistTexture() {
 export function createWater(scene, { fountain = null } = {}) {
   const lite = navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches;
   const N = GQ.tier === 'low' ? 300 : lite ? 420 : 900, RINGS = 24, MISTS = 24;
-  const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(1, lite || GQ.tier === 'low' ? 6 : 10, lite || GQ.tier === 'low' ? 4 : 8), dropMaterial(), N);
+  const drops = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1.25, 0), dropMaterial(), N);
   drops.frustumCulled = false; drops.count = 0; drops.renderOrder = 2; // count = 살아 있는 물방울 수(없으면 아예 안 그림)
   const D = Array.from({ length: N }, () => ({ life: 0, x: 0, y: -99, z: 0, vx: 0, vy: 0, vz: 0, floorY: 0, s: 1, onHit: 0 }));
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), V = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), DIR = new THREE.Vector3();
   scene.add(drops);
   let di = 0;
-  const ringGeo = new THREE.RingGeometry(0.85, 1, 40).rotateX(-Math.PI / 2);
+  const ringGeo = new THREE.RingGeometry(0.82, 1, 9).rotateX(-Math.PI / 2);
   const rings = Array.from({ length: RINGS }, () => {
     const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }));
     m.visible = false; scene.add(m); return { m, life: 0, max: 1 };

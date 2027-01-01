@@ -5,6 +5,7 @@
 //  창문·문·벽돌은 js/facade.js(입체 창틀·커튼·덧창·현관). 행인·가게 안 사람은 js/street.js
 //  신호등: 50초 주기, 앞 18초는 차가 횡단보도 앞에서 서고 사람이 건넌다
 import * as THREE from 'three';
+import * as CUT from './cut.js';
 import { mk, lit, at, rng, canvasTex, floor, boxGeo, icoGeo } from './gfx.js';
 import { tmat, glass } from './v/tex.js';
 import { box } from './facade.js';
@@ -38,10 +39,7 @@ export function* buildCity(scene, statics) {
     const ha = new THREE.Path(); rrPath(ha, AM.z0, -(AM.x1 + AMX.oz), AM.z1, -(AM.x0 + AMX.oz), AM.r); s.holes.push(ha);
     live(floor(new THREE.ShapeGeometry(s, 12), lit('#a9a49a', { rough: 0.95 }), -0.02));
   } yield;
-  const brickWalk = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (x, w, h) => {
-    x.fillStyle = '#7d4a36'; x.fillRect(0, 0, w, h); const r = rng(5), bw = 32, bh = 16;
-    for (let yy = 0; yy < h; yy += bh) for (let xx = -bw; xx < w; xx += bw) { const o = (yy / bh) % 2 ? bw / 2 : 0; x.fillStyle = `hsl(${10 + r() * 8},${38 + r() * 12}%,${36 + r() * 10}%)`; x.fillRect(xx + o + 1, yy + 1, bw - 2, bh - 2); }
-  }, { repeat: [60, 60] }), roughness: 0.9 });
+  const brickWalk = new THREE.MeshStandardMaterial({ map: canvasTex(512, 512, CUT.paint(CUT.bricks, '#bd6f52', { rows: 10, cols: 5, joint: '#9a5740', odd: ['#b0634a', '#c97e60'], gap: 0.045, amp: 0.06 }), { repeat: [60, 60] }), roughness: 0.9 });
   // 길 모퉁이는 둥글게: 차가 도는 길(rr)과 같은 중심(±(RX-CR), ±(RZ-CR))에서 반지름 CR(안쪽 가장자리)~CR+ROAD(바깥)
   //  안쪽 인도는 바깥 모서리를, 건너편 인도는 안쪽 모서리를 같은 원으로 깎는다(모양 UV 는 미터라 벽돌 텍스처를 따로)
   const roundRect = (p, X, Z, r) => {
@@ -63,14 +61,13 @@ export function* buildCity(scene, statics) {
     add(floor(new THREE.ShapeGeometry(sh, 24), walkM, 0.04));
   } yield;
   // 차도: 아스팔트 + 차선(가로 방향 텍스처, 길이 방향 반복)
-  const roadTex = (len) => canvasTex(512, 512, (x, w, h) => {
-    x.fillStyle = '#3b3d40'; x.fillRect(0, 0, w, h);
-    const r = rng(8); for (let i = 0; i < 4000; i++) { x.fillStyle = r() > 0.5 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.08)'; x.fillRect(r() * w, r() * h, 2, 2); }
+  const roadTex = (len) => canvasTex(512, 512, CUT.cut((x, w, h) => {
+    CUT.shards(x, w, h, ['#565a61', '#5b5f66', '#52565d'], 5, 8, 0.025);
     const L = (u) => u * h; // 세로 = 도로 폭 방향
-    x.fillStyle = '#e8c547'; x.fillRect(0, L(0.5) - 7, w, 5); x.fillRect(0, L(0.5) + 2, w, 5);
-    x.fillStyle = 'rgba(255,255,255,.85)'; for (const u of [0.25, 0.75]) for (let i = 0; i < 2; i++) x.fillRect(i * 256 + 40, L(u) - 3, 150, 6);
+    x.fillStyle = '#f2c94c'; x.fillRect(0, L(0.5) - 9, w, 6); x.fillRect(0, L(0.5) + 3, w, 6);
+    x.fillStyle = '#f4f2ea'; for (const u of [0.25, 0.75]) for (let i = 0; i < 2; i++) x.fillRect(i * 256 + 40, L(u) - 3.5, 150, 7);
     x.fillRect(0, L(0.02), w, 5); x.fillRect(0, L(0.98) - 5, w, 5);
-  }, { repeat: [len / 14, 1] });
+  }), { repeat: [len / 14, 1] });
   const roadStrip = (cx, cz, len, alongX) => {
     const m = floor(new THREE.PlaneGeometry(len, ROAD), new THREE.MeshStandardMaterial({ map: roadTex(len), roughness: 0.8 }), 0.03);
     m.position.x = cx; m.position.z = cz; if (!alongX) m.rotation.z = Math.PI / 2; add(m);
@@ -109,16 +106,11 @@ export function* buildCity(scene, statics) {
   } yield;
   // 횡단보도(문 앞): 걷는 방향과 수직인 흰 띠를 길 폭 전체에 0.5m 간격으로(차선 위를 아스팔트로 덮고 그 위에 그림, 살짝 닳음)
   const CW = 4.2; // 건너는 폭
-  const crossTex = canvasTex(256, 512, (x, w, h) => {
-    x.fillStyle = '#3b3d40'; x.fillRect(0, 0, w, h);
-    const r = rng(31); for (let i = 0; i < 2500; i++) { x.fillStyle = r() > 0.5 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.08)'; x.fillRect(r() * w, r() * h, 2, 2); }
-    const n = 13, bar = h / (n * 2); // 띠 13개(0.5m), 사이 0.5m
-    for (let i = 0; i < n; i++) {
-      const y = bar * 0.5 + i * bar * 2 + (h - n * bar * 2) / 2;
-      x.fillStyle = '#ecebe6'; x.fillRect(w * 0.03, y, w * 0.94, bar);
-      for (let k = 0; k < 90; k++) { x.fillStyle = `rgba(59,61,64,${0.25 + r() * 0.5})`; x.fillRect(w * 0.03 + r() * w * 0.94, y + r() * bar, 2 + r() * 6, 1 + r() * 3); } // 닳은 자국
-    }
-  }); yield;
+  const crossTex = canvasTex(256, 512, CUT.cut((x, w, h) => {
+    CUT.shards(x, w, h, ['#565a61', '#5b5f66', '#52565d'], 3, 31, 0.025);
+    const n = 13, bar = h / (n * 2); // 띠 13개(0.5m), 사이 0.5m. 띠마다 대각선으로 밝기가 다른 두 면
+    for (let i = 0; i < n; i++) { const y = bar * 0.5 + i * bar * 2 + (h - n * bar * 2) / 2, a = w * 0.03, b = w * 0.97, t = i % 2; x.fillStyle = '#f4f2ea'; x.fillRect(a, y, b - a, bar); x.fillStyle = '#e9e6db'; x.beginPath(); x.moveTo(t ? a : b, y); x.lineTo(b, y + bar); x.lineTo(a, y + bar); x.fill(); }
+  })); yield;
   const crossM = new THREE.MeshStandardMaterial({ map: crossTex, roughness: 0.85 });
   const cross = (x, z, alongX) => {
     const m = floor(new THREE.PlaneGeometry(CW, ROAD), crossM, 0.04, 2); // 평면 세로(v) = 도로 폭 방향
@@ -264,11 +256,7 @@ export function* buildCity(scene, statics) {
   church(add, BX + 0.5, lotMid('church'));
   yield* row('E', () => 7 + Math.floor(R() * 3) * 1.4, () => ({ n: 4 + Math.floor(R() * 2) }));
   // 멀리 스카이라인(유리 고층)
-  const towerTex = (c1, c2) => canvasTex(128, 256, (x, w, h) => {
-    x.fillStyle = c1; x.fillRect(0, 0, w, h);
-    for (let yy = 0; yy < h; yy += 8) { x.fillStyle = c2; x.fillRect(0, yy, w, 2); }
-    for (let xx = 0; xx < w; xx += 16) { x.fillStyle = 'rgba(255,255,255,.12)'; x.fillRect(xx, 0, 2, h); }
-  }, { aniso: 2 });
+  const towerTex = (c1, c2) => canvasTex(128, 256, CUT.cut((x, w, h) => { CUT.slabs(x, w, h, [c1, c1, '#' + new THREE.Color(c1).lerp(new THREE.Color('#ffffff'), 0.22).getHexString()], { nx: 4, ny: 8, joint: c2, gap: 0.14, seed: c1.charCodeAt(2), amp: 0.06 }); }), { aniso: 2 });
   const towers = [
     { x: 245, z: 40, w: 30, d: 14, h: 120, c: ['#7fa6c9', '#5d82a6'], ry: 0.5 },   // Hancock 풍(놀이공원은 남쪽 z 128~370, x ±112)
     { x: -240, z: -50, w: 26, d: 26, h: 105, c: ['#a6a59c', '#7f7e76'], top: true },  // Prudential 풍

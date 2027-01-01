@@ -14,7 +14,7 @@ export function createHomePad({ scene, onOpen }) {
   flat(new THREE.PlaneGeometry(r * 1.6, r * 1.6), { map: icon }, 0.008);
   // 원 위에 뜬 팻말: 늘 나를 보고 있어 멀리서도 읽힌다
   const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(384, 144, (c) => {
-    c.clearRect(0, 0, 384, 144); c.fillStyle = '#1fae55'; c.beginPath(); c.roundRect(8, 8, 368, 128, 64); c.fill(); c.lineWidth = 8; c.strokeStyle = '#fff'; c.stroke();
+    c.clearRect(0, 0, 384, 144); c.fillStyle = '#1fae55'; c.lineJoin = 'miter'; c.beginPath(); for (const [a, b] of [[34, 12], [210, 22], [352, 10], [374, 58], [362, 122], [214, 132], [44, 124], [12, 84]]) c.lineTo(a, b); c.closePath(); c.fill(); c.save(); c.clip(); c.fillStyle = 'rgba(255,255,255,.14)'; c.beginPath(); c.moveTo(0, 0); c.lineTo(250, 0); c.lineTo(120, 144); c.lineTo(0, 144); c.fill(); c.fillStyle = 'rgba(0,0,0,.1)'; c.beginPath(); c.moveTo(384, 30); c.lineTo(384, 144); c.lineTo(230, 144); c.fill(); c.restore(); // 깨진 돌 모양(shards.css 와 같은 결)
     c.fillStyle = '#fff'; c.font = '800 68px "Asta Sans", Inter, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('집 가기', 192, 76);
   }), transparent: true, depthWrite: false, toneMapped: false, fog: false }));
   tag.scale.set(1.2, 0.45, 1); g.add(tag);
