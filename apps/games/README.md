@@ -54,18 +54,18 @@ The fever gauge fills with good contacts and points. When full, the next spike i
 Records, analytics and settings are stored in the browser (`localStorage`).
 
 ### Village (`village/`)
-A 3D village builder in a single HTML file (three.js 0.160, bundled). Walk around a small village, farm, mine, trade and craft. Built from the Vite + TypeScript project in `village/source/` (`npm ci && npm run build:single`, then copy `dist-single/red-border-village.html` to `village/index.html`; `npm test` runs the rules tests).
+A low-poly island village in a single HTML file (three.js 0.160, bundled): a lobby laid out like the EP World lobby, then a walk around the island. Everything is flat-shaded geometry with plain colours (no textures). Built from the Vite + TypeScript project in `village/source/` (`npm ci && npm run build:single`, then copy `dist-single/village.html` to `village/index.html` and delete `dist-single/`; `npm test` runs the tests).
 
-- Buildings: market (buy and sell), armory (weapons and armour), workshop (craft items: limestone + clay = cement, sand + gravel + cement = concrete, and more), realty (build and expand), storage box, farm (13 crops), mine (10 ores and materials), factory.
-- Farms and mines have 8 work slots; workers produce over time and you collect from the centre mat.
-- Progress is saved in the browser (`localStorage`).
+- Lobby: 3D EUNUPARK / VILLAGE signs, name, character editor (8 hairstyles, 4 hats, hair and clothes colours), Enter. `?enter` skips it.
+- Island: fountain square, seven houses, windmill hill, pond with ducks, pier, campfire, sheep.
+- Code: `src/main.ts` (lobby, controls, camera), `src/low/` (`kit` flat-shaded builder, `land` island shape and collisions, `village` scene, `person` character, `title` signs, `letters` made by `scripts/make-letters.py`).
+- **Set aside for now**: shops, mines, farms, production, crafting and building your own land. The code is kept in `src/main-full.ts`, `src/core/` and `src/three/` but is not bundled, and old saves (`red-border-village-*` in `localStorage`) are not touched.
 
 | Input | Action |
 |---|---|
-| WASD / arrows, or click a tile | Move |
-| Space / Enter | Enter the building in front of you |
-| Tab, 1 to 5 | Switch item bar, pick a slot |
-| Esc | Close |
+| WASD / arrows (Shift runs), or drag the left side on a phone | Move |
+| Drag, wheel | Look around, zoom |
+| Space, or the jump button | Jump |
 
 ### Tribe to Nation (`tribe/`)
 Survive from the Stone Age and grow a tribe into a nation. A 3D game in a single HTML file with Three.js r160 (bundled in `tribe/vendor/`, no CDN), drawn as a 3D game that looks like a flat storybook: unlit colours (sky #9FC5E8, field and tree crowns #166F3C, tiger #E69138, spear and trunks #603F24, apples #CC0000), no outlines, soft cut-out drop shadows, white round people with black afros, a cute orange tiger whose head always turns to you, and apple trees. Only the opening is built so far.

@@ -2,14 +2,37 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#4f9fe0" />
+  <title>Village · EP Games</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg" vite-ignore />
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png" vite-ignore />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <title>Red Border Village</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Asta+Sans:wght@400;600;800&family=Outfit:wght@900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../wae/wae.css" vite-ignore />
 </head>
-<body>
-  <div id="app"></div>
+<body class="boot">
+  <canvas id="view" aria-label="Village"></canvas>
+  <div id="tag" hidden></div>
+  <header id="bar">
+    <a class="w-logo" href="../" aria-label="EP Games"><span class="w-logo-name">Games</span></a>
+    <span id="barR"><button class="w-icon-btn" id="toLobby" type="button" title="로비" aria-label="로비"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 20H5V4h4M15 8l4 4-4 4M19 12H10"/></svg></button></span>
+  </header>
+  <main id="lobby">
+    <h1>EUNUPARK VILLAGE</h1>
+    <form id="lbForm">
+      <label class="lb-name"><input id="lbName" maxlength="16" placeholder="이름 입력" aria-label="이름" autocomplete="off" spellcheck="false" enterkeyhint="go" /></label>
+      <div class="lb-acts"><button class="lb-btn" id="lbLook" type="button">캐릭터 수정</button><button class="lb-btn go" id="lbGo" type="submit">입장</button></div>
+    </form>
+    <section id="lbEdit" aria-label="캐릭터 수정" hidden>
+      <div class="lk-head"><button class="lk-back" id="lkBack" type="button" title="뒤로" aria-label="뒤로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div>
+      <div id="lkBody"></div>
+    </section>
+  </main>
+  <div id="stick" hidden><i></i></div>
+  <button id="jump" type="button" aria-label="점프" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 14l6-6 6 6"/></svg></button>
+  <div id="load" role="status"><i></i></div>
   <script type="module" src="./src/main.ts"></script>
 </body>
 </html>

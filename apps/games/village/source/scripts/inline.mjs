@@ -1,4 +1,4 @@
-// Inlines the single JS bundle + CSS into dist-single/red-border-village.html (one file, runs offline except web font)
+// Inlines the single JS bundle + CSS into dist-single/village.html (one file, runs offline except web font)
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 const dir = 'dist-single';
 let html = readFileSync(`${dir}/index.html`, 'utf8');
@@ -11,8 +11,8 @@ for (const f of assets.filter((a) => a.endsWith('.js'))) {
   const js = readFileSync(`${dir}/assets/${f}`, 'utf8').replace(/<\/script/g, '<\\/script').replace(/\uFFFD/g, '\\uFFFD');
   html = html.replace(new RegExp(`<script type="module" crossorigin src="[^"]*${f}"></script>`), () => `<script type="module">${js}</script>`);
 }
-writeFileSync(`${dir}/red-border-village.html`, html);
-console.log('wrote', `${dir}/red-border-village.html`, (html.length / 1024).toFixed(0) + ' KB');
+writeFileSync(`${dir}/village.html`, html);
+console.log('wrote', `${dir}/village.html`, (html.length / 1024).toFixed(0) + ' KB');
 
 // content-only variant (no doctype/html/head/body wrappers) for hosts that wrap the page themselves
 const body = html
@@ -22,5 +22,5 @@ const body = html
   .replace(/<\/?body>/gi, '')
   .replace(/<meta charset[^>]*>/i, '')
   .replace(/<meta name="viewport"[^>]*>/i, '');
-writeFileSync(`${dir}/red-border-village-embed.html`, body.trim() + '\n');
-console.log('wrote', `${dir}/red-border-village-embed.html`);
+writeFileSync(`${dir}/village-embed.html`, body.trim() + '\n');
+console.log('wrote', `${dir}/village-embed.html`);
