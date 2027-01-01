@@ -1327,7 +1327,7 @@ service cloud.firestore {
     }
 
     // ===== village (Games Village: village_players/{uid}·signals·chat·chat_log·visits) =====
-    // world 와 같은 방식(apps/games/village/source/src/net/store.js). look = 옷·머리 번호 여섯 자리. 스캔한 얼굴은 서버에 두지 않는다.
+    // world 와 같은 방식(apps/games/village/source/src/net/store.js). look = 옷·머리 번호 여섯 자리.
     function villagePlayerOk(d) {
       return d.keys().hasOnly(['sess', 'name', 'handle', 'photo', 'x', 'z', 'ry', 'look', 'ts'])
         && d.name is string && d.name.size() <= 80

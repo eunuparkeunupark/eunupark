@@ -54,17 +54,19 @@ The fever gauge fills with good contacts and points. When full, the next spike i
 Records, analytics and settings are stored in the browser (`localStorage`).
 
 ### Village (`village/`)
-A low-poly village on an island in the sky in a single HTML file (three.js 0.160, bundled): a lobby laid out like the EP World lobby, then a walk around the island. Everything is flat-shaded geometry with plain colours (no textures). Built from the Vite + TypeScript project in `village/source/` (`npm ci && npm run build:single`, then copy `dist-single/village.html` to `village/index.html` and delete `dist-single/`; `npm test` runs the tests).
+A low-poly village on an island in the sky in a single HTML file (three.js 0.160, bundled): a lobby laid out like the EP World lobby, then a walk around the island. Everything is flat-shaded geometry with plain colours (no textures apart from the name boards). Built from the Vite + TypeScript project in `village/source/` (`npm ci && npm run build:single`, then copy `dist-single/village.html` to `village/index.html` and delete `dist-single/`; `npm test` runs the tests).
 
-- Lobby: 3D EUNUPARK / VILLAGE signs, name, character editor (8 hairstyles, 4 hats, gingham overalls or a T-shirt, colours), Enter. `?enter` skips it.
-- Character: two heads tall, a simple body with sleeved arms and mitten hands, and a handsome square-jawed face (`face.ts`). Skin is smooth (landmarks, subdivided), but jaw line, chin, cheekbones, brow ridge and nose bridge keep crisp edges (creases). Narrow hooded eyes under low straight brows. Only the village itself is faceted.
-- Island: fountain square, twelve houses, windmill hill, pond with ducks, campfire, sheep. Around it there is nothing, just air: walk off the cliff and you fall, then drop back into the square.
+- Lobby: 3D EUNUPARK / VILLAGE signs, name, character editor (20 hairstyles in `hair.ts`, 4 hats, T-shirt or gingham overalls, colours; you start in a white T-shirt, black trousers and a lined-up buzz cut), Enter. `?enter` skips it.
+- Character: two heads tall, a simple body with sleeved arms and mitten hands, and a handsome square-jawed face cut in flat facets like the rest of the village (`face.ts`).
+- Island: fountain square, town hall, homes, windmill hill, pond with ducks, campfire, sheep. Around it there is nothing, just air: walk off the cliff and you fall, then drop back into the square.
 - People (from EP World): signed in, everyone is on the same island with voice, chat, speech bubbles, name tags and report/block. Without signing in you walk alone. Outside `*.eunupark.com` tabs of one browser meet each other (`?name=`, `?solo`). Needs the `village_*` Firestore rules and `village_rt` Realtime Database rules to be published.
-- Face scan: character editor → 얼굴 → the camera looks at you from the front and both sides and builds a 3D head you wear. Everything runs on the device; the head is kept in `localStorage` and handed to people on the island while you wear it.
+- Places (`places.ts`): shop, workshop, estate agency, armoury, storehouse, factory, farm. Only the shop is open; the others are buildings for now.
+- Mine (`mine.ts`): a mountain on the north headland with a cavern inside. Stone, coal, copper, iron and gold veins: hold the button (or click) to swing, a broken vein grows back after 25 to 90 s. What you dig is yours alone; others see you swing. Needs a pickaxe.
+- Shop (`play/store.ts`, rules in `play/bag.ts`): three pickaxes from the baby pickaxe (30 of the 50 coins you start with), bigger bags, sells ore. Kept in `localStorage` as `village.bag`.
 - Keys: WASD, Space jump, Shift sit / lie down, Tab view, M mic, Enter chat, E emotes, R dances, C photo, I settings, F full screen.
-- Code also in `src/face/` (scan, 3D head), `src/net/` (session, store, P2P, faces), `src/play/` (moves, people, HUD, sounds, settings) and `voice/` (audio worklets, loaded at run time).
+- Code also in `src/net/` (session, store, P2P), `src/play/` (moves, people, HUD, shop, sounds, settings) and `voice/` (audio worklets, loaded at run time).
 - Code: `src/main.ts` (lobby, controls, camera), `src/low/` (`kit` flat-shaded builder, `land` island shape and collisions, `village` scene, `person` and `face` character, `title` signs, `letters` made by `scripts/make-letters.py`).
-- **Set aside for now**: shops, mines, farms, production, crafting and building your own land. The code is kept in `src/main-full.ts`, `src/core/` and `src/three/` but is not bundled, and old saves (`red-border-village-*` in `localStorage`) are not touched.
+- **Set aside for now**: production (factories, crops, workers), crafting and building your own land. The code is kept in `src/main-full.ts`, `src/core/` and `src/three/` but is not bundled, and old saves (`red-border-village-*` in `localStorage`) are not touched.
 
 | Input | Action |
 |---|---|

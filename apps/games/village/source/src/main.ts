@@ -1,22 +1,23 @@
-// Village: a low-poly lobby and an island in the sky to walk around.
-// The old management game (shops, mines, production) is set aside in main-full.ts; its saves are never touched.
+// Village: a low-poly lobby and an island in the sky to walk around, with a shop and a mine you dig in yourself.
+// The old management game (buying land, production) is set aside in main-full.ts; its saves are never touched.
 import * as THREE from 'three';
 import './low/ui.css';
 import { damp, clamp } from './low/kit';
-import { PLAZA, canStand, edge, floor, ground } from './low/land';
-import { cleanFace, type FaceData } from './face/build';
-import { scanFace } from './face/scan';
-import { HAIRS, HAIR_COLORS, HATS, MY_HAIR, PANTS, TOPS, WEARS, cleanLook, makePerson, packLook, type Look } from './low/person';
+import { HOUSES, MINE, PLAZA, canStand, edge, floor, ground } from './low/land';
+import { ORES } from './low/mine';
+import { doorOf } from './low/places';
+import { HAIRS, HAIR_COLORS, HATS, PANTS, TOPS, WEARS, makePerson, packLook, savedLook, type Look } from './low/person';
 import { makeTitle } from './low/title';
 import { buildVillage, type Seat } from './low/village';
-import { faceId, faceMail } from './net/faces';
 import { createNet } from './net/net.js';
 import { openSession, type Session } from './net/session';
 import { makeList, makeMap, makePhoto, makeSettings, makeWheel, panel } from './play/hud';
-import { MOVES } from './play/moves';
+import { PICKS, loadBag, put, room } from './play/bag';
+import { HIT_AT, MOVES } from './play/moves';
 import { makePeople } from './play/people';
 import { onPrefs, prefs } from './play/prefs';
 import { sound } from './play/sound';
+import { makeStore } from './play/store';
 import { createChat } from '../../../../world/js/chat.js';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -24,9 +25,9 @@ const mem = { get: (k: string) => { try { return localStorage.getItem(k); } catc
 const canvas = $<HTMLCanvasElement>('view'), nameIn = $<HTMLInputElement>('lbName'), lobby = $('lobby'), edit = $('lbEdit'), tag = $('tag'), stick = $('stick'), jump = $('jump');
 const touch = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-let look: Look = cleanLook((() => { try { return JSON.parse(mem.get('village.look') ?? 'null'); } catch { return null; } })());
-let face: FaceData | null = cleanFace((() => { try { return JSON.parse(mem.get('village.face') ?? 'null'); } catch { return null; } })()), faceOn = mem.get('village.faceOn') !== '0';
-const worn = () => (faceOn ? face : null);
+let look: Look = savedLook((() => { try { return JSON.parse(mem.get('village.look') ?? 'null'); } catch { return null; } })());
+// the face scan is gone: whatever it left in this browser goes too
+try { localStorage.removeItem('village.face'); localStorage.removeItem('village.faceOn'); } catch { /* private window */ }
 nameIn.value = (mem.get('village.name') ?? '').slice(0, 16);
 let noteT = 0;
 const note = (t: string) => { const n = $('note'); n.textContent = t; n.classList.add('on'); clearTimeout(noteT); noteT = window.setTimeout(() => n.classList.remove('on'), 3200); };
@@ -37,7 +38,7 @@ import(/* @vite-ignore */ new URL('../wae/wae-fullscreen.js', location.href).hre
 function start() {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  const V = buildVillage({ light: touch }), cam = new THREE.PerspectiveCamera(40, 1, 0.2, 600), me = makePerson(look, worn());
+  const V = buildVillage({ light: touch }), cam = new THREE.PerspectiveCamera(40, 1, 0.2, 600), me = makePerson(look);
   V.scene.add(me.root, cam);
   const title = makeTitle(); cam.add(title.mesh);
 
@@ -70,15 +71,12 @@ function start() {
   // ---------- everyone else (EP World's people, voice and chat) ----------
   const people = makePeople(V.scene, $('tags')), list = makeList({ report: (uid, name) => S.store?.safety.open({ target: uid, name }) }), map = makeMap();
   let S: Session = { store: null, name: '', login: null }, net: any = null, chat: any = null, bad = false, wantMic = false, known: Set<string> | null = null, joined = 0;
-  const mine = () => { const f = worn(); return f ? { id: faceId(f), face: f } : null; };
-  let my = mine(); const mail = faceMail((uid, m) => !!net?.send(uid, m), () => my);
   const hear = (uid: string, m: any) => {
-    if (m?.t === 'face' || m?.t === 'face?') mail.on(uid, m);
-    else if (m?.t === 'snap') { const r = net?.remote.get(uid); if (r) { const d = Math.hypot(r.x - P.x, r.z - P.z); if (d < 20) sound.shutter(d / 20); } }
+    if (m?.t === 'snap') { const r = net?.remote.get(uid); if (r) { const d = Math.hypot(r.x - P.x, r.z - P.z); if (d < 20) sound.shutter(d / 20); } }
   };
   const join = () => {
     if (net || mode !== 'play' || !S.store) return; S.store.me.name = nameIn.value.trim() || S.name; known = null; joined = performance.now();
-    net = createNet({ store: S.store, getState: () => ({ x: P.x, y: P.y, z: P.z, ry: P.ry, moving: P.speed > 0.3, air: P.air, act: act?.k ?? null, since: act ? clock - act.at : 0, look: packLook(look), face: my?.id ?? null }), onChange: () => {}, onMessage: hear });
+    net = createNet({ store: S.store, getState: () => ({ x: P.x, y: P.y, z: P.z, ry: P.ry, moving: P.speed > 0.3, air: P.air, act: act?.k ?? null, since: act ? clock - act.at : 0, look: packLook(look) }), onChange: () => {}, onMessage: hear });
     net.setAudio({ voice: prefs.voice, micVol: prefs.mic, micId: prefs.micId, nr: prefs.nr }); document.body.classList.add('net'); S.store.visitStart(S.store.me.name);
     chat ??= createChat({ root: $('chat'), store: S.store, onNew: (m: any) => { if (mode !== 'play') return; people.say(m.uid, String(m.text)); if (m.uid !== S.store.me.uid) sound.pop(); }, onSay: undefined, onCommand: undefined, onLog: undefined, onClose: () => relock() });
     if (wantMic) mic(true);
@@ -123,14 +121,39 @@ function start() {
   $('sit').addEventListener('pointerdown', (e) => { e.preventDefault(); sit(); });
   $('bar').addEventListener('click', (e) => { if (mode === 'play') (e.target as HTMLElement).closest('button')?.blur(); });
 
+  // ---------- the shop and the mine: one button for whatever is in front of me ----------
+  const own = loadBag(), use = $('use'), SHOP = doorOf('shop', HOUSES, 0, 1.6); let using = false, struck = false, at: 'shop' | 'vein' | null = null, vein: ReturnType<typeof V.mine.near> = null, told = -9;
+  const store = makeStore(own, { closed: relock, changed: () => hold() });
+  /** the pickaxe is in hand round the mine */
+  const hold = () => me.tool(mode === 'play' && own.pick && (Math.hypot(P.x - MINE.x, P.z - MINE.z) < MINE.r + 8 || act?.k.startsWith('mine')) ? own.pick : 0);
+  const clerk = makePerson({ wear: 1, hair: 4, hc: 1, hat: 0, top: 0, pants: 1 }), stand = doorOf('shop', HOUSES, -0.95, 0.75); V.scene.add(clerk.root); clerk.root.rotation.y = stand.ry; clerk.root.position.set(stand.x, ground(stand.x, stand.z), stand.z); V.walls.add({ x: stand.x, z: stand.z, r: 0.3, h: 1.6 });
+  const look1 = () => {
+    const v = mode === 'play' && !panel.open && !act?.seat ? V.mine.near(P.x, P.z, P.ry) : null, s = mode === 'play' && !panel.open && !v && Math.hypot(P.x - SHOP.x, P.z - SHOP.z) < 3.4, now = v ? 'vein' : s ? 'shop' : null; vein = v;
+    const text = v ? ORES[v.kind].name + ' 캐기' : s ? '상점 열기' : ''; if (use.textContent !== text) use.textContent = text; if (now !== at) { at = now; use.hidden = !at; document.body.classList.toggle('using', !!at); } hold();
+  };
+  const say1 = (t: string) => { if (clock - told > 2.5) { told = clock; note(t); } };
+  const press = () => {
+    if (mode !== 'play' || P.air) return; if (at === 'shop') { using = false; openPanel(() => store.open()); return; } if (!vein || act?.k.startsWith('mine')) return;
+    if (!own.pick) { using = false; say1('곡괭이가 없어요. 광장 옆 상점에서 살 수 있어요'); return; } if (!room(own)) { using = false; say1('가방이 가득 찼어요. 상점에서 팔 수 있어요'); return; }
+    P.ry = Math.atan2(vein.x - P.x, vein.z - P.z); doAct('mine' + own.pick); struck = false; hold();
+  };
+  /** the blow lands part-way through the swing */
+  const mining = () => {
+    if (!act?.k.startsWith('mine')) { if (using) press(); return; } if (struck || clock - act.at < HIT_AT) return; struck = true; const v = V.mine.near(P.x, P.z, P.ry); if (!v) return;
+    if (V.mine.hit(v, PICKS[own.pick - 1].power, P)) { const n = put(own, v.kind, ORES[v.kind].n); sound.crack(); people.pop(cam, v.x, v.y + 1.5, v.z, `${ORES[v.kind].name} +${n}`); store.after(); } else sound.pick();
+  };
+  use.addEventListener('pointerdown', (e) => { e.preventDefault(); using = at === 'vein'; press(); }); use.addEventListener('click', (e) => { if (!e.detail) press(); });
+  for (const k of ['pointerup', 'pointercancel', 'blur']) addEventListener(k, () => { using = false; });
+
   // ---------- lobby ----------
   const enter = () => {
     mem.set('village.name', nameIn.value.trim()); tag.textContent = nameIn.value.trim(); tag.hidden = !tag.textContent;
     nameIn.blur(); setEdit(false); mode = 'play'; document.body.classList.add('play'); title.mesh.visible = false;
     P.ry = spin; spin = spinV = 0; eye = 0; lens(); view.yaw = 0; view.pitch = 0.3; view.dist = back = size.h > size.w ? 9 : 7; glide(); canvas.focus(); join();
+    if (!own.pick) note('앞쪽 상점에서 아기 곡괭이를 사면 산속 광산에서 캘 수 있어요');
   };
   const toLobby = () => {
-    act = null; panel.close(); part(); if (locked()) document.exitPointerLock(); eye = 0;
+    act = null; using = false; panel.close(); part(); if (locked()) document.exitPointerLock(); eye = 0;
     mode = 'lobby'; lens(); document.body.classList.remove('play'); title.mesh.visible = true; keys.clear(); dropStick();
     Object.assign(P, { ...HOME, y: floor(HOME.x, HOME.z), vy: 0, air: false, ry: 0, speed: 0 }); blend = 1;
   };
@@ -145,8 +168,7 @@ function start() {
   // ---------- wardrobe ----------
   const shots = new Map<string, string>();
   const shot = (l: Look, key: string, done: (url: string) => void) => {
-    const f = worn(), had = shots.get((key += f ? faceId(f) : '')); if (had) { done(had); return; }
-    const who = makePerson(l); if (f) who.set(l, f, () => snap(who, key, done)); else snap(who, key, done);
+    const had = shots.get(key); if (had) done(had); else snap(makePerson(l), key, done);
   };
   const snap = (who: ReturnType<typeof makePerson>, key: string, done: (url: string) => void) => {
     const N = 168, rt = new THREE.WebGLRenderTarget(N, N, { samples: 4 }), sc = new THREE.Scene(), c = new THREE.PerspectiveCamera(26, 1, 0.1, 20); rt.texture.colorSpace = THREE.SRGBColorSpace;
@@ -162,25 +184,16 @@ function start() {
   const SECTIONS: { key: keyof Look; name: string; cards?: string[]; colors?: string[] }[] = [
     { key: 'hair', name: '머리', cards: HAIRS }, { key: 'hc', name: '머리색', colors: HAIR_COLORS }, { key: 'hat', name: '모자', cards: HATS }, { key: 'wear', name: '옷', cards: WEARS }, { key: 'top', name: '상의 색', colors: TOPS }, { key: 'pants', name: '하의 색', colors: PANTS },
   ];
-  const save = () => { mem.set('village.look', JSON.stringify(look)); mem.set('village.faceOn', faceOn ? '1' : '0'); my = mine(); me.set(look, worn()); buildEditor(); };
-  const scan = async () => {
-    const f = await scanFace(); if (!f) return; face = f; faceOn = true; if (!look.hair || look.hc === MY_HAIR) look = { ...look, hair: f.hair }; look = { ...look, hc: MY_HAIR, hat: 0 };
-    mem.set('village.face', JSON.stringify(f)); save(); if (mem.get('village.face') !== JSON.stringify(f)) note('이 브라우저에는 저장되지 않아서 새로고침하면 사라져요');
-  };
   const buildEditor = () => {
     const box = $('lkBody'), at = box.scrollTop; box.replaceChildren();
-    const fh = document.createElement('h2'), fb = document.createElement('div'), act2 = document.createElement('div'); fh.textContent = '얼굴'; fb.className = 'lk-face'; act2.className = 'do'; box.append(fh, fb);
-    for (const [on, n] of [[false, '기본'], [true, '내 얼굴']] as [boolean, string][]) { if (on && !face) continue; const b = document.createElement('button'), im = new Image(), is = on === !!worn(), was = faceOn; b.type = 'button'; b.className = 'lk-card' + (is ? ' on' : ''); b.setAttribute('aria-pressed', String(is)); im.alt = ''; faceOn = on; shot({ ...look, hc: !on && look.hc === MY_HAIR ? 0 : look.hc, hat: 0 }, 'face' + JSON.stringify(look), (u) => { im.src = u; }); faceOn = was; b.append(im, n); b.addEventListener('click', () => { faceOn = on; save(); }); fb.append(b); }
-    const go = document.createElement('button'); go.type = 'button'; go.className = 'w-btn w-primary'; go.id = 'lkScan'; go.textContent = face ? '다시 스캔' : '내 얼굴 스캔'; go.addEventListener('click', scan); act2.append(go);
-    if (face) { const x = document.createElement('button'); x.type = 'button'; x.className = 'w-btn'; x.textContent = '스캔 지우기'; x.addEventListener('click', () => { face = null; if (look.hc === MY_HAIR) look = { ...look, hc: 0 }; try { localStorage.removeItem('village.face'); } catch { /* private window */ } save(); }); act2.append(x); } fb.append(act2);
     for (const s of SECTIONS) {
       const h = document.createElement('h2'), list = document.createElement('div'); h.textContent = s.name; list.className = s.cards ? 'lk-grid' : 'lk-chips'; box.append(h, list);
-      (s.cards ?? (s.key === 'hc' && face ? [...HAIR_COLORS, face.hc] : s.colors!)).forEach((v, i) => {
+      (s.cards ?? s.colors!).forEach((v, i) => {
         const b = document.createElement('button'), on = look[s.key] === i; b.type = 'button'; b.className = (s.cards ? 'lk-card' : 'lk-chip') + (on ? ' on' : ''); b.setAttribute('aria-pressed', String(on));
         if (s.cards) {
           const l: Look = s.key === 'hair' ? { ...look, hair: i, hat: 0 } : { ...look, [s.key]: i }, im = new Image(); im.alt = ''; shot(l, s.key + JSON.stringify(l), (u) => { im.src = u; }); b.append(im, v);
         } else { b.style.setProperty('--c', v); b.setAttribute('aria-label', `${s.name} ${i + 1}`); }
-        b.addEventListener('click', () => { look = { ...look, [s.key]: i }; me.set(look, worn()); mem.set('village.look', JSON.stringify(look)); buildEditor(); (($('lkBody').querySelectorAll('.lk-grid,.lk-chips')[SECTIONS.indexOf(s)]).children[i] as HTMLElement).focus({ preventScroll: true }); });
+        b.addEventListener('click', () => { look = { ...look, [s.key]: i }; me.set(look); mem.set('village.look', JSON.stringify({ ...look, v: 2 })); buildEditor(); (($('lkBody').querySelectorAll('.lk-grid,.lk-chips')[SECTIONS.indexOf(s)]).children[i] as HTMLElement).focus({ preventScroll: true }); });
         list.append(b);
       });
     }
@@ -217,6 +230,7 @@ function start() {
     if (document.activeElement instanceof HTMLElement && document.activeElement !== canvas) document.activeElement.blur();
     canvas.setPointerCapture(e.pointerId);
     if (mode === 'play' && e.pointerType !== 'mouse' && joy.id < 0 && e.clientX < size.w * 0.45) { Object.assign(joy, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 }); stick.hidden = false; stick.style.left = e.clientX + 'px'; stick.style.top = e.clientY + 'px'; (stick.firstElementChild as HTMLElement).style.translate = '0 0'; return; }
+    if (mode === 'play' && e.pointerType === 'mouse' && e.button === 0 && at) { using = at === 'vein'; press(); if (panel.open) return; }
     if (mode === 'play' && e.pointerType === 'mouse' && !locked()) lock();
     if (drag.id < 0) Object.assign(drag, { id: e.pointerId, x: e.clientX, y: e.clientY });
   });
@@ -278,7 +292,7 @@ function start() {
     if (mode === 'play') walk(dt); else if (drag.id < 0) { spin += spinV * dt; spinV *= Math.exp(-3 * dt); if (Math.abs(spinV) < 0.3) { spin = Math.atan2(Math.sin(spin), Math.cos(spin)); spin *= Math.exp(-1.2 * dt); } }
     me.root.position.set(P.x, P.y, P.z); me.root.rotation.y = mode === 'play' ? P.ry : spin; me.pose(t, mode === 'play' ? P.speed : 0, P.air, dt, act?.k, act ? t - act.at : 0); me.blink(t); me.talk(net?.level ?? 0, dt); if (mode === 'play' && eye === 2 && !falling) me.inside(view.pitch);
     if (act?.k === 'clap') { const n = Math.floor((t - act.at) / 0.26); if (n !== claps) { claps = n; sound.clap(); } }
-    V.update(t, dt, P);
+    V.update(t, dt, P); if (mode === 'play') mining(); look1(); clerk.pose(t, 0, false, dt, Math.hypot(P.x - stand.x, P.z - stand.z) < 7 && t % 7 < 2.4 && mode === 'play' ? 'hello' : null, t % 7); clerk.blink(t + 1.7);
     if (mode === 'play') playCam(dt); else lobbyCam(t);
     look0.position.copy(want); look0.up.set(0, 1, 0); q.setFromRotationMatrix(new THREE.Matrix4().lookAt(want, aim, look0.up));
     if (blend < 1) { blend = Math.min(1, blend + dt / 0.9); const k = blend * blend * (3 - 2 * blend); cam.position.lerpVectors(from.p, want, k); cam.quaternion.slerpQuaternions(from.q, q, k); } else { cam.position.copy(want); cam.quaternion.copy(q); }
@@ -286,7 +300,7 @@ function start() {
     shift += ((editing ? 1 : 0) - shift) * (calm.matches ? 1 : damp(9, dt));
     if (shift > 0.002) { const tall = size.h > size.w; cam.setViewOffset(size.w, size.h, tall ? 0 : size.w * 0.21 * shift, tall ? size.h * 0.26 * shift : 0, size.w, size.h); } else if (cam.view?.enabled) cam.clearViewOffset();
     if (title.mesh.visible) { title.mesh.rotation.set(calm.matches ? 0 : Math.sin(t * 0.8) * 0.02, calm.matches ? 0 : Math.sin(t * 0.55) * 0.07, 0); }
-    if (net) { cam.updateMatrixWorld(); people.update(net, mail, t, dt, cam, P); net.mixAudio(P.x, P.z); if (t > rollT) { rollT = t + 0.5; roll(); } }
+    if (net) { cam.updateMatrixWorld(); people.update(net, t, dt, cam, P); net.mixAudio(P.x, P.z); if (t > rollT) { rollT = t + 0.5; roll(); } }
     renderer.render(V.scene, cam);
     if (mode === 'play') { map(P, view.yaw, people.all.values()); people.bubbles(cam, (u) => { const o = u === S.store?.me.uid ? (eye === 2 ? null : P) : people.all.get(u); return o ? { x: o.x, y: o.y + (o === P ? 1.95 : 1.78), z: o.z } : null; }); }
     if (mode === 'play' && !tag.hidden) {
@@ -299,7 +313,7 @@ function start() {
   renderer.setAnimationLoop((now: number) => { const dt = clamp((now - last) / 1000, 0, 0.05); last = now; frame(now / 1000, dt); if (document.body.classList.contains('boot')) document.body.classList.remove('boot'); });
   document.fonts?.ready.then(resize);
   if (new URLSearchParams(location.search).has('enter')) { enter(); blend = 1; }
-  (window as unknown as Record<string, unknown>).village = { P, view, me, enter, toLobby, setEdit, renderer, people, doAct, sit, nextView, get act() { return act; }, get eye() { return eye; }, get net() { return net; }, get face() { return worn(); }, get safety() { return S.store?.safety; }, get mode() { return mode; }, get look() { return look; } };
+  (window as unknown as Record<string, unknown>).village = { P, view, me, enter, toLobby, setEdit, renderer, people, doAct, sit, nextView, get act() { return act; }, get eye() { return eye; }, get net() { return net; }, get safety() { return S.store?.safety; }, get mode() { return mode; }, own, press, mine: V.mine, store, cam, sun: V.sun, get look() { return look; } };
 }
 
 canvas.tabIndex = -1;

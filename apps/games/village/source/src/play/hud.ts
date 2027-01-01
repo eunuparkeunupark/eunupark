@@ -1,5 +1,5 @@
 // Everything on top of the 3D view: who is here, the emote/dance wheel, settings, photo, little map.
-import { HOUSES, MILL, PATHS, PLAZA, POND, edge, faceSquare } from '../low/land';
+import { HOUSES, MILL, MINE, PATHS, PLAZA, POND, edge, faceSquare } from '../low/land';
 import { DANCES, EMOTES, type Move } from './moves';
 import { prefs, setPref, type Prefs } from './prefs';
 import { sound } from './sound';
@@ -79,12 +79,13 @@ export function makeList(o: { report: (uid: string, name: string) => void }) {
 
 // ---------- little map: you in the middle, looking up ----------
 export function makeMap() {
-  const cv = $<HTMLCanvasElement>('map'), D = 2, W = 168, S = 2.6, N = 124; cv.width = cv.height = W * D; const g = cv.getContext('2d')!;
+  const cv = $<HTMLCanvasElement>('map'), D = 2, W = 168, S = 2.6, N = 180; cv.width = cv.height = W * D; const g = cv.getContext('2d')!;
   const bg = document.createElement('canvas'); bg.width = bg.height = N * S * D; const b = bg.getContext('2d')!; b.scale(S * D, S * D); b.translate(N / 2, N / 2);
-  b.beginPath(); for (let i = 0; i <= 120; i++) { const a = (i / 120) * Math.PI * 2, x = Math.cos(a), z = Math.sin(a), r = 1 / edge(x, z); b.lineTo(x * r, z * r); } b.fillStyle = '#9fd07e'; b.fill();
+  b.beginPath(); for (let i = 0; i <= 200; i++) { const a = (i / 200) * Math.PI * 2, x = Math.cos(a), z = Math.sin(a), r = 1 / edge(x, z); b.lineTo(x * r, z * r); } b.fillStyle = '#9fd07e'; b.fill();
   b.strokeStyle = '#e2cf9f'; b.lineWidth = 2.6; b.lineCap = b.lineJoin = 'round'; for (const p of PATHS) { b.beginPath(); p.forEach(([x, z]) => b.lineTo(x, z)); b.stroke(); }
   const dot = (x: number, z: number, r: number, c: string) => { b.beginPath(); b.arc(x, z, r, 0, 7); b.fillStyle = c; b.fill(); }; dot(0, 0, PLAZA, '#eadfc4'); dot(0, 0, 3.3, '#7fd2e6'); dot(POND.x, POND.z, POND.r, '#7fd2e6'); dot(MILL.x, MILL.z, 2.6, '#f4ead8');
   for (const h of HOUSES) { b.save(); b.translate(h.x, h.z); b.rotate(-faceSquare(h.x, h.z)); b.fillStyle = h.roof; b.fillRect(-h.w / 2, -h.d / 2, h.w, h.d); b.restore(); }
+  dot(MINE.x, MINE.z, MINE.r, '#8f877e'); dot(MINE.x + 1, MINE.z - 1, MINE.r * 0.58, '#b9b2a8'); dot(MINE.x + 1.5, MINE.z - 1.5, MINE.r * 0.26, '#f3f6f8'); b.fillStyle = '#3b2a1d'; b.fillRect(MINE.x - 2.6, MINE.z + MINE.r - 3, 5.2, 4);
   return (me: { x: number; z: number }, yaw: number, others: Iterable<{ x: number; z: number }>) => {
     cv.hidden = !prefs.map; if (cv.hidden) return; const k = S * D; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W * D, W * D); g.translate((W * D) / 2, (W * D) / 2); g.rotate(yaw); g.translate(-me.x * k, -me.z * k); g.drawImage(bg, (-N / 2) * k, (-N / 2) * k);
     for (const o of others) { g.beginPath(); g.arc(o.x * k, o.z * k, 4 * D, 0, 7); g.fillStyle = '#16181d'; g.fill(); g.lineWidth = 2 * D; g.strokeStyle = '#fff'; g.stroke(); }

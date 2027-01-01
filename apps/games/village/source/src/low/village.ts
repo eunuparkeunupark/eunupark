@@ -1,20 +1,22 @@
-// The low-poly village on an island in the sky: nothing but air around it. No shops, mines or production.
+// The low-poly village on an island in the sky: nothing but air around it. Homes, the places (places.ts) and the mine (mine.ts).
 import * as THREE from 'three';
 import { FLAT, Lump, clamp, rng, smooth } from './kit';
-import { HOUSES, MILL, PLAZA, POND, PATHS, Walls, canStand, edge, faceSquare, ground, pathDist, type HouseDef } from './land';
+import { HOUSES, MILL, MINE, PLAZA, POND, PATHS, Walls, canStand, edge, faceSquare, ground, inMine, pathDist, type HouseDef } from './land';
+import { buildMine, caveTone } from './mine';
+import { DARK, ROCK, STONE, WOOD, roof, windowAt } from './parts';
+import { buildPlace } from './places';
 
 export const SKY = { top: '#4f9fe0', low: '#cfeaf6' };
-const GRASS = ['#7cb850', '#71ae49', '#88c159', '#68a445'], DIRT = '#d5b37c', ROCK = '#a39b8f';
-const WOOD = '#8a5f3b', DARK = '#6b472b', STONE = '#b9b3a8';
+const GRASS = ['#7cb850', '#71ae49', '#88c159', '#68a445'], DIRT = '#d5b37c';
 
 // ---------- ground ----------
 function makeGround() {
-  const L = new Lump(2), r = rng(5), step = 1.3, n = 102, half = (n * step) / 2, pts: (THREE.Vector3 | null)[] = [];
+  const L = new Lump(2), r = rng(5), step = 1.3, n = 116, z0 = -13, half = (n * step) / 2, pts: (THREE.Vector3 | null)[] = [];
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
-    let x = -half + i * step + (j % 2 ? step / 2 : 0) + (r() - 0.5) * step * 0.45, z = -half + j * step + (r() - 0.5) * step * 0.45;
-    const e = edge(x, z); // corners just past the edge are pulled back onto it, the rest is air
+    let x = -half + i * step + (j % 2 ? step / 2 : 0) + (r() - 0.5) * step * 0.45, z = z0 - half + j * step + (r() - 0.5) * step * 0.45;
+    const e = edge(x, z), out = Math.hypot(x, z) * (1 - 1 / e); // corners just past the edge are pulled back onto it, the rest is air
     if (e > 1) { x /= e; z /= e; }
-    pts.push((e - 1) * 57 > 2.1 ? null : new THREE.Vector3(x, ground(x, z), z));
+    pts.push(out > 2.1 ? null : new THREE.Vector3(x, ground(x, z), z));
   }
   const c = new THREE.Color(), mid = new THREE.Vector3(), N = new THREE.Vector3(), e1 = new THREE.Vector3(), rim = new Map<string, [THREE.Vector3, THREE.Vector3]>(), id = new Map<THREE.Vector3, number>();
   pts.forEach((p, i) => p && id.set(p, i));
@@ -29,6 +31,7 @@ function makeGround() {
     else if (pd < 1.25) c.set(DIRT);
     else if (N.y < 0.55) c.set(ROCK);
     else c.set(GRASS[Math.min(3, Math.floor((Math.sin(mid.x * 0.21) * Math.cos(mid.z * 0.18) * 0.5 + 0.5) * 3 + r() * 1.3))]);
+    if (inMine(mid.x, mid.z)) caveTone(mid.x, mid.y, mid.z, c.set('#7d7086'));
     c.multiplyScalar(0.96 + r() * 0.08); L.tri(a, b, d, c);
   };
   const w = n + 1;
@@ -56,30 +59,6 @@ function makeGround() {
 }
 
 // ---------- buildings ----------
-function roof(L: Lump, span: number, len: number, rise: number, color: string, r: () => number) {
-  const ang = Math.atan2(rise, span / 2), S = Math.hypot(rise, span / 2) + 0.55, rows = Math.max(3, Math.round(S / 0.75)), c = new THREE.Color();
-  for (const side of [-1, 1]) L.at({ rot: [0, 0, -side * ang] }, () => {
-    for (let i = 0; i < rows; i++) {
-      const cuts = 3 + Math.floor(r() * 3); let z = -len / 2;
-      for (let k = 0; k < cuts; k++) {
-        const w = k === cuts - 1 ? len / 2 - z : (len / cuts) * (0.8 + r() * 0.4);
-        c.set(color).multiplyScalar(0.9 + r() * 0.2);
-        L.box((S / rows) * 1.2, 0.13, w, c, { at: [side * ((i + 0.52) * (S / rows)), 0.16 + r() * 0.02, z + w / 2], rot: [0, 0, side * 0.11], tint: 0.02 });
-        z += w;
-      }
-    }
-  });
-  L.cyl(0.17, 0.17, len + 0.12, 6, new THREE.Color(color).multiplyScalar(0.72), { at: [0, 0.2, -len / 2 - 0.06], rot: [Math.PI / 2, 0, 0] });
-}
-function windowAt(L: Lump, x: number, y: number, z: number, ry: number, shutter: string, box: boolean) {
-  L.at({ at: [x, y, z], rot: [0, ry, 0] }, () => {
-    L.box(0.86, 0.96, 0.14, '#fbf7ee').box(0.68, 0.78, 0.1, '#8fd0ee', { at: [0, 0, 0.06], tint: 0.1 }).box(0.07, 0.78, 0.08, '#fbf7ee', { at: [0, 0, 0.1] }).box(0.68, 0.07, 0.06, '#fbf7ee', { at: [0, 0, 0.1] });
-    for (const s of [-1, 1]) L.box(0.32, 0.94, 0.1, shutter, { at: [s * 0.61, 0, 0.03] });
-    if (!box) return;
-    L.box(0.98, 0.22, 0.3, WOOD, { at: [0, -0.62, 0.16] });
-    ['#e5484d', '#f4c542', '#f2f0ea', '#e58fa5'].forEach((c, i) => L.ico(0.13, 0, '#5c9a41', { at: [-0.36 + i * 0.24, -0.47, 0.17], tint: 0.1 }).ico(0.085, 0, c, { at: [-0.36 + i * 0.24, -0.37, 0.2] }));
-  });
-}
 function house(L: Lump, h: HouseDef, r: () => number, smoke: THREE.Vector3[]) {
   const span = h.side ? h.d : h.w, len = h.side ? h.w : h.d, rise = span * 0.52, y0 = 0.34, top = y0 + h.h, ry = faceSquare(h.x, h.z), gy = ground(h.x, h.z);
   const beam = new THREE.Color(WOOD).multiplyScalar(0.85), sh = new THREE.Color(h.roof).multiplyScalar(0.85).getStyle();
@@ -147,10 +126,11 @@ export function tree(L: Lump, kind: number, s: number, r: () => number) {
       for (let i = 0; i < 3; i++) L.cyl(0.02, 1.25 - i * 0.3, 1.5 - i * 0.15, 7, c[i], { at: [0, 0.6 + i * 0.85, 0], rot: [0, i * 0.5, (r() - 0.5) * 0.06], tint: 0.07 });
       return;
     }
-    const top = ['#6fb04a', '', '#8cc152', '#f0a33c', '#f2a7bd', '#5b9e4a'][kind], dark = new THREE.Color(top).multiplyScalar(0.84), base = new THREE.Color(top), c = new THREE.Color();
+    const top = ['#6fb04a', '', '#8cc152', '#f0a33c', '#f2a7bd', '#5b9e4a', '#69ab48'][kind], dark = new THREE.Color(top).multiplyScalar(0.84), base = new THREE.Color(top), c = new THREE.Color();
     const leaf = (y: number) => c.copy(dark).lerp(base, clamp(y * 0.7 + 0.6, 0, 1));
     L.cyl(0.13, 0.24, 1.7, 6, WOOD, { at: [0, -0.2, 0], rot: [0, 0, (r() - 0.5) * 0.12] });
     if (kind === 2) { L.blob(1, 1, 0.1, leaf, { at: [0, 2.5, 0], s: [0.85, 1.5, 0.85] }); return; }
+    if (kind === 6) for (let i = 0; i < 9; i++) { const a = i * 2.4, y = 1.75 + (i % 4) * 0.33, d = 1.16 - Math.abs(y - 2.2) * 0.35; L.ico(0.13, 0, '#d8392f', { at: [Math.cos(a) * d + 0.05, y, Math.sin(a) * d], tint: 0.08 }); } // apples
     L.blob(1.15, 1, 0.13, leaf, { at: [0, 2.35, 0], s: [1, 0.86, 1] }).blob(0.78, 1, 0.13, leaf, { at: [0.72, 1.95, 0.28] }).blob(0.72, 1, 0.13, leaf, { at: [-0.66, 2.05, -0.3] }).blob(0.66, 1, 0.13, leaf, { at: [-0.1, 2.95, -0.25] });
   });
 }
@@ -197,12 +177,14 @@ export function buildVillage(opts: { light: boolean }) {
   scene.add(sun, sun.target, new THREE.HemisphereLight('#e9f3ff', '#c3c29a', 1.95));
   scene.add(makeGround());
 
-  const L = new Lump(40), seats: Seat[] = [];
+  const L = new Lump(40), seats: Seat[] = [], places = new THREE.Group(); scene.add(places);
   /** two places side by side; (x, z) is the middle of the seat, `out` how far it sits from there towards the front */
   const sitAt = (x: number, z: number, ry: number, top: number, out: number) => { for (const k of [-0.43, 0.43]) seats.push({ x: x + k * Math.cos(ry) + out * Math.sin(ry), z: z - k * Math.sin(ry) + out * Math.cos(ry), y: ground(x, z) + top, ry }); };
   plaza(L);
   L.at({ at: [0, ground(0, 0) + 0.05, 0] }, () => fountain(L)); walls.add({ x: 0, z: 0, r: 3.5, h: 1.2 });
-  for (const h of HOUSES) { house(L, h, r, smokeAt); walls.add({ x: h.x, z: h.z, w: h.w + 0.3, d: h.d + 0.3, ry: faceSquare(h.x, h.z), h: h.h + 2.4 }); }
+  const mine = buildMine(L, walls); scene.add(mine.group);
+  for (const h of HOUSES) if (h.place) buildPlace(L, h, r, { smoke: smokeAt, walls, group: places });
+  for (const h of HOUSES) if (!h.place) { house(L, h, r, smokeAt); walls.add({ x: h.x, z: h.z, w: h.w + 0.3, d: h.d + 0.3, ry: faceSquare(h.x, h.z), h: h.h + 2.4 }); }
 
   // windmill
   const my = ground(MILL.x, MILL.z), mry = Math.atan2(-MILL.x, -MILL.z), blades = new THREE.Group();
@@ -245,10 +227,11 @@ export function buildVillage(opts: { light: boolean }) {
   // plaza furniture
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + 0.39, x = Math.sin(a) * (PLAZA + 0.9), z = Math.cos(a) * (PLAZA + 0.9);
+    if (Math.hypot(x + 9.6, z + 7.8) < 4) continue; // the way to the shop's counter stays open
     if (i % 2) { lamp(L, x, z); walls.add({ x, z, r: 0.2, h: 3 }); } else { const k = PLAZA - 1.15, bx = Math.sin(a) * k, bz = Math.cos(a) * k; bench(L, bx, bz, a + Math.PI); sitAt(bx, bz, a + Math.PI, 0.6, 0.02); walls.add({ x: bx, z: bz, w: 1.8, d: 0.7, ry: a + Math.PI, h: 1 }); }
     for (const s of [-1, 1]) { const b = a + s * 0.17, px = Math.sin(b) * (PLAZA + 0.9), pz = Math.cos(b) * (PLAZA + 0.9); bush(L, px, pz, 0.8 + r() * 0.3, r() < 0.5 ? '#5f9f45' : '#4f9246'); walls.add({ x: px, z: pz, r: 0.5, h: 0.6 }); }
   }
-  for (const [x, z] of [[2.8, 19], [0.6, 28], [-12.5, -3], [13.5, 3.2], [-19.5, -12], [22, 8.8], [3, 41], [-23, 9.8], [24, -8.2], [10.2, -25], [-7, 30], [12, 33.8]]) { lamp(L, x, z); walls.add({ x, z, r: 0.2, h: 3 }); }
+  for (const [x, z] of [[2.8, 19], [0.6, 28], [-12.5, -3], [13.5, 3.2], [-19.5, -12], [22, 8.8], [3, 41], [-23, 9.8], [24, -8.2], [10.2, -25], [-7, 30], [12, 33.8], [-9, -26], [-1.4, -37]]) { lamp(L, x, z); walls.add({ x, z, r: 0.2, h: 3 }); }
 
   // pond
   const pond = new Lump(43); pond.add(new THREE.CircleGeometry(POND.r + 0.4, 18).toNonIndexed(), '#57bcd8', { at: [POND.x, POND.y, POND.z], rot: [-Math.PI / 2, 0, 0], tint: 0.07 }); scene.add(pond.mesh(false, true));
@@ -258,24 +241,24 @@ export function buildVillage(opts: { light: boolean }) {
 
   // trees, bushes, rocks, flowers: seeded, kept off paths and buildings
   const taken: [number, number, number][] = [];
-  const free = (x: number, z: number, pad: number) => edge(x, z) < 0.945 && pathDist(x, z) > 1.5 + pad && Math.hypot(x, z) > PLAZA + 2 + pad && Math.hypot(x - POND.x, z - POND.z) > POND.r + 1 + pad && Math.hypot(x - fx, z - fz) > 3.6 + pad
-    && Math.hypot(x - wx, z - wz) > 2 + pad && HOUSES.every((h) => Math.hypot(x - h.x, z - h.z) > h.r - 0.4 + pad) && Math.hypot(x - MILL.x, z - MILL.z) > 4.5 + pad && taken.every((t) => Math.hypot(x - t[0], z - t[1]) > t[2] + pad);
-  const spot = (pad: number): [number, number] | null => { for (let i = 0; i < 40; i++) { const a = r() * 6.3, d = Math.sqrt(r()) * 60, x = Math.cos(a) * d, z = Math.sin(a) * d; if (free(x, z, pad)) return [x, z]; } return null; };
-  for (let i = 0; i < 170; i++) {
-    const p = spot(1.3); if (!p) continue; const [x, z] = p, s = 0.95 + r() * 0.55, far = Math.hypot(x, z);
-    const kind = z < -24 || (far > 42 && r() < 0.5) ? (r() < 0.75 ? 1 : 0) : [0, 0, 5, 2, 3, 4, 0, 2][Math.floor(r() * 8)];
-    L.at({ at: [x, ground(x, z), z] }, () => tree(L, kind, s, r)); taken.push([x, z, 1.1]); walls.add({ x, z, r: 0.28 * s, h: 4.2 * s, leaf: 1.25 * s });
+  const free = (x: number, z: number, pad: number) => edge(x, z) < 0.955 && Math.hypot(x - MINE.x, z - MINE.z) > MINE.r + 0.6 + pad && !(Math.abs(x - MINE.x) < 6 && z < -34 && z > MINE.z) && pathDist(x, z) > 1.5 + pad && Math.hypot(x, z) > PLAZA + 2 + pad && Math.hypot(x - POND.x, z - POND.z) > POND.r + 1 + pad && Math.hypot(x - fx, z - fz) > 3.6 + pad
+    && Math.hypot(x - wx, z - wz) > 2 + pad && HOUSES.every((h) => Math.hypot(x - h.x, z - h.z) > h.r - 0.4 + pad) && Math.hypot(x - MILL.x, z - MILL.z) > 4.5 + pad && HOUSES.every((h) => { if (!h.place) return true; const d = Math.hypot(h.x, h.z), u = (x * h.x + z * h.z) / d; return u < 0 || u > d || Math.abs(x * h.z - z * h.x) / d > h.w / 2 + 0.6 + pad; }) && taken.every((t) => Math.hypot(x - t[0], z - t[1]) > t[2] + pad);
+  const spot = (pad: number): [number, number] | null => { for (let i = 0; i < 40; i++) { const x = (r() - 0.5) * 124, z = 62 - r() * 146; if (free(x, z, pad)) return [x, z]; } return null; };
+  for (let i = 0; i < 300; i++) {
+    const p = spot(i < 180 ? 1.3 : 0.7); if (!p) continue; const [x, z] = p, s = 0.95 + r() * 0.55, far = Math.hypot(x, z);
+    const kind = z < -24 || (far > 42 && r() < 0.5) ? (r() < 0.75 ? 1 : 0) : x < -24 && z > -8 && z < 20 ? 6 : [0, 0, 5, 2, 3, 4, 0, 6][Math.floor(r() * 8)];
+    L.at({ at: [x, ground(x, z), z] }, () => tree(L, kind, s, r)); taken.push([x, z, i < 180 ? 1.1 : 0.9]); walls.add({ x, z, r: 0.28 * s, h: 4.2 * s, leaf: 1.25 * s });
   }
   for (let i = 0; i < 66; i++) { const p = spot(0.3); if (p) { const s = 0.7 + r() * 0.5; bush(L, ...p, s, ['#5f9f45', '#4f9246', '#79b04c'][i % 3]); taken.push([...p, 0.9]); walls.add({ x: p[0], z: p[1], r: 0.5 * s, h: 0.6 }); } }
   for (let i = 0; i < 36; i++) { const p = spot(0.2); if (p) { const s = 0.3 + r() * 0.5; rock(L, ...p, s); taken.push([...p, 0.8]); walls.add({ x: p[0], z: p[1], r: s * 0.85, h: 0.6 }); } }
   for (let i = 0; i < 95; i++) { const p = spot(-0.6); if (p) flowers(L, ...p, r); }
   for (let i = 0; i < 380; i++) { const p = spot(-0.6); if (p) grassTuft(L, ...p, r); }
   // fences along the two front gardens
-  for (const h of [HOUSES[5], HOUSES[6], HOUSES[7], HOUSES[9]]) L.at({ at: [h.x, ground(h.x, h.z), h.z], rot: [0, faceSquare(h.x, h.z), 0] }, () => {
+  for (const h of [HOUSES[5], HOUSES[9], HOUSES[10]]) L.at({ at: [h.x, ground(h.x, h.z), h.z], rot: [0, faceSquare(h.x, h.z), 0] }, () => {
     for (const s of [-1, 1]) for (let k = 0; k < 4; k++) L.box(0.16, 0.95, 0.1, '#fbf7ee', { at: [s * (1.5 + k * 0.62), 0.36, h.d / 2 + 2.3] });
     for (const s of [-1, 1]) for (const y of [0.3, 0.62]) L.box(2.2, 0.1, 0.05, '#fbf7ee', { at: [s * 2.42, y, h.d / 2 + 2.3] });
   });
-  for (const h of [HOUSES[5], HOUSES[6], HOUSES[7], HOUSES[9]]) { const ry = faceSquare(h.x, h.z), o = h.d / 2 + 2.3; for (const s of [-1, 1]) walls.add({ x: h.x + s * 2.42 * Math.cos(ry) + o * Math.sin(ry), z: h.z - s * 2.42 * Math.sin(ry) + o * Math.cos(ry), w: 2.2, d: 0.14, ry, h: 1 }); }
+  for (const h of [HOUSES[5], HOUSES[9], HOUSES[10]]) { const ry = faceSquare(h.x, h.z), o = h.d / 2 + 2.3; for (const s of [-1, 1]) walls.add({ x: h.x + s * 2.42 * Math.cos(ry) + o * Math.sin(ry), z: h.z - s * 2.42 * Math.sin(ry) + o * Math.cos(ry), w: 2.2, d: 0.14, ry, h: 1 }); }
   scene.add(L.mesh());
 
   // things that move
@@ -291,6 +274,7 @@ export function buildVillage(opts: { light: boolean }) {
 
   const o = new THREE.Object3D();
   const update = (t: number, dt: number, me: { x: number; z: number }) => {
+    mine.update(t, dt);
     blades.rotation.z = -t * 0.55;
     flames.forEach((m, i) => { m.scale.set(1, 1 + Math.sin(t * (9 + i * 2.3) + i) * 0.18, 1); m.rotation.y = t * (1.5 + i); });
     smokeAt.forEach((p, h) => { for (let k = 0; k < 5; k++) { const a = (t * 0.16 + k / 5 + h * 0.13) % 1; o.position.set(p.x + Math.sin(a * 3 + h) * 0.3 + a * 1.3, p.y + a * 3.4, p.z); o.rotation.set(a * 2, h + k, 0); o.scale.setScalar(Math.sin(Math.min(1, a * 1.4) * Math.PI * 0.9) * (0.7 + a) + 0.001); o.updateMatrix(); smoke.setMatrixAt(h * 5 + k, o.matrix); } });
@@ -317,5 +301,5 @@ export function buildVillage(opts: { light: boolean }) {
     const q = 60 / sun.shadow.mapSize.x, fx2 = Math.round(me.x / q) * q, fz2 = Math.round(me.z / q) * q;
     sun.target.position.set(fx2, 0, fz2); sun.position.set(fx2 + 24, 46, fz2 + 30);
   };
-  return { scene, walls, sun, seats, update, FLAT, PATHS };
+  return { scene, walls, sun, seats, mine, update, FLAT, PATHS };
 }
