@@ -14,7 +14,7 @@
    npx @bubblewrap/cli@1.28.1 build
    ```
 
-   첫 파일(1.0.0, versionCode 1)은 2027-01-01 에 만들었다. 다음에 올릴 때는 **같은 업로드 키**로 서명하고 `appVersionCode` 를 올린다. 빌드가 jcenter·Maven 429 로 멈추면 `build.gradle` 의 `jcenter()` 를 `maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }` + `mavenCentral()` 로 바꾼다. 업로드 키 SHA-256(공개 값): `D0:AC:5D:0D:48:AE:CF:93:6A:8E:84:99:08:9B:7F:8E:98:F3:44:0C:89:01:31:1D:68:CB:38:CB:90:97:33:56`
+   첫 파일(1.0.0, versionCode 1)은 2027-01-01 에 만들었다. (eunupark.com 은 www. 로 넘어가서 구글이 연결을 못 읽는다. 다음 파일부터 `additionalTrustedOrigins` 의 www.eunupark.com 이 들어가면 앱 안 설정·약관 화면에서도 주소창이 안 보인다.) 다음에 올릴 때는 **같은 업로드 키**로 서명하고 `appVersionCode` 를 올린다. 빌드가 jcenter·Maven 429 로 멈추면 `build.gradle` 의 `jcenter()` 를 `maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }` + `mavenCentral()` 로 바꾼다. 업로드 키 SHA-256(공개 값): `D0:AC:5D:0D:48:AE:CF:93:6A:8E:84:99:08:9B:7F:8E:98:F3:44:0C:89:01:31:1D:68:CB:38:CB:90:97:33:56`
 
    `android.keystore`(업로드 키)와 비밀번호를 물어보면 새로 만들고 안전한 곳에 백업한다. **저장소가 공개라 키·비밀번호는 절대 커밋하지 않는다**(`.gitignore` 에도 있음).
 3. Play Console 에서 앱을 만들고(패키지 `com.eunupark.chill`) 나온 `app-release-bundle.aab` 을 내부 테스트에 올린다.

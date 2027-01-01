@@ -26,5 +26,5 @@
   "fallbackType": "customtabs",
   "features": {},
   "enableSiteSettingsShortcut": true,
-  "additionalTrustedOrigins": ["auth.eunupark.com", "eunupark.com"]
+  "additionalTrustedOrigins": ["auth.eunupark.com", "eunupark.com", "www.eunupark.com"]
 }
