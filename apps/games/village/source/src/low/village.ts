@@ -56,7 +56,7 @@ function makeGround() {
     for (let l = 0; l < LAYER.length; l++) { const d = down(p, l), e = down(q, l), col = LAYER[l][3]; side(b, a, d, col); side(b, d, e, col); a = d; b = e; }
     side(b, a, tip, '#5b5650');
   }
-  return L.mesh(true, true);
+  return L.cells(24);
 }
 
 // ---------- buildings ----------
@@ -175,9 +175,10 @@ export function buildVillage(opts: { light: boolean }) {
   dome.scale.setScalar(290); dome.renderOrder = -1; scene.add(dome);
   const sun = new THREE.DirectionalLight('#fff3dc', 2.35); sun.castShadow = true;
   sun.shadow.mapSize.setScalar(opts.light ? 1024 : 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06;
-  Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 120 });
+  Object.assign(sun.shadow.camera, { near: 1, far: 120 });
   scene.add(sun, sun.target, new THREE.HemisphereLight('#e9f3ff', '#c3c29a', 1.95));
-  scene.add(makeGround());
+  sun.position.set(24, 46, 30); // the way it shines; play/gfx.ts moves it along with us
+  const still = new THREE.Group(); still.add(makeGround()); scene.add(still); // never moves: its shadows are drawn once and kept
 
   const L = new Lump(40), seats: Seat[] = [], places = new THREE.Group(); scene.add(places);
   /** two places side by side; (x, z) is the middle of the seat, `out` how far it sits from there towards the front */
@@ -246,11 +247,11 @@ export function buildVillage(opts: { light: boolean }) {
   const free = (x: number, z: number, pad: number) => edge(x, z) < 0.955 && Math.hypot(x - MINE.x, z - MINE.z) > MINE.r + 0.6 + pad && !(Math.abs(x - MINE.x) < 6 && z < -34 && z > MINE.z) && pathDist(x, z) > 1.5 + pad && Math.hypot(x, z) > PLAZA + 2 + pad && Math.hypot(x - POND.x, z - POND.z) > POND.r + 1 + pad && Math.hypot(x - fx, z - fz) > 3.6 + pad
     && Math.hypot(x - wx, z - wz) > 2 + pad && HOUSES.every((h) => Math.hypot(x - h.x, z - h.z) > h.r - 0.4 + pad) && Math.hypot(x - MILL.x, z - MILL.z) > 4.5 + pad && HOUSES.every((h) => { if (!h.place) return true; const d = Math.hypot(h.x, h.z), u = (x * h.x + z * h.z) / d; return u < 0 || u > d || Math.abs(x * h.z - z * h.x) / d > h.w / 2 + 0.6 + pad; }) && taken.every((t) => Math.hypot(x - t[0], z - t[1]) > t[2] + pad);
   const spot = (pad: number): [number, number] | null => { for (let i = 0; i < 40; i++) { const x = (r() - 0.5) * 124, z = 62 - r() * 146; if (free(x, z, pad)) return [x, z]; } return null; };
-  const T = new Lump(47), grove: Parameters<typeof makeWoods>[2] = [];
+  const T = new Map<string, Lump>(), grove: Parameters<typeof makeWoods>[3] = [];
   for (let i = 0; i < 300; i++) {
     const p = spot(i < 180 ? 1.3 : 0.7); if (!p) continue; const [x, z] = p, s = 0.95 + r() * 0.55, far = Math.hypot(x, z);
     const kind = z < -24 || (far > 42 && r() < 0.5) ? (r() < 0.75 ? 1 : 0) : x < -24 && z > -8 && z < 20 ? 6 : [0, 0, 5, 2, 3, 4, 0, 6][Math.floor(r() * 8)];
-    const from = T.count; T.at({ at: [x, ground(x, z), z] }, () => tree(T, kind, s, r)); taken.push([x, z, i < 180 ? 1.1 : 0.9]); grove.push({ x, z, s, r: 0.28 * s, leaf: LEAF[kind], from, to: T.count });
+    const cell = Math.floor(x / 24) + ',' + Math.floor(z / 24), W = T.get(cell) ?? new Lump(47 + T.size), from = W.count; T.set(cell, W); W.at({ at: [x, ground(x, z), z] }, () => tree(W, kind, s, r)); taken.push([x, z, i < 180 ? 1.1 : 0.9]); grove.push({ x, z, s, r: 0.28 * s, leaf: LEAF[kind], cell, from, to: W.count });
   }
   for (let i = 0; i < 66; i++) { const p = spot(0.3); if (p) { const s = 0.7 + r() * 0.5; bush(L, ...p, s, ['#5f9f45', '#4f9246', '#79b04c'][i % 3]); taken.push([...p, 0.9]); walls.add({ x: p[0], z: p[1], r: 0.5 * s, h: 0.6 }); } }
   for (let i = 0; i < 36; i++) { const p = spot(0.2); if (p) { const s = 0.3 + r() * 0.5; rock(L, ...p, s); taken.push([...p, 0.8]); walls.add({ x: p[0], z: p[1], r: s * 0.85, h: 0.6 }); } }
@@ -262,7 +263,7 @@ export function buildVillage(opts: { light: boolean }) {
     for (const s of [-1, 1]) for (const y of [0.3, 0.62]) L.box(2.2, 0.1, 0.05, '#fbf7ee', { at: [s * 2.42, y, h.d / 2 + 2.3] });
   });
   for (const h of [HOUSES[5], HOUSES[9], HOUSES[10]]) { const ry = faceSquare(h.x, h.z), o = h.d / 2 + 2.3; for (const s of [-1, 1]) walls.add({ x: h.x + s * 2.42 * Math.cos(ry) + o * Math.sin(ry), z: h.z - s * 2.42 * Math.sin(ry) + o * Math.cos(ry), w: 2.2, d: 0.14, ry, h: 1 }); }
-  scene.add(L.mesh()); const forest = T.mesh(); scene.add(forest); const woods = makeWoods(scene, forest, grove, walls);
+  still.add(L.cells(24)); const forest = new THREE.Group(); still.add(forest); const woods = makeWoods(scene, forest, T, grove, walls);
 
   // things that move
   const N = smokeAt.length * 5, smoke = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.42, 0), new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#aab4bd', emissiveIntensity: 0.5, flatShading: true, transparent: true, opacity: 0.9 }), N);
@@ -300,9 +301,6 @@ export function buildVillage(opts: { light: boolean }) {
       s.legs.forEach((l, i) => (l.rotation.x = Math.sin(s.step + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.5));
     }
     for (const s of flock) { s.g.position.set(s.x, ground(s.x, s.z), s.z); s.g.rotation.y = s.ry; }
-    // the sun's shadow box follows whoever we watch, in whole texels so edges don't crawl
-    const q = 60 / sun.shadow.mapSize.x, fx2 = Math.round(me.x / q) * q, fz2 = Math.round(me.z / q) * q;
-    sun.target.position.set(fx2, 0, fz2); sun.position.set(fx2 + 24, 46, fz2 + 30);
   };
-  return { scene, walls, sun, seats, mine, woods, update, FLAT, PATHS };
+  return { scene, walls, sun, still, seats, mine, woods, update, FLAT, PATHS };
 }

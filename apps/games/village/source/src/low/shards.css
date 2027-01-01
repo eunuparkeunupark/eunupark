@@ -15,7 +15,6 @@
   --edge: drop-shadow(0 0 .5px #1e222a99) drop-shadow(0 3px 0 #59606c) drop-shadow(0 3px 4px #1e222a33);
 }
 body, body * { border-radius: 0 !important; }
-svg { stroke-linecap: butt; stroke-linejoin: miter; }
 
 :where(.w-icon-btn, .w-btn, .w-menu, #purse, #got > div, #use, #sit, #jump, #tag, .tag, .bub, #note, .msg, .lb-name, .lb-btn, .lk-back, .lk-card, .lk-chip, .wh-t) { --bg: #fff; --fx: var(--fl); --cut: var(--bar1); isolation: isolate; background: none !important; border: 0 !important; box-shadow: none !important; filter: var(--edge); }
 :where(.w-icon-btn, .w-btn, .w-menu, #purse, #got > div, #use, #sit, #jump, #tag, .tag, .bub, #note, .msg, .lb-name, .lb-btn, .lk-back, .lk-card, .lk-chip, .wh-t)::after { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--fx), var(--bg); clip-path: var(--cut); pointer-events: none; }
@@ -49,3 +48,7 @@ svg { stroke-linecap: butt; stroke-linejoin: miter; }
 #wheel .fa { fill: #1e222a12; stroke: none; pointer-events: none; } #wheel .wg:is(:hover, :focus-visible) .fa { fill: #ffffff24; } #wheel svg { filter: var(--edge); } #wheel path { stroke: #c9c9c3; }
 /* above the button, never on it */
 #note { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); } @media (pointer: coarse) { #note { bottom: calc(200px + env(safe-area-inset-bottom, 0px)); } }
+/* which key it is, under the button (with a keyboard) */
+body.play:not(.touchy) .w-icon-btn[data-key]::before { content: attr(data-key); position: absolute; left: 50%; top: calc(100% + 3px); translate: -50% 0; padding: 2px 6px; background: #16181d; color: #fff; font: 700 10px/12px var(--w-font); clip-path: polygon(3px 0, 100% 1px, calc(100% - 2px) 100%, 0 calc(100% - 2px)); } body.play:not(.touchy) .w-icon-btn[data-key]:hover::before { color: #fff; }
+body.play:not(.touchy) #side { top: calc(var(--w-header-h) + 16px + env(safe-area-inset-top, 0px)); }
+#perf { box-shadow: none; filter: var(--edge); clip-path: none; }

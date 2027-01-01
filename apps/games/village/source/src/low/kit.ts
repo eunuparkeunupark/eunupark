@@ -97,6 +97,14 @@ export class Lump {
       .setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3))
       .setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
   }
+  /** the same triangles as one mesh per square of `cell` metres: what is behind us is skipped, and what is near is drawn first */
+  cells(cell: number) {
+    const bins = new Map<string, number[]>(), g = new THREE.Group(), P = this.pos;
+    for (let i = 0; i < P.length; i += 9) { const k = Math.floor((P[i] + P[i + 3] + P[i + 6]) / 3 / cell) + ',' + Math.floor((P[i + 2] + P[i + 5] + P[i + 8]) / 3 / cell); const b = bins.get(k); if (b) b.push(i); else bins.set(k, [i]); }
+    const pick = (src: number[], at: number[]) => { const out = new Float32Array(at.length * 9); at.forEach((i, n) => { for (let k = 0; k < 9; k++) out[n * 9 + k] = src[i + k]; }); return new THREE.BufferAttribute(out, 3); };
+    for (const at of bins.values()) { const m = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', pick(P, at)).setAttribute('normal', pick(this.nor, at)).setAttribute('color', pick(this.col, at)), FLAT); m.castShadow = m.receiveShadow = true; g.add(m); }
+    return g;
+  }
   mesh(cast = true, receive = true) {
     const m = new THREE.Mesh(this.geometry(), FLAT);
     m.castShadow = cast; m.receiveShadow = receive; return m;

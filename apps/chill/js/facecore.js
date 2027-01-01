@@ -16,9 +16,10 @@ export async function makeLM(opt = {}, useModule = false, only = null) { // only
 }
 // 몸(어깨·손) 찾기: 따라해보세요! 채점(IMAGE)·오렌지 게임(VIDEO)
 const M_POSE = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task';
-export async function makePose(runningMode = 'VIDEO') {
+export async function makePose(runningMode = 'VIDEO', only = null) { // only = 'CPU' 면 CPU 로만
   const { V, fs } = await vision();
   const make = (delegate) => V.PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: M_POSE, delegate }, runningMode, numPoses: 1, minPoseDetectionConfidence: 0.4, minPosePresenceConfidence: 0.4 });
+  if (only) return make(only);
   try { return await make('GPU'); } catch { return await make('CPU'); }
 }
 export const NV = 468; // 얼굴 점(눈동자 10개는 안 씀)

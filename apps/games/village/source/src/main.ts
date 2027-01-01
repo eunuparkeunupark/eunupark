@@ -17,6 +17,7 @@ import { makeList, makeMap, makePhoto, makeSettings, makeWheel, panel } from './
 import { PICKS, loadBag, put, type Good } from './play/bag';
 import { HIT_AT, MOVES } from './play/moves';
 import { makePeople } from './play/people';
+import { makeBeat, makeShade, pixelScale } from './play/gfx';
 import { onPrefs, prefs } from './play/prefs';
 import { sound } from './play/sound';
 import { makeStore } from './play/store';
@@ -35,13 +36,14 @@ let noteT = 0;
 const note = (t: string) => { const n = $('note'); n.textContent = t; n.classList.add('on'); clearTimeout(noteT); noteT = window.setTimeout(() => n.classList.remove('on'), 3200); };
 
 // same full-screen button as every other service
-import(/* @vite-ignore */ new URL('../wae/wae-fullscreen.js', location.href).href).then((m) => { const b = m.createFsButton(); if (b) $('barR').append(b.el); }, () => {});
+import(/* @vite-ignore */ new URL('../wae/wae-fullscreen.js', location.href).href).then((m) => { const b = m.createFsButton(); if (b) { b.el.dataset.key = 'F'; $('bIn').before(b.el); } }, () => {});
 
 function start() {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: prefs.aa });
+  renderer.shadowMap.enabled = true;
   const V = buildVillage({ light: touch }), cam = new THREE.PerspectiveCamera(40, 1, 0.2, 600), me = makePerson(look);
   V.scene.add(me.root, cam);
+  const beat = makeBeat(), shade = makeShade(renderer, V.scene, V.sun, V.still);
   const title = makeTitle(); cam.add(title.mesh);
 
   // ---------- who and where ----------
@@ -54,9 +56,10 @@ function start() {
   const from = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
 
   const size = { w: 1, h: 1 };
+  const scale = (res = prefs.res) => pixelScale(size.w, size.h, devicePixelRatio, touch, res);
   const resize = () => {
     size.w = innerWidth; size.h = innerHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, touch ? 1.75 : 2)); renderer.setSize(size.w, size.h, false);
+    renderer.setPixelRatio(scale()); renderer.setSize(size.w, size.h, false); beat.now();
     cam.aspect = size.w / size.h; cam.updateProjectionMatrix(); placeTitle();
   };
   /** the 3D sign hangs in front of the camera exactly where the EP World lobby has its title */
@@ -85,7 +88,7 @@ function start() {
   };
   const part = () => { if (!net) return; S.store.visitTouch?.(); net.leave(); net = null; people.clear(); document.body.classList.remove('net'); $('people').hidden = true; $('bMic').classList.remove('on'); };
   const mic = async (on: boolean) => { wantMic = on; if (!net) return; const n = net, ok = await n.setMic(on); if (n !== net) return; if (on && ok === false) { wantMic = false; note('마이크를 열지 못했어요. 브라우저에서 마이크를 허용해 주세요.'); } $('bMic').classList.toggle('on', !!n.micOn); $('bMic').setAttribute('aria-pressed', String(!!n.micOn)); };
-  onPrefs(() => { net?.setAudio({ voice: prefs.voice, micVol: prefs.mic, micId: prefs.micId, nr: prefs.nr }); lens(); });
+  onPrefs(() => { net?.setAudio({ voice: prefs.voice, micVol: prefs.mic, micId: prefs.micId, nr: prefs.nr }); lens(); shade.set(prefs.shadow); if (Math.abs(renderer.getPixelRatio() - scale()) > 1e-4) { renderer.setPixelRatio(scale()); beat.now(); } $('perf').hidden = !prefs.perf; });
   setInterval(() => { if (net && !document.hidden) S.store.visitTouch?.(); }, 60000);
   openSession($('me')).then((s) => {
     S = s; s.store?.health?.((b: unknown) => { bad = !!b; }); if (!nameIn.value && s.name) nameIn.value = s.name.slice(0, 16);
@@ -107,7 +110,8 @@ function start() {
     const free = V.seats.filter((s) => Math.hypot(s.x - P.x, s.z - P.z) < 1.7 && ![...people.all.values()].some((o) => o.act === 'sit' && Math.hypot(o.x - s.x, o.z - s.z) < 0.4)).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0];
     if (!free) { doAct('ground'); return; } doAct('sit', free); P.x = free.x; P.z = free.z; P.y = free.y - 0.24; P.ry = free.ry; if (eye) view.yaw = P.ry + Math.PI;
   };
-  const nextView = () => { if (mode !== 'play') return; eye = ((eye + 1) % 3) as 0 | 1 | 2; if (eye === 1) { view.yaw = P.ry + Math.PI; view.pitch = 0.12; } else if (eye === 2) view.pitch = 0; else view.pitch = 0.3; lens(); glide(); blend = Math.max(blend, 0.45); };
+  let back = 7, cut = false;
+  const nextView = () => { if (mode !== 'play') return; eye = ((eye + 1) % 3) as 0 | 1 | 2; if (eye === 1) { view.yaw = P.ry + Math.PI; view.pitch = 0.12; } else if (eye === 2) view.pitch = 0; else view.pitch = 0.3; lens(); blend = 1; cut = true; }; // straight to it, like EP World
   // the mouse looks around once you have clicked into the village; windows hand it back and take it again when they close
   let held = false;
   const locked = () => document.pointerLockElement === canvas;
@@ -116,10 +120,12 @@ function start() {
   const relock = () => { if (held && mode === 'play') lock(); held = false; if (mode === 'play') canvas.focus({ preventScroll: true }); };
   const openPanel = (f: () => void) => { if (mode !== 'play') return; const was = panel.open; if (!was) unlock(); f(); };
   const wheel = makeWheel((m) => { if (mode === 'play') doAct(m.k); }, relock);
-  const photo = makePhoto(canvas, () => { title.mesh.visible = false; renderer.render(V.scene, cam); }, relock, () => net?.broadcast({ t: 'snap' }));
-  const settings = makeSettings({ closed: relock, lobby: () => { held = false; toLobby(); }, photo: () => openPanel(() => photo.shoot()), blocked: () => S.store ? S.store.safety.openList() : note('로그인하면 볼 수 있어요') });
+  const photo = makePhoto(canvas, () => { title.mesh.visible = false; renderer.setPixelRatio(scale(1)); renderer.render(V.scene, cam); return () => { renderer.setPixelRatio(scale()); renderer.render(V.scene, cam); }; }, relock, () => net?.broadcast({ t: 'snap' }));
+  const settings = makeSettings({ closed: relock, lobby: () => { held = false; toLobby(); }, photo: () => openPanel(() => photo.shoot()), blocked: () => S.store ? S.store.safety.openList() : note('로그인하면 볼 수 있어요'), size: () => `${canvas.width}×${canvas.height}`, restart: () => restart() });
+  /** smoothing edges is fixed when the 3D view is made: open the page again and carry on from the same spot */
+  const restart = () => { try { sessionStorage.setItem('village.back', JSON.stringify({ x: P.x, z: P.z, ry: P.ry, yaw: view.yaw, at: Date.now() })); } catch { /* private window */ } location.reload(); };
   const talkTo = () => { if (!chat || !net) { if (S.login) note('로그인하면 채팅할 수 있어요'); return; } if (!chat.open) unlock(); chat.toggle(); };
-  $('bView').addEventListener('click', nextView); $('bMic').addEventListener('click', () => mic(!net?.micOn)); $('bChat').addEventListener('click', talkTo); $('bEmo').addEventListener('click', () => openPanel(() => wheel.toggle())); $('bSet').addEventListener('click', () => openPanel(() => settings.toggle()));
+  $('bView').addEventListener('click', nextView); $('bMic').addEventListener('click', () => mic(!net?.micOn)); $('bChat').addEventListener('click', talkTo); $('bEmo').addEventListener('click', () => openPanel(() => wheel.toggle('e'))); $('bDance').addEventListener('click', () => openPanel(() => wheel.toggle('d'))); $('bSnap').addEventListener('click', () => openPanel(() => photo.shoot())); $('bSet').addEventListener('click', () => openPanel(() => settings.toggle()));
   $('purse').addEventListener('click', () => openPanel(() => store.bag()));
   $('sit').addEventListener('pointerdown', (e) => { e.preventDefault(); sit(); });
   $('bar').addEventListener('click', (e) => { if (mode === 'play') (e.target as HTMLElement).closest('button')?.blur(); });
@@ -170,7 +176,7 @@ function start() {
     if (on) { buildEditor(); $('lkBack').focus(); } else if (mode === 'lobby') $('lbLook').focus({ preventScroll: true });
   };
   $('lbForm').addEventListener('submit', (e) => { e.preventDefault(); enter(); });
-  $('lbLook').addEventListener('click', () => setEdit(true)); $('lkBack').addEventListener('click', () => setEdit(false)); $('toLobby').addEventListener('click', toLobby);
+  $('lbLook').addEventListener('click', () => setEdit(true)); $('lkBack').addEventListener('click', () => setEdit(false));
 
   // ---------- wardrobe ----------
   const shots = new Map<string, string>();
@@ -219,7 +225,7 @@ function start() {
     if (e.target instanceof HTMLButtonElement && (e.code === 'Space' || e.code === 'Enter')) return;
     if (!e.repeat) {
       if (wheel.open && wheel.key(e.code)) return;
-      if (e.code === 'KeyE') { openPanel(() => store.bag()); return; } if (e.code === 'KeyR') { openPanel(() => wheel.toggle()); return; }
+      if (e.code === 'KeyE') { openPanel(() => store.bag()); return; } if (e.code === 'KeyR') { openPanel(() => wheel.toggle('e')); return; } if (e.code === 'KeyT') { openPanel(() => wheel.toggle('d')); return; }
       if (e.code === 'KeyI') { openPanel(() => settings.toggle()); return; } if (e.code === 'KeyC') { openPanel(() => photo.shoot()); return; }
       if (e.code === 'KeyF') { document.querySelector<HTMLElement>('.w-fs')?.click(); return; }
       if (e.code === 'KeyM') { mic(!net?.micOn); return; }
@@ -285,12 +291,12 @@ function start() {
     const tall = size.h > size.w, d = tall ? 8.2 : 6.7, sway = calm.matches ? 0 : Math.sin(t * 0.25) * 0.1, y = P.y;
     want.set(P.x + Math.sin(sway) * d, y + 2.15, P.z + Math.cos(sway) * d); aim.set(P.x, y + (tall ? 1.3 : 1.42), P.z);
   };
-  let back = 7, falling = false;
+  let falling = false;
   const playCam = (dt: number) => {
     const low = act?.k === 'lie' ? 0.45 : act?.k === 'ground' ? 1.1 : 1.35, c = Math.cos(view.pitch), side = eye === 1 ? -1 : 1, dx = Math.sin(view.yaw) * c * side, dy = Math.sin(view.pitch), dz = Math.cos(view.yaw) * c * side; aim.set(P.x, P.y + low, P.z);
     if (eye === 2 && !(P.air && P.y < -1.5)) { const b = calm.matches ? 0 : Math.sin(clock * 11) * 0.02 * Math.min(1, P.speed / 4); want.set(P.x, P.y + (act?.k === 'lie' ? 0.5 : act?.k === 'ground' ? 1.14 : 1.24) + b, P.z); aim.set(want.x - dx, want.y - dy, want.z - dz); falling = false; return; }
     let d = 0.6; for (; d < view.dist; d += 0.25) if (V.walls.inside(aim.x + dx * d, aim.y + dy * d, aim.z + dz * d, 0.3)) break;
-    d = Math.max(1, Math.min(d, view.dist)); back += (d - back) * damp(d < back ? 16 : 4, dt); d = back; want.set(aim.x + dx * d, aim.y + dy * d, aim.z + dz * d); if (edge(want.x, want.z) < 1) want.y = Math.max(want.y, ground(want.x, want.z) + 0.35);
+    d = Math.max(1, Math.min(d, view.dist)); if (cut) { back = d; cut = false; } back += (d - back) * damp(d < back ? 16 : 4, dt); d = back; want.set(aim.x + dx * d, aim.y + dy * d, aim.z + dz * d); if (edge(want.x, want.z) < 1) want.y = Math.max(want.y, ground(want.x, want.z) + 0.35);
     if (P.air && P.y < -1.5) { // over the edge: swing out and look back at the cliff as you drop past it
       if (!falling) { falling = true; glide(); } const k = 1 + 11 / (Math.hypot(P.x, P.z) || 1); want.set(P.x * k, P.y + 5, P.z * k); aim.y = P.y + 2;
     } else falling = false;
@@ -310,7 +316,7 @@ function start() {
     if (shift > 0.002) { const tall = size.h > size.w; cam.setViewOffset(size.w, size.h, tall ? 0 : size.w * 0.21 * shift, tall ? size.h * 0.26 * shift : 0, size.w, size.h); } else if (cam.view?.enabled) cam.clearViewOffset();
     if (title.mesh.visible) { title.mesh.rotation.set(calm.matches ? 0 : Math.sin(t * 0.8) * 0.02, calm.matches ? 0 : Math.sin(t * 0.55) * 0.07, 0); }
     if (net) { cam.updateMatrixWorld(); people.update(net, t, dt, cam, P); net.mixAudio(P.x, P.z); if (t > rollT) { rollT = t + 0.5; roll(); } }
-    renderer.render(V.scene, cam);
+    shade.follow(P.x, P.z); if (V.woods.changed) shade.redraw(); renderer.render(V.scene, cam);
     if (mode === 'play') { map(P, view.yaw, people.all.values()); people.bubbles(cam, (u) => { const o = u === S.store?.me.uid ? (eye === 2 ? null : P) : people.all.get(u); return o ? { x: o.x, y: o.y + (o === P ? 1.95 : 1.78), z: o.z } : null; }); }
     if (mode === 'play' && !tag.hidden) {
       tag.style.visibility = eye === 2 || !prefs.tags ? 'hidden' : ''; tag.classList.toggle('loud', (net?.level ?? 0) > 0.12);
@@ -318,11 +324,16 @@ function start() {
     }
   };
   resize();
-  let last = performance.now();
-  renderer.setAnimationLoop((now: number) => { const dt = clamp((now - last) / 1000, 0, 0.05); last = now; frame(now / 1000, dt); if (document.body.classList.contains('boot')) document.body.classList.remove('boot'); });
+  let last = performance.now(), drawn = 0, since = last;
+  renderer.setAnimationLoop((now: number) => {
+    // the lobby hardly moves: 30 is plenty until you turn the character (unless the limit is off)
+    if (!beat.due(now, mode === 'lobby' && prefs.fps && drag.id < 0 && Math.abs(spinV) < 0.3 ? 30 : prefs.fps)) return;
+    drawn++; if (now - since > 1000) { if (prefs.perf) $('perf').textContent = `${Math.round((drawn * 1000) / (now - since))} fps · 화면 갱신 ${Math.round(beat.hz)} Hz · ${canvas.width}×${canvas.height} · 삼각형 ${Math.round(renderer.info.render.triangles / 1000)}k`; drawn = 0; since = now; }
+    const dt = clamp((now - last) / 1000, 0, 0.05); last = now; frame(now / 1000, dt); if (document.body.classList.contains('boot')) document.body.classList.remove('boot'); });
   document.fonts?.ready.then(resize);
   if (new URLSearchParams(location.search).has('enter')) { enter(); blend = 1; }
-  (window as unknown as Record<string, unknown>).village = { P, view, me, enter, toLobby, setEdit, renderer, people, doAct, sit, nextView, get act() { return act; }, get eye() { return eye; }, get net() { return net; }, get safety() { return S.store?.safety; }, get mode() { return mode; }, own, press, mine: V.mine, woods: V.woods, store, cam, sun: V.sun, get look() { return look; } };
+  try { const b = JSON.parse(sessionStorage.getItem('village.back') ?? 'null'); sessionStorage.removeItem('village.back'); if (b && Date.now() - b.at < 30000 && canStand(b.x, b.z)) { enter(); Object.assign(P, { x: b.x, z: b.z, y: floor(b.x, b.z), ry: b.ry }); view.yaw = b.yaw; blend = 1; } } catch { /* private window */ }
+  (window as unknown as Record<string, unknown>).village = { P, view, me, enter, toLobby, setEdit, renderer, people, doAct, sit, nextView, get act() { return act; }, get eye() { return eye; }, get net() { return net; }, get safety() { return S.store?.safety; }, get mode() { return mode; }, own, press, mine: V.mine, woods: V.woods, store, cam, sun: V.sun, shade, beat, get look() { return look; } };
 }
 
 canvas.tabIndex = -1;
