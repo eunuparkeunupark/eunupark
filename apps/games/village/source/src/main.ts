@@ -8,7 +8,7 @@ import { HOUSES, MINE, PLAZA, canStand, edge, floor, ground } from './low/land';
 import { ORES } from './low/mine';
 import { TREE } from './low/woods';
 import { doorOf } from './low/places';
-import { AXE, eyesAt, topAt, HAIRS, HAIR_ORDER, IRISES, SKINS, cleanLook, makePerson, packLook, type Look } from './low/person';
+import { AXE, HAIRS, HAIR_ORDER, IRISES, SKINS, cleanLook, makePerson, packLook, type Look } from './low/person';
 import { makeTitle } from './low/title';
 import { buildVillage, type Seat } from './low/village';
 import { createNet } from './net/net.js';
@@ -186,7 +186,7 @@ function start() {
   const snap = (who: ReturnType<typeof makePerson>, key: string, done: (url: string) => void) => {
     const N = 168, rt = new THREE.WebGLRenderTarget(N, N, { samples: 4 }), sc = new THREE.Scene(), c = new THREE.PerspectiveCamera(26, 1, 0.1, 20); rt.texture.colorSpace = THREE.SRGBColorSpace;
     const d = new THREE.DirectionalLight('#fff1d2', 2.4); d.position.set(2, 4, 5); sc.add(d, new THREE.HemisphereLight('#e6f2ff', '#b9b4a4', 1.7), who.root); who.root.rotation.y = 0.45;
-    c.position.set(0.68, 1.85, 1.72); c.lookAt(0, 1.72, 0);
+    c.position.set(1.1, 1.4, 2.8); c.lookAt(0, 1.22, 0);
     const a = renderer.getClearAlpha(); renderer.setClearAlpha(0); renderer.setRenderTarget(rt); renderer.render(sc, c);
     const px = new Uint8Array(N * N * 4); renderer.readRenderTargetPixels(rt, 0, 0, N, N, px); renderer.setRenderTarget(null); renderer.setClearAlpha(a); rt.dispose();
     who.dispose();
@@ -288,13 +288,13 @@ function start() {
     if (P.y < -60) { Object.assign(P, { ...HOME, y: floor(HOME.x, HOME.z) + 7, vy: 0, air: true, speed: 0 }); view.yaw = 0; view.pitch = 0.3; blend = 1; } // fell off: drop back into the square
   };
   const lobbyCam = (t: number) => {
-    const tall = size.h > size.w, d = tall ? 8.4 : 7.6, sway = calm.matches ? 0 : Math.sin(t * 0.25) * 0.1, y = P.y;
-    want.set(P.x + Math.sin(sway) * d, y + 2.15, P.z + Math.cos(sway) * d); aim.set(P.x, y + (tall ? 1.34 : 1.66), P.z);
+    const tall = size.h > size.w, d = tall ? 8.2 : 6.7, sway = calm.matches ? 0 : Math.sin(t * 0.25) * 0.1, y = P.y;
+    want.set(P.x + Math.sin(sway) * d, y + 2.15, P.z + Math.cos(sway) * d); aim.set(P.x, y + (tall ? 1.3 : 1.42), P.z);
   };
   let falling = false;
   const playCam = (dt: number) => {
-    const low = act?.k === 'lie' ? 0.45 : eyesAt(act?.k) - 0.08, c = Math.cos(view.pitch), side = eye === 1 ? -1 : 1, dx = Math.sin(view.yaw) * c * side, dy = Math.sin(view.pitch), dz = Math.cos(view.yaw) * c * side; aim.set(P.x, P.y + low, P.z);
-    if (eye === 2 && !(P.air && P.y < -1.5)) { const b = calm.matches ? 0 : Math.sin(clock * 11) * 0.02 * Math.min(1, P.speed / 4); want.set(P.x, P.y + eyesAt(act?.k) + b, P.z); aim.set(want.x - dx, want.y - dy, want.z - dz); falling = false; return; }
+    const low = act?.k === 'lie' ? 0.45 : act?.k === 'ground' ? 1.1 : 1.35, c = Math.cos(view.pitch), side = eye === 1 ? -1 : 1, dx = Math.sin(view.yaw) * c * side, dy = Math.sin(view.pitch), dz = Math.cos(view.yaw) * c * side; aim.set(P.x, P.y + low, P.z);
+    if (eye === 2 && !(P.air && P.y < -1.5)) { const b = calm.matches ? 0 : Math.sin(clock * 11) * 0.02 * Math.min(1, P.speed / 4); want.set(P.x, P.y + (act?.k === 'lie' ? 0.5 : act?.k === 'ground' ? 1.14 : 1.24) + b, P.z); aim.set(want.x - dx, want.y - dy, want.z - dz); falling = false; return; }
     let d = 0.6; for (; d < view.dist; d += 0.25) if (V.walls.inside(aim.x + dx * d, aim.y + dy * d, aim.z + dz * d, 0.3)) break;
     d = Math.max(1, Math.min(d, view.dist)); if (cut) { back = d; cut = false; } back += (d - back) * damp(d < back ? 16 : 4, dt); d = back; want.set(aim.x + dx * d, aim.y + dy * d, aim.z + dz * d); if (edge(want.x, want.z) < 1) want.y = Math.max(want.y, ground(want.x, want.z) + 0.35);
     if (P.air && P.y < -1.5) { // over the edge: swing out and look back at the cliff as you drop past it
@@ -317,10 +317,10 @@ function start() {
     if (title.mesh.visible) { title.mesh.rotation.set(calm.matches ? 0 : Math.sin(t * 0.8) * 0.02, calm.matches ? 0 : Math.sin(t * 0.55) * 0.07, 0); }
     if (net) { cam.updateMatrixWorld(); people.update(net, t, dt, cam, P); net.mixAudio(P.x, P.z); if (t > rollT) { rollT = t + 0.5; roll(); } }
     shade.follow(P.x, P.z); if (V.woods.changed) shade.redraw(); renderer.render(V.scene, cam);
-    if (mode === 'play') { map(P, view.yaw, people.all.values()); people.bubbles(cam, (u) => { const o = u === S.store?.me.uid ? (eye === 2 ? null : P) : people.all.get(u); return o ? { x: o.x, y: o.y + topAt(o === P ? act?.k : (o as { act?: string | null }).act) + 0.12, z: o.z } : null; }); }
+    if (mode === 'play') { map(P, view.yaw, people.all.values()); people.bubbles(cam, (u) => { const o = u === S.store?.me.uid ? (eye === 2 ? null : P) : people.all.get(u); return o ? { x: o.x, y: o.y + (o === P ? 1.95 : 1.78), z: o.z } : null; }); }
     if (mode === 'play' && !tag.hidden) {
       tag.style.visibility = eye === 2 || !prefs.tags ? 'hidden' : ''; tag.classList.toggle('loud', (net?.level ?? 0) > 0.12);
-      head.set(P.x, P.y + topAt(act?.k) + 0.14, P.z).project(cam); tag.style.transform = `translate(${((head.x + 1) / 2) * size.w}px, ${((1 - head.y) / 2) * size.h}px) translate(-50%, -100%)`;
+      head.set(P.x, P.y + (act?.k === 'lie' ? 1.1 : 1.95), P.z).project(cam); tag.style.transform = `translate(${((head.x + 1) / 2) * size.w}px, ${((1 - head.y) / 2) * size.h}px) translate(-50%, -100%)`;
     }
   };
   resize();
