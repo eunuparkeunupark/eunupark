@@ -122,7 +122,7 @@ function start() {
   $('bar').addEventListener('click', (e) => { if (mode === 'play') (e.target as HTMLElement).closest('button')?.blur(); });
 
   // ---------- the shop and the mine: one button for whatever is in front of me ----------
-  const own = loadBag(), use = $('use'), SHOP = doorOf('shop', HOUSES, 0, 1.6); let using = false, struck = false, at: 'shop' | 'vein' | null = null, vein: ReturnType<typeof V.mine.near> = null, told = 0;
+  const own = loadBag(), use = $('use'), SHOP = doorOf('shop', HOUSES, 0, 1.6); let using = false, struck = false, at: 'shop' | 'vein' | null = null, vein: ReturnType<typeof V.mine.near> = null, told = -9;
   const store = makeStore(own, { closed: relock, changed: () => hold() });
   /** the pickaxe is in hand round the mine */
   const hold = () => me.tool(mode === 'play' && own.pick && (Math.hypot(P.x - MINE.x, P.z - MINE.z) < MINE.r + 8 || act?.k.startsWith('mine')) ? own.pick : 0);
