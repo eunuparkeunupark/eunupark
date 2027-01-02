@@ -149,13 +149,12 @@ async function buildWorld() {
   // 짓기 큐. 먼저 경기장·도시(core), 그다음 건물을 나와 가까운 순서로. 한 채는 짓기 → 합치기 → 셰이더 → GPU 올리기를 장면 밖(stage)에서 몇 ms 씩 하고 다 되면 한 번에 나타난다.
   // core(경기장·도시·State House)까지만 짓고 입장하고, 나머지 건물은 로비에 있거나 걷는 동안 가까운 것부터 짓는다(?enter 만 모두 짓고 들어감)
   const prep = { p: 0, done: false, all: false, pos: { x: 0, z: 0 }, slices: [] }; // done = 입장할 수 있음, all = 모두 지음, pos = 내 자리(start 가 P 로 바꿈)
-  const LATE = true;
   // start() 가 로비를 준비하는 동안은 큐를 멈춘다(로그인 기다리는 동안만 미리 짓고, 로비가 뜨면 다시)
   const gate = { hold: null, open: () => {} };
   let fT = 0, fDt = 16; // 프레임 간격(부드럽게)
   const rest1 = () => new Promise((r) => requestAnimationFrame((t) => { if (fT) fDt += (Math.min(200, t - fT) - fDt) * 0.1; fT = t; setTimeout(r, 0); }));
   let nearB = Infinity; // 아직 안 지은 가장 가까운 건물까지
-  const slice = () => (!prep.playing ? (prep.hurry ? 160 : 40) : Math.max(6, Math.min(nearB < 45 || prep.still?.() ? 14 : 10, fDt * 0.35))); // 한 프레임에 쓸 ms: 로비·로딩 중에는 넉넉히, 노는 동안에는 프레임의 3분의 1까지(가만히 있거나 가까이 왔으면 조금 더)
+  const slice = () => (!prep.playing ? (prep.hurry ? 160 : 40) : fDt > 60 ? fDt * 0.25 : Math.max(6, Math.min(nearB < 45 || prep.still?.() ? 14 : 10, fDt * 0.35))); // 한 프레임에 쓸 ms: 로비·로딩 중에는 넉넉히, 노는 동안에는 프레임의 3분의 1까지(가만히 있거나 가까이 왔으면 조금 더)
   const run = async (name, g) => {
     let ms = 0; const v = await runSliced(g, slice, rest1, (t) => { ms += t; if (prep.playing) prep.slices.push(Math.round(t)); });
     loadTimes.push({ step: 'job:' + name, ms: Math.round(ms), at: Math.round(performance.now() - LOAD_T0) }); return v;
@@ -218,7 +217,7 @@ async function buildWorld() {
   let stateH; let coreOk; const coreP = new Promise((r) => { coreOk = r; });
   const queue = (async () => {
     { const i = HOUSES.findIndex(([n]) => n === 'state'); if (gate.hold) await gate.hold; stateH = HOUSES.splice(i, 1)[0]; } // 태어나면 바로 보이는 건물이라 먼저
-    const total = LATE ? CORE.length + 1 : CORE.length + HOUSES.length + 1; let n = 0;
+    const total = (prep.wantAll ? CORE.length + HOUSES.length : CORE.length) + 1; let n = 0;
     const step = () => { prep.p = Math.min(1, ++n / total); };
     for (const [name, f] of CORE) {
       if (gate.hold) await gate.hold;
@@ -232,7 +231,7 @@ async function buildWorld() {
       if (Q.touch) { await rest1(); uploadDropped(renderer, camera); }
       loadMark('ready'); prep.p = 1; prep.done = true; coreOk();
     };
-    if (LATE && !prep.wantAll) await opened();
+    if (!prep.wantAll) await opened();
     const left = [...HOUSES];
     while (left.length) {
       if (gate.hold) await gate.hold;
