@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import * as CUT from './cut.js';
 import { flattenSteps } from './aquarium.js';
 import { lotMid, FRONT_X } from './lots.js';
-import { tex, M, box, cyl, plane, frame, rng, glowTex, roomSeen, meltKids } from './bkit.js';
+import { tex, M, box, cyl, plane, frame, rng, glowTex, roomSeen, meltKids, farOff } from './bkit.js';
 import { NOW } from './daytime.js';
 import { DOLL_KEYS, TOY_KEYS, TOY_ODDS, TOYS, DOLLS, dollMesh, toyMesh } from './prizes.js';
 import { createArcadeGames } from './arcadegames.js';
@@ -367,7 +367,7 @@ export function* buildArcade(statics, scene) {
   out.ground = (x, z) => { for (const m of mach) if (m.plat && x > m.plat.x0 && x < m.plat.x1 && z > m.plat.z0 && z < m.plat.z1) return 0.15; return 0; };
   out.near = (x, z) => Math.hypot(x - (AR.x - D / 2), z - AR.Z0) < 26;
   let vis = true, open = 0;
-  out.showNear = (cx, cz) => { vis = roomSeen(Fm.box, cx, cz, Math.hypot(cx - (AR.x - D / 2), cz - AR.Z0) < 85, 40); room.visible = vis; };
+  out.showNear = (cx, cz) => { vis = roomSeen(Fm.box, cx, cz, Math.hypot(cx - (AR.x - D / 2), cz - AR.Z0) < 85, 40); room.visible = vis; farOff(dyn, cx, cz); };
   out.vis = () => vis;
   yield;
   out.update = (t, dt, P) => {

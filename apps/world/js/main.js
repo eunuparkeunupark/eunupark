@@ -1522,7 +1522,7 @@ export async function start(store) {
     pf.mark('ui');
     updateLights(camera.position);
     // 행렬 갱신: 숨긴 맨 위 묶음(먼 건물 안·숨은 행인·스트리밍으로 끈 칸 등, 객체의 약 60%)은 건너뛴다. 보이게 되는 프레임에 다시 갱신
-    for (const c of scene.children) c.matrixWorldAutoUpdate = c.visible;
+    for (const c of scene.children) { c.matrixWorldAutoUpdate = c.visible; if (c.visible && c.name === 'amuse-root') for (const k of c.children) k.matrixWorldAutoUpdate = k.visible; }
     draw();
     pf.mark('render'); pf.end();
     requestAnimationFrame(frame);

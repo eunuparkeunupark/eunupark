@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import * as CUT from './cut.js';
 import { flattenSteps } from './aquarium.js';
 import { lotMid, FRONT_X } from './lots.js';
-import { tex, M, box, cyl, plane, frame, rng, roomSeen, meltKids } from './bkit.js';
+import { tex, M, box, cyl, plane, frame, rng, roomSeen, meltKids, farOff } from './bkit.js';
 import { column } from './statehouse.js';
 import { makeCar } from './car.js';
 import { h } from './panel.js';
@@ -173,7 +173,7 @@ export function* buildPolice(statics, scene) {
   out.near = (x, z) => Math.hypot(x - (PO.x - D / 2), z - PO.Z0) < 22;
   out.desk = { ...Fm.toW(inn.desk.lx, inn.desk.lz), y: 1.2 }; yield;
   let vis = true, open = 0;
-  out.showNear = (cx, cz) => { vis = roomSeen(Fm.box, cx, cz, Math.hypot(cx - (PO.x - D / 2), cz - PO.Z0) < 85, 40); room.visible = vis; };
+  out.showNear = (cx, cz) => { farOff(dyn, cx, cz); vis = roomSeen(Fm.box, cx, cz, Math.hypot(cx - (PO.x - D / 2), cz - PO.Z0) < 85, 40); room.visible = vis; };
   yield;
   out.update = (t, dt, P) => {
     const L = P ? Fm.toL(P.x, P.z) : { lx: 99, lz: 99 }, want = Math.abs(L.lx) < 2.2 && Math.abs(L.lz) < 2.2 ? 1 : 0;

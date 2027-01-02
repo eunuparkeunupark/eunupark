@@ -13,7 +13,7 @@ import { flattenSteps } from './aquarium.js';
 import { NOW } from './daytime.js';
 import { Q } from './quality.js';
 import { lotMid } from './lots.js';
-import { tex, M, box, cyl, plane, textTex, glowTex, frame, rng, rbox, roomSeen, meltKids } from './bkit.js';
+import { tex, M, box, cyl, plane, textTex, glowTex, frame, rng, rbox, roomSeen, meltKids, farOff } from './bkit.js';
 import { Block, shadeOf } from './block.js';
 import { offer, withdraw } from './lightpool.js';
 import { chandelier, ashlarTex, fit, lathe, ext, column, pilaster, balustrade, entab, lamp } from './statehouse.js';
@@ -357,7 +357,7 @@ export function* buildLibrary(statics, scene) {
   // 가까울 때만 켜는 주황 실제 빛(개수는 늘 같게, 세기만)
   const lights = [[-8, 4.2, -6.5], [8, 4.2, -6.5], [0, 7.5, -17]].map(([lx, y, lz]) => { const w = Fm.toW(lx, lz); return { x: w.x, y, z: w.z }; }); // lightpool.js 후보
   let open = 0;
-  out.showNear = (cx, cz) => { room.visible = roomSeen(Fm.box, cx, cz, Math.hypot(cx - LIB.x, cz - LIBC.z) < 100); };
+  out.showNear = (cx, cz) => { farOff(dyn, cx, cz); room.visible = roomSeen(Fm.box, cx, cz, Math.hypot(cx - LIB.x, cz - LIBC.z) < 100); };
   out.update = (t, dt, P) => {
     const L = P ? Fm.toL(P.x, P.z) : { lx: 99, lz: 99 }, want = Math.abs(L.lx) < 2.8 && Math.abs(L.lz) < 2.8 ? 1 : 0;
     open += (want - open) * Math.min(1, dt * 5);

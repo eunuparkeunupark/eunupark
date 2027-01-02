@@ -14,7 +14,7 @@ import { PARK } from './map.js';
 import { flattenSteps } from './aquarium.js';
 import { lotMid } from './lots.js';
 import { Q } from './quality.js';
-import { tex, M, box, cyl, plane, textTex, frame, rng, roomSeen, meltKids } from './bkit.js';
+import { tex, M, box, cyl, plane, textTex, frame, rng, roomSeen, meltKids, farOff } from './bkit.js';
 import { simplifySteps } from './gfx.js';
 
 export const FLOWERS = {
@@ -398,7 +398,7 @@ export function* buildFlorist(statics, scene) {
   let open = 0;
   // 바깥 진열대 꽃(수십만 삼각형)은 35m 밖이면 칸 묶기로 줄인 것(꽃 무더기 색 덩어리)으로
   const foHi = foM.geometry, foLo = foHi ? yield* simplifySteps(foHi, 0.035) : null;
-  out.showNear = (cx, cz) => {
+  out.showNear = (cx, cz) => { farOff(dyn, cx, cz);
     const d = Math.hypot(cx - FL.x, cz - (FL.Z0 - D / 2)), v = roomSeen(Fm.box, cx, cz, d < 80, 28); room.visible = v;
     if (foLo) foM.geometry = d > (Q.touch ? 20 : 35) ? foLo : foHi; // d 는 건물 가운데까지(진열대는 그보다 12m 앞): 휴대폰은 약 8m 부터 줄인 것
   };

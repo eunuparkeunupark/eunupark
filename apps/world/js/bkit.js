@@ -34,6 +34,8 @@ export const glowTex = () => tex(64, 64, (x, w, h) => { const g = x.createRadial
 // 건물 안을 그릴지: 휴대폰은 건물 상자까지의 거리로 lim m 안일 때만(문·유리로 보이는 만큼), 카메라가 다른 건물 안이면 벽에 가려지니 끈다.
 // PC 는 각 건물이 정한 거리(base) 그대로
 const ROOMS = [];
+// 문·간판처럼 밖에 있는 움직이는 묶음: 보는 거리 밖이면 끈다(안개 너머인데 늘 그려지던 것)
+export const farOff = (o, cx, cz) => { o.visible = Math.hypot(o.position.x - cx, o.position.z - cz) < (Q.view || 300) + 20; };
 export function roomSeen(r, cx, cz, base, lim = 32) {
   void base; if (!Q.touch) lim *= 1.25; // PC 도 안은 가까울 때만(다른 건물 안에 있으면 안 그림)
   if (!ROOMS.includes(r)) ROOMS.push(r);

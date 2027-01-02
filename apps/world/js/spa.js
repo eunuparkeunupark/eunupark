@@ -13,7 +13,7 @@ import { PARK } from './map.js';
 import { flattenSteps } from './aquarium.js';
 import { lotMid } from './lots.js';
 import { Q } from './quality.js';
-import { tex, M, box, cyl, plane, frame, rng, glowTex, rbox, roomSeen, meltKids } from './bkit.js';
+import { tex, M, box, cyl, plane, frame, rng, glowTex, rbox, roomSeen, meltKids, farOff } from './bkit.js';
 import { fontTex } from './rides.js';
 import { NOW } from './daytime.js';
 
@@ -922,7 +922,7 @@ export function* buildSpa(statics, scene) {
   let dryT = 0, drySide = 0;
   out.dry = (t) => { dryT = 2.2; drySide = t.side; };
   out.hint = (t) => t.kind === 'buy' ? `Click  ${t.name} 사기 (${t.price}원)` : ({ rack: 'Click  사우나복 + 양머리', dryer: 'Click  드라이기로 말리기', soap: 'Click  비누칠하기', shower: 'Click  샤워기 틀기' })[t.kind];
-  out.showNear = (cx, cz) => { const v = roomSeen(Fm.box, cx, cz, 0, 12); room.visible = v; };
+  out.showNear = (cx, cz) => { farOff(dyn, cx, cz); const v = roomSeen(Fm.box, cx, cz, 0, 12); room.visible = v; };
   yield;
   out.say = null;
   out.showerLevel = 0;
