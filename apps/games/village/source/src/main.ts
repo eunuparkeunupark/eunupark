@@ -4,18 +4,19 @@ import * as THREE from 'three';
 import './low/ui.css';
 import './low/shards.css';
 import { damp, clamp } from './low/kit';
-import { HOUSES, MINE, PLAZA, canStand, edge, floor, ground } from './low/land';
+import { HOUSES, PLAZA, canStand, edge, floor as level, ground } from './low/land';
 import { ORES } from './low/mine';
 import { TREE } from './low/woods';
 import { doorOf } from './low/places';
-import { AXE, cleanLook, makePerson, packLook, type Look } from './low/person';
+import { cleanLook, makePerson, packLook, type Look } from './low/person';
 import { makeTitle } from './low/title';
 import { buildVillage, type Seat } from './low/village';
 import { createNet } from './net/net.js';
 import { openSession, type Session } from './net/session';
 import { makeList, makeMap, makePhoto, makeSettings, makeWheel, panel } from './play/hud';
-import { PICKS, loadBag, put, type Good } from './play/bag';
-import { HIT_AT, MOVES } from './play/moves';
+import { TIER, TOOLS, isKind, loadBag, put, type Good, type Kind } from './play/bag';
+import { HIT_AT, MOVES, toolIn } from './play/moves';
+import { code } from './low/tools';
 import { makePeople } from './play/people';
 import { makeBeat, makeShade, pixelScale } from './play/gfx';
 import { onPrefs, prefs } from './play/prefs';
@@ -45,6 +46,8 @@ function start() {
   renderer.shadowMap.enabled = true;
   const V = buildVillage({ light: touch }), cam = new THREE.PerspectiveCamera(40, 1, 0.2, 600), me = makePerson(look);
   V.scene.add(me.root, cam);
+  /** the height feet stand on, holes you have dug included */
+  const floor = (x: number, z: number) => level(x, z) - V.turf.depth(x, z);
   const beat = makeBeat(), shade = makeShade(renderer, V.scene, V.sun, V.still);
   const title = makeTitle(); cam.add(title.mesh);
 
@@ -83,7 +86,7 @@ function start() {
   };
   const join = () => {
     if (net || mode !== 'play' || !S.store) return; S.store.me.name = nameIn.value.trim() || S.name; known = null; joined = performance.now();
-    net = createNet({ store: S.store, getState: () => ({ x: P.x, y: P.y, z: P.z, ry: P.ry, moving: P.speed > 0.3, air: P.air, act: act?.k ?? null, since: act ? clock - act.at : 0, look: packLook(look), fc: packFace(look.face) }), onChange: () => {}, onMessage: hear });
+    net = createNet({ store: S.store, getState: () => ({ x: P.x, y: P.y, z: P.z, ry: P.ry, moving: P.speed > 0.3, air: P.air, act: act?.k ?? null, since: act ? clock - act.at : 0, look: packLook(look), fc: packFace(look.face), hd: inHand }), onChange: () => {}, onMessage: hear });
     net.setAudio({ voice: prefs.voice, micVol: prefs.mic, micId: prefs.micId, nr: prefs.nr }); document.body.classList.add('net'); S.store.visitStart(S.store.me.name);
     chat ??= createChat({ root: $('chat'), store: S.store, onNew: (m: any) => { if (mode !== 'play') return; people.say(m.uid, String(m.text)); if (m.uid !== S.store.me.uid) sound.pop(); }, onSay: undefined, onCommand: undefined, onLog: undefined, onClose: () => relock() });
     if (wantMic) mic(true);
@@ -132,32 +135,43 @@ function start() {
   $('sit').addEventListener('pointerdown', (e) => { e.preventDefault(); sit(); });
   $('bar').addEventListener('click', (e) => { if (mode === 'play') (e.target as HTMLElement).closest('button')?.blur(); });
 
-  // ---------- the shop, the mine and the trees: one button, or a click, for whatever is in front of me ----------
-  const own = loadBag(), use = $('use'), SHOP = doorOf('shop', HOUSES, 0, 1.6); let using = false, struck = false, at: 'shop' | 'vein' | 'tree' | null = null, vein: ReturnType<typeof V.mine.near> = null, wood: ReturnType<typeof V.woods.near> = null, told = -9; const HOUSE = HOUSES.find((h) => h.place === 'shop')!, swinging = () => act?.k === 'chop' || !!act?.k.startsWith('mine');
+  // ---------- the shop, the smith, the mine, the trees and the ground: one button, or a click, for whatever is in front of me ----------
+  type At = 'shop' | 'smith' | 'vein' | 'tree' | 'turf';
+  const own = loadBag(), use = $('use'), SHOP = doorOf('shop', HOUSES, 0, 1.6), HOUSE = HOUSES.find((h) => h.place === 'shop')!, swinging = () => toolIn(act?.k) > 0;
+  let using = false, struck = false, at: At | null = null, vein: ReturnType<typeof V.mine.near> = null, wood: ReturnType<typeof V.woods.near> = null, plot: ReturnType<typeof V.turf.near> = null, told = -9, inHand = 0, aimed: ReturnType<typeof V.turf.near> = null;
   const store = makeStore(own, { closed: relock, changed: () => hold() });
-  /** in my hand: the pickaxe round the mine, the axe elsewhere */
-  const hold = () => { const dig = act ? act.k.startsWith('mine') : Math.hypot(P.x - MINE.x, P.z - MINE.z) < MINE.r + 8; me.tool(mode !== 'play' || (act && !swinging()) ? 0 : dig ? own.pick : own.axe ? AXE : 0); };
-  const clerk = makePerson(cleanLook({ hair: 4, skin: 2, eye: 1 })), stand = doorOf('shop', HOUSES, -0.95, 0.75); V.scene.add(clerk.root); clerk.root.rotation.y = stand.ry; clerk.root.position.set(stand.x, ground(stand.x, stand.z), stand.z); V.walls.add({ x: stand.x, z: stand.z, r: 0.3, h: 1.6 });
+  /** in my hand: whatever is in the chosen slot */
+  const sel = () => own.bar[own.on];
+  const hold = () => { const i = sel(); inHand = mode !== 'play' || (act && !swinging()) || !i ? 0 : code(i, isKind(i) ? own[i] : 1); me.tool(swinging() ? toolIn(act!.k) : inHand); };
+  const pick = (n: number) => { if (mode !== 'play' || panel.open) return; if (swinging()) act = null; store.pick(n); };
+  const staff = (l: object, more: object, place: 'shop' | 'armory', x: number, out: number) => { const p = makePerson(cleanLook(l), more), s = doorOf(place, HOUSES, x, out); V.scene.add(p.root); p.root.rotation.y = s.ry; p.root.position.set(s.x, ground(s.x, s.z), s.z); V.walls.add({ x: s.x, z: s.z, r: 0.3, h: 1.6 }); return { p, ...s }; };
+  const clerk = staff({ hair: 4, skin: 2, eye: 1 }, {}, 'shop', -0.95, 0.75), smith = staff({ hair: 8, skin: 2, eye: 2, face: { jc: 2, bt: 7, bh: 9, jw: 7 } }, { bd: 3, hc: '#3a2a20', apron: '#6b472b' }, 'armory', 0.95, 0.72);
+  const near = (p: { x: number; z: number }) => Math.hypot(P.x - p.x, P.z - p.z);
   const look1 = () => {
-    const free = mode === 'play' && !panel.open && !act?.seat; vein = free ? V.mine.near(P.x, P.z, P.ry) : null;
-    const front = free && !vein && Math.hypot(P.x - SHOP.x, P.z - SHOP.z) < 3.4; wood = free && !vein && !front && own.axe ? V.woods.near(P.x, P.z, P.ry) : null;
-    const now = vein ? 'vein' : wood ? 'tree' : front || (free && Math.hypot(P.x - HOUSE.x, P.z - HOUSE.z) < HOUSE.r + 1.8) ? 'shop' : null, text = vein ? ORES[vein.kind].name + ' 캐기' : now === 'tree' ? '나무 베기' : now ? '상점 열기' : '';
-    if (text && use.textContent !== text) use.textContent = text; if (now !== at) { at = now; use.hidden = !at; document.body.classList.toggle('using', !!at); } hold();
+    const free = mode === 'play' && !panel.open && !act?.seat, tool = sel(); vein = free ? V.mine.near(P.x, P.z, P.ry) : null;
+    const talk = free && !vein && near(smith) < 2.6, front = free && !vein && near(SHOP) < 3.4; wood = free && !vein && !front && !talk && tool !== 'shovel' ? V.woods.near(P.x, P.z, P.ry) : null;
+    const shop = front || (free && near(HOUSE) < HOUSE.r + 1.8 && !vein); plot = free && !vein && !wood && !talk && !shop && tool === 'shovel' && !P.air ? V.turf.near(P.x, P.z, P.ry, eye === 2 ? clamp(1.2 / Math.tan(Math.max(0.1, view.pitch)), 0.5, 2.2) : 1) : null;
+    const now: At | null = vein ? 'vein' : talk ? 'smith' : wood ? 'tree' : shop ? 'shop' : plot ? 'turf' : null, text = !now ? '' : now === 'vein' ? ORES[vein!.kind].name + ' 캐기' : { tree: '나무 베기', smith: '말 걸기', shop: '상점 열기', turf: plot?.gone ? '흙 파기' : '잔디 파기' }[now];
+    if (text && use.textContent !== text) use.textContent = text; if (now !== at) { at = now; use.hidden = !at; document.body.classList.toggle('using', !!at); } V.turf.mark(plot); hold();
   };
   const say1 = (t: string) => { if (clock - told > 2.5) { told = clock; note(t); } };
+  /** is the right tool in my hand? if not, say where it is */
+  const ready = (k: Kind) => { if (sel() === k) return true; using = false; const t = TOOLS[k], n = own.bar.indexOf(k); say1(!own[k] ? `${t.name}${t.s} 없어요. 광장 옆 상점에서 살 수 있어요` : n >= 0 ? `${t.name}${t.o} 손에 들어 주세요. ${n + 1}번 칸` : `E를 눌러 ${t.name}${t.o} 아래 칸에 넣어 주세요`); return false; };
   const press = () => {
-    if (mode !== 'play' || P.air || panel.open) return; if (at === 'shop') { using = false; openPanel(() => store.open()); return; } const it = vein ?? wood; if (!it || swinging()) return;
-    if (vein && !own.pick) { using = false; say1('곡괭이가 없어요. 광장 옆 상점에서 살 수 있어요'); return; }
-    P.ry = Math.atan2(it.x - P.x, it.z - P.z); doAct(vein ? 'mine' + own.pick : 'chop'); struck = false; hold();
+    if (mode !== 'play' || P.air || panel.open) return; if (at === 'shop' || at === 'smith') { using = false; const f = at === 'shop' ? store.open : store.forge; openPanel(f); return; } const it = vein ?? wood ?? plot; if (!it || swinging()) return;
+    const k: Kind = vein ? 'pick' : wood ? 'axe' : 'shovel'; if (!ready(k)) return;
+    P.ry = Math.atan2(it.x - P.x, it.z - P.z); doAct({ pick: 'mine', axe: 'chop', shovel: 'dig' }[k] + own[k]); struck = false; aimed = plot; hold();
   };
-  const gain = (g: Good, n: number) => { put(own, g, n); sound.crack(); store.got(g, n); store.after(); };
+  const gain = (g: Good, n: number, loud = true) => { put(own, g, n); if (loud) sound.crack(); store.got(g, n); store.after(); };
   /** the blow lands part-way through the swing */
   const mining = () => {
-    if (!swinging()) { if (using) press(); return; } if (struck || clock - act!.at < HIT_AT) return; struck = true;
-    if (act!.k === 'chop') { const t = V.woods.near(P.x, P.z, P.ry); if (!t) return; if (V.woods.hit(t, P)) gain('wood', TREE.n); else sound.chop(); return; }
-    const v = V.mine.near(P.x, P.z, P.ry); if (!v) return; if (V.mine.hit(v, PICKS[own.pick - 1].power, P)) gain(v.kind, ORES[v.kind].n); else sound.pick();
+    if (!swinging()) { if (using) press(); return; } if (struck || clock - act!.at < HIT_AT) return; struck = true; const n = toolIn(act!.k), power = TIER[(n % 10) - 1].power, kind = Math.floor(n / 10);
+    if (kind === 3) { if (!aimed) return; const sod = !aimed.gone, off = V.turf.hit(aimed, power, P); sound.dig(sod); if (off) gain(off, 1, false); return; }
+    if (kind === 2) { const t = V.woods.near(P.x, P.z, P.ry); if (!t) return; if (V.woods.hit(t, P, power)) gain('wood', TREE.n); else sound.chop(); return; }
+    const v = V.mine.near(P.x, P.z, P.ry); if (!v) return; if (V.mine.hit(v, power, P)) gain(v.kind, ORES[v.kind].n); else sound.pick();
   };
-  use.addEventListener('pointerdown', (e) => { e.preventDefault(); using = at !== 'shop'; press(); }); use.addEventListener('click', (e) => { if (!e.detail) press(); });
+  const work = () => at !== 'shop' && at !== 'smith';
+  use.addEventListener('pointerdown', (e) => { e.preventDefault(); using = work(); press(); }); use.addEventListener('click', (e) => { if (!e.detail) press(); });
   for (const k of ['pointerup', 'pointercancel', 'blur']) addEventListener(k, () => { using = false; });
 
   // ---------- lobby ----------
@@ -165,7 +179,7 @@ function start() {
     mem.set('village.name', nameIn.value.trim()); tag.textContent = nameIn.value.trim(); tag.hidden = !tag.textContent;
     nameIn.blur(); setEdit(false); mode = 'play'; document.body.classList.add('play'); title.mesh.visible = false;
     P.ry = spin; spin = spinV = 0; eye = 0; lens(); view.yaw = 0; view.pitch = 0.3; view.dist = back = size.h > size.w ? 9 : 7; glide(); canvas.focus(); join();
-    if (!own.pick) note('왼쪽 앞 상점에서 나무 곡괭이와 나무 도끼를 살 수 있어요');
+    if (!own.pick) note('왼쪽 앞 상점에서 곡괭이, 도끼, 삽을 살 수 있어요');
   };
   const toLobby = () => {
     act = null; using = false; panel.close(); part(); if (locked()) document.exitPointerLock(); eye = 0;
@@ -200,6 +214,7 @@ function start() {
       if (e.code === 'KeyF') { document.querySelector<HTMLElement>('.w-fs')?.click(); return; }
       if (e.code === 'KeyM') { mic(!net?.micOn); return; }
     }
+    const slot = /^(?:Digit|Numpad)([1-5])$/.exec(e.code); if (slot && !e.repeat) { if (panel.open) store.key(+slot[1] - 1); else pick(+slot[1] - 1); return; }
     if (panel.open) return;
     if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) nextView(); return; }
     if (e.code === 'Enter') { e.preventDefault(); if (!e.repeat) talkTo(); return; }
@@ -209,12 +224,13 @@ function start() {
     keys.add(e.code);
   });
   addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
+  const roll0 = { d: 0, t: 0 };
   const dropStick = () => { joy.id = -1; joy.x = joy.y = 0; stick.hidden = true; };
   canvas.addEventListener('pointerdown', (e) => {
     if (document.activeElement instanceof HTMLElement && document.activeElement !== canvas) document.activeElement.blur();
     if (!locked()) canvas.setPointerCapture(e.pointerId); // throws while the mouse is locked, and every click after that was lost
     if (mode === 'play' && e.pointerType !== 'mouse' && joy.id < 0 && e.clientX < size.w * 0.45) { Object.assign(joy, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 }); stick.hidden = false; stick.style.left = e.clientX + 'px'; stick.style.top = e.clientY + 'px'; (stick.firstElementChild as HTMLElement).style.translate = '0 0'; return; }
-    if (mode === 'play' && e.pointerType === 'mouse' && e.button === 0 && at) { using = at !== 'shop'; press(); if (panel.open) return; }
+    if (mode === 'play' && e.pointerType === 'mouse' && e.button === 0 && at) { using = work(); press(); if (panel.open) return; }
     if (mode === 'play' && e.pointerType === 'mouse' && !locked()) lock();
     if (drag.id < 0) Object.assign(drag, { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: e.timeStamp });
   });
@@ -233,7 +249,10 @@ function start() {
   const up = (e: PointerEvent) => { if (e.pointerId === joy.id) dropStick(); if (e.pointerId === drag.id) drag.id = -1; };
   // a quick tap on the village does what the button says
   canvas.addEventListener('pointerup', (e) => { const tap = e.pointerId === drag.id && e.pointerType !== 'mouse' && e.timeStamp - drag.t < 260 && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 10; up(e); if (tap && at) press(); }); canvas.addEventListener('pointercancel', up);
-  canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (mode === 'play') view.dist = clamp(view.dist * Math.exp(clamp(e.deltaY, -120, 120) * 0.0012), 3, 16); }, { passive: false });
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (mode !== 'play') return;
+    if (e.ctrlKey || e.altKey) { view.dist = clamp(view.dist * Math.exp(clamp(e.deltaY, -120, 120) * 0.0012), 3, 16); return; } // closer, farther
+    if (e.timeStamp - roll0.t > 250) roll0.d = 0; roll0.t = e.timeStamp; roll0.d += e.deltaY * (e.deltaMode === 1 ? 33 : 1); if (Math.abs(roll0.d) >= 50) { pick(own.on + Math.sign(roll0.d)); roll0.d = 0; } // the next slot, like Minecraft
+  }, { passive: false });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   jump.addEventListener('pointerdown', (e) => { e.preventDefault(); hop(); }); jump.hidden = $('sit').hidden = !touch; if (touch) document.body.classList.add('touchy');
   addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') jump.hidden = $('sit').hidden = false; }, { capture: true });
@@ -277,7 +296,7 @@ function start() {
     if (mode === 'play') walk(dt); else if (drag.id < 0) { spin += spinV * dt; spinV *= Math.exp(-3 * dt); if (Math.abs(spinV) < 0.3) { spin = Math.atan2(Math.sin(spin), Math.cos(spin)); spin *= Math.exp(-1.2 * dt); } }
     me.root.position.set(P.x, P.y, P.z); me.root.rotation.y = mode === 'play' ? P.ry : spin; me.pose(t, mode === 'play' ? P.speed : 0, P.air, dt, act?.k, act ? t - act.at : 0); me.blink(t); me.talk(net?.level ?? 0, dt); if (mode === 'play' && eye === 2 && !falling) me.inside(view.pitch);
     if (act?.k === 'clap') { const n = Math.floor((t - act.at) / 0.26); if (n !== claps) { claps = n; sound.clap(); } }
-    V.update(t, dt, P); if (mode === 'play') mining(); look1(); clerk.pose(t, 0, false, dt, Math.hypot(P.x - stand.x, P.z - stand.z) < 7 && t % 7 < 2.4 && mode === 'play' ? 'hello' : null, t % 7); clerk.blink(t + 1.7);
+    V.update(t, dt, P); if (mode === 'play') mining(); look1(); for (const [i, c] of [clerk, smith].entries()) { const u = (t + i * 3) % 7; c.p.pose(t + i, 0, false, dt, near(c) < 7 && u < 2.4 && mode === 'play' ? 'hello' : null, u); c.p.blink(t + 1.7 + i); }
     if (mode === 'play') { playCam(dt); V.woods.veil(cam.position, head.set(P.x, P.y + 1.1, P.z)); } else lobbyCam(t);
     look0.position.copy(want); look0.up.set(0, 1, 0); q.setFromRotationMatrix(new THREE.Matrix4().lookAt(want, aim, look0.up));
     if (blend < 1) { blend = Math.min(1, blend + dt / 0.9); const k = blend * blend * (3 - 2 * blend); cam.position.lerpVectors(from.p, want, k); cam.quaternion.slerpQuaternions(from.q, q, k); } else { cam.position.copy(want); cam.quaternion.copy(q); }
@@ -286,7 +305,7 @@ function start() {
     if (shift > 0.002) { const tall = size.h > size.w; cam.setViewOffset(size.w, size.h, tall ? 0 : size.w * 0.21 * shift, tall ? size.h * 0.26 * shift : 0, size.w, size.h); } else if (cam.view?.enabled) cam.clearViewOffset();
     if (title.mesh.visible) { title.mesh.rotation.set(calm.matches ? 0 : Math.sin(t * 0.8) * 0.02, calm.matches ? 0 : Math.sin(t * 0.55) * 0.07, 0); }
     if (net) { cam.updateMatrixWorld(); people.update(net, t, dt, cam, P); net.mixAudio(P.x, P.z); if (t > rollT) { rollT = t + 0.5; roll(); } }
-    shade.follow(P.x, P.z); if (V.woods.changed) shade.redraw(); renderer.render(V.scene, cam);
+    shade.follow(P.x, P.z); if (+V.woods.changed | +V.turf.changed) shade.redraw(); renderer.render(V.scene, cam);
     if (mode === 'play') { map(P, view.yaw, people.all.values()); people.bubbles(cam, (u) => { const o = u === S.store?.me.uid ? (eye === 2 ? null : P) : people.all.get(u); return o ? { x: o.x, y: o.y + (o === P ? 1.95 : 1.78), z: o.z } : null; }); }
     if (mode === 'play' && !tag.hidden) {
       tag.style.visibility = eye === 2 || !prefs.tags ? 'hidden' : ''; tag.classList.toggle('loud', (net?.level ?? 0) > 0.12);
@@ -303,7 +322,7 @@ function start() {
   document.fonts?.ready.then(resize);
   if (new URLSearchParams(location.search).has('enter')) { enter(); blend = 1; }
   try { const b = JSON.parse(sessionStorage.getItem('village.back') ?? 'null'); sessionStorage.removeItem('village.back'); if (b && Date.now() - b.at < 30000 && canStand(b.x, b.z)) { enter(); Object.assign(P, { x: b.x, z: b.z, y: floor(b.x, b.z), ry: b.ry }); view.yaw = b.yaw; blend = 1; } } catch { /* private window */ }
-  (window as unknown as Record<string, unknown>).village = { P, view, me, enter, toLobby, setEdit, renderer, people, doAct, sit, nextView, get act() { return act; }, get eye() { return eye; }, get net() { return net; }, get safety() { return S.store?.safety; }, get mode() { return mode; }, own, press, mine: V.mine, woods: V.woods, store, cam, sun: V.sun, shade, beat, get look() { return look; } };
+  (window as unknown as Record<string, unknown>).village = { P, view, me, enter, toLobby, setEdit, renderer, people, doAct, sit, nextView, get act() { return act; }, get eye() { return eye; }, get net() { return net; }, get safety() { return S.store?.safety; }, get mode() { return mode; }, own, press, mine: V.mine, woods: V.woods, turf: V.turf, pick, store, cam, sun: V.sun, shade, beat, get look() { return look; } };
 }
 
 canvas.tabIndex = -1;

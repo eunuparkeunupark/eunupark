@@ -1,4 +1,4 @@
-// The mine: a mountain on the north headland with a cavern you walk into, veins to hit, and the pickaxes.
+// The mine: a mountain on the north headland with a cavern you walk into, and veins to hit.
 import * as THREE from 'three';
 import { Lump, clamp, rng } from './kit';
 import { MINE, ground, type Solid, type Walls } from './land';
@@ -7,26 +7,11 @@ import { sign } from './signs';
 import { makeChips } from './chips';
 
 export type OreId = 'stone' | 'coal' | 'copper' | 'ore' | 'gold';
-/** hits = swings with the smallest pickaxe, n = pieces it gives, back = seconds until it has grown back */
+/** hits = swings with the wooden pickaxe (harder = much longer), n = pieces it gives, back = seconds until it has grown back */
 export const ORES: Record<OreId, { name: string; color: string; hits: number; n: number; back: number }> = {
-  stone: { name: '돌', color: '#b7b0a6', hits: 3, n: 2, back: 25 }, coal: { name: '석탄', color: '#2b2b31', hits: 4, n: 2, back: 35 }, copper: { name: '구리', color: '#e08a4f', hits: 5, n: 2, back: 45 }, ore: { name: '철', color: '#dfe6ee', hits: 6, n: 2, back: 60 }, gold: { name: '금', color: '#ffcf3a', hits: 8, n: 1, back: 90 },
+  stone: { name: '돌', color: '#b7b0a6', hits: 4, n: 2, back: 25 }, coal: { name: '석탄', color: '#2b2b31', hits: 6, n: 2, back: 35 }, copper: { name: '구리', color: '#e08a4f', hits: 9, n: 2, back: 45 }, ore: { name: '철', color: '#dfe6ee', hits: 14, n: 2, back: 60 }, gold: { name: '금', color: '#ffcf3a', hits: 20, n: 1, back: 90 },
 };
 export interface Vein { kind: OreId; x: number; z: number; r: number; /** swings still needed, in hits of the smallest pickaxe */ left: number; /** clock time it comes back, 0 = here */ back: number }
-
-// ---------- pickaxes, the wooden one first (shared meshes) ----------
-const HEADS = [['#d3a064', '#8a5a33', 0.8], ['#c3ccd6', '#8a5f3b', 0.9], ['#f4c542', '#6b472b', 1]] as const;
-const made = new Map<number, THREE.BufferGeometry>();
-export function pickaxe(n: number) {
-  const [c, wood, k] = HEADS[clamp(n, 1, HEADS.length) - 1], L = new Lump(30 + n);
-  if (!made.has(n)) {
-    L.at({ s: k }, () => {
-      L.cyl(0.026, 0.032, 0.74, 5, wood, { at: [0, -0.16, 0], tint: 0.08 }).box(0.1, 0.11, 0.1, c, { at: [0, 0.53, 0], tint: 0.06 });
-      for (const s of [-1, 1]) { L.box(0.2, 0.085, 0.07, c, { at: [0, 0.525, s * 0.13], rot: [s * 0.22, Math.PI / 2, 0], tint: 0.08 }); L.cyl(0, 0.05, 0.24, 4, c, { at: [0, 0.505, s * 0.2], rot: [s * (Math.PI / 2 + 0.42), 0, 0], tint: 0.1 }); }
-    });
-    const g = L.geometry(); g.userData.shared = true; made.set(n, g);
-  }
-  const m = new Lump().mesh(); m.geometry = made.get(n)!; return m;
-}
 
 // ---------- where things are ----------
 const at = (a: number, d: number): [number, number] => [MINE.x + Math.sin(a) * d, MINE.z + Math.cos(a) * d];

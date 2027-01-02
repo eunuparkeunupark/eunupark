@@ -1,38 +1,10 @@
-// Games Village(/village/) 브라우저 테스트: 로비·산책·시점·이모트 + EP World 식 접속·채팅·목소리 + 상점·광산. 3D 라 games.cjs 와 따로 돈다.
-const { chromium } = require('playwright');
-const fs = require('fs');
-const CLIENT = fs.readFileSync(require('path').join(__dirname, '../../apps/auth/public/client.js'), 'utf8');
-const base = 'http://whygames.eunupark.com:8795';
-const FAKE = require('./fire-fake.cjs');
-async function setup(ctx, { session, authDown }) {
-  const page = await ctx.newPage(); page.setDefaultTimeout(15000); const errors = [], reqs = [];
-  page.on('pageerror', e => errors.push(e.message));
-  await page.route('**/*', r => {
-    const u = new URL(r.request().url());
-    if (['whygames.eunupark.com', '127.0.0.1'].includes(u.hostname)) return r.continue();
-    if (u.hostname === 'www.gstatic.com') return r.fulfill({ status: 200, headers: { 'content-type': 'text/javascript', 'access-control-allow-origin': '*' }, body: FAKE[u.pathname.split('/').pop()] || '' });
-    if (u.hostname === 'auth.eunupark.com') {
-      reqs.push(r.request().method() + ' ' + u.pathname);
-      if (authDown && u.pathname !== '/client.js') return r.abort(); // 정적 파일은 뜨고 API 만 실패하는 장애
-      const cors = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'cache-control': 'no-store' };
-      const J = b => r.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(b) });
-      if (u.pathname === '/client.js') return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'text/javascript' }, body: CLIENT });
-      if (u.pathname === '/api/session') return J(session.value);
-      if (u.pathname === '/api/config') return J({ apiKey: 'fake', authDomain: 'wae.firebaseapp.com', projectId: 'wae-test', appId: '1:1:web:1' });
-      if (u.pathname === '/api/logout') { session.value = { user: null }; return J({ ok: true }); }
-      if (u.pathname === '/login') return r.fulfill({ status: 200, headers: { 'content-type': 'text/html' }, body: '<h1>login</h1>' });
-    }
-    if (process.env.SHOT && /^fonts\.(googleapis|gstatic)\.com$/.test(new URL(r.request().url()).hostname)) return r.continue();
-    return r.abort();
-  });
-  return { page, errors, reqs };
-}
+// Games Village(/village/) 브라우저 테스트: 로비·산책·시점·이모트 + EP World 식 접속·채팅·목소리. 상점·광산·땅 파기·무기고는 villagemine.cjs.
+const { base, setup, launch, ready, enter } = require('./village-kit.cjs')(8795);
 const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: 'https://x/p.png' }, customToken: 'CT' };
 (async () => {
   const out = []; const rec = (n, ok, d) => out.push([n, ok, d]);
   // Village: 로우폴리 로비 → 섬 산책(상점·광산·생산은 잠시 뺌). 3D 라서 소프트웨어 WebGL 로 따로 연다
-  { const b3 = await chromium.launch({ args: ['--host-resolver-rules=MAP whygames.eunupark.com 127.0.0.1', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
-    const ready = p => p.waitForFunction(() => window.village && !document.body.classList.contains('boot'), null, { timeout: 60000 });
+  { const b3 = await launch();
     const ctx = await b3.newContext({ viewport: { width: 900, height: 600 } }); const { page, errors } = await setup(ctx, { session: { value: U } });
     await page.addInitScript(() => { if (!localStorage.getItem('red-border-village-v1')) localStorage.setItem('red-border-village-v1', 'OLD'); });
     await page.goto(base + '/village/'); await ready(page);
@@ -56,7 +28,7 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: 'h
     rec('V3 Village 휴대폰: 왼쪽을 끌면 조이스틱으로 걷고 떼면 사라짐, 점프 버튼', z1 > z0 + 1 && await t.page.locator('#jump').isVisible() && !(await t.page.locator('#stick').isVisible()) && !t.errors.length, { z0, z1, e: t.errors });
     await m.close();
     // EP World 에서 옮겨 온 것: 접속·채팅·마이크·시점·앉기·이모트·신고와 차단
-    const small = { viewport: { width: 640, height: 400 }, permissions: ['microphone'] }, enter = async (p, n) => { await p.fill('#lbName', n); await p.click('#lbGo'); await p.waitForFunction(() => village.mode === 'play'); };
+    const small = { viewport: { width: 640, height: 400 }, permissions: ['microphone'] };
     { const c = await b3.newContext({ viewport: small.viewport }); await c.grantPermissions(['microphone'], { origin: 'http://127.0.0.1:8795' }).catch(() => {});
       const { page: p, errors: e } = await setup(c, { session: { value: U } });
       await p.addInitScript(() => { window.__seed = { 'village_players/u2': { sess: 's2', name: '친구', handle: 'f', photo: '', x: 2, z: 3, ry: 0, look: '134215', ts: Date.now() } }; });
@@ -76,20 +48,7 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: 'h
     { const c = await b3.newContext({ viewport: small.viewport }); const { page: p, errors: e } = await setup(c, { session: { value: { user: null, customToken: null } } });
       await p.goto(base + '/village/'); await ready(p); await p.waitForSelector('#bIn:visible', { timeout: 15000 }); const scan = await p.$('#lkScan');
       await enter(p, ''); const solo = await p.evaluate(() => ({ net: !!village.net, mic: getComputedStyle(document.getElementById('bMic')).display, w: (window.__fb?.writes ?? []).length }));
-      rec('V7 Village: 로그인 안 해도 혼자 걷고(로그인 버튼, 저장 없음), 얼굴 스캔은 없음', !solo.net && solo.mic === 'none' && solo.w === 0 && !scan && !e.length, { solo, e });
-      // PC: 마을을 눌러 마우스가 잠긴 채로 클릭해 상점을 열고, 나무 곡괭이·도끼를 사서 캐고 벤다(잠긴 채 클릭이 먹통이던 사고)
-      const own = () => p.evaluate(() => structuredClone(village.own)), to = (x, z) => p.evaluate(([x, z]) => Object.assign(village.P, { x, z, ry: Math.PI }), [x, z]), label = t => p.waitForFunction(t => !document.getElementById('use').hidden && document.getElementById('use').textContent === t, t, { timeout: 20000 }), isLocked = () => p.evaluate(() => !!document.pointerLockElement), cx = [small.viewport.width / 2, small.viewport.height / 2];
-      const vein = (await p.evaluate(() => village.mine.veins.map(v => [v.kind, v.x, v.z, v.r]))).find(v => v[0] === 'stone' && v[2] > -45), atVein = async () => { await to(vein[1], vein[2] + vein[3] + 0.9); await label('돌 캐기'); };
-      await p.mouse.click(...cx); await p.waitForFunction(() => document.pointerLockElement); await atVein(); await p.mouse.click(...cx); await p.waitForFunction(() => /곡괭이가 없어요/.test(document.body.textContent)); const none = (await own()).goods.stone === 0;
-      await to(-9.4, -7.6); await label('상점 열기'); const lk = await isLocked(); await p.mouse.click(...cx); await p.waitForSelector('#store:not([hidden]) [data-buy]'); const goods = await p.locator('#store li b').allTextContents(); await p.click('[data-buy=pick]'); await p.click('[data-buy=axe]'); const got = await own(); await p.click('#store [data-x]'); await p.waitForSelector('#store', { state: 'hidden' });
-      const dig = async (k, n) => { await p.mouse.move(...cx); await p.mouse.down(); await p.waitForFunction(([k, n]) => village.own.goods[k] === n, [k, n], { timeout: 30000 }); await p.mouse.up(); };
-      await atVein(); await dig('stone', 2); const feed = await p.textContent('#got'), gone = await p.evaluate(() => village.mine.veins.some(v => v.back > 0 && !v.m.visible));
-      const tree = await p.evaluate(() => { const t = village.woods.trees.find(t => t.z > 10 && t.z < 30 && Math.abs(t.x) < 30); return [t.x, t.z, t.r]; }); await to(tree[0], tree[1] + tree[2] + 0.7); await label('나무 베기'); await dig('wood', 3);
-      rec('V9 Village 상점: PC 에서 마우스가 잠긴 채 클릭해도 열리고, 나무 곡괭이·도끼를 사서 돌을 캐고 나무를 벰', none && lk && goods.join() === '나무 곡괭이,나무 도끼' && got.pick === 1 && got.axe === 1 && got.coins === 0 && gone && feed === '돌+22' && !e.length, { none, lk, goods, got, gone, feed, e });
-      // E = 내 아이템: 끝없이 쌓이고 1.3K 처럼 줄여 보임, 팔기, 저장
-      await p.evaluate(() => { village.own.goods.stone = 1300; village.store.after(); }); await p.keyboard.press('KeyE'); await p.waitForSelector('#inv:not([hidden])'); const slots = (await p.locator('#inv .slots li').allTextContents()).filter(Boolean); await p.keyboard.press('KeyE'); const shut = await p.isHidden('#inv');
-      await to(-9.4, -7.6); await label('상점 열기'); await p.click('#use', { force: true }).catch(() => {}); if (await p.isHidden('#store')) await p.mouse.click(...cx); await p.click('[data-sell=all]'); const end = await own(), kept = await p.evaluate(() => JSON.parse(localStorage.getItem('village.bag')));
-      rec('V11 Village 내 아이템(E): 가진 것이 모두 나오고(1.3K), 팔면 코인이 늘고 저장됨', slots.join() === '나무 곡괭이,나무 도끼,나무3,돌1.3K' && shut && end.coins === 1300 * 4 + 9 && end.goods.stone === 0 && kept.coins === end.coins && !e.length, { slots, shut, end, kept, e }); await c.close(); }
+      rec('V7 Village: 로그인 안 해도 혼자 걷고(로그인 버튼, 저장 없음), 얼굴 스캔은 없음', !solo.net && solo.mic === 'none' && solo.w === 0 && !scan && !e.length, { solo, e }); await c.close(); }
     { const c = await b3.newContext({ viewport: small.viewport }); const { page: p, errors: e } = await setup(c, { session: { value: { user: null, customToken: null } } });
       await p.goto(base + '/village/'); await ready(p); await enter(p, ''); const g = () => p.evaluate(() => ({ w: village.renderer.domElement.width, sun: village.sun.castShadow, n: village.shade.redrawn, gl: village.renderer.getContext().getError() })), wait = ms => p.waitForTimeout(ms);
       await wait(1500); const a = await g(); await wait(1200); const b = await g(); await p.keyboard.press('KeyI'); const pre = await p.inputValue('#settings [data-p]'); await p.selectOption('#settings [data-p]', 'calm'); await wait(600); const calm = await g();
@@ -99,9 +58,10 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: 'h
       const c = await b3.newContext({ viewport: small.viewport }), url = 'http://127.0.0.1:8795/village/', e = [];
       const open = async (n) => { const p = await c.newPage(); p.on('pageerror', x => e.push(x.message)); await p.goto(url + '?name=' + n); await ready(p); await enter(p, n); return p; };
       const a = await open('A'), b = await open('B'), ok = (p, f) => p.waitForFunction(f, null, { timeout: 40000 }).then(() => true, () => false);
-      await b.waitForTimeout(300); const p2p = await ok(b, () => [...village.net.remote.values()].some(r => r.via === 'p2p')); await a.evaluate(() => { village.look.face = { ...village.look.face, jc: 2, es: 10 }; }); const mine = await ok(b, () => [...village.net.remote.values()].some(r => /^200005555a5{17}$/.test(r.fc))); const dig = (await a.evaluate(() => { village.own.pick = 1; clearInterval(window.__d); window.__d = setInterval(() => village.doAct('mine1'), 300); }), await ok(b, () => [...village.people.all.values()].some(o => o.held > 0)));
-      await a.bringToFront(); await a.keyboard.press('KeyM'); const mic = await ok(a, () => village.net.micOn); await b.bringToFront(); const heard = await ok(b, () => [...village.net.remote.values()].some(r => r.heard > 0.05));
-      rec('V8 Village 두 사람: P2P 로 이어져 바꾼 얼굴과 곡괭이질이 상대에게 보이고 목소리가 들림', p2p && mine && dig && mic && heard && !e.length, { p2p, mine, dig, mic, heard, e }); await c.close(); }
+      await b.waitForTimeout(300); const p2p = await ok(b, () => [...village.net.remote.values()].some(r => r.via === 'p2p')); await a.evaluate(() => { village.look.face = { ...village.look.face, jc: 2, es: 10 }; }); const mine = await ok(b, () => [...village.net.remote.values()].some(r => /^200005555a5{17}$/.test(r.fc))); const dig = (await a.evaluate(() => { clearInterval(window.__d); window.__d = setInterval(() => village.doAct('mine1'), 300); }), await ok(b, () => [...village.people.all.values()].some(o => o.held === 11)));
+      await a.evaluate(() => { clearInterval(window.__d); village.own.shovel = 3; village.own.bar[2] = 'shovel'; }); await a.bringToFront(); await a.keyboard.press('Digit3'); const hand = await ok(b, () => [...village.people.all.values()].some(o => o.held === 33));
+      await a.keyboard.press('KeyM'); const mic = await ok(a, () => village.net.micOn); await b.bringToFront(); const heard = await ok(b, () => [...village.net.remote.values()].some(r => r.heard > 0.05));
+      rec('V8 Village 두 사람: P2P 로 이어져 바꾼 얼굴·곡괭이질·손에 든 것이 상대에게 보이고 목소리가 들림', p2p && mine && dig && hand && mic && heard && !e.length, { p2p, mine, dig, hand, mic, heard, e }); await c.close(); }
     await b3.close(); }
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();

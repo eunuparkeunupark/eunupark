@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { FLAT, Lump, clamp, rng, smooth } from './kit';
 import { HOUSES, MILL, MINE, PLAZA, POND, PATHS, Walls, canStand, edge, faceSquare, ground, inMine, pathDist, type HouseDef } from './land';
 import { buildMine, caveTone } from './mine';
+import { makeTurf, type Grid, type Sprout } from './turf';
 import { makeWoods } from './woods';
 import { DARK, ROCK, STONE, WOOD, roof, windowAt } from './parts';
 import { buildPlace } from './places';
@@ -11,7 +12,7 @@ export const SKY = { top: '#4f9fe0', low: '#cfeaf6' };
 const GRASS = ['#7cb850', '#71ae49', '#88c159', '#68a445'], DIRT = '#d5b37c';
 
 // ---------- ground ----------
-function makeGround() {
+function makeGround(): Grid {
   const L = new Lump(2), r = rng(5), step = 1.3, n = 116, z0 = -13, half = (n * step) / 2, pts: (THREE.Vector3 | null)[] = [];
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
     let x = -half + i * step + (j % 2 ? step / 2 : 0) + (r() - 0.5) * step * 0.45, z = z0 - half + j * step + (r() - 0.5) * step * 0.45;
@@ -35,10 +36,11 @@ function makeGround() {
     if (inMine(mid.x, mid.z)) caveTone(mid.x, mid.y, mid.z, c.set('#7d7086'));
     c.multiplyScalar(0.96 + r() * 0.08); L.tri(a, b, d, c);
   };
-  const w = n + 1;
+  const w = n + 1, tri = new Int32Array(n * n).fill(-1);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const a = pts[j * w + i], b = pts[j * w + i + 1], d = pts[(j + 1) * w + i], f = pts[(j + 1) * w + i + 1];
+    const first = L.count / 3, a = pts[j * w + i], b = pts[j * w + i + 1], d = pts[(j + 1) * w + i], f = pts[(j + 1) * w + i + 1];
     if (j % 2) { face(a, d, b); face(b, d, f); } else { face(a, d, f); face(a, f, b); }
+    if (L.count / 3 === first + 2) tri[j * n + i] = first;
   }
   // the cliff hangs from exactly the edges the grass ends on, so there is no seam. Lower rows snap to fewer corners: big rocky facets
   const LAYER: [number, number, number, string][] = [[0.55, 1.012, 0, '#5f9a40'], [2.4, 0.985, 120, '#a77b4c'], [5.5, 0.93, 80, '#8f6b49'], [11, 0.8, 52, '#8d867e'], [18, 0.58, 36, '#7d776f'], [26, 0.33, 22, '#6f6962'], [33, 0.12, 12, '#645e58']];
@@ -56,7 +58,7 @@ function makeGround() {
     for (let l = 0; l < LAYER.length; l++) { const d = down(p, l), e = down(q, l), col = LAYER[l][3]; side(b, a, d, col); side(b, d, e, col); a = d; b = e; }
     side(b, a, tip, '#5b5650');
   }
-  return L.cells(24);
+  return { pts, n, step, x0: -half, z0: z0 - half, tri, group: L.cells(24) };
 }
 
 // ---------- buildings ----------
@@ -138,11 +140,11 @@ export function tree(L: Lump, kind: number, s: number, r: () => number) {
 }
 const bush = (L: Lump, x: number, z: number, s: number, c = '#5f9f45') => { const y = ground(x, z); L.blob(0.62 * s, 1, 0.14, c, { at: [x, y + 0.22 * s, z], s: [1, 0.8, 1], tint: 0.08 }).blob(0.44 * s, 1, 0.14, c, { at: [x + 0.5 * s, y + 0.14 * s, z + 0.2 * s], tint: 0.08 }); };
 const rock = (L: Lump, x: number, z: number, s: number) => L.blob(s, 0, 0.25, ROCK, { at: [x, ground(x, z) + s * 0.2, z], s: [1.1, 0.75, 1], rot: [0, x * 7, 0], tint: 0.08 });
-function flowers(L: Lump, x: number, z: number, r: () => number) {
+function flowers(L: Lump, x: number, z: number, r: () => number, grown: Sprout[]) {
   const c = ['#e5484d', '#f4c542', '#f7f6f2', '#b583d6', '#f08fb0'][Math.floor(r() * 5)];
   for (let i = 0; i < 5; i++) {
-    const a = r() * 6.3, d = r() * 0.8, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, y = ground(px, pz), h = 0.22 + r() * 0.16;
-    L.cyl(0.02, 0.03, h + 0.1, 3, '#4f8f3c', { at: [px, y - 0.1, pz] }).ico(0.1, 0, c, { at: [px, y + h, pz], s: [1, 0.7, 1] });
+    const a = r() * 6.3, d = r() * 0.8, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, y = ground(px, pz), h = 0.22 + r() * 0.16, from = L.count / 3;
+    L.cyl(0.02, 0.03, h + 0.1, 3, '#4f8f3c', { at: [px, y - 0.1, pz] }).ico(0.1, 0, c, { at: [px, y + h, pz], s: [1, 0.7, 1] }); grown.push({ x: px, z: pz, from, to: L.count / 3 });
   }
 }
 const grassTuft = (L: Lump, x: number, z: number, r: () => number) => { const y = ground(x, z); for (let i = 0; i < 3; i++) L.cyl(0, 0.07, 0.34 + r() * 0.2, 3, '#5c9a41', { at: [x + (r() - 0.5) * 0.22, y - 0.05, z + (r() - 0.5) * 0.22], rot: [(r() - 0.5) * 0.7, r() * 6, (r() - 0.5) * 0.7], tint: 0.12 }); };
@@ -178,7 +180,7 @@ export function buildVillage(opts: { light: boolean }) {
   Object.assign(sun.shadow.camera, { near: 1, far: 120 });
   scene.add(sun, sun.target, new THREE.HemisphereLight('#e9f3ff', '#c3c29a', 1.95));
   sun.position.set(24, 46, 30); // the way it shines; play/gfx.ts moves it along with us
-  const still = new THREE.Group(); still.add(makeGround()); scene.add(still); // never moves: its shadows are drawn once and kept
+  const still = new THREE.Group(); const grid = makeGround(); still.add(grid.group); scene.add(still); // never moves: its shadows are drawn once and kept
 
   const L = new Lump(40), seats: Seat[] = [], places = new THREE.Group(); scene.add(places);
   /** two places side by side; (x, z) is the middle of the seat, `out` how far it sits from there towards the front */
@@ -255,15 +257,15 @@ export function buildVillage(opts: { light: boolean }) {
   }
   for (let i = 0; i < 66; i++) { const p = spot(0.3); if (p) { const s = 0.7 + r() * 0.5; bush(L, ...p, s, ['#5f9f45', '#4f9246', '#79b04c'][i % 3]); taken.push([...p, 0.9]); walls.add({ x: p[0], z: p[1], r: 0.5 * s, h: 0.6 }); } }
   for (let i = 0; i < 36; i++) { const p = spot(0.2); if (p) { const s = 0.3 + r() * 0.5; rock(L, ...p, s); taken.push([...p, 0.8]); walls.add({ x: p[0], z: p[1], r: s * 0.85, h: 0.6 }); } }
-  for (let i = 0; i < 95; i++) { const p = spot(-0.6); if (p) flowers(L, ...p, r); }
-  for (let i = 0; i < 380; i++) { const p = spot(-0.6); if (p) grassTuft(L, ...p, r); }
+  const grown: Sprout[] = []; for (let i = 0; i < 95; i++) { const p = spot(-0.6); if (p) flowers(L, ...p, r, grown); }
+  for (let i = 0; i < 380; i++) { const p = spot(-0.6); if (p) { const from = L.count / 3; grassTuft(L, ...p, r); grown.push({ x: p[0], z: p[1], from, to: L.count / 3 }); } }
   // fences along the two front gardens
   for (const h of [HOUSES[5], HOUSES[9], HOUSES[10]]) L.at({ at: [h.x, ground(h.x, h.z), h.z], rot: [0, faceSquare(h.x, h.z), 0] }, () => {
     for (const s of [-1, 1]) for (let k = 0; k < 4; k++) L.box(0.16, 0.95, 0.1, '#fbf7ee', { at: [s * (1.5 + k * 0.62), 0.36, h.d / 2 + 2.3] });
     for (const s of [-1, 1]) for (const y of [0.3, 0.62]) L.box(2.2, 0.1, 0.05, '#fbf7ee', { at: [s * 2.42, y, h.d / 2 + 2.3] });
   });
   for (const h of [HOUSES[5], HOUSES[9], HOUSES[10]]) { const ry = faceSquare(h.x, h.z), o = h.d / 2 + 2.3; for (const s of [-1, 1]) walls.add({ x: h.x + s * 2.42 * Math.cos(ry) + o * Math.sin(ry), z: h.z - s * 2.42 * Math.sin(ry) + o * Math.cos(ry), w: 2.2, d: 0.14, ry, h: 1 }); }
-  still.add(L.cells(24)); const forest = new THREE.Group(); still.add(forest); const woods = makeWoods(scene, forest, T, grove, walls);
+  const plain = L.cells(24); still.add(plain); const forest = new THREE.Group(); still.add(forest); const woods = makeWoods(scene, forest, T, grove, walls), turf = makeTurf(scene, still, grid, walls, plain, grown);
 
   // things that move
   const N = smokeAt.length * 5, smoke = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.42, 0), new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#aab4bd', emissiveIntensity: 0.5, flatShading: true, transparent: true, opacity: 0.9 }), N);
@@ -278,7 +280,7 @@ export function buildVillage(opts: { light: boolean }) {
 
   const o = new THREE.Object3D();
   const update = (t: number, dt: number, me: { x: number; z: number }) => {
-    mine.update(t, dt); woods.update(t, dt);
+    mine.update(t, dt); woods.update(t, dt); turf.update(t, dt, me);
     blades.rotation.z = -t * 0.55;
     flames.forEach((m, i) => { m.scale.set(1, 1 + Math.sin(t * (9 + i * 2.3) + i) * 0.18, 1); m.rotation.y = t * (1.5 + i); });
     smokeAt.forEach((p, h) => { for (let k = 0; k < 5; k++) { const a = (t * 0.16 + k / 5 + h * 0.13) % 1; o.position.set(p.x + Math.sin(a * 3 + h) * 0.3 + a * 1.3, p.y + a * 3.4, p.z); o.rotation.set(a * 2, h + k, 0); o.scale.setScalar(Math.sin(Math.min(1, a * 1.4) * Math.PI * 0.9) * (0.7 + a) + 0.001); o.updateMatrix(); smoke.setMatrixAt(h * 5 + k, o.matrix); } });
@@ -302,5 +304,5 @@ export function buildVillage(opts: { light: boolean }) {
     }
     for (const s of flock) { s.g.position.set(s.x, ground(s.x, s.z), s.z); s.g.rotation.y = s.ry; }
   };
-  return { scene, walls, sun, still, seats, mine, woods, update, FLAT, PATHS };
+  return { scene, walls, sun, still, seats, mine, woods, turf, update, FLAT, PATHS };
 }
