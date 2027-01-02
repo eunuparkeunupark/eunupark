@@ -68,6 +68,17 @@ const LAZY = [];
 export const cells = (w) => (w >= 512 ? 11 : w >= 256 ? 8 : 6);
 export const surface = (draw) => (draw.cut ? draw : (x, w, h) => { draw(x, w, h); facet(x, w, h, cells(w)); });
 export const cut = (f) => { f.cut = true; return f; };
+// 반복 무늬 그림 대신 그 그림의 평균색 하나(Village 처럼 면은 단색). 재질을 만들 때 three-low.js 가 색으로 바꾸고 그림은 뺀다 → 건물 벽·바닥이 모두 한 재질로 합쳐진다.
+// 비치는 그림(쇠사슬·물결)은 null: 부르는 쪽이 원래대로 그린다
+const TN = 20; let toneX = null;
+export function toneTex(w, h, draw) {
+  if (!toneX) { const c = document.createElement('canvas'); c.width = c.height = TN; toneX = c.getContext('2d', { willReadFrequently: true }); }
+  const x = toneX; x.save(); x.clearRect(0, 0, TN, TN); x.scale(TN / w, TN / h); draw(x, w, h); x.restore(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.setLineDash([]);
+  const d = x.getImageData(0, 0, TN, TN).data, n = TN * TN, s = [0, 0, 0]; let a = 255;
+  for (let i = 0; i < d.length; i += 4) { s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; if (d[i + 3] < a) a = d[i + 3]; }
+  if (a < 200) return null;
+  const t = new THREE.Texture(); t.userData.tone = s.map((v) => v / n / 255); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
 export function lazyTex(w, h, draw) {
   const k = Q.touch && w * h >= 131072 ? 0.5 : 1; // 휴대폰: 큰 것은 절반 해상도(canvasTex 와 같은 방식). 텍스처 메모리 약 520MB 의 대부분이 건물 안이었다
   const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
@@ -95,7 +106,8 @@ export function drainLazy(ms = 4, renderer = null) {
 // 캔버스로 그린 바닥 텍스처(평면 메시용)
 // 휴대폰: 큰 텍스처(256×256 이상)는 캔버스를 절반 크기로 만들고 좌표계만 0.5배로 줄여 같은 그림을 그린다(그리기·GPU 업로드 1/4).
 // 그리는 함수는 원래 w·h 를 그대로 받으므로 고칠 필요 없음(픽셀 데이터 getImageData 를 쓰는 그림은 여기로 넘기지 말 것)
-export function canvasTex(w, h, draw, { repeat = null, aniso = 8, lazy = false, raw = false } = {}) { // lazy: 처음 화면에 올릴 때 그린다(lazyTex 와 같음)
+export function canvasTex(w, h, draw, { repeat = null, aniso = 8, lazy = false, raw = false } = {}) { // lazy: 처음 화면에 올릴 때 그린다(lazyTex 와 같음), raw: 반복해도 그림 그대로
+  if ((repeat || draw.pat) && !raw) { const t = toneTex(w, h, draw); if (t) return t; }
   const k = Q.touch && w * h >= 65536 ? 0.5 : 1;
   const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
   const paint = () => { const ctx = c.getContext('2d'); if (k !== 1) ctx.scale(k, k); draw(ctx, w, h); if (repeat && !raw && !draw.cut) facet(ctx, w, h, cells(w)); };
@@ -134,14 +146,15 @@ const PLAIN = new Map();
 // vc = true: 정점 색이 있는 단색도 받고(실내 flatten), 나중에 켜질 수 있는 발광색 재질은 세기가 0이어도 뺀다
 export const plainKey = (m, vc = false) => {
   if (!m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.map || (m.vertexColors && !vc) || m.transparent || m.alphaTest || m.userData.keep || m.normalMap || m.roughnessMap || m.aoMap || m.lightMap || m.alphaMap) return null;
-  if ((vc || m.emissiveIntensity > 0) && m.emissive.getHex() !== 0) return null;
+  if (m.emissive.getHex() !== 0 && (!m.emissiveIntensity || m.emissiveIntensity > 0.6 || m.emissiveMap)) return null; // 은은한 발광(0.6 이하)은 색에 더해 단색으로 친다(tone). 나중에 밝기를 바꾸는 재질은 userData.keep
   if (m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile || m.envMapIntensity !== 1 || !m.depthWrite || m.polygonOffset || !m.fog || !m.toneMapped) return null;
   // 거칠기 4단계·금속 3단계로 묶는다(예전 20단계씩 → 단색 묶음이 60여 종이라 칸마다 그리기 호출이 많았다)
-  if (Q.lambert) return `P|${m.flatShading ? 1 : 0}|${m.side}`; // Lambert 는 거칠기·금속감을 쓰지 않는다(그림이 같다): 단색은 모두 한 묶음
+  if (Q.lambert) return `P|${m.side}`; // Lambert 는 거칠기·금속감을 쓰지 않는다(그림이 같다): 단색은 모두 한 묶음
   return `P${Math.round(m.roughness * RQ)}|${Math.round(m.metalness * MQ)}|${m.flatShading ? 1 : 0}|${m.side}`;
 };
+export const toned = (m) => (m.emissive?.getHex() ? m.color.clone().add(TMPE.copy(m.emissive).multiplyScalar(m.emissiveIntensity * 0.7)) : m.color), TMPE = new THREE.Color();
 const RQ = 4, MQ = 2;
-export const plainMat = (k, m) => { let p = PLAIN.get(k); if (!p) PLAIN.set(k, (p = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: Math.round(m.roughness * RQ) / RQ, metalness: Math.round(m.metalness * MQ) / MQ, flatShading: m.flatShading, side: m.side }))); return p; };
+export const plainMat = (k, m) => { let p = PLAIN.get(k); if (!p) PLAIN.set(k, (p = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: Math.round(m.roughness * RQ) / RQ, metalness: Math.round(m.metalness * MQ) / MQ, flatShading: Q.lambert || m.flatShading, side: m.side }))); return p; };
 // 합치고 난 원본 메시가 들고 있을 빈 지오메트리(원본 정점 배열을 놓아 메모리를 비운다. 메시·변환은 그대로 남아 위치 계산은 그대로)
 export const EMPTY_GEO = new THREE.BufferGeometry();
 // 단색 재질의 색을 정점 색으로. 이미 정점 색이 있으면 곱한다. uv 는 쓸 곳이 없으니 뺀다
@@ -225,7 +238,27 @@ export function uploadDropped(renderer, camera, max = Infinity) {
 // list = [{ g: 원본 지오메트리(건드리지 않음), m: 변환 행렬, c: 정점 색으로 옮길 단색 또는 null, v: 이 메시의 정점 색을 곱할지(기본 vc) }], uv = uv 를 넣을지, vc = 원래 정점 색을 쓸지. 인덱스는 살리고 나무 번호(aTree)는 없는 쪽에 0
 const rawArr = (a) => { if (a.array instanceof Float32Array && !a.isInterleavedBufferAttribute) return a.array; const k = a.itemSize, o = new Float32Array(a.count * k), get = ['getX', 'getY', 'getZ', 'getW']; for (let i = 0; i < a.count; i++) for (let j = 0; j < k; j++) o[i * k + j] = a[get[j]](i); return o; };
 const NM = new THREE.Matrix3();
-export function fuse(list, { uv = true, vc = false } = {}) {
+// 합치기 전에 덜어 내기(무늬 없는 단색 묶음만): 손톱만 한 조각은 버리고, 작은 공·기둥은 크기에 맞는 면 수의 단위 모양으로 바꿔 끼운다
+const SHAPE = {}; const unit = (k, f) => (SHAPE[k] ??= (() => { const g = f(); g.computeBoundingBox(); return g; })());
+const SWAP = new THREE.Matrix4(), SC = new THREE.Vector3(), CE = new THREE.Vector3();
+export function slim(list) {
+  const out = [];
+  for (const q of list) {
+    const { g, m } = q; if (g.attributes.aTree) { out.push(q); continue; }
+    if (!g.boundingBox) g.computeBoundingBox(); const e = m.elements, b = g.boundingBox; b.getSize(SC);
+    const a = Math.hypot(e[0], e[1], e[2]) * SC.x, c = Math.hypot(e[4], e[5], e[6]) * SC.y, d = Math.hypot(e[8], e[9], e[10]) * SC.z, hi = Math.max(a, c, d), lo = Math.min(a, c, d), md = a + c + d - hi - lo;
+    if (hi < 0.055 || (md < 0.02 && hi < 1)) continue;
+    const n = (g.index ? g.index.count : g.attributes.position.count) / 3; let u = null;
+    if (g.type === 'SphereGeometry' && g.parameters.phiLength > 6.28 && g.parameters.thetaLength > 3.14 && !g.attributes.color) { if (hi < 0.16 && n > 8) u = unit('o', () => new THREE.OctahedronGeometry(0.62)); else if (hi < 0.5 && n > 20) u = unit('i', () => new THREE.IcosahedronGeometry(0.53, 0)); }
+    else if (g.type === 'CylinderGeometry' && g.parameters.thetaLength > 6.28 && !g.parameters.openEnded && Math.max(a, d) < 0.14 && n > 8) u = Math.max(a, d) * 6 < c ? unit('p', () => new THREE.CylinderGeometry(0.5, 0.5, 1, 4, 1, true)) : n > 16 ? unit('c', () => new THREE.CylinderGeometry(0.5, 0.5, 1, 4)) : null;
+    if (!u) { out.push(q); continue; }
+    b.getCenter(CE); SC.set(Math.max(SC.x, 1e-4), Math.max(SC.y, 1e-4), Math.max(SC.z, 1e-4));
+    out.push({ ...q, g: u, m: new THREE.Matrix4().copy(m).multiply(SWAP.makeScale(SC.x, SC.y, SC.z).setPosition(CE.x, CE.y, CE.z)) });
+  }
+  return out;
+}
+export const fuse = (list, o) => mergeAll(list.some((x) => x.c) ? slim(list) : list, o);
+function mergeAll(list, { uv = !list.some((x) => x.c), vc = false } = {}) {
   let n = 0, t = 0, tree = false, cs = 3; const plain = list.some((x) => x.c);
   for (const { g } of list) { const c = g.attributes.position.count; n += c; t += g.index ? g.index.count : c; if (g.attributes.aTree) tree = true; if (vc && g.attributes.color) cs = Math.max(cs, g.attributes.color.itemSize); }
   if (!n) return null;
@@ -259,7 +292,15 @@ export function fuse(list, { uv = true, vc = false } = {}) {
 }
 export const bake = (root, scene) => runAll(bakeSteps(root, scene));
 // 나눠 하기(later.js runSliced): 덩어리 하나를 합칠 때마다 쉰다
+// 재질이 여럿인 상자(간판·스피커)는 재질마다 나눠 둔다: 한 상자가 여섯 번 그려지던 것
+function explode(o) {
+  const g = o.geometry.index ? o.geometry : null, by = new Map(); if (!g || !g.groups.length) return;
+  for (const q of g.groups) { const m = o.material[q.materialIndex]; if (!by.has(m)) by.set(m, []); by.get(m).push(...g.index.array.subarray(q.start, q.start + q.count)); }
+  for (const [m, ix] of by) { const s = new THREE.BufferGeometry(); for (const k in g.attributes) s.setAttribute(k, g.attributes[k]); s.setIndex(ix); const c = new THREE.Mesh(s, m); c.castShadow = o.castShadow; c.receiveShadow = o.receiveShadow; c.renderOrder = o.renderOrder; o.add(c); }
+  o.geometry = EMPTY_GEO; o.material = [...by.keys()][0];
+}
 export function* bakeSteps(root, scene) {
+  { const l = []; root.traverse((o) => { if (o.isMesh && Array.isArray(o.material)) l.push(o); }); l.forEach(explode); }
   root.updateMatrixWorld(true); yield;
   const groups = new Map(); const keep = []; const used = [];
   const all = []; root.traverse((o) => { if (o !== root) all.push(o); }); let nn = 0;
@@ -267,16 +308,25 @@ export function* bakeSteps(root, scene) {
     if (++nn % 200 === 0) yield;
     for (let p = o.parent; p && p !== root; p = p.parent) if (p.name && p.name.startsWith('live') || keep.includes(p)) continue next;
     if (o.name && o.name.startsWith('live')) { keep.push(o); continue; }
+    if (o.isInstancedMesh && o.userData.still && !o.userData.far && plainKey(o.material, true)) { // 안 움직이는 단색 인스턴스(가스등·울타리): 따로 그리면 재질마다 한 번씩이라, 낱개를 칸에 나눠 같이 합친다
+      const pk = plainKey(o.material, true), A = o.instanceMatrix.array, IC = o.instanceColor?.array;
+      for (let i = 0; i < o.count; i++) {
+        const m = new THREE.Matrix4().fromArray(A, i * 16).premultiply(o.matrixWorld), key = pk + ':' + Math.floor(m.elements[12] / 56) + ',' + Math.floor(m.elements[14] / 56);
+        let g = groups.get(key); if (!g) groups.set(key, (g = { m: plainMat(pk, o.material), cast: false, list: [], plain: true })); g.cast ||= o.castShadow;
+        g.list.push({ g: o.geometry, m, c: IC ? toned(o.material).clone().multiply(TMPC.fromArray(IC, i * 3)) : toned(o.material), v: o.material.vertexColors });
+      }
+      o.userData.melted = true; o.visible = false; continue;
+    }
     if (o.isInstancedMesh || o.isPoints || o.isLine || o.isSprite || (o.isMesh && Array.isArray(o.material))) { keep.push(o); continue; }
-    if (!o.isMesh) continue;
+    if (!o.isMesh || o.geometry === EMPTY_GEO) continue;
     // 공간 칸(CELL m)마다 따로 합쳐서 화면 밖·그림자 범위 밖 칸은 통째로 건너뛴다(프러스텀 컬링)
     if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
     const c = o.geometry.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);
-    const pk = plainKey(o.material); // 'b' = 큰 물체(반지름 14m 넘음)는 따로: 작은 것과 합치면 덩어리의 경계가 커져 늘 화면에 걸린다
-    const cell = pk && Q.lambert ? 40 : CELL; // 단색 묶음은 정점이 많아 칸을 잘게(안 보이는 쪽을 더 건너뛴다)
-    const key = (pk || o.material.uuid) + (o.castShadow && Q.shadow ? 'c' : '') + (o.material.transparent ? 't' : '') + (o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() > 14 ? 'b' : '') + ':' + Math.floor(c.x / cell) + ',' + Math.floor(c.z / cell);
-    let g = groups.get(key); if (!g) groups.set(key, (g = { m: pk ? plainMat(pk, o.material) : o.material, cast: o.castShadow, list: [], plain: !!pk }));
-    g.list.push({ g: o.geometry, m: o.matrixWorld, c: pk ? o.material.color : null }); used.push(o);
+    const pk = plainKey(o.material, true); // 'b' = 큰 물체(반지름 14m 넘음)는 따로: 작은 것과 합치면 덩어리의 경계가 커져 늘 화면에 걸린다
+    const cell = pk && Q.lambert ? 56 : CELL; // 단색 묶음은 정점이 많아 칸을 잘게(안 보이는 쪽을 더 건너뛴다)
+    const key = (pk || o.material.uuid) + (!pk && o.castShadow && Q.shadow ? 'c' : '') + (o.material.transparent ? 't' : '') + (o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() > 14 ? 'b' : '') + ':' + Math.floor(c.x / cell) + ',' + Math.floor(c.z / cell);
+    let g = groups.get(key); if (!g) groups.set(key, (g = { m: pk ? plainMat(pk, o.material) : o.material, cast: o.castShadow, list: [], plain: !!pk })); g.cast ||= o.castShadow;
+    g.list.push({ g: o.geometry, m: o.matrixWorld, c: pk ? toned(o.material) : null, v: o.material.vertexColors }); used.push(o);
   }
   const out = new THREE.Group(); out.name = 'baked';
   for (const g of groups.values()) {
@@ -286,6 +336,7 @@ export function* bakeSteps(root, scene) {
     quantize(m); out.add(m); dropCpu(merged);
     g.list.length = 0; yield;
   }
+  for (const o of all) if (o.userData.melted) { o.parent?.remove(o); o.dispose(); }
   for (const o of used) { dropQ.delete(o.geometry); o.geometry = EMPTY_GEO; } // 합쳐 사라진 것(예: flatten 결과)은 올리지 않는다
   for (const o of keep) { const wp = new THREE.Matrix4().copy(o.matrixWorld); o.parent.remove(o); wp.decompose(o.position, o.quaternion, o.scale); out.add(o); if (o.userData.still) splitStill(o); }
   // 원본 메시 수만 개를 루트에서 떼어 GC 가 치우게 한다(힙 객체 수가 줄어 GC 멈춤이 짧아짐). 루트는 원점이라 다른 코드가 붙잡고 있는 조각은 떼어 내도 월드 위치가 그대로다
@@ -327,7 +378,36 @@ export function splitStill(o, cell = CELL) {
   return out;
 }
 // 장면에 바로 올라온 것(bake 를 거치지 않는 놀이공원 선로 등)도 같은 방식으로
-export function* splitAllStill(root) { const l = []; root.traverse((o) => { if (o.userData.still) l.push(o); }); for (const o of l) { o.userData.still = false; splitStill(o); yield; } }
+// 단색은 칸마다 한 덩어리로 합친다(레일·침목·받침·난간이 저마다 재질이라 칸마다 대여섯 번씩 그리던 것 → 한 번)
+export function* splitAllStill(root) {
+  const l = [], by = new Map(), C = 40, v = new THREE.Vector3(); root.traverse((o) => { if (o.userData.still) l.push(o); }); root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  for (const o of l) {
+    o.userData.still = false; const pk = plainKey(o.material, true); if (!pk || !(o.isInstancedMesh || o.geometry.index)) { splitStill(o); yield; continue; }
+    const far = o.userData.far || 0, at = (x, z) => { const k = pk + ':' + far + ':' + Math.floor(x / C) + ',' + Math.floor(z / C); let g = by.get(k); if (!g) by.set(k, (g = { m: plainMat(pk, o.material), far, cast: false, list: [] })); g.cast ||= o.castShadow; return g.list; };
+    if (o.isInstancedMesh) { const A = o.instanceMatrix.array, IC = o.instanceColor?.array; for (let i = 0; i < o.count; i++) { const m = new THREE.Matrix4().fromArray(A, i * 16).premultiply(o.matrixWorld); if (m.determinant() === 0) continue; at(m.elements[12], m.elements[14]).push({ g: o.geometry, m: m.premultiply(inv), c: IC ? toned(o.material).clone().multiply(TMPC.fromArray(IC, i * 3)) : toned(o.material), v: o.material.vertexColors }); } }
+    else {
+      const g = o.geometry, ix = g.index.array, p = g.attributes.position, parts = new Map(), M = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+      for (let t = 0; t < ix.length; t += 3) { v.fromBufferAttribute(p, ix[t]).applyMatrix4(o.matrixWorld); const list = at(v.x, v.z); let q = parts.get(list); if (!q) parts.set(list, (q = { map: new Map(), ix: [] })); for (let k = 0; k < 3; k++) { let n = q.map.get(ix[t + k]); if (n === undefined) q.map.set(ix[t + k], (n = q.map.size)); q.ix.push(n); } }
+      for (const [list, q] of parts) { const sub = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'color']) { const a = g.attributes[k]; if (!a) continue; const s = a.itemSize, d = new Float32Array(q.map.size * s); for (const [from, to] of q.map) for (let j = 0; j < s; j++) d[to * s + j] = a.array[from * s + j]; sub.setAttribute(k, new THREE.BufferAttribute(d, s)); } sub.setIndex(q.ix); list.push({ g: sub, m: M, c: toned(o.material), v: o.material.vertexColors }); }
+    }
+    o.parent.remove(o); if (o.isInstancedMesh) o.dispose(); yield;
+  }
+  for (const q of by.values()) {
+    const geo = fuse(q.list, { uv: false }); if (!geo) continue; const m = new THREE.Mesh(geo, q.m); m.castShadow = q.cast; m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = 'live-still'; m.userData.far = q.far; m.userData.noCull = true;
+    m.userData.cell = geo.boundingSphere.clone().applyMatrix4(root.matrixWorld); root.add(m); q.list.length = 0; yield;
+  }
+}
+const TMPC = new THREE.Color();
+// 작은 움직이는 것(나비·벌)의 부품을 단색 한 메시로. keep 에 든 묶음(따로 움직이는 날개)은 건너뛴다
+export const meltKids = (...gs) => { for (const g of gs) { const m = melt(g); if (m.geometry) g.add(m); } };
+export function melt(root, keep = []) {
+  root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), list = [], gone = [];
+  const go = (o) => { if (keep.includes(o)) return; if (o.isMesh && plainKey(o.material, true)) { list.push({ g: o.geometry, m: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), c: toned(o.material), v: o.material.vertexColors }); gone.push(o); } for (const c of o.children) go(c); };
+  go(root); for (const o of gone) if (o !== root) o.parent.remove(o);
+  const g = mergeAll(list); if (!g) return {}; return new THREE.Mesh(g, MELT);
+}
+const MELT = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
+
 
 // 불투명한 것을 앞에서 뒤로 그린다: 앞 것이 먼저 깊이를 채우면 뒤에 가려진 픽셀은 색 계산을 건너뛴다(겹쳐 칠하기 줄이기).
 // three 기본은 재질 번호순이고, 합친 칸은 모두 원점에 있어 거리가 같았다. 12m 띠 안에서는 재질순(상태 바꿈을 줄임), 넓은 바닥은 맨 뒤
@@ -366,16 +446,21 @@ export function stream(groups, view) {
   return api;
 }
 
-// 하 단계: MeshStandard → MeshLambert(픽셀마다 PBR 계산을 하지 않는다). 셰이더를 고친 재질은 그대로.
+// 하 단계: MeshStandard → MeshLambert(픽셀마다 PBR 계산을 하지 않는다). 셰이더를 고친 재질도 그 코드를 그대로 옮긴다.
 const lamb = new WeakMap();
+const STOCK = THREE.Material.prototype.onBeforeCompile;
 const toLambert = (m) => {
-  if (!m || !m.isMeshStandardMaterial || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile || m.userData.keep) return m;
+  if (!m || !m.isMeshStandardMaterial || m.isMeshPhysicalMaterial) return m;
   let l = lamb.get(m);
-  if (!l) {
-    l = new THREE.MeshLambertMaterial({ vertexColors: m.vertexColors, side: m.side, fog: m.fog, flatShading: m.flatShading, alphaTest: m.alphaTest,
-      depthWrite: m.depthWrite, depthTest: m.depthTest, polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits, toneMapped: m.toneMapped, blending: m.blending });
-    l.color = m.color; l.emissive = m.emissive; l.name = m.name; // 같은 Color 객체를 써서 밤 창문·불빛 색 바꾸기가 그대로 보인다
-    for (const k of ['map', 'emissiveMap', 'emissiveIntensity', 'opacity', 'transparent', 'visible', 'alphaMap']) Object.defineProperty(l, k, { get: () => m[k], set: (v) => { m[k] = v; }, configurable: true });
+  if (!l) { // 셰이더 종류가 적을수록 첫 화면이 빨리 뜬다: 모두 각진 면(flat), 발광 그림(emissiveMap)은 쓰지 않는다 — 환한 간판은 빛 계산 없이 그림 그대로, 은은한 것은 색만 조금 밝게
+    const E = m.emissiveMap && m.map, sign = E && m.emissiveIntensity >= 0.3 && m.onBeforeCompile === STOCK;
+    l = new (sign ? THREE.MeshBasicMaterial : THREE.MeshLambertMaterial)({ vertexColors: m.vertexColors, side: m.side, fog: m.fog, alphaTest: m.alphaTest, wireframe: m.wireframe,
+      depthWrite: m.depthWrite, depthTest: m.depthTest, polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits, blending: m.blending });
+    l.name = m.name; l.userData = m.userData; l.color = m.color; // 같은 Color 객체를 써서 밤 창문·불빛 색 바꾸기가 그대로 보인다
+    const keys = ['map', 'opacity', 'transparent', 'visible', 'alphaMap'];
+    if (!sign) { l.flatShading = true; if (E) l.color = m.color.clone().multiplyScalar(1 + m.emissiveIntensity * 0.6); else { l.emissive = m.emissive; keys.push('emissiveIntensity'); } }
+    for (const k of keys) Object.defineProperty(l, k, { get: () => m[k], set: (v) => { m[k] = v; }, configurable: true });
+    if (m.onBeforeCompile !== STOCK) { l.onBeforeCompile = m.onBeforeCompile; l.customProgramCacheKey = m.customProgramCacheKey; }
     lamb.set(m, l);
   }
   return l;
@@ -386,6 +471,21 @@ export function lambertize(root) {
     if (Array.isArray(o.material)) o.material = o.material.map(toLambert); else o.material = toLambert(o.material);
   });
 }
+
+// 그림자: 안 움직이는 것(합친 칸 userData.cell)은 해·상자가 옮겨 갈 때만 그려 두고(kept), 매 프레임은 그 사본에 움직이는 것만 더한다(Village play/gfx.ts makeShade 와 같은 방식)
+function makeShade(renderer, sun) {
+  const sm = renderer.shadowMap, gl = renderer.getContext(), sh = sun.shadow, draw = sm.render, clear = renderer.clear, still = new Set(); let kept = null, live = null, stale = true, n = 0;
+  const fbo = (t) => renderer.properties.get(t).__webglFramebuffer, root = new THREE.Object3D();
+  sm.render = (lights, scene, cam) => {
+    if (!sm.enabled || lights.length !== 1 || lights[0] !== sun || (!sm.autoUpdate && !sm.needsUpdate)) { draw.call(sm, lights, scene, cam); return; }
+    if (stale || !kept) { stale = false; n++; root.children = [...still]; sh.map = kept; for (const o of still) o.castShadow = true; try { draw.call(sm, lights, root, cam); } finally { for (const o of still) o.castShadow = false; } kept = sh.map; root.children = []; sm.needsUpdate = true; }
+    sh.map = live;
+    renderer.clear = (...a) => { const to = sh.map; if (renderer.getRenderTarget() !== to) { clear.apply(renderer, a); return; } gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fbo(kept)); gl.blitFramebuffer(0, 0, to.width, to.height, 0, 0, to.width, to.height, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fbo(to)); };
+    try { draw.call(sm, lights, scene, cam); } finally { renderer.clear = clear; live = sh.map; }
+  };
+  return { get redrawn() { return n; }, stale() { stale = true; }, add(g) { g.traverse((o) => { if (o.userData.cell && o.castShadow) { still.add(o); o.castShadow = false; } }); stale = true; } };
+}
+const AX = new THREE.Vector3(), AY = new THREE.Vector3(), BP = new THREE.Vector3(); let bu = NaN, bv = NaN;
 
 // 하늘·빛·안개 (Village world.ts 와 같은 값에서 출발, 공원이 넓어서 그림자 범위만 다르다)
 export function setupLook(renderer, scene) {
@@ -420,11 +520,11 @@ export function setupLook(renderer, scene) {
   sun.castShadow = Q.shadow > 0;
   const mobile = Q.touch;
   const sm = Math.max(256, Q.shadow); sun.shadow.mapSize.set(sm, sm);
-  const S = Math.max(10, Q.shadowS), c = sun.shadow.camera;
+  const S = Q.shadowS > 32 ? 64 : 32, c = sun.shadow.camera;
   c.left = -S; c.right = S; c.top = S; c.bottom = -S; c.near = 1; c.far = 260;
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; sun.shadow.radius = Q.tier === 'high' ? 4 : 3;
   scene.add(sun); scene.add(sun.target);
-  const texel = (2 * S) / sm;
+  const shade = Q.shadow ? makeShade(renderer, sun) : { add() {}, stale() {} };
   // 하늘의 해·달: 각진 원반 + 둘레의 옅은 각진 테 두 겹. 안개·톤매핑을 받지 않고 늘 카메라에서 같은 거리(하늘 끝)에 그린다
   const gem = (core, halo) => canvasTex(256, 256, (x) => { for (const [n, r, c, o] of [[9, 126, halo(0.14), 0.2], [10, 80, halo(0.3), 0.5], [10, 46, core, 0]]) { x.fillStyle = c; x.beginPath(); for (let i = 0; i < n; i++) { const a = o + (i / n) * Math.PI * 2; x.lineTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r); } x.closePath(); x.fill(); } }, { aniso: 1 });
   const sunTex = gem('rgba(255,250,228,1)', (a) => `rgba(255,240,196,${a})`), moonTex = gem('rgba(246,248,255,1)', (a) => `rgba(200,212,255,${a})`);
@@ -438,14 +538,15 @@ export function setupLook(renderer, scene) {
   const starG = new THREE.BufferGeometry(); starG.setAttribute('position', new THREE.BufferAttribute(sp, 3));
   const stars = new THREE.Points(starG, new THREE.PointsMaterial({ color: '#ffffff', size: mobile ? 1.6 : 1.4, sizeAttenuation: false, fog: false, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
   stars.frustumCulled = false; stars.renderOrder = -2; scene.add(stars);
-  let lastH = -1, cx = 0, cz = 0; const LOW_GND = new THREE.Color('#56683a'), LOW_WARM = new THREE.Color('#ffd9a8');
+  let lastH = -1, dirH = -9, cx = 0, cz = 0; const LOW_GND = new THREE.Color('#56683a'), LOW_WARM = new THREE.Color('#ffd9a8');
   const setTime = (h) => {
     if (Math.abs(h - lastH) < 0.004) return; lastH = h;
     const k = skyAt(h);
     sky3.top.value.copy(k.top); sky3.mid.value.copy(k.mid); sky3.bot.value.copy(k.bot); scene.background.copy(k.bot);
     scene.fog.color.copy(k.fog);
     hemi.color.copy(k.hSky); hemi.groundColor.copy(k.hGnd); hemi.intensity = k.hI;
-    sun.color.copy(k.lCol); sun.intensity = sunI = k.lI; DIR.copy(k.dir);
+    sun.color.copy(k.lCol); sun.intensity = sunI = k.lI;
+    if (Math.abs(h - dirH) > 0.05) { dirH = h; DIR.copy(k.dir); AX.set(0, 1, 0).cross(DIR).normalize(); AY.copy(DIR).cross(AX); bu = NaN; } // 해는 3초에 한 번만 옮긴다(그때만 안 움직이는 것의 그림자를 다시 그린다)
     // 실제 빛이 적은 단계(하·휴대폰): 밤에 가스등 빛 색으로 조금 더 밝힌다
     if (Q.warm && k.night > 0) { const n = k.night; hemi.color.lerp(LOW_WARM, n * 0.4); hemi.intensity += n * 0.5; hemi.groundColor.lerp(LOW_GND, n * 0.5); }
     disc.material.map = k.moon ? moonTex : sunTex; disc.scale.setScalar(k.moon ? 80 : 130);
@@ -455,16 +556,16 @@ export function setupLook(renderer, scene) {
     look.follow(cx, cz);
   };
   const look = {
-    sun, disc, hemi, inside: false, setTime, addHemi: (l) => hemiParts.add(l),
+    sun, disc, hemi, shade, inside: false, setTime, addHemi: (l) => hemiParts.add(l),
     // 해 원반을 카메라 기준 하늘 끝(600m)에. 건물·나무 뒤로는 가려진다
     // 카메라 far 가 짧은 단계(하)에서는 하늘 끝을 far 안쪽으로 당기고 그만큼 작게
     sky(camera) { const d = Math.min(600, camera.far * 0.9), f = d / 600; disc.position.copy(camera.position).addScaledVector(DIR, d); disc.scale.setScalar((disc.material.map === moonTex ? 80 : 130) * f); dome.position.copy(camera.position); stars.position.copy(camera.position); stars.scale.setScalar(Math.min(1, d / 500)); },
     // 그림자 상자를 (x,z) 중심으로. 텍셀 단위로 맞춰서 움직일 때 그림자 가장자리가 떨리지 않게
     follow(x, z) {
       cx = x; cz = z;
-      const sx = Math.round(x / texel) * texel, sz = Math.round(z / texel) * texel;
-      sun.target.position.set(sx, 0, sz);
-      sun.position.set(sx + DIR.x * 120, DIR.y * 120, sz + DIR.z * 120);
+      const q = BP.set(x, 0, z), a = q.dot(AX), b = q.dot(AY); if (Math.abs(a - bu) < 2.4 && Math.abs(b - bv) < 2.4) return; // 그림자 상자는 4m 씩(텍셀의 배수) 옮긴다
+      bu = Math.round(a / 4) * 4; bv = Math.round(b / 4) * 4; shade.stale();
+      sun.target.position.set(0, 0, 0).addScaledVector(AX, bu).addScaledVector(AY, bv).addScaledVector(DIR, q.dot(DIR)); sun.position.copy(sun.target.position).addScaledVector(DIR, 120);
     },
   };
   setTime(12);

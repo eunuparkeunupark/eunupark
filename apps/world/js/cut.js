@@ -67,5 +67,6 @@ export function diamonds(x, w, h, n, k, color, rim = null) {
   for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) { if (rim) one(i * s, j * s, d * 1.25, rim); one(i * s, j * s, d, color); }
 }
 // 그리는 함수로 묶기: paint(planks, '#a87444', 6) → (x, w, h) => … (이미 각진 그림이라 다시 조각내지 않는다)
-export const paint = (f, ...a) => Object.assign((x, w, h) => f(x, w, h, ...a), { cut: true });
+export const paint = (f, ...a) => Object.assign((x, w, h) => f(x, w, h, ...a), { cut: true, pat: true }); // pat = 무늬일 뿐: 그리지 않고 평균색 하나로(gfx.js toneTex)
+export const tone = (f) => Object.assign(f, { cut: true, pat: true });
 export const cut = (f) => Object.assign(f, { cut: true });

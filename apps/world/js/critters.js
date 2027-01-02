@@ -2,7 +2,7 @@
 // 평소에는 네트워크로 보내지 않는다: Date.now() 로 움직여서 모두에게 대체로 같게 보인다. 멀면(32m) 숨기고 갱신하지 않는다.
 // 애벌레·지렁이는 클릭으로 주워(손에 들림) 다시 클릭으로 던진다(꾹 누르면 멀리). 줍기·던지기만 P2P 이벤트 crit 로 모두에게 보낸다.
 import * as THREE from 'three';
-import { lit } from './gfx.js';
+import { lit, melt } from './gfx.js';
 import { addFace } from './cat.js';
 import { NOW } from './daytime.js';
 import { tap, buzz } from './sound.js';
@@ -11,6 +11,14 @@ const FAR = 32;
 const rng = (seed) => { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); };
 const noShadow = (g) => { g.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } }); return g; };
 const black = lit('#151515', { flat: false, rough: 0.4 });
+
+// 부품 열아홉 개를 메시 셋(몸 + 날개 둘)으로. 모양은 종류마다 한 번만 만들어 같이 쓴다
+const ONE = new Map();
+function oneMesh(k, g, body, wings) {
+  let q = ONE.get(k); if (!q) { const w = wings.map((p) => melt(p)); ONE.set(k, (q = { w, b: melt(body, wings) })); }
+  const put = (o, m) => { for (const c of [...o.children]) if (!wings.includes(c)) o.remove(c); o.add(new THREE.Mesh(m.geometry, m.material)); };
+  wings.forEach((p, i) => put(p, q.w[i])); put(body, q.b); body.children.unshift(body.children.pop()); return { g: noShadow(g), body, wings }; // 몸 메시가 children[0](화난 벌이 재질을 바꿈)
+}
 
 // ── 나비: 흰 캡슐 몸, 검은 더듬이, 날개 4장(안쪽까지 꽉 찬 색 + 조금 진한 테두리) ──
 const WING = ['#f5c518', '#3d7bff', '#ff6fae'];
@@ -49,26 +57,15 @@ function makeButterfly(color) {
     }
     pv.userData.s = s; wings.push(pv);
   }
-  return { g: noShadow(g), body, wings };
+  return oneMesh('f' + color, g, body, wings);
 }
 
 // ── 벌: 노란 타원 몸 + 검은 줄 셋, 꽉 찬 흰 타원 날개 둘(연회색 테두리) ──
-let beeTex = null;
-function beeMat() {
-  if (!beeTex) {
-    const c = document.createElement('canvas'); c.width = 64; c.height = 128;
-    const x = c.getContext('2d'); x.fillStyle = '#f7c62f'; x.fillRect(0, 0, 64, 128); x.fillStyle = '#1b1b1b';
-    for (const v of [0.36, 0.53, 0.7]) x.fillRect(0, v * 128 - 8, 64, 15);
-    beeTex = new THREE.CanvasTexture(c); beeTex.colorSpace = THREE.SRGBColorSpace;
-  }
-  return new THREE.MeshStandardMaterial({ map: beeTex, roughness: 0.55 });
-}
 let beeM = null, beeWing = null;
 function makeBee() {
-  beeM = beeM || beeMat();
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const geo = new THREE.SphereGeometry(1, 16, 12).rotateX(-Math.PI / 2); // 극이 앞뒤 → 줄무늬가 몸을 두른다
-  const b = new THREE.Mesh(geo, beeM); b.scale.set(0.065, 0.062, 0.09); body.add(b);
+  const yel = lit('#f7c62f'), R = [0.02, 0.05, 0.064, 0.06, 0.048, 0.018]; // 노랑·검정 마디 다섯
+  for (let i = 0; i < 5; i++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(R[i + 1], R[i], 0.036, 7), i % 2 ? black : yel); c.rotation.x = Math.PI / 2; c.position.z = -0.072 + i * 0.036; body.add(c); }
   const head = new THREE.Group(); head.position.set(0, 0.005, 0.07); body.add(head);
   // 벌 얼굴은 몸(타원체) 앞쪽: 머리 좌표 = 몸 좌표 - (0, 0.005, 0.07)
   addFace(head, { r: 0.016, gap: 0.024, y: 0.012, z: 0.022, mus: 0.9, surf: (x, y) => 0.09 * Math.sqrt(Math.max(0, 1 - (x / 0.065) ** 2 - ((y + 0.005) / 0.062) ** 2)) - 0.07 });
@@ -84,7 +81,7 @@ function makeBee() {
     w.add(new THREE.Mesh(beeWing.fill, beeWing.fm), new THREE.Mesh(beeWing.rim, beeWing.rm));
     pv.userData.s = s; wings.push(pv);
   }
-  return { g: noShadow(g), body, wings };
+  return oneMesh('b', g, body, wings);
 }
 
 // ── 애벌레(초록)·지렁이(갈핑크): 마디 구를 이은 몸, 앞 마디에 눈·콧수염 ──
@@ -170,14 +167,14 @@ export function createCritters({ scene, map, mobile, handPos = () => null, hitTe
   const GRAV = 9.8, hv = new THREE.Vector3();
   const angleAt = (c, T) => c.dir * (T * c.sp) / c.rad;
   // ── 화난 벌: 빨갛게 깜빡이며 때린 사람 머리 둘레를 2초 맴돌다 날아가 쏜다. 쏘임은 맞은 사람이 판정(onSting) ──
-  const angryM = new THREE.MeshStandardMaterial({ map: null, color: '#ff5a3a', emissive: '#ff1a00', emissiveIntensity: 0.6, roughness: 0.5 });
+  const angryM = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, color: '#ff5a3a', emissive: '#ff1a00', emissiveIntensity: 0.6, roughness: 0.5 });
   const HOVER = 2.6, DASH = 0.35;
   function anger(k, uid) {
     const b = bees[k]; if (!b) return;
     if (b.angry && b.angry.buzz) b.angry.buzz.stop();
     const p = b.g.position;
     b.angry = { uid, t0: performance.now() / 1000, from: { x: p.x, y: p.y, z: p.z }, buzz: buzz() };
-    if (!angryM.map) angryM.map = beeM.map;
+    beeM = b.body.children[0].material;
     b.body.children[0].material = angryM;
   }
   function calm(k) {

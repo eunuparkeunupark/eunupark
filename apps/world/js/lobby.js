@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { tick as dayTick } from './daytime.js';
 import { envScale, drainLazy } from './gfx.js';
-import { windowsLit } from './facade.js';
+import { windowsLit } from './boston.js';
 import { BASE_LOOK, encode, decode, normLook } from './look.js';
 import { createLookUI } from './lookui.js';
 import { liveTracker } from './net.js';
@@ -20,7 +20,7 @@ export const setMicPref = (on) => ls.set(KM, on ? '1' : '0');
 export const savedName = () => { const n = (ls.get(KN) || '').trim(); return n ? n.slice(0, 16) : null; };
 
 export function runLobby(A) {
-  const { renderer, scene, camera, gfx, mine, map, water, me, resize, hands, store, drawPeople, sound, prep, streamer } = A; // A.city·A.street 는 로비 동안 지어진다(main.js jobs): 그때그때 읽음
+  const { renderer, scene, camera, gfx, mine, map, water, me, resize, hands, store, drawPeople, sound, prep, streamer } = A; // A.city 는 로비 동안 지어진다(main.js jobs): 그때그때 읽음
   const root = document.getElementById('lobby');
   const de = document.documentElement;
   if (!root || /[?&]enter\b/.test(location.search)) return Promise.resolve();
@@ -159,7 +159,7 @@ export function runLobby(A) {
       map.night(N, ax, az, t);
       map.update(t, dt, [{ x: ax, z: az }]);
       gfx.follow(ax, az - 4); gfx.sky(camera);
-      water.update(dt, camera); A.city?.update(t, dt); A.street?.update(t, dt, camera);
+      water.update(dt, camera); A.city?.update(t, dt);
       if (prep?.done && !editing) drainLazy(3, renderer); // 공원을 다 지었으면 로비에 있는 동안 건물 안 텍스처를 미리 그려 올린다(들어간 뒤 끊기지 않게)
       renderer.render(scene, camera);
       requestAnimationFrame(frame);

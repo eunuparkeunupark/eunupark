@@ -284,6 +284,20 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     const gs = [];
     for (const k of ['Shift', 'Shift', 'Space']) { await page.keyboard.press(k); await page.waitForTimeout(250); gs.push(await page.evaluate(() => ({ g: window.__world.P.ground, y: window.__world.P.y }))); }
     rec('W14 잔디에서 Shift 앉기 → Shift 눕기 → Space 일어나기', gs[0].g === 1 && gs[1].g === 2 && gs[2].g === 0 && gs[2].y < 0.05, gs);
+    // W24 직원(NPC)이 없어도 주문·신고가 된다: 카페 카운터 → 쟁반 → 자리에서 먹기, 레스토랑 종 → 주문 → 요리, 경찰청 데스크 → 신고 창. 건물은 입장한 뒤 짓는 중이라 다 지을 때까지 기다린다
+    await page.waitForFunction(() => window.__world.prep.all && window.__world.cafe && window.__world.police, null, { timeout: 120000, polling: 300 }).catch(() => {});
+    const ord = await page.evaluate(async () => {
+      const W = window.__world, P = W.P, c = W.cafe, o = {}, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      c.add({ k: 'croissant' }); c.add({ k: 'latte' });
+      for (let x = -52; x < -31 && !c.canOrder(); x += 0.5) for (let z = -94; z > -130; z -= 0.5) { P.x = x; P.z = z; if (c.canOrder()) break; }
+      c.order(); o.tray = c.hasTray();
+      for (let x = -50; x < -33 && !P.sit; x++) for (let z = -100; z > -122 && !P.sit; z--) { P.x = x; P.z = z; W.toggleSit(); if (P.sit && !P.sit.startsWith('cf')) P.sit = null; }
+      const until = async (f) => { const e = Date.now() + 20000; while (!f() && Date.now() < e) await wait(150); return !!f(); };
+      o.food = await until(() => c.canEat()); P.sit = null; await wait(300);
+      P.x = 41; P.z = -118.3; W.toggleSit(); o.rs = P.sit; window.__rest.ring(); window.__rest.order(['steak']); o.dish = await until(() => W.rest.canEat()); P.sit = null;
+      W.police.open(); o.police = /신고 1\/3/.test(document.getElementById('wpanel').textContent); W.panel.close(); return o;
+    });
+    rec('W24 직원 없이도 카페 주문(쟁반 → 자리에서 먹기)·레스토랑 주문(종 → 요리)·경찰청 신고 창', ord.tray && ord.food && ord.rs === 'rs:0:0' && ord.dish && ord.police, ord);
     await signOut(page);
     // 로그아웃 뒤 새로고침된다: 새로고침 중에는 evaluate 가 실패하니 게이트가 보일 때까지 다시 본다(느린 CI 는 오래 걸림)
     await untilGate(page);

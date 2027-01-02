@@ -2,13 +2,12 @@
 //  북: Beacon Hill 풍 벽돌 타운하우스 + 금색 돔 State House 풍 건물
 //  동: 4~6층 상가 건물(1층마다 가게, 유리 너머로 가게 안이 보임) + 흰 교회 첨탑
 //  남: 석조 중층 + 가운데 2층 상가 블록(가게가 줄지어 있음), 서: 브라운스톤(돌출 베이 창·높은 계단)
-//  창문·문·벽돌은 js/facade.js(입체 창틀·커튼·덧창·현관). 행인·가게 안 사람은 js/street.js
+//  집은 js/boston.js, 바닥·차선은 무늬 그림 없이 면으로(parkkit.js Flat)
 //  신호등: 50초 주기, 앞 18초는 차가 횡단보도 앞에서 서고 사람이 건넌다
 import * as THREE from 'three';
-import * as CUT from './cut.js';
-import { mk, lit, at, rng, canvasTex, floor, boxGeo, icoGeo } from './gfx.js';
-import { tmat, glass } from './v/tex.js';
-import { box } from './facade.js';
+import { mk, lit, at, rng, canvasTex, floor, boxGeo } from './gfx.js';
+import { Flat, flatAt } from './parkkit.js';
+import { Block, shadeOf } from './block.js';
 import { townhouse, pickBoston, bostonChurch } from './boston.js';
 import { PARK } from './map.js';
 import { makeCar, CAR_KINDS } from './car.js';
@@ -24,8 +23,6 @@ const CR = 8;                                       // 모퉁이 안쪽 반지�
 export const SIG_T = 50;
 export const sigPhase = (now = Date.now() / 1000) => ((now % SIG_T) + SIG_T) % SIG_T;
 export const carLight = (ph = sigPhase()) => (ph < 18 ? 'R' : ph >= 48 ? 'Y' : 'G'); // 차량 신호(보행 빨강은 차가 R 이 아닐 때)
-// 행인이 걷는 줄: 바깥 인도(빌딩 앞)·안쪽 인도(울타리 밖)
-export const STREET = { OX: BX - 1.0, OZ: BZ - 1.0, IX: PARK.x1 + 2.2, IZ: PARK.z1 + 2.2 };
 
 export function* buildCity(scene, statics) {
   const add = (o) => (statics.add(o), o), live = (o) => (scene.add(o), o);
@@ -39,56 +36,36 @@ export function* buildCity(scene, statics) {
     const ha = new THREE.Path(); rrPath(ha, AM.z0, -(AM.x1 + AMX.oz), AM.z1, -(AM.x0 + AMX.oz), AM.r); s.holes.push(ha);
     live(floor(new THREE.ShapeGeometry(s, 12), lit('#a9a49a', { rough: 0.95 }), -0.02));
   } yield;
-  const brickWalk = new THREE.MeshStandardMaterial({ map: canvasTex(512, 512, CUT.paint(CUT.bricks, '#bd6f52', { rows: 10, cols: 5, joint: '#9a5740', odd: ['#b0634a', '#c97e60'], gap: 0.045, amp: 0.06 }), { repeat: [60, 60] }), roughness: 0.9 });
-  // 길 모퉁이는 둥글게: 차가 도는 길(rr)과 같은 중심(±(RX-CR), ±(RZ-CR))에서 반지름 CR(안쪽 가장자리)~CR+ROAD(바깥)
-  //  안쪽 인도는 바깥 모서리를, 건너편 인도는 안쪽 모서리를 같은 원으로 깎는다(모양 UV 는 미터라 벽돌 텍스처를 따로)
-  const roundRect = (p, X, Z, r) => {
-    p.moveTo(-X + r, -Z); p.lineTo(X - r, -Z); p.absarc(X - r, -Z + r, r, -Math.PI / 2, 0, false);
-    p.lineTo(X, Z - r); p.absarc(X - r, Z - r, r, 0, Math.PI / 2, false);
-    p.lineTo(-X + r, Z); p.absarc(-X + r, Z - r, r, Math.PI / 2, Math.PI, false);
-    p.lineTo(-X, -Z + r); p.absarc(-X + r, -Z + r, r, Math.PI, Math.PI * 1.5, false); p.closePath();
+  // 길은 둥근 사각형 띠: 차가 도는 길(rr)과 같은 중심(±(RX-CR), ±(RZ-CR))에서 반지름 CR + off. off 0 = 안쪽 가장자리, ROAD = 바깥
+  // 둘레를 마디로 나눠 면(돌판·아스팔트·차선)을 직접 놓는다
+  const KX = RX - CR, KZ = RZ - CR;
+  const nodes = (step, mst) => { // off → [x, z]. ray = 모서리 원에서 바깥 네모까지 뻗은 점
+    const out = [], side = (n, f) => { for (let i = 0; i < n; i++) out.push(f(i / n)); }, nx = Math.ceil((2 * KX) / step), nz = Math.ceil((2 * KZ) / step);
+    const arc = (cx, cz, a0) => side(mst, (u) => { const a = a0 + u * Math.PI / 2, c = Math.cos(a), q = Math.sin(a), f = (o) => [cx + c * (CR + o), cz + q * (CR + o)]; f.out = () => { const k = Math.min(Math.abs(c) > 1e-6 ? (BX + 1 - KX) / Math.abs(c) : 1e9, Math.abs(q) > 1e-6 ? (BZ + 1 - KZ) / Math.abs(q) : 1e9); return [cx + c * k, cz + q * k]; }; return f; });
+    const line = (n, x0, z0, dx, dz, ox, oz) => side(n, (u) => { const f = (o) => [x0 + dx * u + ox * (CR + o), z0 + dz * u + oz * (CR + o)]; f.mid = Math.abs((u - 0.5) * (Math.abs(dx) + Math.abs(dz))); f.out = () => { const p = f(0); return ox ? [Math.sign(ox) * (BX + 1), p[1]] : [p[0], Math.sign(oz) * (BZ + 1)]; }; return f; });
+    line(nx, -KX, -KZ, 2 * KX, 0, 0, -1); arc(KX, -KZ, -Math.PI / 2); line(nz, KX, -KZ, 0, 2 * KZ, 1, 0); arc(KX, KZ, 0); line(nx, KX, KZ, -2 * KX, 0, 0, 1); arc(-KX, KZ, Math.PI / 2); line(nz, -KX, KZ, 0, -2 * KZ, -1, 0); arc(-KX, -KZ, Math.PI);
+    return out;
   };
-  const walkMap = brickWalk.map.clone(); yield; walkMap.repeat.set(1 / 4.2, 1 / 4.2); walkMap.needsUpdate = true;
-  const walkM = new THREE.MeshStandardMaterial({ map: walkMap, roughness: 0.9 });
-  { // 안쪽 인도: 둥근 바깥 - 공원
-    const sh = new THREE.Shape(); roundRect(sh, RX, RZ, CR);
-    const h = new THREE.Path(); h.moveTo(PARK.x0, PARK.z0); h.lineTo(PARK.x0, PARK.z1); h.lineTo(PARK.x1, PARK.z1); h.lineTo(PARK.x1, PARK.z0); h.closePath(); sh.holes.push(h);
-    add(floor(new THREE.ShapeGeometry(sh, 24), walkM, 0.04));
-  }
-  { // 건너편 인도: 바깥 사각형 - 둥근 안쪽
-    const sh = new THREE.Shape(); sh.moveTo(-(BX + 1), -(BZ + 1)); sh.lineTo(BX + 1, -(BZ + 1)); sh.lineTo(BX + 1, BZ + 1); sh.lineTo(-(BX + 1), BZ + 1); sh.closePath();
-    const h = new THREE.Path(); roundRect(h, RX + ROAD, RZ + ROAD, CR + ROAD); sh.holes.push(h);
-    add(floor(new THREE.ShapeGeometry(sh, 24), walkM, 0.04));
+  const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], clampP = ([x, z]) => [Math.max(PARK.x0, Math.min(PARK.x1, x)), Math.max(PARK.z0, Math.min(PARK.z1, z))];
+  { // 인도 둘: 큼직한 붉은 돌판 두 줄
+    const F = new Flat(31, 0.05), N = nodes(2.6, 8), T = ['#cf8d6c', '#c27f60', '#d99a78', '#b87557'];
+    for (let i = 0; i < N.length; i++) {
+      const a = N[i], b = N[(i + 1) % N.length], I = [clampP(a(0)), clampP(b(0)), a(0), b(0)], O = [a(ROAD), b(ROAD), a.out(), b.out()];
+      for (const [p, q, P, Q2] of [I, O]) for (let k = 0; k < 2; k++) F.quad([mix(p, P, k / 2), mix(q, Q2, k / 2), mix(q, Q2, (k + 1) / 2), mix(p, P, (k + 1) / 2)], T[Math.floor(F.r() * 4)], 0.03);
+    }
+    add(F.mesh(undefined, 0.04));
   } yield;
-  // 차도: 아스팔트 + 차선(가로 방향 텍스처, 길이 방향 반복)
-  const roadTex = (len) => canvasTex(512, 512, CUT.cut((x, w, h) => {
-    CUT.shards(x, w, h, ['#565a61', '#5b5f66', '#52565d'], 5, 8, 0.025);
-    const L = (u) => u * h; // 세로 = 도로 폭 방향
-    x.fillStyle = '#f2c94c'; x.fillRect(0, L(0.5) - 9, w, 6); x.fillRect(0, L(0.5) + 3, w, 6);
-    x.fillStyle = '#f4f2ea'; for (const u of [0.25, 0.75]) for (let i = 0; i < 2; i++) x.fillRect(i * 256 + 40, L(u) - 3.5, 150, 7);
-    x.fillRect(0, L(0.02), w, 5); x.fillRect(0, L(0.98) - 5, w, 5);
-  }), { repeat: [len / 14, 1] });
-  const roadStrip = (cx, cz, len, alongX) => {
-    const m = floor(new THREE.PlaneGeometry(len, ROAD), new THREE.MeshStandardMaterial({ map: roadTex(len), roughness: 0.8 }), 0.03);
-    m.position.x = cx; m.position.z = cz; if (!alongX) m.rotation.z = Math.PI / 2; add(m);
-  };
-  roadStrip(0, -(RZ + ROAD / 2), 2 * (RX - CR), true); yield; roadStrip(0, RZ + ROAD / 2, 2 * (RX - CR), true);
-  roadStrip(-(RX + ROAD / 2), 0, 2 * (RZ - CR), false); roadStrip(RX + ROAD / 2, 0, 2 * (RZ - CR), false);
-  { // 모퉁이: 4분의 1 고리(차선이 원을 따라 이어짐). 텍스처 세로 = 도로 폭, 가로 = 가운데 반지름 기준 길이/14m
-    const N = 32, pos = [], uv = [], idx = [], rm = CR + ROAD / 2;
-    const tex = roadTex(14); tex.repeat.set(1, 1);
-    for (const [cx, cz, a0] of [[RX - CR, -(RZ - CR), -Math.PI / 2], [RX - CR, RZ - CR, 0], [-(RX - CR), RZ - CR, Math.PI / 2], [-(RX - CR), -(RZ - CR), Math.PI]]) {
-      const b = pos.length / 3;
-      for (let i = 0; i <= N; i++) {
-        const a = a0 + (i / N) * Math.PI / 2, u = (i / N) * (Math.PI / 2) * rm / 14;
-        for (const [r, v] of [[CR, 0], [CR + ROAD, 1]]) { pos.push(cx + Math.cos(a) * r, -(cz + Math.sin(a) * r), 0); uv.push(u, v); }
-      }
-      for (let i = 0; i < N; i++) { const k = b + i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
-      yield;
-    } yield;
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-    if (g.attributes.normal.getZ(0) < 0) { for (let i = 0; i < idx.length; i += 3) { [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]]; yield; } g.setIndex(idx); g.computeVertexNormals(); }
-    add(floor(g, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }), 0.03));
+  { // 차도: 아스팔트 네 줄 + 가운데 노란 줄·흰 점선·가장자리 줄·횡단보도(흰 띠를 면으로)
+    const F = new Flat(32, 0.03), N = nodes(5.2, 5), T = ['#565c66', '#5c626c', '#50565f'];
+    for (let i = 0; i < N.length; i++) { const a = N[i], b = N[(i + 1) % N.length]; for (let k = 0; k < 4; k++) F.quad([a(k * ROAD / 4), b(k * ROAD / 4), b((k + 1) * ROAD / 4), a((k + 1) * ROAD / 4)], T[Math.floor(F.r() * 3)], 0.02); }
+    add(F.mesh(undefined, 0.03)); yield;
+    const L = new Flat(33, 0), M = nodes(3.5, 7), W = '#f4f2ea'; let j = 0;
+    for (let i = 0; i < M.length; i++) {
+      const a = M[i], b = M[(i + 1) % M.length]; j++; if (a.mid !== undefined && a.mid < 4.5) continue; // 횡단보도 자리
+      const bar = (o, w, c) => L.quad([a(o - w / 2), b(o - w / 2), b(o + w / 2), a(o + w / 2)], c, 0.02); bar(ROAD / 2, 0.34, '#f2c94c'); if (j % 2) for (const o of [ROAD / 4, ROAD * 3 / 4]) bar(o, 0.22, W);
+    }
+    for (const s of [-1, 1]) for (let i = 0; i < 11; i++) { const o = 0.9 + i * 1.22, w = 0.66, z = s * (RZ + o), x = s * (RX + o); L.quad([[-2.1, z - w / 2], [2.1, z - w / 2], [2.1, z + w / 2], [-2.1, z + w / 2]], W, 0.03); L.quad([[x - w / 2, -2.1], [x + w / 2, -2.1], [x + w / 2, 2.1], [x - w / 2, 2.1]], W, 0.03); }
+    const lm = L.mesh(flatAt(2), 0.05); add(lm);
   } yield;
   // 연석: 곧은 부분 + 모퉁이 원(짧은 토막을 이어 붙임)
   const curb = lit('#c9c4ba', { rough: 0.8 });
@@ -104,19 +81,6 @@ export function* buildCity(scene, statics) {
       const m = at(mk(boxGeo(0.25, 0.16, seg), curb), x, 0.08, z); m.rotation.y = Math.atan2(-sx * Math.sin(a), sz * Math.cos(a)); add(m); // 긴 쪽(z)을 원의 접선으로
     } yield;
   } yield;
-  // 횡단보도(문 앞): 걷는 방향과 수직인 흰 띠를 길 폭 전체에 0.5m 간격으로(차선 위를 아스팔트로 덮고 그 위에 그림, 살짝 닳음)
-  const CW = 4.2; // 건너는 폭
-  const crossTex = canvasTex(256, 512, CUT.cut((x, w, h) => {
-    CUT.shards(x, w, h, ['#565a61', '#5b5f66', '#52565d'], 3, 31, 0.025);
-    const n = 13, bar = h / (n * 2); // 띠 13개(0.5m), 사이 0.5m. 띠마다 대각선으로 밝기가 다른 두 면
-    for (let i = 0; i < n; i++) { const y = bar * 0.5 + i * bar * 2 + (h - n * bar * 2) / 2, a = w * 0.03, b = w * 0.97, t = i % 2; x.fillStyle = '#f4f2ea'; x.fillRect(a, y, b - a, bar); x.fillStyle = '#e9e6db'; x.beginPath(); x.moveTo(t ? a : b, y); x.lineTo(b, y + bar); x.lineTo(a, y + bar); x.fill(); }
-  })); yield;
-  const crossM = new THREE.MeshStandardMaterial({ map: crossTex, roughness: 0.85 });
-  const cross = (x, z, alongX) => {
-    const m = floor(new THREE.PlaneGeometry(CW, ROAD), crossM, 0.04, 2); // 평면 세로(v) = 도로 폭 방향
-    m.position.x = x; m.position.z = z; if (!alongX) m.rotation.z = Math.PI / 2; add(m);
-  };
-  cross(0, -(RZ + ROAD / 2), true); cross(0, RZ + ROAD / 2, true); cross(-(RX + ROAD / 2), 0, false); cross(RX + ROAD / 2, 0, false);
   // 정지선: 횡단보도 가운데에서 양쪽 3.9m, 그쪽으로 다가오는 차선 반쪽만
   const stopM = new THREE.MeshStandardMaterial({ color: '#ecebe6', roughness: 0.8 }); yield;
   for (const [cx, cz, alongX] of [[0, -(RZ + ROAD / 2), true], [0, RZ + ROAD / 2, true], [-(RX + ROAD / 2), 0, false], [RX + ROAD / 2, 0, false]]) {
@@ -132,12 +96,11 @@ export function* buildCity(scene, statics) {
   } yield;
 
   // ── 가로수·가로등(건너편 인도) ──
-  const leaf = lit('#4c9f45'), bark = lit('#6b4a2b'), post = lit('#1d2024', { flat: false, rough: 0.4 });
+  const leaf = ['#6fb04c', '#5f9f45', '#83bf5a'], post = lit('#1d2024', { flat: false, rough: 0.4 });
   const streetTree = (x, z) => {
-    const g = new THREE.Group(); g.position.set(x, 0, z);
-    g.add(at(mk(new THREE.CylinderGeometry(0.16, 0.24, 2.6, 7), bark), 0, 1.3, 0));
-    for (let i = 0; i < 4; i++) { const a = R() * 6.3, d = i ? 0.8 : 0; const b = mk(icoGeo(1.2 + R() * 0.5, 1), leaf); b.scale.y = 0.85; g.add(at(b, Math.cos(a) * d, 3.5 + R() * 0.6, Math.sin(a) * d)); }
-    add(g); colliders.push({ x, z, r: 0.35 });
+    const B = new Block(1 + colliders.length); B.cyl(0.16, 0.26, 2.9, 5, '#8a5f3b', 0, 0, 0, { top: false });
+    for (let i = 0; i < 3; i++) { const a = R() * 6.3, d = i ? 0.75 : 0, q = 1.35 + R() * 0.4, c = leaf[i], y = 2.3 + i * 0.75 + R() * 0.3, X = Math.cos(a) * d, Z = Math.sin(a) * d; B.cyl(q, q * 0.62, 0.85, 6, c, X, y, Z, { top: false, bottom: true, a0: a, t: 0.07 }).cyl(q * 0.35, q, 0.95, 6, c, X, y + 0.85, Z, { a0: a, t: 0.07 }); }
+    const m = B.mesh(); m.position.set(x, 0, z); add(m); colliders.push({ x, z, r: 0.35 });
   };
   const streetLamp = (x, z) => { colliders.push({ x, z, r: 0.16 }); add(at(mk(new THREE.CylinderGeometry(0.07, 0.1, 5.5, 8), post), x, 2.75, z)); add(at(mk(boxGeo(0.3, 0.2, 0.5), post), x, 5.5, z)); };
   for (let t = -150; t <= 150; t += 12) {
@@ -150,15 +113,13 @@ export function* buildCity(scene, statics) {
   // 신호등: 횡단보도 양쪽 끝 기둥마다
   //  - 보행 신호(빨강·초록 2구, 기둥 2.6m): 건너려고 서 있는 사람 쪽과 건너편 쪽을 둘 다 봄. 차가 빨강(서는 동안)이면 초록, 끝 4초는 깜빡임.
   //  - 차량 전용 신호(빨강·노랑·초록 3구): 기둥 꼭대기에서 차도 위로 뻗은 팔(하늘)에 매달려 차선 위에서 오가는 차를 봄.
-  // 검은 상자(위가 둥긂) + 차양 + 렌즈(가운데가 밝은 방사형) + 빛무리 스프라이트. 램프·차 정지 모두 carLight() 하나를 따른다.
-  const lensTex = (c) => canvasTex(64, 64, (x, w, h) => { const g = x.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2); g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, c); g.addColorStop(1, c); x.fillStyle = g; x.fillRect(0, 0, w, h); });
-  const haloTex = canvasTex(64, 64, (x, w, h) => { const g = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); }); yield;
+  // 검은 상자(위가 둥긂) + 차양 + 단색 렌즈(켜지면 제 색, 꺼지면 어두운 색). 램프·차 정지 모두 carLight() 하나를 따른다.
+  yield;
   const LC = { R: '#ff3b2a', Y: '#ffb31f', G: '#2bff7a', W: '#2bff7a' };
-  const lens = {}, halo = {};
+  const lens = {}, lensC = {};
   for (const k of ['R', 'Y', 'G', 'P', 'W']) {
     const c = LC[k === 'P' ? 'R' : k];
-    lens[k] = new THREE.MeshStandardMaterial({ map: lensTex(c), color: '#ffffff', emissive: c, emissiveMap: lensTex(c), emissiveIntensity: 0.05, roughness: 0.15, toneMapped: false });
-    halo[k] = new THREE.SpriteMaterial({ map: haloTex, color: c, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+    lens[k] = new THREE.MeshBasicMaterial({ color: c, toneMapped: false }); lens[k].userData.keep = true; lensC[k] = new THREE.Color(c);
     yield;
   } yield;
   const sigM = lit('#121314', { flat: false, rough: 0.45 });
@@ -172,11 +133,9 @@ export function* buildCity(scene, statics) {
       const ly = n === 1 ? 0.2 : n === 2 ? 0.5 - i * 0.29 : 0.79 - i * 0.29;
       const l = new THREE.Mesh(lensG, lens[k]); l.rotation.x = Math.PI / 2; l.position.set(0, ly, 0.06); l.scale.set(1, 1, 0.5); g.add(l);
       const hd = mk(hoodG, sigM); hd.rotation.x = Math.PI / 2; hd.rotation.y = 0; hd.position.set(0, ly + 0.02, 0.17); hd.rotation.z = 0; g.add(hd);
-      const sp = new THREE.Sprite(halo[k]); sp.position.set(0, ly, 0.2); sp.scale.setScalar(0.6); sp.renderOrder = 3; sp.userData.k = big; g.add(sp); glowSp.push(sp);
     });
     g.scale.setScalar(big); add(g);
   };
-  const glowSp = []; yield;
   // 횡단보도 4곳 × 양쪽 끝: [기둥 x, z, 도로 방향 각(차가 오는 두 방향), 건너편을 보는 각]
   const poles = [];
   for (const s of [-1, 1]) {
@@ -205,31 +164,18 @@ export function* buildCity(scene, statics) {
     } yield;
   } yield;
   updaters.push(() => {
-    const ph = sigPhase(), L = carLight(ph), n = NOW.night || 0, walk = L === 'R' && (ph < 14 || Math.floor(ph * 2.5) % 2 === 0), on = { R: L === 'R', Y: L === 'Y', G: L === 'G', P: L !== 'R', W: walk };
-    for (const k in lens) { lens[k].emissiveIntensity = on[k] ? 2.4 : 0.04; halo[k].opacity = on[k] ? 0.75 + 0.25 * n : 0; }
-    const sc = 0.55 + n * 0.55; for (const sp of glowSp) sp.scale.setScalar(sc * (sp.userData.k > 1 ? 1.5 : 1));
+    const ph = sigPhase(), L = carLight(ph), walk = L === 'R' && (ph < 14 || Math.floor(ph * 2.5) % 2 === 0), on = { R: L === 'R', Y: L === 'Y', G: L === 'G', P: L !== 'R', W: walk };
+    for (const k in lens) { lens[k].color.copy(lensC[k]).multiplyScalar(on[k] ? 1 : 0.16); }
   });
 
-  // ── 빌딩: 입체 창문·현관·벽돌/석재(js/facade.js). 상점은 큰 건물 1층에 ──
-  const lite = navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches; yield;
-  const doors = [], shops = [];
-  // 한 채: 앞면 local +z. o = { w, n, side, shop, liveDoor } → js/boston.js 의 Back Bay·Beacon Hill 타운하우스
+  // ── 집 ── 한 채: 앞면 local +z. o = { w, n, side } → js/boston.js
   let bIdx = 0;
   function building(x, z, ry, o) {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry;
     g.translateZ(((bIdx++ % 3) - 1) * 0.012); // 이웃끼리 앞면 깊이를 1.2cm 씩 엇갈림(같은 평면 겹침 방지)
-    const st = pickBoston(R, o.side, o.w, o.shop);
-    const { door, solids } = townhouse(g, { ...o, st }, R, lite);
-    add(g);
-    g.updateMatrixWorld(true);
-    const toW = (q) => { const v = new THREE.Vector3(q.x, 0, q.z).applyMatrix4(g.matrixWorld); return { x: v.x, z: v.z }; };
-    for (const c of solids) colliders.push({ ...toW(c), r: c.r });
-    if (door && o.liveDoor) {
-      const p = toW({ x: door.lx, z: 0.05 }), nrm = new THREE.Vector3(0, 0, 1).applyQuaternion(g.quaternion);
-      const d = { x: p.x, z: p.z, nx: nrm.x, nz: nrm.z, out: door.out, rise: door.rise || null, leaf: door.pivot, open: 0, want: 0, shop: door.shop || null, ry };
-      if (door.shop) { d.spots = door.spots.map(toW); d.seats = door.seats.map((q) => ({ ...toW(q), ry: q.ry + ry })); d.clerk = toW(door.clerk); shops.push(d); }
-      doors.push(d);
-    }
+    const { solids } = townhouse(g, { ...o, st: pickBoston(R, o.side, o.w) });
+    add(g); g.updateMatrixWorld(true);
+    for (const c of solids) { const v = new THREE.Vector3(c.x, 0, c.z).applyMatrix4(g.matrixWorld); colliders.push({ x: v.x, z: v.z, r: c.r }); }
     return g;
   }
   // 한 줄(앞면이 공원을 향함): lots.js 의 특수 건물 구간을 뺀 빈 구간을 폭을 섞어 빈틈없이 채운다
@@ -237,7 +183,6 @@ export function* buildCity(scene, statics) {
     const axis = side === 'N' || side === 'S' ? 'x' : 'z', sgn = side === 'N' || side === 'W' ? -1 : 1;
     for (const [a, b] of freeSegs(side)) for (const [t0, t1] of fillSeg(a, b, wOf)) {
       const w = t1 - t0, c = (t0 + t1) / 2, o = { w, side, ...pick(c, w) };
-      if (o.liveDoor === undefined) o.liveDoor = !!o.shop || (Math.abs(c) < 110 && R() < 0.35);
       if (axis === 'x') building(c, sgn * (BZ + 0.5), sgn > 0 ? Math.PI : 0, o);
       else building(sgn * (BX + 0.5), c, sgn > 0 ? -Math.PI / 2 : Math.PI / 2, o);
       yield;
@@ -248,7 +193,7 @@ export function* buildCity(scene, statics) {
   // 가운데(lots 'state')는 statehouse.js 의 흰 의사당이 바깥·안을 모두 짓는다
   // 남쪽(놀이공원 통로 양옆): 석회암 보자르·보우프런트 섞임, 가운데 가까이 1층 가게
   yield* row('S', (t) => (Math.abs(t) < 60 ? 8.4 : 7 + Math.floor(R() * 3) * 1.3), (c, w) => {
-    return { n: 4 + Math.floor(R() * 2) }; // 예전 1층 임시 가게(Pharmacy·Florist…)는 없앰: 모두 일반 집
+    return { n: 3 + Math.floor(R() * 2) };
   });
   // 서쪽: Back Bay 브라운스톤(베이 창)·붉은 벽돌 보우프런트 줄
   yield* row('W', () => 6.4 + Math.floor(R() * 3) * 1.2, () => ({ n: 4 }));
@@ -256,7 +201,6 @@ export function* buildCity(scene, statics) {
   church(add, BX + 0.5, lotMid('church'));
   yield* row('E', () => 7 + Math.floor(R() * 3) * 1.4, () => ({ n: 4 + Math.floor(R() * 2) }));
   // 멀리 스카이라인(유리 고층)
-  const towerTex = (c1, c2) => canvasTex(128, 256, CUT.cut((x, w, h) => { CUT.slabs(x, w, h, [c1, c1, '#' + new THREE.Color(c1).lerp(new THREE.Color('#ffffff'), 0.22).getHexString()], { nx: 4, ny: 8, joint: c2, gap: 0.14, seed: c1.charCodeAt(2), amp: 0.06 }); }), { aniso: 2 });
   const towers = [
     { x: 245, z: 40, w: 30, d: 14, h: 120, c: ['#7fa6c9', '#5d82a6'], ry: 0.5 },   // Hancock 풍(놀이공원은 남쪽 z 128~370, x ±112)
     { x: -240, z: -50, w: 26, d: 26, h: 105, c: ['#a6a59c', '#7f7e76'], top: true },  // Prudential 풍
@@ -268,9 +212,9 @@ export function* buildCity(scene, statics) {
     { x: 130, z: -210, w: 20, d: 20, h: 55, c: ['#b5ae9f', '#928b7d'] },
   ]; yield;
   for (const t of towers) {
-    const mat = new THREE.MeshStandardMaterial({ map: towerTex(...t.c), roughness: 0.25, metalness: 0.4 });
-    mat.map.wrapS = mat.map.wrapT = THREE.RepeatWrapping; mat.map.repeat.set(Math.round(t.w / 4), Math.round(t.h / 16));
-    const m = new THREE.Mesh(boxGeo(t.w, t.h, t.d), mat); m.position.set(t.x, t.h / 2, t.z); m.rotation.y = t.ry || 0; add(m);
+    const B = new Block(3); B.box(t.w, t.h, t.d, t.c[0], 0, t.h / 2, 0, 'u', 0.01); // 가로 띠로 층을 나눈 덩어리
+    for (let y = 8; y < t.h - 3; y += 9) B.box(t.w + 0.7, 1.6, t.d + 0.7, y % 2 ? t.c[1] : shadeOf(t.c[1], 0.92), 0, y, 0);
+    const m = B.mesh(); m.position.set(t.x, 0, t.z); m.rotation.y = t.ry || 0; add(m);
     if (t.top) add(at(mk(boxGeo(t.w * 0.6, 8, t.d * 0.6), '#8a897f'), t.x, t.h + 4, t.z));
     yield;
   } yield;
@@ -338,7 +282,7 @@ export function* buildCity(scene, statics) {
       if (al > -2.3 && al < 2.6 && Math.abs(lat) < 1.15) return { vx: c.fx * c.mv * 0.9 + c.fz * Math.sign(lat || 1) * 2.5, vz: c.fz * c.mv * 0.9 - c.fx * Math.sign(lat || 1) * 2.5 }; }
     return null;
   };
-  return { doors, shops, cars, carNight, colliders, hitBy, sig: sigPhase, update(t, dt) { for (const u of updaters) u(t, dt); },
+  return { cars, carNight, colliders, hitBy, sig: sigPhase, update(t, dt) { for (const u of updaters) u(t, dt); },
     // 호스트(uid 가 가장 작은 사람)가 보내는 차 상태: 모두가 같은 자리에 차를 본다
     carState() { return { at: Date.now(), s: cars.map((c) => Math.round(c.s * 10) / 10), v: cars.map((c) => Math.round((c.spd ?? Math.abs(c.v)) * 10) / 10) }; },
     syncCars(m) {
@@ -355,6 +299,6 @@ export function* buildCity(scene, statics) {
 // 흰 교회 첨탑(Park Street Church 풍)
 function church(add, x, z) {
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = -Math.PI / 2;
-  bostonChurch(g, rng(5), navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches);
+  bostonChurch(g);
   add(g);
 }

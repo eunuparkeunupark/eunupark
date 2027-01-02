@@ -55,12 +55,19 @@ export class ExtrudeGeometry extends T.ExtrudeGeometry {
 }
 
 // ── 재질 ── 언제나 무광 단색 면. flat: false·거칠기·금속감을 준 옛 코드도 그대로 두고 여기서 바꾼다
-const low = (p = {}) => { const { smooth, ...q } = p; return smooth ? q : { ...q, flatShading: true }; };
+// 반복 무늬(벽돌·널빤지·대리석…)는 그리지 않는다: gfx.js toneTex 가 그 그림의 평균색만 userData.tone 에 담아 주고, 여기서 재질 색에 곱하고 그림을 뺀다
+const low = (p = {}) => {
+  const { smooth, ...q } = p, t = q.map?.userData?.tone;
+  if (t) { q.color = new T.Color(q.color ?? '#ffffff').multiply(C0.setRGB(t[0], t[1], t[2], T.SRGBColorSpace)); for (const k of ['map', 'normalMap', 'roughnessMap', 'bumpMap']) delete q[k]; }
+  return smooth ? q : { ...q, flatShading: true };
+};
+const C0 = new T.Color();
 export class MeshStandardMaterial extends T.MeshStandardMaterial {
   constructor(p) { super(low(p)); if (!p?.smooth) { this.metalness = Math.min(this.metalness, 0.25); this.roughness = Math.max(this.roughness, 0.55); } }
 }
 export class MeshPhysicalMaterial extends T.MeshPhysicalMaterial { constructor(p) { super(low(p)); } }
-export class MeshLambertMaterial extends T.MeshLambertMaterial { constructor(p) { super(p); } }
+export class MeshLambertMaterial extends T.MeshLambertMaterial { constructor(p) { super(p?.map?.userData?.tone ? low(p) : p); } }
+export class MeshBasicMaterial extends T.MeshBasicMaterial { constructor(p) { const { flatShading, ...q } = p?.map?.userData?.tone ? low(p) : p || {}; super(q); } }
 
 // 면마다 밝기를 ±4% 다르게: 그 면의 마지막 꼭짓점 자리로 정하므로(flat varying) 정점을 늘리지 않는다. 정점 색을 이미 면마다 다르게 준 것(low/kit.js Lump)은 flatShading 이 아니라 그대로
 const VD = '#ifdef FLAT_SHADED\nflat varying float vFacet;\n#endif\n', VS = '#ifdef FLAT_SHADED\n vFacet = fract(sin(dot(floor(position * 256.0 + 0.5), vec3(12.9898, 78.233, 37.719))) * 43758.5453);\n#endif\n';

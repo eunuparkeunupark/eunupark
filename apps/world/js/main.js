@@ -5,7 +5,7 @@ import { Q } from './quality.js';
 import * as THREE from 'three';
 import { setupLook, bake, bakeSteps, envScale, stream, lambertize, drainLazy, uploadDropped, sortFrontToBack, freezeFlat } from './gfx.js';
 import { tick as dayTick, NOW } from './daytime.js';
-import { windowsLit } from './facade.js';
+import { windowsLit } from './boston.js';
 import * as sound from './sound.js';
 import { buildAmuse } from './amuse.js';
 import { amW, amRectW } from './amlayout.js';
@@ -25,7 +25,6 @@ import { buildBowling, createBowling } from './bowling.js';
 import { buildArcade, createArcade } from './arcade.js';
 import { buildPolice, createPolice } from './police.js';
 import { buildSpa } from './spa.js';
-import { createStreet } from './street.js';
 import { createCritters } from './critters.js';
 import { createFruit } from './fruit.js';
 import { makeAvatar, SWELL_PARTS } from './avatar.js';
@@ -138,7 +137,7 @@ async function buildWorld() {
   const brBuilt = buildBoards(map.statics, scene, map.colliders); // 칠판(board.js)
   await loadStep(0.72);
   const baked = bake(map.statics, scene); scene.remove(map.statics);
-  const streamer = stream([baked], Q.view); // 칸 스트리밍: 내 주변 Q.view m 안의 칸만 그린다
+  look.shade.add(baked); const streamer = stream([baked], Q.view); // 칸 스트리밍: 내 주변 Q.view m 안의 칸만 그린다
   if (Q.lambert) lambertize(scene); // 하: Lambert 재질
   await loadStep(0.84);
   // 셰이더 미리 컴파일(1): 지금 보이는 것만(로비 첫 그림). 숨긴 칸·건물 안은 건물을 다 지은 뒤 로비 동안 compileAsync(아래)
@@ -147,16 +146,15 @@ async function buildWorld() {
     if (pr) await Promise.race([pr.catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
   }
   loadMark('compile');
-  // 짓기 큐. 먼저 경기장·도시·행인(core), 그다음 건물을 나와 가까운 순서로. 한 채는 짓기 → 합치기 → 셰이더 → GPU 올리기를 장면 밖(stage)에서 몇 ms 씩 하고 다 되면 한 번에 나타난다.
-  // 휴대폰(보는 거리가 짧은 단계)은 core 까지만 기다렸다 입장하고 나머지는 걷는 동안 짓는다(스폰에서 건물까지 100m 넘어 안개에 가려 안 보임). PC·상 단계는 모두 짓고 입장
+  // 짓기 큐. 먼저 경기장·도시(core), 그다음 건물을 나와 가까운 순서로. 한 채는 짓기 → 합치기 → 셰이더 → GPU 올리기를 장면 밖(stage)에서 몇 ms 씩 하고 다 되면 한 번에 나타난다.
+  // core(경기장·도시·State House)까지만 짓고 입장하고, 나머지 건물은 로비에 있거나 걷는 동안 가까운 것부터 짓는다(?enter 만 모두 짓고 들어감)
   const prep = { p: 0, done: false, all: false, pos: { x: 0, z: 0 }, slices: [] }; // done = 입장할 수 있음, all = 모두 지음, pos = 내 자리(start 가 P 로 바꿈)
-  const LATE = Q.touch && Q.view > 0;
   // start() 가 로비를 준비하는 동안은 큐를 멈춘다(로그인 기다리는 동안만 미리 짓고, 로비가 뜨면 다시)
   const gate = { hold: null, open: () => {} };
   let fT = 0, fDt = 16; // 프레임 간격(부드럽게)
   const rest1 = () => new Promise((r) => requestAnimationFrame((t) => { if (fT) fDt += (Math.min(200, t - fT) - fDt) * 0.1; fT = t; setTimeout(r, 0); }));
   let nearB = Infinity; // 아직 안 지은 가장 가까운 건물까지
-  const slice = () => (!prep.playing ? (prep.hurry ? 160 : 40) : Math.max(6, Math.min(nearB < 45 || prep.still?.() ? 14 : 10, fDt * 0.35))); // 한 프레임에 쓸 ms: 로비·로딩 중에는 넉넉히, 노는 동안에는 프레임의 3분의 1까지(가만히 있거나 가까이 왔으면 조금 더)
+  const slice = () => (!prep.playing ? (prep.hurry ? 160 : 40) : fDt > 60 ? fDt * 0.25 : Math.max(6, Math.min(nearB < 45 || prep.still?.() ? 14 : 10, fDt * 0.35))); // 한 프레임에 쓸 ms: 로비·로딩 중에는 넉넉히, 노는 동안에는 프레임의 3분의 1까지(가만히 있거나 가까이 왔으면 조금 더)
   const run = async (name, g) => {
     let ms = 0; const v = await runSliced(g, slice, rest1, (t) => { ms += t; if (prep.playing) prep.slices.push(Math.round(t)); });
     loadTimes.push({ step: 'job:' + name, ms: Math.round(ms), at: Math.round(performance.now() - LOAD_T0) }); return v;
@@ -169,7 +167,7 @@ async function buildWorld() {
     if (pr) await Promise.race([pr.catch(() => {}), new Promise((r) => setTimeout(r, max))]);
   };
   // 경기장·도시처럼 바로 보여도 되는 묶음은 지은 즉시 따로 합쳐(bake) 칸 스트리밍에 넣는다 → 로비 배경에 짓는 대로 나타남
-  function* place(g) { const b = yield* bakeSteps(g, scene); streamer.add(b); if (Q.lambert) lambertize(b); }
+  function* place(g) { const b = yield* bakeSteps(g, scene); streamer.add(b); look.shade.add(b); if (Q.lambert) lambertize(b); }
   const side = (r, m = 1.1, e = 0.6) => ({ ...r, towers: [[r.x0 - m, r.z0 + e], [r.x0 - m, r.z1 - e], [r.x1 + m, r.z0 + e], [r.x1 + m, r.z1 - e]] });
   const corner = (r, m = 1.3) => ({ ...r, towers: [[r.x0 - m, r.z0 - m], [r.x0 - m, r.z1 + m], [r.x1 + m, r.z0 - m], [r.x1 + m, r.z1 + m]] });
   const CORE = [
@@ -181,7 +179,6 @@ async function buildWorld() {
       yield* place(g);
     }],
     ['city', function* () { const g = new THREE.Group(), c = yield* buildCity(scene, g); map.colliders.push(...c.colliders); yield* place(g); B.city = c; }], // 도시(차도·건물 줄·차)
-    ['street', function* () { B.street = createStreet({ scene, city: B.city, mobile }); }], // 행인·점원
     ['flood', function* () { // 경기장·콘서트장 조명탑(flood.js): 코트 긴 변 모서리 바깥 4개(문·발판이 있는 쪽을 피해), 콘서트는 관객석 양옆 2개
       const g = new THREE.Group();
       B.flood = buildFlood(scene, g, [
@@ -213,26 +210,28 @@ async function buildWorld() {
     if (prep.done) await compile(stage, 3000); // 모두 짓고 입장할 때는 마지막에 한 번에
     if (Q.touch) for (;;) { await rest1(); if (!uploadDropped(renderer, camera, prep.playing ? 6e5 : 6e6)) break; } // 휴대폰: 합친 정적 메시를 GPU 에 올리고 JS 사본을 놓는다(gfx.js dropCpu)
     for (const o of [...stage.children]) scene.add(o);
-    for (const g of groups) streamer.add(g);
+    for (const g of groups) { streamer.add(g); look.shade.add(g); }
     if (r.colliders) map.colliders.push(...r.colliders); if (r.rects) map.rects.push(...r.rects);
     L[name].fill(r);
   }
-  let coreOk; const coreP = new Promise((r) => { coreOk = r; });
+  let stateH; let coreOk; const coreP = new Promise((r) => { coreOk = r; });
   const queue = (async () => {
-    const total = LATE ? CORE.length + 1 : CORE.length + HOUSES.length + 1; let n = 0;
+    { const i = HOUSES.findIndex(([n]) => n === 'state'); if (gate.hold) await gate.hold; stateH = HOUSES.splice(i, 1)[0]; } // 태어나면 바로 보이는 건물이라 먼저
+    const total = (prep.wantAll ? CORE.length + HOUSES.length : CORE.length) + 1; let n = 0;
     const step = () => { prep.p = Math.min(1, ++n / total); };
     for (const [name, f] of CORE) {
       if (gate.hold) await gate.hold;
 
       await run(name, f()); step(); await rest1();
     }
+    try { await buildHouse(stateH); } catch (e) { console.error('world: building', e); } await rest1();
     const opened = async () => {
       if (Q.lambert) lambertize(scene);
       await rest1(); await compile(scene, 6000);
       if (Q.touch) { await rest1(); uploadDropped(renderer, camera); }
       loadMark('ready'); prep.p = 1; prep.done = true; coreOk();
     };
-    if (LATE && !prep.wantAll) await opened();
+    if (!prep.wantAll) await opened();
     const left = [...HOUSES];
     while (left.length) {
       if (gate.hold) await gate.hold;
@@ -270,7 +269,7 @@ export async function start(store) {
   const houses = [L.state.p, L.library.p, flShop, bwShop, amuse, spa, arShop, poShop];
   L.aq.ready((r) => { aq = r; }); L.studio.ready((r) => { studio = r; }); L.rest.ready((r) => { rest = r; }); L.state.ready((r) => { houses[0] = r; }); L.library.ready((r) => { houses[1] = r; });
   L.florist.ready((r) => { flShop = houses[2] = r; }); L.bowling.ready((r) => { bwShop = houses[3] = r; }); L.amuse.ready((r) => { amuse = houses[4] = r; }); L.spa.ready((r) => { spa = houses[5] = r; }); L.arcade.ready((r) => { arShop = houses[6] = r; }); L.police.ready((r) => { poShop = houses[7] = r; });
-  let city, street, flood, bikes, bdBuilt, bxBuilt, ccBuilt, pgBuilt, gfBuilt; // 로비 동안 짓는 것들: 입장(await coreP) 뒤에 채운다
+  let city, flood, bikes, bdBuilt, bxBuilt, ccBuilt, pgBuilt, gfBuilt; // 로비 동안 짓는 것들: 입장(await coreP) 뒤에 채운다
   // 실내 채움 빛: 꽃집·도서관·볼링장·카페/공방·레스토랑 안에 있으면 밤에도 낮처럼 환하게(State House·찜질방은 각자 빛이 있음)
   const indoorAt = (x, z) => houses[1].inside(x, z) || flShop.inside(x, z) || bwShop.inside(x, z) || studio.inside(x, z) || rest.inside(x, z) || poShop.inside(x, z); // 걸어 들어가는 건물(statehouse.js …): clampWalk·camBox·ground·seats
   let libHit = null; // 마지막으로 조준한 도서관 책장(side: ko|en)
@@ -388,9 +387,9 @@ export async function start(store) {
   if (/[?&]enter\b/.test(location.search)) { prep.wantAll = true; gate.open(); while (!prep.all) { window.__load?.(0.84 + prep.p * 0.1); await new Promise((r) => setTimeout(r, 100)); } }
   window.__load?.(0.94);
   requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => { window.__load?.(1); loadMark('lobby'); gate.open(); })));
-  await runLobby({ renderer, scene, camera, gfx: look, mine, map, water, get city() { return B.city; }, get street() { return B.street; }, me, resize, hands, store, drawPeople, sound, prep, streamer });
+  await runLobby({ renderer, scene, camera, gfx: look, mine, map, water, get city() { return B.city; }, me, resize, hands, store, drawPeople, sound, prep, streamer });
   await coreP; prep.playing = true; prep.pos = P; prep.still = () => !P.moving; loadMark('enter'); if (prep.all) reportLoad(); else allP.then(reportLoad);
-  ({ city, street, flood, bikes } = B);
+  ({ city, flood, bikes } = B);
   ({ bd: bdBuilt, bx: bxBuilt, cc: ccBuilt, pg: pgBuilt, gf: gfBuilt } = B);
   scene.updateMatrixWorld(true); // 처음부터 숨어 있던 것도 행렬을 한 번은 갖게(frame 은 숨긴 맨 위 묶음의 갱신을 건너뛴다)
   L.amuse.ready((r) => { r.setFx({ water, sound }); }); // 후룹라이드 물보라·기구 소리
@@ -790,11 +789,11 @@ export async function start(store) {
   radios = createRadios({ scene, map, net, me, panel, controls, handPos, mobile });
   L.studio.ready((studio) => { easels = createEasels({ studio, net, me, P, controls, sound, nameOf: (u) => net.remote.get(u)?.name || 'Guest' }); });
   { const rc = new THREE.Raycaster(), _bwD = new THREE.Vector3();
-    L.studio.ready((studio) => { cafe = createCafe({ scene, inside: studio.cafe, net, me, P, camera, sound, mobile, toast: (t) => ui.say(t), bubble: (uid, t) => bubbles && bubbles.say(uid, t),
+    L.studio.ready((studio) => { cafe = createCafe({ scene, inside: studio.cafe, net, me, P, camera, sound, mobile, toast: (t) => ui.say(t),
       aimRay: () => { rc.setFromCamera(aimNdc(), camera); return rc.ray; }, handPos,
       bodyOf: (uid) => { if (uid === me.uid) return { x: P.x, y: P.y, z: P.z, ry: P.ry }; const o = others.get(uid); return o ? { x: o.x, y: o.y || 0, z: o.z, ry: o.ry || 0 } : null; },
       people: () => [P, ...[...others.entries()].filter(([u]) => !net.remote.get(u)?.iv).map(([, o]) => o)] }); });
-    L.rest.ready((rest) => { rest.start({ net, me, P, sound, panel, controls, mobile, handPos, toast: (t) => ui.say(t), bubble: (uid, t) => bubbles && bubbles.say(uid, t), aimRay: () => { rc.setFromCamera(aimNdc(), camera); return rc.ray; } }); });
+    L.rest.ready((rest) => { rest.start({ net, me, P, sound, panel, controls, mobile, handPos, toast: (t) => ui.say(t), aimRay: () => { rc.setFromCamera(aimNdc(), camera); return rc.ray; } }); });
     L.bowling.ready((bwShop) => { bowl = createBowling({ shop: bwShop, P, me, net, sound, controls, handPos, win, toast: (t) => ui.say(t), nameOf: (u) => (u === me.uid ? me.name || 'Me' : net.remote.get(u)?.name || 'Guest'),
       people: () => [{ uid: me.uid, x: P.x, z: P.z }, ...[...others.entries()].filter(([u]) => !net.remote.get(u)?.iv).map(([u, o]) => ({ uid: u, x: o.x, z: o.z }))],
       sit: (id) => { const s = allSeats.find((q) => q.id === id); if (!s) return; if (P.sit && P.sit !== id) standUp(); P.sit = s.id; P.x = s.x; P.z = s.z; P.ry = s.ry; P.y = 0; P.vy = 0; P.fly = null; P.ground = 0; camYaw = s.ry; net.presence(); },
@@ -810,17 +809,13 @@ export async function start(store) {
         mine.g.visible = true; hands.group.visible = false; renderer.setPixelRatio(1); renderer.setSize(W2, H2, false); renderer.render(scene, shotCam);
         const c = document.createElement('canvas'); c.width = W2; c.height = H2; c.getContext('2d').drawImage(renderer.domElement, 0, 0, W2, H2);
         renderer.setPixelRatio(pr); renderer.setSize(sz.x, sz.y, false); mine.g.visible = mv; hands.group.visible = hv; return c; } }); });
-    L.police.ready((poShop) => { police = createPolice({ shop: poShop, P, me, store, panel, chatLog: () => chatLog, bubble: (uid, t) => bubbles && bubbles.say(uid, t), aimRay: () => { rc.setFromCamera(aimNdc(), camera); return rc.ray; },
+    L.police.ready((poShop) => { police = createPolice({ shop: poShop, P, me, store, panel, chatLog: () => chatLog, aimRay: () => { rc.setFromCamera(aimNdc(), camera); return rc.ray; },
       people: () => [...net.remote].filter(([u, r]) => !r.iv && !String(u).startsWith('bot:')).map(([u, r]) => ({ uid: u, name: r.name || 'Guest' })) }); }); }
   notice = createNotice({ built: ntBuilt, store, me, isAdmin, panel });
   boards = createBoards({ built: brBuilt, store, me, net, camera, isAdmin });
   emote = createEmote({ panel, btn: $('emoBtn'), danceBtn: $('danceBtn'), onPick: () => { P.ground = 0; net.presence(); },
     canUse: () => !P.stunT && !active() && !onSwing() && P.bike == null && P.back == null && !onSwing() && !P.swim && !P.fly && !concert?.performing && !document.documentElement.classList.contains('lobby') });
   bubbles = createBubbles({ root: $('bubbles'), camera });
-  aq.onSay = (uid, text) => bubbles.say(uid, text);
-  flShop.say = (uid, text) => bubbles.say(uid, text);
-  spa.say = (uid, text) => bubbles.say(uid, text);
-  arShop.say = (uid, text) => bubbles.say(uid, text); poShop.say = (uid, text) => bubbles.say(uid, text);
   // 파티(party.js): 파티 버튼·P → 접속자 목록에 + (누르면 초대)
   party = createParty({ net, me, nameOf: ctx.nameOf, lookOf: (u) => net.remote.get(u)?.look || null, say: (t) => ui.say(t), presence: () => net.presence(), btn: $('partyBtn'),
     blocked: () => chat.open || (panel && panel.isOpen) || (capture && capture.isOpen) || document.documentElement.classList.contains('lobby'),
@@ -847,13 +842,16 @@ export async function start(store) {
   juice.shake = (a) => shake0(prefs.shake ? a : 0);
   const kick0 = juice.kick.bind(juice);
   juice.kick = (y, p) => { if (prefs.shake) kick0(y, p); };
-  const baseDpr = Math.min(devicePixelRatio || 1, Q.dpr);
+  // 큰 모니터는 칠할 픽셀이 너무 많아 상한을 둔다(Village 와 같음): 1080p~1440p 사이부터 조금씩 낮춤, 65% 아래로는 안 내림
+  const ENOUGH = Q.post ? 5e6 : 2.6e6, dprOf = () => { const d = Math.min(devicePixelRatio || 1, Q.dpr); return Math.min(d, Math.max(d * 0.65, Math.sqrt(ENOUGH / Math.max(1, innerWidth * innerHeight)))); };
+  let baseDpr = dprOf(); addEventListener('resize', () => { const d = dprOf(); if (Math.abs(d - baseDpr) > 0.02) { baseDpr = d; applyDpr(); } });
   let lastFov = prefs.fov, lastRes = -1, autoK = 1;
   const applyDpr = () => { renderer.setPixelRatio(Math.max(0.5, baseDpr * prefs.res * autoK)); resize(); };
   // 성능 표(설정 '성능 표시' 또는 ?perf)·끊김 기록·느리면 자동 화질(js/perf.js)
-  // 프레임 상한: 휴대폰은 60(120Hz 화면에서 두 배로 그려 뜨거워지는 것을 막음, 안드로이드 게임 기본값과 같음), PC 는 화면 그대로. 자동 화질이 버거우면 30
+  // 프레임 상한 60(고주사율 화면에서 두 배로 그려 뜨거워지는 것을 막음. Village 와 같음). 자동 화질이 버거우면 30
   let half30 = false;
-  const fpsCap = () => prefs.fps || (Q.touch ? (half30 ? 30 : 60) : 0);
+  const fpsCap = () => prefs.fps || (Q.touch ? (half30 ? 30 : 60) : 60);
+  let hzGap = 16.7, rafAt = 0, skipN = 0; // 화면이 실제로 갱신되는 간격(ms)
   const applyAuto = ({ px, cut, half }) => {
     half30 = half; autoK = Math.max(px, 0.5 / (baseDpr * prefs.res)); applyDpr();
     const v = cut ? 60 : VIEW0; if (VIEW0 && Q.view !== v) { Q.view = v; scene.fog.near = cut ? 45 : Q.fogNear; scene.fog.far = cut ? 78 : Q.fogFar; } // 시야를 줄이면 안개도 같이 당겨 끝이 티 나지 않게
@@ -1089,7 +1087,7 @@ export async function start(store) {
     }
   }
   const smpTmp = { x: 0, y: 0, z: 0, ry: 0 };
-  let shFrame = 0, nextAt = 0;
+  let nextAt = 0;
   // ── 집 가기: 스폰 앞 초록 원 → 내 집 / 남의 집 고르는 창 → 같은 캔버스에 집(js/home/home.js). 그동안 공원은 멈추고 접속도 잠깐 나간다 ──
   let away = false;
   const homePad = createHomePad({ scene, onOpen: openDoor });
@@ -1119,7 +1117,10 @@ export async function start(store) {
   function frame(nowMs) {
     if (away) return; // 집에 가 있음(goHome 이 돌아오면 다시 돌린다)
     const cap = fpsCap();
-    if (cap) { // 화면이 그려질 차례가 아니면 건너뛴다(1.5ms 여유: 60Hz 화면에서 가끔 한 장씩 빠지지 않게)
+    { const g = nowMs - rafAt; rafAt = nowMs; if (g > 2 && g < 40) hzGap += (g - hzGap) * (g < hzGap ? 0.1 : 0.01); }
+    if (cap && !Q.touch) { // PC: 화면 갱신의 정수분의 1 로만(144Hz 면 72): 60 에 억지로 맞추면 간격이 들쭉날쭉해 끊겨 보인다
+      if (++skipN < Math.max(1, Math.round(1000 / cap / hzGap - 0.01))) { requestAnimationFrame(frame); return; } skipN = 0;
+    } else if (cap) { // 화면이 그려질 차례가 아니면 건너뛴다(1.5ms 여유: 60Hz 화면에서 가끔 한 장씩 빠지지 않게)
       const gap = 1000 / cap;
       if (nowMs < nextAt - 1.5) { requestAnimationFrame(frame); return; }
       nextAt = Math.max(nextAt + gap, nowMs + gap * 0.5); if (nextAt > nowMs + gap * 1.5) nextAt = nowMs + gap;
@@ -1391,7 +1392,7 @@ export async function start(store) {
     const t3hv = table.hover(t3on && !controls.I.touch ? aimNdc() : null); canvas.style.cursor = t3hv && !controls.I.locked ? 'pointer' : '';
     pf.mark('table'); cat.update(t, dt, P.x, P.z);
     water.update(dt, camera); pf.mark('cat');
-    city.update(t, dt); pf.mark('city'); street.update(t, dt, camera); pf.mark('street');
+    city.update(t, dt); pf.mark('city');
     aq.update(t, dt, people, camera.position, P); pf.mark('aq'); studio.showNear(camera.position.x, camera.position.z); rest.showNear(camera.position.x, camera.position.z); if (P.sit !== restSit) { restSit = P.sit; rest.onSit(P.sit); if (P.sit?.startsWith('rs:')) camPitch = Math.min(camPitch, -0.35); } rest.update(dt); for (const h of houses) { h.showNear(camera.position.x, camera.position.z); h.update?.(t, dt, P); } { const ins = indoorAt(P.x, P.z); indoor.intensity = ins ? NOW.lamp * 1.6 : 0; look.inside = ins || houses[0].inside?.(P.x, P.z) || spa.inside?.(P.x, P.z) || false; } sound.shower(spa.showerLevel); spaStep(dt); /* 사우나: 물소리·옷·샤워·방 열기/냉기·출구 */ pf.mark('houses'); amuse.tick(t, dt, P, camera.position, P.sit, camera); pf.mark('amuse'); easels?.update(dt); flor?.update(dt); arcade?.update(dt); if (cafe) { if (P.sit !== cafeSit) { cafeSit = P.sit; cafe.onSit(P.sit); if (cafe.hasTray() && P.sit?.startsWith('cf:')) camPitch = -0.6; } /* 카페 테이블에 앉으면 트레이 쪽으로 고개 */ cafe.update(dt, view === 'first'); } sound.setAquarium(aq.zoneK()); pf.mark('shops');
     streamT -= dt;
     if (streamT <= 0) { // 0.25초마다: 칸 스트리밍·먼 차 숨기기, 하 단계는 2초마다 새로 생긴 메시를 Lambert 로
@@ -1451,15 +1452,6 @@ export async function start(store) {
     for (const [uid, o] of others) placeTag(o.av, o.x, o.y + groundAt(o.x, o.z) + (net.remote.get(uid)?.sit ? 0.25 : net.remote.get(uid)?.bk != null ? 0.65 : net.remote.get(uid)?.bp != null ? 0.47 : 0), o.z, !net.remote.get(uid)?.iv);
     bubbles.update((uid) => { // 말풍선: 머리 가운데
       if (uid === me.uid) return { head: mine.head.getWorldPosition(bubV), show: view !== 'first' };
-      if (uid === 'aq-staff') return { head: aq.staffHead(bubV), show: aq.room.visible };
-      if (uid === 'rs-waiter') return { head: rest.waiterHead(bubV), show: rest.waiterShown() };
-      if (uid === 'cf-staff') return { head: cafe.staffHead(bubV), show: cafe.staffShown() };
-      if (uid === 'fl-staff') return { head: flShop.staffHead(bubV), show: flShop.staffShown() };
-      if (uid === 'sp-staff') return { head: spa.staffHead(bubV), show: spa.staffShown() };
-      if (uid === 'ar-staff') return { head: arShop.staffHead(bubV), show: arShop.staffShown() };
-      if (uid === 'po-off') return { head: poShop.staffHead(bubV), show: poShop.staffShown() };
-      if (uid === 'po-pris') return { head: poShop.prisHead(bubV), show: poShop.staffShown() };
-      if (uid === 'sn-staff') return { head: spa.clerkHead(bubV), show: spa.staffShown() };
       const o = others.get(uid); return o && !net.remote.get(uid)?.iv ? { head: o.av.head.getWorldPosition(bubV), show: o.av.g.visible } : null;
     });
 
@@ -1520,7 +1512,7 @@ export async function start(store) {
     hint.hidden = !tip; if (tip && hint.textContent !== tip) hint.textContent = tip;
     const feedOk = !now2 && canFeed();
     const petOk = !now2 && !P.sit && cat.canPet(P.x, P.z, P.ry);
-    const lb = now2 ? now2.labels() : { hit: micOk ? 'Mic' : perf ? 'Tap' : ntK ? 'Open' : aqT ? (aqT.kind === 'staff' ? 'Talk' : 'Tap') : boards.held >= 0 ? 'Draw' : petOk ? 'Pet' : carrying() >= 0 || heldFruit ? 'Throw' : fruitNear ? 'Pick' : !P.sit && critters.tryPick(P.x, P.z, P.ry) >= 0 ? 'Pick' : 'Hit', sit: fruit.edible(heldFruit) ? 'Eat' : feedOk ? 'Feed' : clapOk && !seat && !P.sit ? 'Clap' : P.bike != null || P.back != null ? 'Off' : bikeNear() || backNear() ? 'Ride' : P.ground === 1 ? 'Lie' : P.ground === 2 ? 'Up' : 'Sit', jump: 'Jump', ready: !!(P.bike != null || P.back != null || bikeNear() || backNear() || seat || P.sit || feedOk || P.ground || fruit.edible(heldFruit)) };
+    const lb = now2 ? now2.labels() : { hit: micOk ? 'Mic' : perf ? 'Tap' : ntK ? 'Open' : aqT ? 'Tap' : boards.held >= 0 ? 'Draw' : petOk ? 'Pet' : carrying() >= 0 || heldFruit ? 'Throw' : fruitNear ? 'Pick' : !P.sit && critters.tryPick(P.x, P.z, P.ry) >= 0 ? 'Pick' : 'Hit', sit: fruit.edible(heldFruit) ? 'Eat' : feedOk ? 'Feed' : clapOk && !seat && !P.sit ? 'Clap' : P.bike != null || P.back != null ? 'Off' : bikeNear() || backNear() ? 'Ride' : P.ground === 1 ? 'Lie' : P.ground === 2 ? 'Up' : 'Sit', jump: 'Jump', ready: !!(P.bike != null || P.back != null || bikeNear() || backNear() || seat || P.sit || feedOk || P.ground || fruit.edible(heldFruit)) };
     if (btn.hit.textContent !== lb.hit) btn.hit.textContent = lb.hit;
     if (btn.sit.textContent !== lb.sit) btn.sit.textContent = lb.sit; btn.sit.hidden = lb.sit === "";
     const jl = lb.jump || 'Jump'; if (btn.jump.textContent !== jl) btn.jump.textContent = jl;
@@ -1528,10 +1520,8 @@ export async function start(store) {
 
     pf.mark('ui');
     updateLights(camera.position);
-    // 휴대폰·PC '중': 그림자 지도는 두 프레임에 한 번만 다시 그린다(그림자 패스가 그리기 호출의 절반쯤)
-    if (Q.shadow && (Q.touch || Q.tier === 'mid')) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = (shFrame++ & 1) === 0; }
-    // 행렬 갱신: 숨긴 맨 위 묶음(먼 건물 안·숨은 행인·스트리밍으로 끈 칸 등, 객체의 약 60%)은 건너뛴다. 보이게 되는 프레임에 다시 갱신
-    for (const c of scene.children) c.matrixWorldAutoUpdate = c.visible;
+    // 행렬 갱신: 숨긴 맨 위 묶음(먼 건물 안·스트리밍으로 끈 칸 등, 객체의 약 60%)은 건너뛴다. 보이게 되는 프레임에 다시 갱신
+    for (const c of scene.children) { c.matrixWorldAutoUpdate = c.visible; if (c.visible && c.name === 'amuse-root') for (const k of c.children) k.matrixWorldAutoUpdate = k.visible; }
     draw();
     pf.mark('render'); pf.end();
     requestAnimationFrame(frame);
@@ -1543,6 +1533,6 @@ export async function start(store) {
     get view() { return view; }, set view(v) { view = v; document.documentElement.dataset.view = v; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; },
     get camPitch() { return camPitch; }, set camPitch(v) { camPitch = v; },
     spa, spaClick, get spaT() { return spa.target(spaRay(), P); }, get books() { return books; },
-    toggleSit, boardRide, amuse, RF, controls, bikes, rest, get radios() { return radios; }, get flor() { return flor; }, get bowl() { return bowl; }, houses, minimap, get party() { return party; }, notice, boards, emote, bubbles, panel, cat, street, city, critters, fruit, get hoops() { return arenas[0]; }, mine, me, hands, bots, juice, settings, get table() { return table; }, get concert() { return concert; }, get swings() { return swings; }, get cafe() { return cafe; }, sound, get arcade() { return arcade; }, get police() { return police; }, chatLog, punch,
+    toggleSit, boardRide, amuse, RF, controls, bikes, rest, get radios() { return radios; }, get flor() { return flor; }, get bowl() { return bowl; }, houses, minimap, get party() { return party; }, notice, boards, emote, bubbles, panel, cat, city, critters, fruit, get hoops() { return arenas[0]; }, mine, me, hands, bots, juice, settings, get table() { return table; }, get concert() { return concert; }, get swings() { return swings; }, get cafe() { return cafe; }, sound, get arcade() { return arcade; }, get police() { return police; }, chatLog, punch,
   };
 }

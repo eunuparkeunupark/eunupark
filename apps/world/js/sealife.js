@@ -3,7 +3,7 @@
 // 꼬리·지느러미는 JS 로 돌리고, 휘는 몸(돌고래·상어·곰치)·흔들리는 해초·촉수·가오리 날개는 정점 셰이더(uT)로.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
-import { rng } from './gfx.js';
+import { rng, toneTex } from './gfx.js';
 
 // 셰이더 시간: 628.3초(=2π·100)마다 되돌아가며, 셰이더 주파수는 0.01 의 배수만 써서 끊기지 않는다
 const TP = Math.PI * 200;
@@ -48,7 +48,7 @@ const geoAttr = (g, name, f) => { const n = g.attributes.position.count, a = new
 const clean = (g) => { g = g.index ? g.toNonIndexed() : g; for (const n of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'aH', 'aSeed', 'aAmp'].includes(n)) g.deleteAttribute(n); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); return g; };
 const merge = (list) => mergeGeometries(list.map(clean), false);
 const mesh = (g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = false; o.receiveShadow = false; return o; };
-const tex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+const tex = (w, h, draw) => { const q = draw.pat && toneTex(w, h, draw); if (q) return q; const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 
 const BLACK = sm('#111111', { ei: 0, rough: 0.35 }), WHITE = sm('#ffffff', { ei: 0.35 });
 // 눈: 몸 옆면에 붙은 납작한 검은 공(양쪽)
