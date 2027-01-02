@@ -234,7 +234,7 @@ function start() {
     if (document.activeElement instanceof HTMLElement && document.activeElement !== canvas) document.activeElement.blur();
     if (!locked()) canvas.setPointerCapture(e.pointerId); // throws while the mouse is locked, and every click after that was lost
     if (mode === 'play' && e.pointerType !== 'mouse' && joy.id < 0 && e.clientX < size.w * 0.45) { Object.assign(joy, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 }); stick.hidden = false; stick.style.left = e.clientX + 'px'; stick.style.top = e.clientY + 'px'; (stick.firstElementChild as HTMLElement).style.translate = '0 0'; return; }
-    if (mode === 'play' && e.pointerType === 'mouse' && e.button === 0 && at) { using = work(); press(); if (panel.open) return; }
+    if (mode === 'play' && e.pointerType === 'mouse' && e.button === 0 && (at || P.air)) { using = work(); press(); if (panel.open) return; } // held in the air: it starts on landing
     if (mode === 'play' && e.pointerType === 'mouse' && !locked()) lock();
     if (drag.id < 0) Object.assign(drag, { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: e.timeStamp });
   });
