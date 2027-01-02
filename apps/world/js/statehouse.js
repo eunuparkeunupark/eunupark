@@ -194,23 +194,16 @@ export const ext = (p, shape, depth, m, x, y, z) => { const o = mk(new THREE.Ext
 const triShape = (hw, hh) => { const s = new THREE.Shape(); s.moveTo(-hw, 0); s.lineTo(hw, 0); s.lineTo(0, hh); s.closePath(); return s; };
 
 // ── 부품 ──
-// 코린트 기둥: 받침 → (홈) 기둥 몸 → 종 모양 주두 + 아칸서스 잎 두 줄 + 소용돌이 + 정판. H = 받침 아래 ~ 정판 위
-const LEAF = (() => { const g = new THREE.SphereGeometry(1, 6, 5, 0, Math.PI, 0, Math.PI * 0.62); g.scale(0.5, 1, 0.42); g.translate(0, -0.1, 0); return g; })();
+// 기둥: 받침 → 몸 → 벌어진 주두 + 정판(잎·소용돌이 같은 잔 조각 없음). H = 받침 아래 ~ 정판 위
 export function column(p, x, y0, z, H, r, shaftM, capM, o = {}) {
   const bh = 0.55 * r, ch = (o.simple ? 1.5 : 2.3) * r, sh = H - bh - ch;
   if (!o.noPlinth) box(p, 2.7 * r, 0.3 * r, 2.7 * r, capM, x, y0 + 0.15 * r, z);
-  lathe(p, [[0, 0.3 * r], [1.3 * r, 0.3 * r], [1.3 * r, 0.36 * r], [1.18 * r, 0.42 * r], [1.08 * r, 0.47 * r], [1.12 * r, 0.51 * r], [1.0 * r, bh]], capM, x, y0, z, 18);
-  const s = new THREE.Mesh(new THREE.CylinderGeometry(0.86 * r, r, sh, o.seg || 20, 1, true), shaftM); s.position.set(x, y0 + bh + sh / 2, z); s.castShadow = true; s.receiveShadow = true; p.add(s);
+  lathe(p, [[0, 0.3 * r], [1.3 * r, 0.3 * r], [1.3 * r, 0.36 * r], [1.18 * r, 0.42 * r], [1.08 * r, 0.47 * r], [1.12 * r, 0.51 * r], [1.0 * r, bh]], capM, x, y0, z, 10);
+  const s = new THREE.Mesh(new THREE.CylinderGeometry(0.86 * r, r, sh, Math.min(12, o.seg || 12), 1, true), shaftM); s.position.set(x, y0 + bh + sh / 2, z); s.castShadow = true; s.receiveShadow = true; p.add(s);
   const y1 = y0 + bh + sh;
   const topM = o.gold || capM;
-  lathe(p, [[0, 0], [0.9 * r, 0], [0.94 * r, 0.06 * r], [0.9 * r, 0.12 * r], [0.92 * r, 0.5 * ch], [1.12 * r, 0.86 * ch], [0, 0.86 * ch]], capM, x, y1, z, 16);
-  if (!o.simple) {
-    for (let t = 0; t < 2; t++) for (let i = 0; i < 8; i++) {
-      const a = (i + t * 0.5) / 8 * Math.PI * 2, rr = 0.92 * r, lf = new THREE.Mesh(LEAF, topM);
-      lf.position.set(x + Math.sin(a) * rr, y1 + (t ? 0.62 : 0.34) * ch, z + Math.cos(a) * rr); lf.rotation.set(0, a, 0); lf.rotateX(-0.38); lf.scale.set(0.55 * r, (t ? 0.42 : 0.36) * ch, 0.5 * r); p.add(lf);
-    }
-    for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2, v = new THREE.Mesh(new THREE.TorusGeometry(0.16 * r, 0.07 * r, 6, 10), topM); v.position.set(x + Math.sin(a) * 1.15 * r, y1 + 0.78 * ch, z + Math.cos(a) * 1.15 * r); v.rotation.y = a + Math.PI / 2; p.add(v); }
-  }
+  lathe(p, [[0.9 * r, 0], [0.9 * r, 0.4 * ch], [1.2 * r, 0.86 * ch]], topM, x, y1, z, 8); // 주두: 나팔처럼 벌어진 여덟 면 + 네 귀 덩어리
+  if (!o.simple) for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2, v = box(p, 0.5 * r, 0.34 * ch, 0.5 * r, topM, x + Math.sin(a) * 1.22 * r, y1 + 0.68 * ch, z + Math.cos(a) * 1.22 * r); v.rotation.y = a; }
   box(p, 2.55 * r, 0.16 * ch, 2.55 * r, capM, x, y0 + H - 0.08 * ch, z);
 }
 // 붙은 기둥(벽에 반쯤 묻힌 기둥): 앞 반쪽만
@@ -219,12 +212,12 @@ export function pilaster(p, x, y0, z, H, w, m, capM) {
   box(p, w + 0.14, 0.4, 0.26, capM, x, y0 + H - 0.35, z + 0.12); box(p, w + 0.3, 0.15, 0.34, capM, x, y0 + H - 0.075, z + 0.16);
 }
 // 난간: 직선 a→b, 위 높이 y. 동자는 한 줄을 한 메시로 합침
-const BALU = new THREE.LatheGeometry([[0, 0], [0.09, 0], [0.09, 0.06], [0.06, 0.12], [0.1, 0.3], [0.05, 0.5], [0.06, 0.56], [0.09, 0.6], [0, 0.6]].map(([a, b]) => new THREE.Vector2(a, b)), 7);
+const BALU = new THREE.LatheGeometry([[0.07, 0], [0.12, 0.24], [0.06, 0.48], [0.1, 0.62]].map(([a, b]) => new THREE.Vector2(a, b)), 4);
 export function balustrade(p, ax, az, bx, bz, y, m, posts = 3.2) {
   const L = Math.hypot(bx - ax, bz - az), ry = Math.atan2(bx - ax, bz - az), cx = (ax + bx) / 2, cz = (az + bz) / 2;
   const rail = (h, yy, t) => { const o = box(p, t, h, L, m, cx, yy, cz); o.rotation.y = ry; };
   rail(0.14, y + 0.07, 0.36); rail(0.14, y + 0.86, 0.4);
-  const n = Math.floor(L / 0.3), list = [];
+  const n = Math.floor(L / 0.48), list = [];
   for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; const gg = BALU.clone(); gg.translate(ax + (bx - ax) * t, y + 0.14, az + (bz - az) * t); list.push(gg); }
   const mm = mk(mergeGeometries(list, false), m); p.add(mm);
   const np = Math.max(1, Math.round(L / posts)); for (let i = 0; i <= np; i++) { const t = i / np, o = box(p, 0.42, 1.0, 0.42, m, ax + (bx - ax) * t, y + 0.5, az + (bz - az) * t); o.rotation.y = ry; }
@@ -233,8 +226,7 @@ export function balustrade(p, ax, az, bx, bz, y, m, posts = 3.2) {
 function windowUnit(p, x, y, z, w, h, cap, T) {
   const g = new THREE.Group(); g.position.set(x, y, z); p.add(g);
   box(g, w, h, 0.06, T.glass, 0, 0, -0.06);
-  for (const k of [-1, 0, 1]) box(g, 0.045, h, 0.05, T.trim, k * w / 3, 0, -0.01);
-  for (const k of [-2, -1, 0, 1, 2]) box(g, w, 0.045, 0.05, T.trim, 0, k * h / 6, -0.01);
+  box(g, 0.09, h, 0.05, T.trim, 0, 0, -0.01); for (const k of [-1, 1]) box(g, w, 0.09, 0.05, T.trim, 0, k * h / 6, -0.01);
   for (const s of [-1, 1]) box(g, 0.2, h + 0.2, 0.14, T.trim, s * (w / 2 + 0.1), 0, 0.02);
   box(g, w + 0.6, 0.18, 0.14, T.trim, 0, h / 2 + 0.09, 0.02); box(g, w + 0.5, 0.12, 0.32, T.trim, 0, -h / 2 - 0.08, 0.1);
   for (const s of [-1, 1]) box(g, 0.14, 0.3, 0.22, T.trim, s * (w / 2 + 0.12), -h / 2 - 0.28, 0.08);
@@ -249,8 +241,8 @@ export function entab(p, x0, x1, z, y, T, deep = 0.5) {
   box(p, w, 0.55, deep, T.trim, cx, y - 1.45, z - deep / 2 + 0.05); box(p, w + 0.06, 0.08, deep + 0.06, T.trim, cx, y - 1.15, z - deep / 2 + 0.08);
   box(p, w, 0.6, deep - 0.06, T.trim, cx, y - 0.8, z - deep / 2 + 0.02);
   box(p, w + 0.5, 0.12, deep + 0.32, T.trim, cx, y - 0.44, z - deep / 2 + 0.2);
-  const dent = []; for (let xx = x0 + 0.1; xx <= x1 - 0.05; xx += 0.22) { const gg = boxGeo(0.12, 0.14, 0.12); gg.translate(xx, y - 0.31, z + 0.18); dent.push(gg); }
-  for (let xx = x0 + 0.3; xx <= x1 - 0.2; xx += 0.8) { const gg = boxGeo(0.16, 0.12, 0.42); gg.translate(xx, y - 0.18, z + 0.32); dent.push(gg); }
+  const dent = []; for (let xx = x0 + 0.1; xx <= x1 - 0.05; xx += 0.5) { const gg = boxGeo(0.28, 0.16, 0.14); gg.translate(xx, y - 0.31, z + 0.18); dent.push(gg); }
+  for (let xx = x0 + 0.3; xx <= x1 - 0.2; xx += 1.5) { const gg = boxGeo(0.3, 0.14, 0.42); gg.translate(xx, y - 0.18, z + 0.32); dent.push(gg); }
   p.add(mk(mergeGeometries(dent, false), T.trim));
   box(p, w + 0.9, 0.22, deep + 0.75, T.trim, cx, y - 0.11, z - deep / 2 + 0.42);
 }
@@ -424,8 +416,8 @@ function* dome(g, T) {
   for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, w = box(g, 0.9, 1.1, 0.12, T.glass, Math.sin(a) * 9.28, ay + 1.4, z + Math.cos(a) * 9.28); w.rotation.y = a; const p2 = box(g, 0.4, 2.6, 0.2, T.trim, Math.sin(a + Math.PI / 24) * 9.3, ay + 1.4, z + Math.cos(a + Math.PI / 24) * 9.3); p2.rotation.y = a; yield; } yield;
   lathe(g, [[9.0, 0], [9.6, 0], [9.6, 0.4], [9.0, 0.4], [9.0, 0]], T.goldE, 0, ay + 2.8, z, 48);
   const dy = ay + 3.2, DR = 9.0, SY = 1.25;
-  const dm = new THREE.Mesh(new THREE.SphereGeometry(DR, 64, 24, 0, Math.PI * 2, 0, Math.PI / 2), T.dome); dm.scale.y = SY; dm.position.set(0, dy, z); dm.castShadow = true; T.dome.map.colorSpace = THREE.SRGBColorSpace; dm.receiveShadow = true; g.add(dm);
-  for (let i = 0; i < 18; i++) { const rb = new THREE.Mesh(new THREE.TorusGeometry(DR + 0.05, 0.13, 5, 40, Math.PI), T.goldE); rb.position.set(0, dy, z); rb.rotation.y = i / 18 * Math.PI; rb.scale.set(1, SY, 1); g.add(rb); yield; } yield;
+  const dm = new THREE.Mesh(new THREE.SphereGeometry(DR, 24, 7, 0, Math.PI * 2, 0, Math.PI / 2), T.dome); dm.scale.y = SY; dm.position.set(0, dy, z); dm.castShadow = true; T.dome.map.colorSpace = THREE.SRGBColorSpace; dm.receiveShadow = true; g.add(dm);
+  for (let i = 0; i < 12; i++) { const rb = new THREE.Mesh(new THREE.TorusGeometry(DR + 0.05, 0.17, 4, 14, Math.PI), T.goldE); rb.position.set(0, dy, z); rb.rotation.y = i / 12 * Math.PI; rb.scale.set(1, SY, 1); g.add(rb); yield; } yield;
   // 랜턴: 기둥 12개·작은 돔·꼭대기 동상
   const ly = dy + DR * SY - 0.5;
   lathe(g, [[0, 0], [2.6, 0], [2.6, 0.5], [2.3, 0.6], [0, 0.6]], T.trim, 0, ly, z, 24);

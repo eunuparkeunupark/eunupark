@@ -147,9 +147,9 @@ async function buildWorld() {
   }
   loadMark('compile');
   // 짓기 큐. 먼저 경기장·도시·행인(core), 그다음 건물을 나와 가까운 순서로. 한 채는 짓기 → 합치기 → 셰이더 → GPU 올리기를 장면 밖(stage)에서 몇 ms 씩 하고 다 되면 한 번에 나타난다.
-  // 휴대폰(보는 거리가 짧은 단계)은 core 까지만 기다렸다 입장하고 나머지는 걷는 동안 짓는다(스폰에서 건물까지 100m 넘어 안개에 가려 안 보임). PC·상 단계는 모두 짓고 입장
+  // core(경기장·도시·State House)까지만 짓고 입장하고, 나머지 건물은 로비에 있거나 걷는 동안 가까운 것부터 짓는다(?enter 만 모두 짓고 들어감)
   const prep = { p: 0, done: false, all: false, pos: { x: 0, z: 0 }, slices: [] }; // done = 입장할 수 있음, all = 모두 지음, pos = 내 자리(start 가 P 로 바꿈)
-  const LATE = Q.touch && Q.view > 0;
+  const LATE = true;
   // start() 가 로비를 준비하는 동안은 큐를 멈춘다(로그인 기다리는 동안만 미리 짓고, 로비가 뜨면 다시)
   const gate = { hold: null, open: () => {} };
   let fT = 0, fDt = 16; // 프레임 간격(부드럽게)
@@ -215,8 +215,9 @@ async function buildWorld() {
     if (r.colliders) map.colliders.push(...r.colliders); if (r.rects) map.rects.push(...r.rects);
     L[name].fill(r);
   }
-  let coreOk; const coreP = new Promise((r) => { coreOk = r; });
+  let stateH; let coreOk; const coreP = new Promise((r) => { coreOk = r; });
   const queue = (async () => {
+    { const i = HOUSES.findIndex(([n]) => n === 'state'); if (gate.hold) await gate.hold; stateH = HOUSES.splice(i, 1)[0]; } // 태어나면 바로 보이는 건물이라 먼저
     const total = LATE ? CORE.length + 1 : CORE.length + HOUSES.length + 1; let n = 0;
     const step = () => { prep.p = Math.min(1, ++n / total); };
     for (const [name, f] of CORE) {
@@ -224,6 +225,7 @@ async function buildWorld() {
 
       await run(name, f()); step(); await rest1();
     }
+    try { await buildHouse(stateH); } catch (e) { console.error('world: building', e); } await rest1();
     const opened = async () => {
       if (Q.lambert) lambertize(scene);
       await rest1(); await compile(scene, 6000);
@@ -841,13 +843,16 @@ export async function start(store) {
   juice.shake = (a) => shake0(prefs.shake ? a : 0);
   const kick0 = juice.kick.bind(juice);
   juice.kick = (y, p) => { if (prefs.shake) kick0(y, p); };
-  const baseDpr = Math.min(devicePixelRatio || 1, Q.dpr);
+  // 큰 모니터는 칠할 픽셀이 너무 많아 상한을 둔다(Village 와 같음): 1080p~1440p 사이부터 조금씩 낮춤, 65% 아래로는 안 내림
+  const ENOUGH = Q.post ? 5e6 : 2.6e6, dprOf = () => { const d = Math.min(devicePixelRatio || 1, Q.dpr); return Math.min(d, Math.max(d * 0.65, Math.sqrt(ENOUGH / Math.max(1, innerWidth * innerHeight)))); };
+  let baseDpr = dprOf(); addEventListener('resize', () => { const d = dprOf(); if (Math.abs(d - baseDpr) > 0.02) { baseDpr = d; applyDpr(); } });
   let lastFov = prefs.fov, lastRes = -1, autoK = 1;
   const applyDpr = () => { renderer.setPixelRatio(Math.max(0.5, baseDpr * prefs.res * autoK)); resize(); };
   // 성능 표(설정 '성능 표시' 또는 ?perf)·끊김 기록·느리면 자동 화질(js/perf.js)
-  // 프레임 상한: 휴대폰은 60(120Hz 화면에서 두 배로 그려 뜨거워지는 것을 막음, 안드로이드 게임 기본값과 같음), PC 는 화면 그대로. 자동 화질이 버거우면 30
+  // 프레임 상한 60(고주사율 화면에서 두 배로 그려 뜨거워지는 것을 막음. Village 와 같음). 자동 화질이 버거우면 30
   let half30 = false;
-  const fpsCap = () => prefs.fps || (Q.touch ? (half30 ? 30 : 60) : 0);
+  const fpsCap = () => prefs.fps || (Q.touch ? (half30 ? 30 : 60) : 60);
+  let hzGap = 16.7, rafAt = 0, skipN = 0; // 화면이 실제로 갱신되는 간격(ms)
   const applyAuto = ({ px, cut, half }) => {
     half30 = half; autoK = Math.max(px, 0.5 / (baseDpr * prefs.res)); applyDpr();
     const v = cut ? 60 : VIEW0; if (VIEW0 && Q.view !== v) { Q.view = v; scene.fog.near = cut ? 45 : Q.fogNear; scene.fog.far = cut ? 78 : Q.fogFar; } // 시야를 줄이면 안개도 같이 당겨 끝이 티 나지 않게
@@ -1113,7 +1118,10 @@ export async function start(store) {
   function frame(nowMs) {
     if (away) return; // 집에 가 있음(goHome 이 돌아오면 다시 돌린다)
     const cap = fpsCap();
-    if (cap) { // 화면이 그려질 차례가 아니면 건너뛴다(1.5ms 여유: 60Hz 화면에서 가끔 한 장씩 빠지지 않게)
+    { const g = nowMs - rafAt; rafAt = nowMs; if (g > 2 && g < 40) hzGap += (g - hzGap) * (g < hzGap ? 0.1 : 0.01); }
+    if (cap && !Q.touch) { // PC: 화면 갱신의 정수분의 1 로만(144Hz 면 72): 60 에 억지로 맞추면 간격이 들쭉날쭉해 끊겨 보인다
+      if (++skipN < Math.max(1, Math.round(1000 / cap / hzGap - 0.01))) { requestAnimationFrame(frame); return; } skipN = 0;
+    } else if (cap) { // 화면이 그려질 차례가 아니면 건너뛴다(1.5ms 여유: 60Hz 화면에서 가끔 한 장씩 빠지지 않게)
       const gap = 1000 / cap;
       if (nowMs < nextAt - 1.5) { requestAnimationFrame(frame); return; }
       nextAt = Math.max(nextAt + gap, nowMs + gap * 0.5); if (nextAt > nowMs + gap * 1.5) nextAt = nowMs + gap;

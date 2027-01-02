@@ -250,7 +250,7 @@ export function slim(list) {
     if (hi < 0.055 || (md < 0.02 && hi < 1)) continue;
     const n = (g.index ? g.index.count : g.attributes.position.count) / 3; let u = null;
     if (g.type === 'SphereGeometry' && g.parameters.phiLength > 6.28 && g.parameters.thetaLength > 3.14 && !g.attributes.color) { if (hi < 0.16 && n > 8) u = unit('o', () => new THREE.OctahedronGeometry(0.62)); else if (hi < 0.5 && n > 20) u = unit('i', () => new THREE.IcosahedronGeometry(0.53, 0)); }
-    else if (g.type === 'CylinderGeometry' && g.parameters.thetaLength > 6.28 && !g.parameters.openEnded && Math.max(a, d) < 0.07 && n > 12) u = unit('c', () => new THREE.CylinderGeometry(0.5, 0.5, 1, 4));
+    else if (g.type === 'CylinderGeometry' && g.parameters.thetaLength > 6.28 && !g.parameters.openEnded && Math.max(a, d) < 0.14 && n > 8) u = Math.max(a, d) * 6 < c ? unit('p', () => new THREE.CylinderGeometry(0.5, 0.5, 1, 4, 1, true)) : n > 16 ? unit('c', () => new THREE.CylinderGeometry(0.5, 0.5, 1, 4)) : null;
     if (!u) { out.push(q); continue; }
     b.getCenter(CE); SC.set(Math.max(SC.x, 1e-4), Math.max(SC.y, 1e-4), Math.max(SC.z, 1e-4));
     out.push({ ...q, g: u, m: new THREE.Matrix4().copy(m).multiply(SWAP.makeScale(SC.x, SC.y, SC.z).setPosition(CE.x, CE.y, CE.z)) });
@@ -446,16 +446,21 @@ export function stream(groups, view) {
   return api;
 }
 
-// 하 단계: MeshStandard → MeshLambert(픽셀마다 PBR 계산을 하지 않는다). 셰이더를 고친 재질은 그대로.
+// 하 단계: MeshStandard → MeshLambert(픽셀마다 PBR 계산을 하지 않는다). 셰이더를 고친 재질도 그 코드를 그대로 옮긴다.
 const lamb = new WeakMap();
+const STOCK = THREE.Material.prototype.onBeforeCompile;
 const toLambert = (m) => {
-  if (!m || !m.isMeshStandardMaterial || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile || m.userData.keep) return m;
+  if (!m || !m.isMeshStandardMaterial || m.isMeshPhysicalMaterial) return m;
   let l = lamb.get(m);
-  if (!l) {
-    l = new THREE.MeshLambertMaterial({ vertexColors: m.vertexColors, side: m.side, fog: m.fog, flatShading: m.flatShading, alphaTest: m.alphaTest,
-      depthWrite: m.depthWrite, depthTest: m.depthTest, polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits, toneMapped: m.toneMapped, blending: m.blending });
-    l.color = m.color; l.emissive = m.emissive; l.name = m.name; // 같은 Color 객체를 써서 밤 창문·불빛 색 바꾸기가 그대로 보인다
-    for (const k of ['map', 'emissiveMap', 'emissiveIntensity', 'opacity', 'transparent', 'visible', 'alphaMap']) Object.defineProperty(l, k, { get: () => m[k], set: (v) => { m[k] = v; }, configurable: true });
+  if (!l) { // 셰이더 종류가 적을수록 첫 화면이 빨리 뜬다: 모두 각진 면(flat), 발광 그림(emissiveMap)은 쓰지 않는다 — 환한 간판은 빛 계산 없이 그림 그대로, 은은한 것은 색만 조금 밝게
+    const E = m.emissiveMap && m.map, sign = E && m.emissiveIntensity >= 0.3 && m.onBeforeCompile === STOCK;
+    l = new (sign ? THREE.MeshBasicMaterial : THREE.MeshLambertMaterial)({ vertexColors: m.vertexColors, side: m.side, fog: m.fog, alphaTest: m.alphaTest, wireframe: m.wireframe,
+      depthWrite: m.depthWrite, depthTest: m.depthTest, polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits, blending: m.blending });
+    l.name = m.name; l.userData = m.userData; l.color = m.color; // 같은 Color 객체를 써서 밤 창문·불빛 색 바꾸기가 그대로 보인다
+    const keys = ['map', 'opacity', 'transparent', 'visible', 'alphaMap'];
+    if (!sign) { l.flatShading = true; if (E) l.color = m.color.clone().multiplyScalar(1 + m.emissiveIntensity * 0.6); else { l.emissive = m.emissive; keys.push('emissiveIntensity'); } }
+    for (const k of keys) Object.defineProperty(l, k, { get: () => m[k], set: (v) => { m[k] = v; }, configurable: true });
+    if (m.onBeforeCompile !== STOCK) { l.onBeforeCompile = m.onBeforeCompile; l.customProgramCacheKey = m.customProgramCacheKey; }
     lamb.set(m, l);
   }
   return l;
