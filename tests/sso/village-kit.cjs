@@ -8,6 +8,7 @@ module.exports = (port) => {
   async function setup(ctx, { session, authDown }) {
     const page = await ctx.newPage(); page.setDefaultTimeout(15000); const errors = [], reqs = [];
     if (process.env.SLOW) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.SLOW }); // SLOW=6: 느린 CI 러너 흉내
+    if (process.env.FRAME) await page.addInitScript((ms) => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => setTimeout(() => raf(f), ms); }, +process.env.FRAME); // FRAME=450: 한 장에 0.5초 걸리는 CI 러너의 화면 흉내(게임 시계는 한 장에 0.05초까지만 가서 여기서만 걸리는 일이 많다)
     page.on('pageerror', e => errors.push(e.message));
     await page.addInitScript(() => { const log = (window.__input = []); for (const t of ['pointerdown', 'pointerup', 'pointercancel', 'pointerlockchange', 'pointerlockerror', 'blur', 'wheel']) window.addEventListener(t, (e) => { if (t === 'blur' && e.target !== window) return; log.push(`${Math.round(performance.now())} ${t} ${e.target?.id || e.target?.nodeName || 'window'}`); if (log.length > 14) log.shift(); }, { capture: true, passive: true }); });
     await page.route('**/*', r => {

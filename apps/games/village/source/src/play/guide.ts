@@ -50,7 +50,7 @@ export function makeGuide(V: Village, me: { x: number; z: number }, own: Bag, np
     const bar = box.querySelector<HTMLElement>('.g-b')!; bar.hidden = !s.need || s.need === 1; if (!bar.hidden) { bar.style.setProperty('--p', String(c / s.need!)); bar.dataset.n = `${c}/${s.need}`; }
     const w = box.querySelector<HTMLElement>('.g-d')!; w.hidden = !spot; (w.firstElementChild as SVGElement).style.rotate = turn + 'rad'; w.lastElementChild!.textContent = d < 3 ? '여기예요' : `${Math.round(d)}m`;
   };
-  let yaw = 0;
+  let yaw = 0, was = 0;
   return {
     get spot() { return state === 'down' ? spot : null; }, get step() { return state === 'off' ? -1 : i; }, get count() { return n; },
     /** something happened that a step may be waiting for */
@@ -58,8 +58,8 @@ export function makeGuide(V: Village, me: { x: number; z: number }, own: Bag, np
     /** from the start again (the settings window) */
     again() { i = n = 0; save(); state = 'up'; wait = 0.2; box.hidden = true; },
     quit,
-    update(t: number, dt: number, playing: boolean, look: number) {
-      yaw = look; if (state === 'off' || !playing) { arrow.visible = false; return; } if (wait > 0) { wait -= dt; if (wait > 0) return; }
+    update(t: number, playing: boolean, look: number) {
+      yaw = look; const past = t - was; was = t; if (state === 'off' || !playing) { arrow.visible = false; return; } if (wait > 0) { wait -= past; if (wait > 0) return; } // real seconds: a frame's dt is capped, so a slow computer waited several times as long
       if (state === 'up') { while (STEPS[i] && STEPS[i].done?.()) i++; save(); show(); return; } if (state === 'bye') { quit(); return; }
       if (state === 'ok') { i++; n = 0; save(); state = 'up'; wait = 0.35; box.classList.remove('drop'); box.classList.add('away'); return; }
       const s = STEPS[i]; if (t > spotT) { spotT = t + 0.4; spot = s.to(); } paint(s);

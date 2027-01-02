@@ -309,7 +309,7 @@ function start() {
     if (shift > 0.002) { const tall = size.h > size.w; cam.setViewOffset(size.w, size.h, tall ? 0 : size.w * 0.21 * shift, tall ? size.h * 0.26 * shift : 0, size.w, size.h); } else if (cam.view?.enabled) cam.clearViewOffset();
     if (title.mesh.visible) { title.mesh.rotation.set(calm.matches ? 0 : Math.sin(t * 0.8) * 0.02, calm.matches ? 0 : Math.sin(t * 0.55) * 0.07, 0); }
     if (net) { cam.updateMatrixWorld(); people.update(net, t, dt, cam, P); net.mixAudio(P.x, P.z); if (t > rollT) { rollT = t + 0.5; roll(); } }
-    for (const c of crew) people.pin(c.tag, mode === 'play' && prefs.tags && (cam.position.x - c.x) * Math.sin(c.ry) + (cam.position.z - c.z) * Math.cos(c.ry) > 0 ? people.spot(cam, c.x, c.y + 1.82, c.z, 24) : null); guide.update(t, dt, mode === 'play', view.yaw);
+    for (const c of crew) people.pin(c.tag, mode === 'play' && prefs.tags && (cam.position.x - c.x) * Math.sin(c.ry) + (cam.position.z - c.z) * Math.cos(c.ry) > 0 ? people.spot(cam, c.x, c.y + 1.82, c.z, 24) : null); guide.update(t, mode === 'play', view.yaw);
     shade.follow(P.x, P.z, mode === 'lobby'); if (+V.woods.changed | +V.turf.changed | +V.farm.changed) shade.redraw(); renderer.render(V.scene, cam);
     if (mode === 'play') { map(P, view.yaw, people.all.values(), guide.spot); people.bubbles(cam, (u) => { const o = u === S.store?.me.uid ? (eye === 2 ? null : P) : people.all.get(u); return o ? { x: o.x, y: o.y + (o === P ? 1.95 : 1.78), z: o.z } : null; }); }
     if (mode === 'play' && !tag.hidden) {
