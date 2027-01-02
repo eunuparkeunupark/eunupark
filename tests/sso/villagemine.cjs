@@ -1,12 +1,12 @@
 // Games Village: 튜토리얼 → 맨손으로 나무 캐기 → 공방에서 도구 만들기 → 캐기·땅 파기·밭일 → 아래 5칸과 E 창 → 무기고에서 도구 합치기 → 상점에서 사고팔기. 로그인하지 않은 PC 한 명과 휴대폰 한 명.
-const { base, setup, launch, ready, enter } = require('./village-kit.cjs')(8796);
+const { base, setup, launch, ready, enter, stuck } = require('./village-kit.cjs')(8796);
 (async () => {
   const out = []; const rec = (n, ok, d) => out.push([n, ok, d]);
   const b = await launch(), view = { width: 640, height: 400 }, cx = [320, 200], anon = { session: { value: { user: null, customToken: null } } };
   { const c = await b.newContext({ viewport: view }), { page: p, errors: e } = await setup(c, anon); await p.goto(base + '/village/'); await ready(p); await enter(p, '');
     const own = () => p.evaluate(() => structuredClone(village.own)), to = (x, z) => p.evaluate(([x, z]) => Object.assign(village.P, { x, z, ry: Math.PI }), [x, z]), isLocked = () => p.evaluate(() => !!document.pointerLockElement);
     const label = t => p.waitForFunction(t => !document.getElementById('use').hidden && document.getElementById('use').textContent === t, t, { timeout: 20000 }), said = t => p.waitForFunction(t => document.body.textContent.includes(t), t, { timeout: 15000 }).then(() => true, () => false);
-    const work = async (k, n) => { await p.mouse.move(...cx); await p.mouse.down(); await p.waitForFunction(([k, n]) => village.own.goods[k] === n, [k, n], { timeout: 30000 }); await p.mouse.up(); };
+    const work = async (k, n) => { await p.mouse.move(...cx); await p.mouse.down(); await p.waitForFunction(([k, n]) => village.own.goods[k] === n, [k, n], { timeout: 30000 }).catch(() => stuck(p, e, `${k} ${n}`)); await p.mouse.up(); };
     const talk = async (i, d = 1.9) => { await p.evaluate(([i, d]) => { const c = village.crew[i]; Object.assign(village.P, { x: c.x + Math.sin(c.ry) * d, z: c.z + Math.cos(c.ry) * d, ry: c.ry + Math.PI }); }, [i, d]); await label('말 걸기'); }, step = n => p.waitForFunction(n => village.guide.step === n && document.querySelector('#guide.drop small')?.textContent === `튜토리얼 ${n + 1}/10`, n, { timeout: 15000 }).then(() => true, () => false), hit = async sel => { await p.mouse.click(...cx); await p.waitForSelector(sel); };
     // PC: 마을을 눌러 마우스가 잠긴 채로 클릭해 상점을 연다(잠긴 채 클릭이 먹통이던 사고)
     const vein = (await p.evaluate(() => village.mine.veins.map(v => [v.kind, v.x, v.z, v.r]))).find(v => v[0] === 'stone' && v[2] > -45), atVein = async () => { await to(vein[1], vein[2] + vein[3] + 0.9); await label('돌 캐기'); };

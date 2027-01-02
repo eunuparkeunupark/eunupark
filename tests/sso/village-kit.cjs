@@ -9,6 +9,7 @@ module.exports = (port) => {
     const page = await ctx.newPage(); page.setDefaultTimeout(15000); const errors = [], reqs = [];
     if (process.env.SLOW) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.SLOW }); // SLOW=6: 느린 CI 러너 흉내
     page.on('pageerror', e => errors.push(e.message));
+    await page.addInitScript(() => { const log = (window.__input = []); for (const t of ['pointerdown', 'pointerup', 'pointercancel', 'pointerlockchange', 'pointerlockerror', 'blur', 'wheel']) window.addEventListener(t, (e) => { if (t === 'blur' && e.target !== window) return; log.push(`${Math.round(performance.now())} ${t} ${e.target?.id || e.target?.nodeName || 'window'}`); if (log.length > 14) log.shift(); }, { capture: true, passive: true }); });
     await page.route('**/*', r => {
       const u = new URL(r.request().url());
       if (['whygames.eunupark.com', '127.0.0.1'].includes(u.hostname)) return r.continue();
@@ -32,5 +33,10 @@ module.exports = (port) => {
   const launch = () => chromium.launch({ args: ['--host-resolver-rules=MAP whygames.eunupark.com 127.0.0.1', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
   const ready = p => p.waitForFunction(() => window.village && !document.body.classList.contains('boot'), null, { timeout: 60000 });
   const enter = async (p, n) => { await p.fill('#lbName', n); await p.click('#lbGo'); await p.waitForFunction(() => village.mode === 'play'); };
-  return { base, setup, launch, ready, enter };
+  // 기다리다 멈췄을 때: CI 에서만 나는 실패도 까닭을 알 수 있게 그때의 상태와 마지막 입력을 같이 던진다
+  const stuck = async (p, errors, what) => {
+    const s = await p.evaluate(() => { const v = village, q = v.turf.near(v.P.x, v.P.z, v.P.ry), u = document.getElementById('use'); return { P: v.P, goods: v.own.goods, bar: v.own.bar, on: v.own.on, act: v.act?.k, use: u.hidden ? null : u.textContent, plot: q && [q.i, q.j, q.left, q.gone], lock: !!document.pointerLockElement, focus: document.hasFocus(), now: Math.round(performance.now()), input: window.__input }; }).catch((x) => x.message);
+    throw new Error(`멈춤: ${what} ${JSON.stringify({ s, errors })}`);
+  };
+  return { base, setup, launch, ready, enter, stuck };
 };
