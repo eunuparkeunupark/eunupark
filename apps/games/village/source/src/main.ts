@@ -8,7 +8,7 @@ import { HOUSES, MINE, PLAZA, canStand, edge, floor, ground } from './low/land';
 import { ORES } from './low/mine';
 import { TREE } from './low/woods';
 import { doorOf } from './low/places';
-import { AXE, HAIRS, HAIR_ORDER, IRISES, SKINS, cleanLook, makePerson, packLook, type Look } from './low/person';
+import { AXE, cleanLook, makePerson, packLook, type Look } from './low/person';
 import { makeTitle } from './low/title';
 import { buildVillage, type Seat } from './low/village';
 import { createNet } from './net/net.js';
@@ -21,7 +21,9 @@ import { makeBeat, makeShade, pixelScale } from './play/gfx';
 import { onPrefs, prefs } from './play/prefs';
 import { sound } from './play/sound';
 import { makeStore } from './play/store';
+import { makeWardrobe } from './play/wardrobe';
 import { createChat } from '../../../../world/js/chat.js';
+import { packFace } from '../../../../world/js/low/facelook.js';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const mem = { get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private window */ } } };
@@ -81,7 +83,7 @@ function start() {
   };
   const join = () => {
     if (net || mode !== 'play' || !S.store) return; S.store.me.name = nameIn.value.trim() || S.name; known = null; joined = performance.now();
-    net = createNet({ store: S.store, getState: () => ({ x: P.x, y: P.y, z: P.z, ry: P.ry, moving: P.speed > 0.3, air: P.air, act: act?.k ?? null, since: act ? clock - act.at : 0, look: packLook(look) }), onChange: () => {}, onMessage: hear });
+    net = createNet({ store: S.store, getState: () => ({ x: P.x, y: P.y, z: P.z, ry: P.ry, moving: P.speed > 0.3, air: P.air, act: act?.k ?? null, since: act ? clock - act.at : 0, look: packLook(look), fc: packFace(look.face) }), onChange: () => {}, onMessage: hear });
     net.setAudio({ voice: prefs.voice, micVol: prefs.mic, micId: prefs.micId, nr: prefs.nr }); document.body.classList.add('net'); S.store.visitStart(S.store.me.name);
     chat ??= createChat({ root: $('chat'), store: S.store, onNew: (m: any) => { if (mode !== 'play') return; people.say(m.uid, String(m.text)); if (m.uid !== S.store.me.uid) sound.pop(); }, onSay: undefined, onCommand: undefined, onLog: undefined, onClose: () => relock() });
     if (wantMic) mic(true);
@@ -135,7 +137,7 @@ function start() {
   const store = makeStore(own, { closed: relock, changed: () => hold() });
   /** in my hand: the pickaxe round the mine, the axe elsewhere */
   const hold = () => { const dig = act ? act.k.startsWith('mine') : Math.hypot(P.x - MINE.x, P.z - MINE.z) < MINE.r + 8; me.tool(mode !== 'play' || (act && !swinging()) ? 0 : dig ? own.pick : own.axe ? AXE : 0); };
-  const clerk = makePerson({ hair: 4, skin: 2, eye: 1 }), stand = doorOf('shop', HOUSES, -0.95, 0.75); V.scene.add(clerk.root); clerk.root.rotation.y = stand.ry; clerk.root.position.set(stand.x, ground(stand.x, stand.z), stand.z); V.walls.add({ x: stand.x, z: stand.z, r: 0.3, h: 1.6 });
+  const clerk = makePerson(cleanLook({ hair: 4, skin: 2, eye: 1 })), stand = doorOf('shop', HOUSES, -0.95, 0.75); V.scene.add(clerk.root); clerk.root.rotation.y = stand.ry; clerk.root.position.set(stand.x, ground(stand.x, stand.z), stand.z); V.walls.add({ x: stand.x, z: stand.z, r: 0.3, h: 1.6 });
   const look1 = () => {
     const free = mode === 'play' && !panel.open && !act?.seat; vein = free ? V.mine.near(P.x, P.z, P.ry) : null;
     const front = free && !vein && Math.hypot(P.x - SHOP.x, P.z - SHOP.z) < 3.4; wood = free && !vein && !front && own.axe ? V.woods.near(P.x, P.z, P.ry) : null;
@@ -172,47 +174,14 @@ function start() {
   };
   const glide = () => { from.p.copy(cam.position); from.q.copy(cam.quaternion); blend = calm.matches ? 1 : 0; };
   const setEdit = (on: boolean) => {
-    editing = on; lobby.classList.toggle('editing', on); edit.hidden = !on; title.mesh.visible = !on && mode === 'lobby'; spin = spinV = 0;
-    if (on) { buildEditor(); $('lkBack').focus(); } else if (mode === 'lobby') $('lbLook').focus({ preventScroll: true });
+    editing = on; lobby.classList.toggle('editing', on); edit.hidden = !on; if (!on) wardrobe.close(); title.mesh.visible = !on && mode === 'lobby'; spin = spinV = 0;
+    if (on) { wardrobe.open(); $('lkBack').focus(); } else if (mode === 'lobby') $('lbLook').focus({ preventScroll: true });
   };
   $('lbForm').addEventListener('submit', (e) => { e.preventDefault(); enter(); });
   $('lbLook').addEventListener('click', () => setEdit(true)); $('lkBack').addEventListener('click', () => setEdit(false));
 
   // ---------- wardrobe ----------
-  const shots = new Map<string, string>();
-  const shot = (l: Look, key: string, done: (url: string) => void) => {
-    const had = shots.get(key); if (had) done(had); else snap(makePerson(l), key, done);
-  };
-  const snap = (who: ReturnType<typeof makePerson>, key: string, done: (url: string) => void) => {
-    const N = 168, rt = new THREE.WebGLRenderTarget(N, N, { samples: 4 }), sc = new THREE.Scene(), c = new THREE.PerspectiveCamera(26, 1, 0.1, 20); rt.texture.colorSpace = THREE.SRGBColorSpace;
-    const d = new THREE.DirectionalLight('#fff1d2', 2.4); d.position.set(2, 4, 5); sc.add(d, new THREE.HemisphereLight('#e6f2ff', '#b9b4a4', 1.7), who.root); who.root.rotation.y = 0.45;
-    c.position.set(1.1, 1.4, 2.8); c.lookAt(0, 1.22, 0);
-    const a = renderer.getClearAlpha(); renderer.setClearAlpha(0); renderer.setRenderTarget(rt); renderer.render(sc, c);
-    const px = new Uint8Array(N * N * 4); renderer.readRenderTargetPixels(rt, 0, 0, N, N, px); renderer.setRenderTarget(null); renderer.setClearAlpha(a); rt.dispose();
-    who.dispose();
-    const cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d')!, im = g.createImageData(N, N);
-    for (let y = 0; y < N; y++) im.data.set(px.subarray((N - 1 - y) * N * 4, (N - y) * N * 4), y * N * 4);
-    g.putImageData(im, 0, 0); const url = cv.toDataURL(); shots.set(key, url); done(url);
-  };
-  const SECTIONS: { key: keyof Look; name: string; cards?: number[]; colors?: string[] }[] = [
-    { key: 'skin', name: '피부색', colors: SKINS }, { key: 'eye', name: '눈동자색', colors: IRISES }, { key: 'hair', name: '머리', cards: HAIR_ORDER },
-  ];
-  const buildEditor = () => {
-    const box = $('lkBody'), at = box.scrollTop; box.replaceChildren();
-    for (const s of SECTIONS) {
-      const h = document.createElement('h2'), list = document.createElement('div'); h.textContent = s.name; list.className = s.cards ? 'lk-grid' : 'lk-chips'; box.append(h, list);
-      (s.cards ?? s.colors!).forEach((v, at) => {
-        const i = s.cards ? s.cards[at] : at;
-        const b = document.createElement('button'), on = look[s.key] === i; b.type = 'button'; b.className = (s.cards ? 'lk-card' : 'lk-chip') + (on ? ' on' : ''); b.setAttribute('aria-pressed', String(on));
-        if (s.cards) {
-          const l: Look = { ...look, hair: i }, im = new Image(); im.alt = ''; shot(l, JSON.stringify(l), (u) => { im.src = u; }); b.append(im, HAIRS[i]);
-        } else { b.style.setProperty('--c', String(v)); b.setAttribute('aria-label', `${s.name} ${i + 1}`); }
-        b.addEventListener('click', () => { look = { ...look, [s.key]: i }; me.set(look); mem.set('village.look', JSON.stringify(look)); buildEditor(); (($('lkBody').querySelectorAll('.lk-grid,.lk-chips')[SECTIONS.indexOf(s)]).children[at] as HTMLElement).focus({ preventScroll: true }); });
-        list.append(b);
-      });
-    }
-    box.scrollTop = at;
-  };
+  const wardrobe = makeWardrobe(renderer, () => look, (l, done) => { look = l; me.set(l); beat.now(); if (done) mem.set('village.look', JSON.stringify(l)); });
 
   // ---------- input ----------
   const keys = new Set<string>(), joy = { id: -1, x: 0, y: 0, ox: 0, oy: 0 }, drag = { id: -1, x: 0, y: 0, x0: 0, y0: 0, t: 0 };
@@ -220,6 +189,7 @@ function start() {
   const hop = () => { if (mode !== 'play') return; if (act?.seat || act?.k === 'ground' || act?.k === 'lie') { stop(); return; } if (!P.air) { act = null; P.vy = 5.4; P.air = true; sound.jump(); } };
   addEventListener('keydown', (e) => {
     if (e.code === 'Escape') { if (panel.close()) return; if (editing) setEdit(false); return; }
+    if (editing && (e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); wardrobe.undo(); return; }
     if (typing(e) || e.target instanceof HTMLSelectElement || e.ctrlKey || e.metaKey || e.altKey) return;
     if (mode === 'lobby') { if (e.code === 'Enter' && !editing && !(e.target instanceof HTMLButtonElement) && !(e.target instanceof HTMLAnchorElement)) enter(); return; }
     if (e.target instanceof HTMLButtonElement && (e.code === 'Space' || e.code === 'Enter')) return;
@@ -288,8 +258,8 @@ function start() {
     if (P.y < -60) { Object.assign(P, { ...HOME, y: floor(HOME.x, HOME.z) + 7, vy: 0, air: true, speed: 0 }); view.yaw = 0; view.pitch = 0.3; blend = 1; } // fell off: drop back into the square
   };
   const lobbyCam = (t: number) => {
-    const tall = size.h > size.w, d = tall ? 8.2 : 6.7, sway = calm.matches ? 0 : Math.sin(t * 0.25) * 0.1, y = P.y;
-    want.set(P.x + Math.sin(sway) * d, y + 2.15, P.z + Math.cos(sway) * d); aim.set(P.x, y + (tall ? 1.3 : 1.42), P.z);
+    const tall = size.h > size.w, k = shift * shift * (3 - 2 * shift), d = (tall ? 8.2 : 6.7) * (1 - k) + (tall ? 3.7 : 3.1) * k, sway = calm.matches ? 0 : Math.sin(t * 0.25) * 0.1, y = P.y;
+    want.set(P.x + Math.sin(sway) * d, y + 2.15 - 0.93 * k, P.z + Math.cos(sway) * d); aim.set(P.x, y + (tall ? 1.3 : 1.42) * (1 - k) + (tall ? 1.05 : 1.08) * k, P.z); // dressing up, it comes close to the face
   };
   let falling = false;
   const playCam = (dt: number) => {

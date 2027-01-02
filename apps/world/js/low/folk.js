@@ -2,7 +2,7 @@
 // 단위는 World 의 Folk(키 0.9, 눈 높이 0.62): Village 단위(눈 높이 1.172)로 그린 것을 K 배 한다. 기하는 모양·색마다 한 번 만들어 모두가 같이 쓰고, 재질만 사람마다 따로(젖음·붉어짐·반투명).
 import * as THREE from 'three';
 import { Lump } from './kit.js';
-import { BROW, HEAD, LID_Y, drawBrow, drawEars, drawEye, drawHead, drawLid } from './face.js';
+import { BROW, HEAD, LID_Y, drawBrow, drawEars, drawEye, drawHead, drawLid, model } from './face.js';
 import { coversEars, drawBeard, drawHair } from './hair.js';
 import { HAND, drawArm, drawBody, drawChain, drawFoot, drawGlasses, drawHand, drawSheep } from './wear.js';
 
@@ -11,31 +11,40 @@ export const K = 0.528, HEAD_Y = 0.62, SHOULDER = [0.095, 0.38];
 export const handAt = (s) => [s * HAND[0] * K, HAND[1] * K, HAND[2] * K];
 const DOWN = new THREE.Vector3(0, -1, 0), REST = new THREE.Vector3(...handAt(1)), LEN = REST.length(), Q = new THREE.Quaternion(), D = new THREE.Vector3();
 /** 눈 가운데(머리 기준) */
-export const EYES = [-1, 1].map((s) => [s * 0.158 * K, 0.002 * K, 0.33 * K]);
+export const EYES = [-1, 1].map((s) => [s * 0.158 * K, 0.014 * K, 0.33 * K]);
 
 const GEO = new Map();
 /** 한 번 만든 기하는 같이 쓴다(지우지 않음). 비었으면 null */
 function keep(key, draw, seed = 3) { if (!GEO.has(key)) { const L = new Lump(seed); draw(L); const g = L.pos.length ? L.geometry(K) : null; if (g) g.userData.shared = true; GEO.set(key, g); } return GEO.get(key); }
+/** 커스텀한 얼굴의 조각: 막대를 끌면 끝없이 생기니 요즘 쓴 것만 남긴다(지운 것을 아직 쓰고 있으면 three 가 다시 올린다) */
+const FACES = new Map(), MANY = 420;
+function keepFace(M, key, draw, seed = 3) {
+  const full = key + '|' + M.key; if (!M.key) return keep(key, draw, seed); let g = FACES.get(full);
+  if (g !== undefined) { FACES.delete(full); FACES.set(full, g); return g; }
+  const L = new Lump(seed); L.face = M; draw(L); g = L.pos.length ? L.geometry(K) : null; if (g) g.userData.shared = true; FACES.set(full, g);
+  if (FACES.size > MANY) { const [k, old] = FACES.entries().next().value; FACES.delete(k); old?.dispose(); } return g;
+}
 /** 그릴 때 쓰는 두께(목걸이가 놓일 자리) */
 const OFF = { none: 0.006, tank: 0.018, tee: 0.022, hoodie: 0.05, shirt: 0.03, sweat: 0.042, turtle: 0.062, polo: 0.03 }, OFF_OUT = { trench: 0.07, puffer: 0.11, cardigan: 0.07, jumper: 0.085, blazer: 0.07, denim: 0.07, varsity: 0.085 };
 
 /**
  * o = {hair, hc, fr, ln, bd(번호), skin, iris, top, tc, bot, bc, ow, oc, ew, ec, ch, wt, wm, wb} → 부위마다 기하.
- * 이름은 look.js 의 k, 색은 '#rrggbb'
+ * face 는 얼굴 커스텀(facelook.js, 없으면 기본 얼굴). 이름은 look.js 의 k, 색은 '#rrggbb'
  */
 export function shapes(o) {
-  const J = (...a) => a.join('|'), bare = o.top === 'none' && o.bot === 'none', ears = !coversEars(o.hair, o) && o.ew !== 'sheep', sleeve = [o.top, o.tc, o.ow ?? '', o.oc ?? '', o.skin];
+  const M = model(o.face), J = (...a) => a.join('|'), bare = o.top === 'none' && o.bot === 'none', ears = !coversEars(o.hair, o) && o.ew !== 'sheep', sleeve = [o.top, o.tc, o.ow ?? '', o.oc ?? '', o.skin];
   const mix = (key, draw) => { // 천과 살을 두 기하로
     if (!GEO.has(key)) { const L = new Lump(4), S = new Lump(5); draw(L, S); GEO.set(key, [L, S].map((l) => { const g = l.pos.length ? l.geometry(K) : null; if (g) g.userData.shared = true; return g; })); } return GEO.get(key);
   };
   const body = mix(J('body', ...sleeve, o.bot, o.bc), (L, S) => drawBody(L, o, S));
   const arm = (s) => mix(J('arm', s, ...sleeve, ...(s < 0 ? [o.wt, o.wm, o.wb] : [])), (L, S) => { drawArm(L, s, s < 0 ? o : { ...o, wt: null }, S); for (const l of [L, S]) straighten(l, s); });
   return {
-    head: keep(J('head', o.skin, ears), (L) => { drawHead(L, o.skin); if (ears) drawEars(L, o.skin); }),
-    eyes: keep(J('eyes', o.iris), (L) => { for (const s of [1, -1]) drawEye(L, s, o.iris); }),
-    lid: [-1, 1].map((s) => keep(J('lid', s, o.skin), (L) => drawLid(L, s, o.skin))),
-    brow: [-1, 1].map((s) => keep(J('brow', s, o.hc), (L) => drawBrow(L, s, o.hc))),
-    hair: keep(J('hair', o.ew === 'sheep' ? 'sheep' : o.hair, o.hc, o.skin, o.fr, o.ln, o.bd), (L) => { if (o.ew === 'sheep') drawSheep(L); else drawHair(L, o.hair, o.hc, o.skin, o); drawBeard(L, +o.bd || 0, o.hc, o.skin); }, 9),
+    lidY: M.lidY, mouth: M.mouth, mouthW: M.mouthW,
+    head: keepFace(M, J('head', o.skin, ears), (L) => { drawHead(L, o.skin, M); if (ears) drawEars(L, o.skin); }),
+    eyes: keepFace(M, J('eyes', o.iris), (L) => { for (const s of [1, -1]) drawEye(L, s, o.iris, M); }),
+    lid: [-1, 1].map((s) => keepFace(M, J('lid', s, o.skin), (L) => drawLid(L, s, o.skin, M))),
+    brow: [-1, 1].map((s) => keepFace(M, J('brow', s, o.hc), (L) => drawBrow(L, s, o.hc, M))),
+    hair: keepFace({ ...M, key: M.hair }, J('hair', o.ew === 'sheep' ? 'sheep' : o.hair, o.hc, o.skin, o.fr, o.ln, o.bd), (L) => { if (o.ew === 'sheep') drawSheep(L); else drawHair(L, o.hair, o.hc, o.skin, o); drawBeard(L, +o.bd || 0, o.hc, o.skin); }, 9),
     frame: !o.ew || o.ew === 'sheep' ? null : keep(J('ew', o.ew, o.ec), (L) => drawGlasses(L, new Lump(), o.ew, o.ec)),
     lens: !o.ew || o.ew === 'sheep' ? null : keep(J('lens', o.ew), (G) => drawGlasses(new Lump(), G, o.ew, '#000000')),
     chain: !o.ch ? null : keep(J('ch', o.ch, o.ow ?? '', o.top), (L) => drawChain(L, o.ch, OFF_OUT[o.ow] ?? OFF[o.top] ?? 0.03)),
@@ -69,7 +78,7 @@ export function makeFolk(o, { lambert = false } = {}) {
   const armL = arm(-1), armR = arm(1), foot = (s) => { const m = M(root, mats.cloth); m.position.set(s * 0.09, 0.035, 0.03); return m; }, footL = foot(-1), footR = foot(1);
   const put = (m, g) => { m.geometry = g ?? NONE; m.visible = !!g; };
   const wear = (l) => {
-    const g = shapes(l); for (const k of ['head', 'eyes', 'hair', 'frame', 'lens', 'chain']) put(P[k], g[k]); [P.cloth, P.flesh].forEach((m, i) => put(m, g.body[i])); lids.forEach((m, i) => { m.geometry = g.lid[i]; }); brows.forEach((m, i) => put(m, g.brow[i]));
+    const g = shapes(l); for (const k of ['head', 'eyes', 'hair', 'frame', 'lens', 'chain']) put(P[k], g[k]); [P.cloth, P.flesh].forEach((m, i) => put(m, g.body[i])); lids.forEach((m, i) => { m.geometry = g.lid[i]; m.position.y = g.lidY * K; }); brows.forEach((m, i) => put(m, g.brow[i]));
     [armL, armR].forEach((a, i) => { put(a.userData.hand, g.hand[i]); put(a.userData.cloth, g.arm[i][0]); put(a.userData.flesh, g.arm[i][1]); });
     for (const f of [footL, footR]) { put(f, g.foot); f.material = l.top === 'none' && l.bot === 'none' ? mats.skin : mats.cloth; }
   };
