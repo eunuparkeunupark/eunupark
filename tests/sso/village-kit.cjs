@@ -7,6 +7,7 @@ module.exports = (port) => {
   const base = 'http://whygames.eunupark.com:' + port;
   async function setup(ctx, { session, authDown }) {
     const page = await ctx.newPage(); page.setDefaultTimeout(15000); const errors = [], reqs = [];
+    if (process.env.SLOW) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.SLOW }); // SLOW=6: 느린 CI 러너 흉내
     page.on('pageerror', e => errors.push(e.message));
     await page.route('**/*', r => {
       const u = new URL(r.request().url());

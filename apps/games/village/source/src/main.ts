@@ -138,7 +138,7 @@ function start() {
   // ---------- the shop, the smith, the mine, the trees and the ground: one button, or a click, for whatever is in front of me ----------
   type At = 'shop' | 'smith' | 'vein' | 'tree' | 'turf';
   const own = loadBag(), use = $('use'), SHOP = doorOf('shop', HOUSES, 0, 1.6), HOUSE = HOUSES.find((h) => h.place === 'shop')!, swinging = () => toolIn(act?.k) > 0;
-  let using = false, struck = false, at: At | null = null, vein: ReturnType<typeof V.mine.near> = null, wood: ReturnType<typeof V.woods.near> = null, plot: ReturnType<typeof V.turf.near> = null, told = -9, inHand = 0, aimed: ReturnType<typeof V.turf.near> = null;
+  let using = false, again = false, struck = false, at: At | null = null, vein: ReturnType<typeof V.mine.near> = null, wood: ReturnType<typeof V.woods.near> = null, plot: ReturnType<typeof V.turf.near> = null, told = -9, inHand = 0, aimed: ReturnType<typeof V.turf.near> = null;
   const store = makeStore(own, { closed: relock, changed: () => hold() });
   /** in my hand: whatever is in the chosen slot */
   const sel = () => own.bar[own.on];
@@ -158,14 +158,14 @@ function start() {
   /** is the right tool in my hand? if not, say where it is */
   const ready = (k: Kind) => { if (sel() === k) return true; using = false; const t = TOOLS[k], n = own.bar.indexOf(k); say1(!own[k] ? `${t.name}${t.s} 없어요. 광장 옆 상점에서 살 수 있어요` : n >= 0 ? `${t.name}${t.o} 손에 들어 주세요. ${n + 1}번 칸` : `E를 눌러 ${t.name}${t.o} 아래 칸에 넣어 주세요`); return false; };
   const press = () => {
-    if (mode !== 'play' || P.air || panel.open) return; if (at === 'shop' || at === 'smith') { using = false; const f = at === 'shop' ? store.open : store.forge; openPanel(f); return; } const it = vein ?? wood ?? plot; if (!it || swinging()) return;
+    if (mode !== 'play' || P.air || panel.open) return; if (at === 'shop' || at === 'smith') { using = false; const f = at === 'shop' ? store.open : store.forge; openPanel(f); return; } if (swinging()) { again = true; return; } const it = vein ?? wood ?? plot; if (!it) return; // a click during a blow counts as the next one
     const k: Kind = vein ? 'pick' : wood ? 'axe' : 'shovel'; if (!ready(k)) return;
     P.ry = Math.atan2(it.x - P.x, it.z - P.z); doAct({ pick: 'mine', axe: 'chop', shovel: 'dig' }[k] + own[k]); struck = false; aimed = plot; hold();
   };
   const gain = (g: Good, n: number, loud = true) => { put(own, g, n); if (loud) sound.crack(); store.got(g, n); store.after(); };
   /** the blow lands part-way through the swing */
   const mining = () => {
-    if (!swinging()) { if (using) press(); return; } if (struck || clock - act!.at < HIT_AT) return; struck = true; const n = toolIn(act!.k), power = TIER[(n % 10) - 1].power, kind = Math.floor(n / 10);
+    if (!swinging()) { const go = (using || again) && work(); again = false; if (go) press(); return; } if (struck || clock - act!.at < HIT_AT) return; struck = true; const n = toolIn(act!.k), power = TIER[(n % 10) - 1].power, kind = Math.floor(n / 10);
     if (kind === 3) { if (!aimed) return; const sod = !aimed.gone, off = V.turf.hit(aimed, power, P); sound.dig(sod); if (off) gain(off, 1, false); return; }
     if (kind === 2) { const t = V.woods.near(P.x, P.z, P.ry); if (!t) return; if (V.woods.hit(t, P, power)) gain('wood', TREE.n); else sound.chop(); return; }
     const v = V.mine.near(P.x, P.z, P.ry); if (!v) return; if (V.mine.hit(v, power, P)) gain(v.kind, ORES[v.kind].n); else sound.pick();
@@ -262,7 +262,7 @@ function start() {
   const walk = (dt: number) => {
     const on = (...k: string[]) => (k.some((c) => keys.has(c)) ? 1 : 0);
     let mx = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft') + joy.x, mz = on('KeyS', 'ArrowDown') - on('KeyW', 'ArrowUp') + joy.y;
-    if (panel.open) mx = mz = 0; const m = Math.hypot(mx, mz); if (act) { if (m > 0.2 || clock - act.at > act.end) { stop(); } else { P.speed = 0; if (act.seat) return; } } if (m > 1) { mx /= m; mz /= m; }
+    if (panel.open) mx = mz = 0; const m = Math.hypot(mx, mz); if (act) { if (m > 0.2 || clock - act.at > act.end) { if (swinging()) mining(); stop(); } else { P.speed = 0; if (act.seat) return; } } if (m > 1) { mx /= m; mz /= m; }
     const s = Math.sin(view.yaw), c = Math.cos(view.yaw), dx = mx * c + mz * s, dz = mz * c - mx * s, v = m > 0.08 ? Math.min(1, m) * 5.4 : 0;
     P.speed += (v - P.speed) * damp(14, dt);
     if (v) {
