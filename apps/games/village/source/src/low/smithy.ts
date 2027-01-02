@@ -64,3 +64,10 @@ export function hoe(L: Lump, c: string, wood: string) {
   loft(L, [[0.36, 0, 0, 0.038, 0.039], [0.49, 0, 0.2, 0.029, 0.03], [0.56, 0.06, 1.1, 0.023, 0.023], [0.53, 0.17, 2, 0.032, 0.014]].map(ring), (_, j) => C(c, SIDE[j] * 0.95));
   plate(L, [[0.55, 0.135, 0.085], [0.48, 0.225, 0.122], [0.437, 0.275, 0.134]].map(([y, z, w]) => [-1, 0, 1].map((t) => v(t * w, y - (t ? 0.01 : 0), z))), [0.013, 0.012, 0.002], v(0, 0.78, 0.62).normalize(), (i, j, s) => (i ? lit(c, 0.38) : C(c)).multiplyScalar((s > 0 ? 1.02 : 0.88) * (j ? 1.03 : 0.96)), C(c, 0.8));
 }
+
+/** a short grip, a bar across it, and a long blade bright along both edges */
+export function sword(L: Lump, c: string, wood: string) {
+  handle(L, [[-0.13, 0.03, 0.034, 0], [0.1, 0.027, 0.031, 0]], wood); L.ico(0.05, 0, C(c, 0.8), { at: [0, -0.15, 0], tint: 0.06 }).box(0.07, 0.055, 0.3, C(c, 0.8), { at: [0, 0.115, 0], tint: 0.06 });
+  const rows = [[0.13, 0.078], [0.62, 0.07], [0.74, 0.05], [0.86, 0.004]];
+  plate(L, rows.map(([y, w]) => [-1, -0.42, 0.42, 1].map((t) => v(0, y, t * w))), [0.03, 0.026, 0.02, 0.004], X, (i, j) => (j === 1 ? C(c, 0.88) : lit(c, 0.34)).multiplyScalar(i === 2 ? 1.06 : 1), lit(c, 0.5));
+}

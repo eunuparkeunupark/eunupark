@@ -3,22 +3,22 @@ import * as THREE from 'three';
 import { LOOKS } from './animals';
 import { makeChips } from './chips';
 import { FLAT, Lump, rng } from './kit';
-import { POND, canStand, edge, inMine, type Walls } from './land';
+import { POND, canStand, edge, inMine, shore, type Walls } from './land';
 import { BEASTS, SPECIES, hideOf, type Hide, type Species } from './species';
 import { code, toolMesh } from './tools';
 
 export interface Animal { k: Species; x: number; y: number; z: number; ry: number; hp: number; /** seconds until it is back, 0 = alive */ gone: number; /** someone hit it, or came too close */ mad: boolean; /** hp shown over it until then */ shown: number; /** off the ground: hopping or flying */ up: number;
   hx: number; hz: number; home: number; tx: number; tz: number; wait: number; scare: number; stun: number; wind: number; rest: number; step: number; len: number; fly: boolean; kx: number; kz: number; red: number; dying: number; tilt: number; flap: number; going: boolean }
-/** back = seconds until another one comes; aim = how far you reach; lunge = seconds from rearing up to the bite */
-export const WILD = { back: 50, aim: 1.3, lunge: 0.5, pause: 1.3, leash: 13, far: 62 };
-interface Me { x: number; y: number; z: number; /** nothing is afraid of me, or after me */ fox?: boolean; /** not now: in a window, fallen over, in the lobby */ safe?: boolean }
+/** back = seconds until another one comes; aim = how far a sword reaches; lunge = seconds from rearing up to the bite */
+export const WILD = { back: 50, aim: 2.1, lunge: 0.5, pause: 1.3, leash: 13, far: 62 };
+interface Me { x: number; y: number; z: number; /** not now: in a window, fallen over, in the lobby */ safe?: boolean }
 const turnTo = (a: Animal, want: number, k: number) => { a.ry += Math.atan2(Math.sin(want - a.ry), Math.cos(want - a.ry)) * Math.min(1, k); };
 
 export function makeBeasts(scene: THREE.Scene, walls: Walls, floor: (x: number, z: number) => number) {
   const r = rng(311), group = new THREE.Group(); scene.add(group); const chips = makeChips(group, 32);
   /** in the pond the ones that swim lie in the water, the others never get there */
-  const water = (x: number, z: number) => Math.hypot(x - POND.x, z - POND.z) < POND.r + 0.15;
-  const level = (k: Species, x: number, z: number) => (BEASTS[k].swim && water(x, z) ? Math.max(floor(x, z), POND.y - { duck: 0.1, frog: 0.08, croc: 0.26 }[k as 'duck']) : floor(x, z));
+  const water = (x: number, z: number) => shore(x, z) < 0.15;
+  const level = (k: Species, x: number, z: number) => (BEASTS[k].swim && water(x, z) ? Math.max(floor(x, z), POND.y - { duck: 0.1, frog: 0.08, croc: 0.26, turtle: 0.2 }[k as 'duck']) : floor(x, z));
   const fits = (k: Species, x: number, z: number) => { if (edge(x, z) > 0.93 || inMine(x, z) || !(BEASTS[k].swim || canStand(x, z))) return false; const [a, b] = walls.push(x, z); return Math.hypot(a - x, b - z) < 0.01; };
   const spot = (k: Species, hx: number, hz: number, d: number): [number, number] | null => { for (let i = 0; i < 24; i++) { const a = r() * 6.283, q = Math.sqrt(r()) * d, x = hx + Math.cos(a) * q, z = hz + Math.sin(a) * q; if (fits(k, x, z)) return [x, z]; } return null; };
   const list: Animal[] = [];
@@ -29,14 +29,17 @@ export function makeBeasts(scene: THREE.Scene, walls: Walls, floor: (x: number, 
     return { k, all, P, body: make(P.body, 1), legs: P.leg ? make(P.leg.draw, P.leg.at.length) : null, wings: P.wing ? make(P.wing.draw, 2) : null };
   });
   const M = new THREE.Matrix4(), A = new THREE.Matrix4(), B = new THREE.Matrix4(), E = new THREE.Euler(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), tone = new THREE.Color(), ONE = new THREE.Vector3(1, 1, 1), MIRROR = new THREE.Vector3(-1, 1, 1);
+  /** the pieces of the one the cross rests on, for the line round it */
+  let marked: Animal | null = null; const shape: { g: THREE.BufferGeometry; m: THREE.Matrix4 }[] = [], keep = (m: THREE.InstancedMesh, w: THREE.Matrix4) => shape.push({ g: m.geometry, m: w.clone() });
   const draw = (t: number, me: Me) => {
+    shape.length = 0;
     for (const { all, P, body, legs, wings } of kinds) {
       let n = 0, l = 0, w = 0;
       for (const a of all) {
         if (a.gone && a.dying <= 0) continue; if (Math.hypot(a.x - me.x, a.z - me.z) > WILD.far) continue; const fall = a.gone ? Math.min(1, (1 - a.dying) / 0.35) : 0, s = (P.s ?? 1) * (a.gone ? Math.min(1, a.dying / 0.25) : 1), R = BEASTS[a.k].r;
-        E.set(a.tilt, a.ry, fall * 1.5, 'YXZ'); M.compose(V.set(a.x, a.y + a.up + fall * R * 0.7, a.z), Q.setFromEuler(E), S.setScalar(Math.max(0.001, s))); body.setMatrixAt(n, M); tone.setRGB(1, 1 - a.red * 0.75, 1 - a.red * 0.75); body.setColorAt(n++, tone);
-        if (legs) P.leg!.at.forEach((at, i) => { const two = P.leg!.at.length === 2, go = a.going && !a.fly ? Math.sin(a.step + ((two ? i : i === 0 || i === 3 ? 0 : 1) ? Math.PI : 0)) * 0.55 : a.fly ? 1.1 : 0; A.compose(V.set(...at), Q.setFromEuler(E.set(go, 0, 0, 'XYZ')), ONE); legs.setMatrixAt(l, B.multiplyMatrices(M, A)); legs.setColorAt(l++, tone); });
-        if (wings) for (const s of [1, -1]) { const beat = a.flap > 0.01 ? Math.sin(t * (a.k === 'pigeon' ? 26 : 34)) * 0.9 : 0, fold = (1 - a.flap) * 1.28; E.set(0, s * (1 - a.flap) * 0.95, s * (beat * a.flap - fold), 'ZYX'); A.compose(V.set(s * P.wing!.at[0], P.wing!.at[1], P.wing!.at[2]), Q.setFromEuler(E), s > 0 ? ONE : MIRROR); wings.setMatrixAt(w, B.multiplyMatrices(M, A)); wings.setColorAt(w++, tone); }
+        E.set(a.tilt, a.ry, fall * 1.5, 'YXZ'); M.compose(V.set(a.x, a.y + a.up + fall * R * 0.7, a.z), Q.setFromEuler(E), S.setScalar(Math.max(0.001, s))); body.setMatrixAt(n, M); if (a === marked) keep(body, M); tone.setRGB(1, 1 - a.red * 0.75, 1 - a.red * 0.75); body.setColorAt(n++, tone);
+        if (legs) P.leg!.at.forEach((at, i) => { const two = P.leg!.at.length === 2, go = a.going && !a.fly ? Math.sin(a.step + ((two ? i : i === 0 || i === 3 ? 0 : 1) ? Math.PI : 0)) * 0.55 : a.fly ? 1.1 : 0; A.compose(V.set(...at), Q.setFromEuler(E.set(go, 0, 0, 'XYZ')), ONE); legs.setMatrixAt(l, B.multiplyMatrices(M, A)); if (a === marked) keep(legs, B); legs.setColorAt(l++, tone); });
+        if (wings) for (const s of [1, -1]) { const beat = a.flap > 0.01 ? Math.sin(t * (a.k === 'pigeon' ? 26 : 34)) * 0.9 : 0, fold = (1 - a.flap) * 1.28; E.set(0, s * (1 - a.flap) * 0.95, s * (beat * a.flap - fold), 'ZYX'); A.compose(V.set(s * P.wing!.at[0], P.wing!.at[1], P.wing!.at[2]), Q.setFromEuler(E), s > 0 ? ONE : MIRROR); wings.setMatrixAt(w, B.multiplyMatrices(M, A)); if (a === marked) keep(wings, B); wings.setColorAt(w++, tone); }
       }
       for (const [m, c] of [[body, n], [legs, l], [wings, w]] as const) if (m) { m.count = c; m.visible = c > 0; if (c) { m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; } }
     }
@@ -56,16 +59,15 @@ export function makeBeasts(scene: THREE.Scene, walls: Walls, floor: (x: number, 
     list, drops, group,
     /** sounds to make since the last time this was read */
     get said() { return say.splice(0); },
-    /** the one in front of me, within reach */
-    near(x: number, y: number, z: number, ry: number) {
-      let best: Animal | null = null, bd = 9;
-      for (const a of list) { if (a.gone) continue; const dx = a.x - x, dz = a.z - z, c = Math.hypot(dx, dz), d = c - BEASTS[a.k].r; if (d > WILD.aim || Math.abs(a.y + a.up * 0.6 - y) > 1.5 || d >= bd) continue; if (c > 0.45 && (dx * Math.sin(ry) + dz * Math.cos(ry)) / c < 0.35) continue; best = a; bd = d; } return best;
-    },
+    /** the one a line goes round; its pieces as they were last drawn */
+    mark(a: Animal | null) { marked = a; }, shape,
+    /** can I reach it from here */
+    reach(a: Animal, x: number, y: number, z: number) { return !a.gone && Math.hypot(a.x - x, a.z - z) - BEASTS[a.k].r < WILD.aim && Math.abs(a.y + a.up * 0.6 - y) < 1.7; },
     /** a blow lands on it; true when that was the last one */
     hit(a: Animal, points: number, me: Me) {
       if (a.gone) return false; const b = BEASTS[a.k], d = Math.hypot(a.x - me.x, a.z - me.z) || 1, ux = (a.x - me.x) / d, uz = (a.z - me.z) / d; a.hp = Math.max(0, a.hp - points); a.red = 1; a.shown = 6; a.stun = 0.3; a.wind = 0; const k = 3.4 / (0.6 + b.r); a.kx = ux * k; a.kz = uz * k;
       chips.burst(a.x, a.y + b.r + 0.1, a.z, ux, uz, a.hp ? 5 : 14, b.hide); if (!a.hp) { a.gone = WILD.back; a.dying = 1; a.mad = false; a.fly = false; shed(a); say.push({ k: a.k, x: a.x, z: a.z, why: 'dead' }); return true; }
-      say.push({ k: a.k, x: a.x, z: a.z, why: 'hurt' }); if (me.fox) { /* does not know where it came from */ } else if (b.mad) a.mad = true; else { scared(a, me, b.gait === 'bird' ? 7 : 6, 4); a.fly = b.gait === 'bird'; a.len = Math.max(0.5, Math.hypot(a.tx - a.x, a.tz - a.z)); } return false;
+      say.push({ k: a.k, x: a.x, z: a.z, why: 'hurt' }); if (b.mad) a.mad = true; else { scared(a, me, b.gait === 'bird' ? 7 : 6, 4); a.fly = b.gait === 'bird'; a.len = Math.max(0.5, Math.hypot(a.tx - a.x, a.tz - a.z)); } return false;
     },
     /** nearest living one of these kinds, for the guide */
     closest(x: number, z: number, ok: (k: Species) => boolean) { return list.reduce<Animal | null>((b, a) => (a.gone || !ok(a.k) || (b && Math.hypot(a.x - x, a.z - z) >= Math.hypot(b.x - x, b.z - z)) ? b : a), null); },
@@ -75,7 +77,7 @@ export function makeBeasts(scene: THREE.Scene, walls: Walls, floor: (x: number, 
         if (a.gone) { if (a.dying > 0) a.dying -= dt; a.up = Math.max(0, a.up - dt * 4); a.gone -= dt; if (a.gone <= 0) { const p = spot(a.k, a.hx, a.hz, a.home), q = p ?? [a.hx, a.hz]; if (Math.hypot(q[0] - me.x, q[1] - me.z) < 7) { a.gone = 2; continue; } Object.assign(a, { x: q[0], z: q[1], tx: q[0], tz: q[1], gone: 0, hp: b.hp, mad: false, scare: 0, stun: 0, wind: 0, tilt: 0, red: 0, shown: 0, up: 0, dying: 0, wait: 1 }); a.y = level(a.k, a.x, a.z); } continue; }
         const dx = me.x - a.x, dz = me.z - a.z, near = Math.hypot(dx, dz); if (near > WILD.far) continue; a.going = false; a.tilt *= Math.exp(-8 * dt);
         if (Math.abs(a.kx) + Math.abs(a.kz) > 0.05) { const x = a.x + a.kx * dt, z = a.z + a.kz * dt; if (fits(a.k, x, z)) { a.x = x; a.z = z; } const q = Math.exp(-7 * dt); a.kx *= q; a.kz *= q; }
-        if (a.scare > 0) a.scare -= dt; if (a.rest > 0) a.rest -= dt; const calm = !!me.safe || !!me.fox;
+        if (a.scare > 0) a.scare -= dt; if (a.rest > 0) a.rest -= dt; const calm = !!me.safe;
         if (!calm && !a.mad && b.mad?.near && near < b.mad.near && Math.hypot(me.x - a.hx, me.z - a.hz) < WILD.leash) { a.mad = true; say.push({ k: a.k, x: a.x, z: a.z, why: 'mad' }); }
         if (a.mad && (calm || near > 16 || Math.hypot(a.x - a.hx, a.z - a.hz) > WILD.leash)) { a.mad = false; a.wind = 0; a.tx = a.hx; a.tz = a.hz; a.wait = 0; }
         if (!a.mad && a.hp < b.hp && a.shown <= 0) a.hp = Math.min(b.hp, a.hp + b.hp * 0.15 * dt);

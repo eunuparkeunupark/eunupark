@@ -92,7 +92,7 @@ const HX = 24, HY = 15, CX = 3, CY = 1.875, REST = 2500; // ms between two drawi
 export function makeShade(renderer: THREE.WebGLRenderer, scene: THREE.Scene, sun: THREE.DirectionalLight, wide: THREE.DirectionalLight, still: THREE.Object3D) {
   const sm = renderer.shadowMap as any, gl = renderer.getContext() as WebGL2RenderingContext, sh = sun.shadow, draw = sm.render, clear = renderer.clear;
   const Z = sun.position.clone().sub(sun.target.position), far = Z.length(), X = new THREE.Vector3(0, 1, 0).cross(Z.normalize()).normalize(), Y = Z.clone().cross(X), p = new THREE.Vector3();
-  Object.assign(wide.shadow.camera, { left: -78, right: 78, top: 42, bottom: -42, near: 1, far: 260 }); wide.target.position.set(0, 0, -11); wide.position.copy(wide.target.position).addScaledVector(Z, 130);
+  Object.assign(wide.shadow.camera, { left: -94, right: 94, top: 52, bottom: -52, near: 1, far: 330 }); wide.target.position.set(0, 0, -2); wide.position.copy(wide.target.position).addScaledVector(Z, 165);
   const fbo = (t: THREE.WebGLRenderTarget) => (renderer.properties.get(t) as any).__webglFramebuffer as WebGLFramebuffer;
   let kept: THREE.WebGLRenderTarget | null = null, live: THREE.WebGLRenderTarget | null = null, stale = true, old = true, drawnAt = -1e9, u = NaN, v = NaN, redrawn = 0, level = -1, k = 0;
   sm.render = (lights: THREE.Light[], root: THREE.Scene, cam: THREE.Camera) => {

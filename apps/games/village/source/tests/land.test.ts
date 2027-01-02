@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HOUSES, MILL, PATHS, POND, VOID, Walls, canStand, edge, faceSquare, floor, ground, pathDist } from '../src/low/land';
+import { HOUSES, MILL, PATHS, LAKE, POND, VOID, Walls, canStand, edge, faceSquare, floor, ground, pathDist } from '../src/low/land';
 import * as THREE from 'three';
 import { HAIR, drawHair } from '../../../../world/js/low/hair.js';
 import { Lump } from '../../../../world/js/low/kit.js';
@@ -16,8 +16,8 @@ describe('the island', () => {
     }
   });
   it('the pond stops you; past the edge there is nothing', () => {
-    expect(canStand(POND.x, POND.z)).toBe(false);
-    for (let a = 0; a < 6.3; a += 0.05) { const R = 1 / edge(Math.cos(a), Math.sin(a)); expect(R).toBeGreaterThan(48); expect(floor(Math.cos(a) * (R + 0.5), Math.sin(a) * (R + 0.5))).toBe(VOID); expect(floor(Math.cos(a) * (R - 0.5), Math.sin(a) * (R - 0.5))).toBeGreaterThan(0); }
+    for (const w of [POND, LAKE]) { expect(canStand(w.x, w.z)).toBe(false); expect(edge(w.x + w.r, w.z)).toBeLessThan(0.9); expect(canStand(w.x + w.r + 0.5, w.z)).toBe(true); }
+    for (let a = 0; a < 6.3; a += 0.05) { const R = 1 / edge(Math.cos(a), Math.sin(a)); expect(R).toBeGreaterThan(72); expect(floor(Math.cos(a) * (R + 0.5), Math.sin(a) * (R + 0.5))).toBe(VOID); expect(floor(Math.cos(a) * (R - 0.5), Math.sin(a) * (R - 0.5))).toBeGreaterThan(0); }
   });
   it('houses stand on level, dry ground and do not overlap', () => {
     for (const h of HOUSES) {

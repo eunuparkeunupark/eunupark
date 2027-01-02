@@ -4,13 +4,15 @@ import * as THREE from 'three';
 import { BROW, IRISES, SKINS } from '../../../../../world/js/low/face.js';
 import { FACE0, cleanFace, openFace } from '../../../../../world/js/low/facelook.js';
 import { HAIR } from '../../../../../world/js/low/hair.js';
-import { K, handAt, shapes } from '../../../../../world/js/low/folk.js';
+import { K, shapes } from '../../../../../world/js/low/folk.js';
 import { Lump as WLump } from '../../../../../world/js/low/kit.js';
 import { patch, shade } from '../../../../../world/js/low/wear.js';
 import { FLAT, Lump } from './kit';
 import { hand } from './hands';
 import { makeArmor, type Armor } from './armor';
-import { wearOf } from './species';
+import { levelOf, wearOf } from './species';
+import { HIP, LEG, slim } from './slim';
+import { forearm, leg, sleeve, trunk as shirt } from './body';
 import { GRIPS, kindOf, toolMesh } from './tools';
 import { SWING, aimed, blowIn, play, rest, swingOf, toolPose, type Hold, type Rig } from '../play/moves';
 
@@ -56,6 +58,8 @@ export interface Person {
   tool(n: number): void;
   /** the leather armour over the shirt: 0 none, or a number from species.ts */
   armor(n: number): void;
+  /** in the water, out of my depth */
+  swim(on: boolean): void;
   dispose(): void;
 }
 
@@ -64,10 +68,10 @@ const SIZE = 1.06, PALM = 0.034, CARRY = aimed([0, 0, 0], [-0.3, 0.86, 0.4], [-0
 /** an apron: a bib, a skirt and the string round the waist */
 function apron(color: string) {
   const L = new WLump(4), d = shade(color, 0.86), o = 0.056; patch(L, -1.15, 1.15, 0.13, 0.44, o + 0.01, color, { cols: 6, rows: 2, base: 0 }); patch(L, 0, Math.PI * 2, 0.425, 0.465, o + 0.016, d, { cols: 16, base: 0 }); patch(L, -0.5, 0.5, 0.27, 0.36, o + 0.018, d, { cols: 2 });
-  patch(L, -0.72, 0.72, 0.46, 0.665, o - 0.006, color, { cols: 4, base: 0 }); for (const s of [-1, 1]) patch(L, s * 0.62 - 0.09, s * 0.62 + 0.09, 0.66, 0.83, o - 0.008, d, { rows: 2, base: 0 }); return L.geometry(K);
+  patch(L, -0.72, 0.72, 0.46, 0.665, o - 0.006, color, { cols: 4, base: 0 }); for (const s of [-1, 1]) patch(L, s * 0.62 - 0.09, s * 0.62 + 0.09, 0.66, 0.83, o - 0.008, d, { rows: 2, base: 0 }); return slim(L.geometry(K), K);
 }
-/** the head is a little smaller than EP World's; its chin stays where it sat on the body */
-const HEAD_K = 0.92, HEAD_AT = 1.172 - 0.42 * (1 - HEAD_K);
+/** the head is a good deal smaller than EP World's; its chin stays where it sat on the body */
+const HEAD_K = 0.736, HEAD_AT = 1.172 - 0.42 * (1 - HEAD_K);
 export function makePerson(look: Look, more: { bd?: number; hc?: string; apron?: string; /** rubber gloves, in this colour */ glove?: string; ew?: string } = {}): Person {
   const root = new THREE.Group(), all = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group(), feet: THREE.Group[] = [], arms: THREE.Group[] = [];
   root.add(all); all.add(body); body.add(head); head.position.y = HEAD_AT; head.scale.setScalar(HEAD_K);
@@ -75,16 +79,16 @@ export function makePerson(look: Look, more: { bd?: number; hc?: string; apron?:
   const part = (p: THREE.Object3D, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(undefined, FLAT); m.scale.setScalar(1 / K); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; p.add(m); return m; };
   const skull = part(head), gaze = part(head), hair = part(head), lids = [0, 1].map(() => part(head)), brows = [-1, 1].map((s) => part(head, s * BROW[0], BROW[1], BROW[2])), mouth = new Lump(3).ico(1, 1, '#3b1719', { tint: 0 }).mesh(false, false);
   mouth.visible = false; head.add(mouth);
-  const trunk = part(body), limbs: THREE.Mesh[][] = [], hands: THREE.Mesh[] = [], shoes: THREE.Mesh[] = [], far: THREE.Vector3[] = [];
+  const solid = () => { const m = new THREE.Mesh(undefined, FLAT); m.castShadow = m.receiveShadow = true; return m; }, trunk = solid(), limbs: THREE.Mesh[][] = [], hands: THREE.Mesh[] = [], shoes: THREE.Mesh[] = [], far: THREE.Vector3[] = [];
   /** the tool and the fists that hold it, round the body: the arms reach for them */
-  const kit = new THREE.Group(), solid = () => { const m = new THREE.Mesh(undefined, FLAT); m.castShadow = m.receiveShadow = true; return m; }, fists = [solid(), solid()]; kit.add(...fists); body.add(kit);
+  const kit = new THREE.Group(), fists = [solid(), solid()]; trunk.geometry = shirt(); body.add(trunk); kit.add(...fists); body.add(kit);
   for (const s of [-1, 1]) {
-    const foot = new THREE.Group(); foot.position.set(s * 0.17, 0.34, 0); all.add(foot); feet.push(foot); shoes.push(part(foot, 0, 0.066 - 0.34, 0.08));
-    const a = new THREE.Group(), h = new THREE.Vector3(...(handAt(s).map((v: number) => v / K) as [number, number, number])), q = new THREE.Quaternion().setFromUnitVectors(DOWN, h.clone().normalize()); a.position.set(s * 0.18, 0.72, 0); body.add(a); arms.push(a); far.push(h);
-    limbs.push([part(a), part(a)]); for (const m of limbs[limbs.length - 1]) m.quaternion.copy(q); const m = solid(); m.position.copy(h); a.add(m); hands.push(m);
+    const foot = new THREE.Group(); foot.position.set(s * HIP, LEG, 0); all.add(foot); feet.push(foot); const shoe = part(foot, 0, 0.058 - LEG, 0.052), l = solid(); shoe.scale.multiplyScalar(0.84); shoes.push(shoe); l.geometry = leg(); foot.add(l);
+    const a = new THREE.Group(), h = new THREE.Vector3(s * 0.058, -0.354, 0.046), q = new THREE.Quaternion().setFromUnitVectors(DOWN, h.clone().normalize()); a.position.set(s * 0.204, 0.716, 0); body.add(a); arms.push(a); far.push(h);
+    limbs.push([solid(), solid()]); for (const m of limbs[limbs.length - 1]) { m.quaternion.copy(q); a.add(m); } const m = solid(); m.position.copy(h); a.add(m); hands.push(m);
   }
   const LEN = far[0].length(), along = far.map((v) => v.clone().normalize()), D = new THREE.Vector3(), T = new THREE.Vector3(), Qi = new THREE.Quaternion();
-  const stretch = (i: number, k: number) => { for (const m of limbs[i]) m.scale.y = k / K; hands[i].position.copy(far[i]).multiplyScalar(k); };
+  const stretch = (i: number, k: number) => { for (const m of limbs[i]) m.scale.y = k; hands[i].position.copy(far[i]).multiplyScalar(k); };
   /** fist i shut round the handle at height y of it, and its arm turned, and made a little longer or shorter, to get there */
   const reach = (i: number, y: number) => {
     const f = fists[i]; f.visible = true; hands[i].visible = false; f.position.set(0, y, 0); T.copy(f.position).applyQuaternion(kit.quaternion).add(kit.position); D.subVectors(T, arms[i].position); const l = D.length() || 1e-3; D.divideScalar(l);
@@ -98,25 +102,30 @@ export function makePerson(look: Look, more: { bd?: number; hc?: string; apron?:
   let held: THREE.Mesh | null = null, has = 0, wide = 1, coat: Armor | null = null, coatN = 0;
   const put = (m: THREE.Mesh, g: THREE.BufferGeometry | null) => { m.visible = !!g; if (g) m.geometry = g; };
   const set = (l: Look) => {
-    const g = shapes(worn(l, more)) as any; put(skull, g.head); put(gaze, g.eyes); put(hair, g.hair); put(trunk, g.body[0]); mouth.position.fromArray(g.mouth); wide = g.mouthW;
-    for (const i of [0, 1]) { put(lids[i], g.lid[i]); lids[i].position.y = g.lidY; lids[i].visible = false; put(brows[i], g.brow[i]); put(limbs[i][0], g.arm[i][0]); put(limbs[i][1], g.arm[i][1]); hands[i].geometry = hand(i ? 1 : -1, false, SKINS[l.skin], more.glove); fists[i].geometry = hand(i ? 1 : -1, true, SKINS[l.skin], more.glove); put(shoes[i], g.foot); }
+    const g = shapes(worn(l, more)) as any; put(skull, g.head); put(gaze, g.eyes); put(hair, g.hair); mouth.position.fromArray(g.mouth); wide = g.mouthW;
+    for (const i of [0, 1]) { put(lids[i], g.lid[i]); lids[i].position.y = g.lidY; lids[i].visible = false; put(brows[i], g.brow[i]); limbs[i][0].geometry = sleeve(i ? 1 : -1); limbs[i][1].geometry = forearm(SKINS[l.skin], LEN); hands[i].geometry = hand(i ? 1 : -1, false, SKINS[l.skin], more.glove); fists[i].geometry = hand(i ? 1 : -1, true, SKINS[l.skin], more.glove); put(shoes[i], g.foot); }
   };
   set(look); if (more.apron) part(body).geometry = apron(more.apron);
   /** something gathered lies on the open hand */
   const offer = () => { T.copy(far[0]).applyQuaternion(arms[0].quaternion).add(arms[0].position); kit.position.set(T.x, T.y + 0.15, T.z + 0.03); kit.quaternion.identity(); };
-  let acting = false, phase = 0, swing = 0, said = 0, at: Hold | null = null;
+  let acting = false, wet = false, dip = 0, phase = 0, swing = 0, said = 0, at: Hold | null = null;
   return {
     root, head, set, feetY: 0,
     pose(t, speed, air, dt, act = null, since = 0) {
       const blow = blowIn(act), tool = kindOf(has); if (blow) since %= swingOf(act); // someone who keeps at it is seen to strike again and again
-      head.visible = trunk.visible = true; if (coat) { coat.root.visible = true; coat.beat(t, air, dt); } acting = !!act; rest(rig); fists[0].visible = fists[1].visible = false; hands[0].visible = hands[1].visible = true; stretch(0, 1); stretch(1, 1); at = null;
-      if (act) { swing = 0; play(rig, act, since); if (blow?.kind && tool) { at = toolPose(blow.kind, (since * SWING) / swingOf(act)); grasp(at, true); } else if (blow) for (const i of [0, 1]) { hands[i].visible = false; fists[i].visible = true; kit.position.set(0, 0, 0); kit.quaternion.identity(); fists[i].position.copy(far[i]).applyQuaternion(arms[i].quaternion).add(arms[i].position); fists[i].quaternion.setFromUnitVectors(FRONT, D.copy(along[i]).applyQuaternion(arms[i].quaternion)); } return; }
+      head.visible = trunk.visible = true; if (coat) { coat.root.visible = true; coat.beat(t, air, dt); } acting = !!act; kit.visible = true; rest(rig); fists[0].visible = fists[1].visible = false; hands[0].visible = hands[1].visible = true; stretch(0, 1); stretch(1, 1); at = null;
+      if (act) { swing = 0; play(rig, act, since); if (blow?.kind && tool) { at = toolPose(blow.kind, (since * SWING) / swingOf(act)); grasp(at, blow.kind !== 'sword'); } else if (blow) for (const i of [0, 1]) { hands[i].visible = false; fists[i].visible = true; kit.position.set(0, 0, 0); kit.quaternion.identity(); fists[i].position.copy(far[i]).applyQuaternion(arms[i].quaternion).add(arms[i].position); fists[i].quaternion.setFromUnitVectors(FRONT, D.copy(along[i]).applyQuaternion(arms[i].quaternion)); } return; }
       const k = Math.min(1, speed / 4.5); swing += (k - swing) * (1 - Math.exp(-12 * dt)); phase += dt * (5 + speed * 1.3);
       const s = Math.sin(phase) * swing;
       if (air) { feet[0].rotation.x = -0.45; feet[1].rotation.x = 0.4; arms[0].rotation.set(-0.3, 0, -1.9); arms[1].rotation.set(-0.3, 0, 1.9); }
       else {
-        feet[0].rotation.x = -s * 0.75; feet[1].rotation.x = s * 0.75; const calm = Math.sin(t * 1.9) * 0.05 * (1 - swing);
+        feet[0].rotation.x = -s * 0.68; feet[1].rotation.x = s * 0.68; const calm = Math.sin(t * 1.9) * 0.05 * (1 - swing);
         arms[0].rotation.set(s * 0.95, 0, -calm); arms[1].rotation.set(-s * 0.95, 0, calm);
+      }
+      dip += ((wet ? 1 : 0) - dip) * (1 - Math.exp(-9 * dt)); if (dip > 0.02 && !air) { // swimming: flat on the water when I move, upright and paddling when I do not
+        const go = dip * swing, tread = dip * (1 - swing), w = phase * 0.62; all.rotation.x = 1.28 * go; all.position.set(0, 0.5 * go + 0.1 * tread + Math.sin(t * 2.2) * 0.04 * dip, -0.85 * go); head.rotation.x = -0.95 * go; kit.visible = false;
+        for (const i of [0, 1]) { const a = (w + i * Math.PI) % (Math.PI * 2); arms[i].rotation.set(-a * go - (0.55 + Math.sin(t * 3 + i * Math.PI) * 0.35) * tread, 0, (i ? 1 : -1) * (0.12 * go + 0.95 * tread)); feet[i].rotation.x = Math.sin(t * (4 + swing * 9) + i * Math.PI) * (0.4 * tread + 0.38 * go); }
+        body.position.y = 0; body.rotation.set(0, Math.sin(w) * 0.22 * go, 0); return;
       }
       if (tool) { arms[0].rotation.set(-0.66 + s * 0.22, 0, -0.27 - Math.sin(t * 1.9) * 0.02); carry(); } else if (held) { arms[0].rotation.set(-1.12 + s * 0.12, 0, 0.12); offer(); }
       body.position.y = Math.abs(Math.cos(phase)) * 0.05 * swing + Math.sin(t * 1.9) * 0.008 * (1 - swing);
@@ -135,7 +144,8 @@ export function makePerson(look: Look, more: { bd?: number; hc?: string; apron?:
       head.scale.setScalar(HEAD_K * (1 + said * 0.14)); mouth.visible = said > 0.06; mouth.scale.set((0.052 - said * 0.012) * wide, 0.008 + said * 0.036, 0.024);
     },
     tool(n) { if (n === has) return; has = n; held?.removeFromParent(); held = n ? toolMesh(n) : null; if (held) { held.scale.setScalar(kindOf(n) ? SIZE : 0.95); kit.add(held); } },
-    armor(n) { if (n === coatN) return; coatN = n; coat?.root.removeFromParent(); const k = wearOf(n); coat = k && makeArmor(k); if (coat) body.add(coat.root); },
+    armor(n) { if (n === coatN) return; coatN = n; coat?.root.removeFromParent(); const k = wearOf(n); coat = k && makeArmor(k, levelOf(n)); if (coat) body.add(coat.root); },
+    swim(on) { wet = on; },
     dispose() { root.removeFromParent(); },
   };
 }

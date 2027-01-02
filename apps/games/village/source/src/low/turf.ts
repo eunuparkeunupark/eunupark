@@ -2,7 +2,7 @@
 // Only for you, like the veins; it has grown back after a while, once you are away from it.
 import * as THREE from 'three';
 import { FLAT, clamp, pluck, rng } from './kit';
-import { HOUSES, MINE, PLAZA, POND, edge, ground, pathDist, type Walls } from './land';
+import { HOUSES, MINE, PLAZA, edge, ground, pathDist, shore, type Walls } from './land';
 import { makeChips } from './chips';
 
 /** strokes of the wooden shovel for the grass and for each layer of earth, layers of earth, how deep one goes, seconds until it has grown back */
@@ -25,7 +25,7 @@ export function makeTurf(scene: THREE.Object3D, still: THREE.Object3D, G: Grid, 
   /** grass with nothing on it: not a path, the square, a yard, the shore, the cliff or the mountain */
   const soft = (i: number, j: number) => {
     const c = corners(i, j), tri = G.tri[j * n + i]; if (tri < 0 || c.some((p) => !p || edge(p.x, p.z) > 0.975)) return false; const x = c.reduce((s, p) => s + p!.x, 0) / 4, z = c.reduce((s, p) => s + p!.z, 0) / 4, ys = c.map((p) => p!.y);
-    if (Math.max(...ys) - Math.min(...ys) > 0.8 || Math.hypot(x, z) < PLAZA + 1.3 || pathDist(x, z) < 1.9 || Math.hypot(x - POND.x, z - POND.z) < POND.r + 1.6 || Math.hypot(x - MINE.x, z - MINE.z) < MINE.r + 1.8 || HOUSES.some((h) => Math.hypot(x - h.x, z - h.z) < h.r - 0.2)) return false;
+    if (Math.max(...ys) - Math.min(...ys) > 0.8 || Math.hypot(x, z) < PLAZA + 1.3 || pathDist(x, z) < 1.9 || shore(x, z) < 1.6 || Math.hypot(x - MINE.x, z - MINE.z) < MINE.r + 1.8 || HOUSES.some((h) => Math.hypot(x - h.x, z - h.z) < h.r - 0.2)) return false;
     return walls.near(x, z).every((s) => ('r' in s ? Math.hypot(x - s.x, z - s.z) > s.r + 0.75 : Math.hypot(Math.max(0, Math.abs((x - s.x) * Math.cos(s.ry) - (z - s.z) * Math.sin(s.ry)) - s.w / 2), Math.max(0, Math.abs((x - s.x) * Math.sin(s.ry) + (z - s.z) * Math.cos(s.ry)) - s.d / 2)) > 0.75));
   };
   const plot = (x: number, z: number) => {

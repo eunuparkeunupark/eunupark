@@ -37,8 +37,8 @@ export function makeFarm(scene: THREE.Object3D, still: THREE.Object3D) {
   return {
     beds, gate: { x: h.x + (h.d / 2) * sn, z: h.z + (h.d / 2) * cs },
     get changed() { const v = changed; changed = false; return v; },
-    /** the bed in front of me that there is something to do in: ripe or bare */
-    near(x: number, z: number, face: number) { const ax = x + Math.sin(face) * 0.75, az = z + Math.cos(face) * 0.75; let best: Bed | null = null, bd = 0.95; for (const b of beds) { if (b.grown > 0 && b.grown < 1) continue; const d = Math.hypot(b.x - ax, b.z - az); if (d < bd) { bd = d; best = b; } } return best; },
+    /** its earth and what stands on it */
+    shape(b: Bed) { const i = b.row * FARM.cols + b.n, a = new THREE.Matrix4(), p = new THREE.Matrix4(); earth.getMatrixAt(i, a); plants[b.row].getMatrixAt(b.n, p); return [{ g: earth.geometry, m: a }, ...(b.grown ? [{ g: plants[b.row].geometry, m: p }] : [])]; },
     /** one stroke; the crop, if that lifted it */
     hit(b: Bed, power: number, from: { x: number; z: number }): Thing | null {
       if (b.grown > 0 && b.grown < 1) return null; const d = Math.hypot(from.x - b.x, from.z - b.z) || 1, ripe = b.grown === 1; b.left -= power; const done = b.left <= 0;

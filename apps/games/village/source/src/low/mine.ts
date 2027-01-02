@@ -88,8 +88,6 @@ export function buildMine(L: Lump, walls: Walls) {
   let clock = 0;
   return {
     group, veins,
-    /** the vein within reach: the nearest one roughly ahead */
-    near(x: number, z: number, ry: number) { let best: (typeof veins)[number] | null = null, bd = 1e9; for (const v of veins) { if (v.back) continue; const dx = v.x - x, dz = v.z - z, d = Math.hypot(dx, dz), gap = d - v.r; if (gap > 1.35) continue; const k = gap + (1 - (dx * Math.sin(ry) + dz * Math.cos(ry)) / (d || 1)) * 0.9; if (k < bd) { bd = k; best = v; } } return bd < 2.3 ? best : null; },
     /** one blow of `power`; true when the vein breaks */
     hit(v: (typeof veins)[number], power: number, from: { x: number; z: number }) { if (v.back) return false; v.left -= power; v.shake = 1; const done = v.left <= 0; burst(v, done ? 16 : 6, from); if (done) { v.back = clock + ORES[v.kind].back; (v.solid as { r: number }).r = -9; v.m.visible = false; } return done; },
     update(t: number, dt: number) {

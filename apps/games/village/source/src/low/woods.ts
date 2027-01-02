@@ -8,7 +8,7 @@ import { WOOD } from './parts';
 import type { Thing } from './tools';
 
 /** blows of the wooden axe to fell one, pieces of wood and leaves it gives, seconds until it has grown back */
-export const TREE = { hits: 7, n: 4, leaves: 3, back: 60 };
+export const TREE = { hits: 7, n: 5, leaves: 3, back: 60 };
 /** each sort by its number in village.ts: the colour of its crown, the leaves it drops and the fruit, if it bears any */
 export const SORTS: { leaf: string; drop: Thing; fruit?: Thing }[] = [
   { leaf: '#6fb04a', drop: 'leaf' }, { leaf: '#468f52', drop: 'needle' }, { leaf: '#a3cf52', drop: 'lime' }, { leaf: '#f0a33c', drop: 'amber' }, { leaf: '#f2a7bd', drop: 'petal', fruit: 'cherry' },
@@ -36,8 +36,8 @@ export function makeWoods(scene: THREE.Object3D, home: THREE.Object3D, lumps: Ma
     trees, meshes,
     /** did a tree start to move, or settle, since you last asked */
     get changed() { const c = changed; changed = false; return c; },
-    /** the standing tree within reach, roughly ahead */
-    near(x: number, z: number, ry: number) { let best: T | null = null, bd = 1e9; for (const t of trees) { if (t.back) continue; const dx = t.x - x, dz = t.z - z, d = Math.hypot(dx, dz), gap = d - t.r; if (gap > 1.3) continue; const k = gap + (1 - (dx * Math.sin(ry) + dz * Math.cos(ry)) / (d || 1)) * 0.9; if (k < bd) { bd = k; best = t; } } return bd < 2 ? best : null; },
+    /** what it is made of right now: its own mesh, or its part of the big one */
+    shape(t: T): { g: THREE.BufferGeometry; m: THREE.Matrix4; from?: number; count?: number }[] { if (t.m) { t.m.updateWorldMatrix(true, false); return [{ g: t.m.geometry, m: t.m.matrixWorld }]; } const m = meshes.get(t.cell)!; return [{ g: m.geometry, m: m.matrixWorld, from: t.from, count: t.to - t.from }]; },
     /** one blow of `power`; true when it comes down */
     hit(t: T, from: { x: number; z: number }, power = 1) {
       if (t.back) return false; if (!t.m) lift(t); changed = true; const d = Math.hypot(from.x - t.x, from.z - t.z) || 1; t.dx = (from.x - t.x) / d; t.dz = (from.z - t.z) / d; t.left -= power; t.shake = 1; const done = t.left <= 0;

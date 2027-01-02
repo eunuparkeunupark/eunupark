@@ -1,24 +1,24 @@
 // What a hand can hold: pickaxes, axes, shovels and hoes in four metals, and a piece of anything you have gathered.
 import * as THREE from 'three';
 import { Lump } from './kit';
-import { axe, hoe, pickaxe, shovel } from './smithy';
+import { axe, hoe, pickaxe, shovel, sword } from './smithy';
 import { BEASTS, SPECIES, hideOf, type Hide, type Species } from './species';
 
 /** head and handle of each tier: wood, copper, iron, gold */
 export const METAL = [['#c6a06b', '#85562f'], ['#d97a42', '#8a5f3b'], ['#a9b7c6', '#74492f'], ['#ffc42e', '#5c3a24']] as const;
 export const TIERS = METAL.length;
-/** the numbers travel to other people: 11..14 pickaxe, 21..24 axe, 31..34 shovel, 101..104 hoe, 41.. things, in this order (new ones at the end, 100 at most) */
+/** the numbers travel to other people: 11..14 pickaxe, 21..24 axe, 31..34 shovel, 101..104 hoe, 111..114 sword, 41.. things, in this order (new ones at the end, 100 at most) */
 export const THINGS = ['wood', 'stone', 'coal', 'copper', 'ore', 'gold', 'grass', 'dirt', 'silver', 'leaf', 'deep', 'lime', 'needle', 'petal', 'amber', 'maple', 'apple', 'cherry', 'orange', 'carrot', 'cabbage', 'wheat', 'pumpkin', 'strawberry', 'corn',
-  'cowhide', 'pighide', 'sheephide', 'rabbithide', 'chickenhide', 'duckhide', 'pigeonhide', 'froghide', 'crochide', 'foxhide', 'bearhide'] as const;
+  'cowhide', 'pighide', 'sheephide', 'rabbithide', 'chickenhide', 'duckhide', 'pigeonhide', 'froghide', 'crochide', 'foxhide', 'bearhide', 'wolfhide', 'turtlehide'] as const;
 export type Thing = (typeof THINGS)[number];
-export type Kind = 'pick' | 'axe' | 'shovel' | 'hoe';
-const KIND: Kind[] = ['pick', 'axe', 'shovel', 'hoe'], BASE = [10, 20, 30, 100];
+export type Kind = 'pick' | 'axe' | 'shovel' | 'hoe' | 'sword';
+const KIND: Kind[] = ['pick', 'axe', 'shovel', 'hoe', 'sword'], BASE = [10, 20, 30, 100, 110];
 export const code = (k: Kind | Thing, tier = 1) => { const i = KIND.indexOf(k as Kind); return i < 0 ? 41 + THINGS.indexOf(k as Thing) : BASE[i] + tier; };
 /** which tool a number is, or null for a thing (or nothing) */
 export const kindOf = (n: number): Kind | null => KIND[BASE.findIndex((b) => n > b && n <= b + TIERS)] ?? null;
 export const isCode = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && (!!kindOf(n) || (n > 40 && n <= 40 + THINGS.length));
 /** where the hands go on the handle, from the middle of the upper one: [lower hand, upper hand]. The business end is up (+y), the edge looks to +z */
-export const GRIPS: Record<Kind, [number, number]> = { pick: [-0.23, 0], axe: [-0.23, 0], shovel: [-0.3, 0], hoe: [-0.27, 0] };
+export const GRIPS: Record<Kind, [number, number]> = { pick: [-0.23, 0], axe: [-0.23, 0], shovel: [-0.3, 0], hoe: [-0.27, 0], sword: [-0.1, 0] };
 
 export const COLOR: Record<Thing, string> = { wood: '#a9713f', stone: '#b7b0a6', coal: '#2b2b31', copper: '#e08a4f', ore: '#8f9bab', gold: '#ffcf3a', grass: '#7cb850', dirt: '#8f6240', silver: '#dce7f8', leaf: '#6fb04a', deep: '#3f7f3c', lime: '#a3cf52', needle: '#468f52', petal: '#f2a7bd', amber: '#f0a33c', maple: '#d2492c', apple: '#d8392f', cherry: '#c2213f', orange: '#f58a1f', carrot: '#f0802f', cabbage: '#9fd67a', wheat: '#e5bd55', pumpkin: '#ef8a2c', strawberry: '#e0303a', corn: '#f6cf45', ...(Object.fromEntries(SPECIES.map((k) => [hideOf(k), BEASTS[k].hide[0]])) as Record<Hide, string>) };
 /** whose hide this is, or null */
@@ -57,7 +57,7 @@ export const thing = (L: Lump, k: Thing) => {
   return L;
 };
 
-const DRAW: Record<Kind, (L: Lump, c: string, wood: string) => void> = { pick: pickaxe, axe, shovel, hoe };
+const DRAW: Record<Kind, (L: Lump, c: string, wood: string) => void> = { pick: pickaxe, axe, shovel, hoe, sword };
 const made = new Map<number, THREE.BufferGeometry>();
 /** the mesh for a code; shapes are shared, never thrown away */
 export function toolMesh(n: number) {

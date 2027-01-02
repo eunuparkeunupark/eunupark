@@ -36,7 +36,7 @@ module.exports = (port) => {
   const enter = async (p, n) => { await p.fill('#lbName', n); await p.click('#lbGo'); await p.waitForFunction(() => village.mode === 'play'); };
   // 기다리다 멈췄을 때: CI 에서만 나는 실패도 까닭을 알 수 있게 그때의 상태와 마지막 입력을 같이 던진다
   const stuck = async (p, errors, what) => {
-    const s = await p.evaluate(() => { const v = village, q = v.turf.near(v.P.x, v.P.z, v.P.ry), u = document.getElementById('use'); return { P: v.P, goods: v.own.goods, bar: v.own.bar, on: v.own.on, act: v.act?.k, use: u.hidden ? null : u.textContent, plot: q && [q.i, q.j, q.left, q.gone], lock: !!document.pointerLockElement, focus: document.hasFocus(), now: Math.round(performance.now()), input: window.__input }; }).catch((x) => x.message);
+    const s = await p.evaluate(() => { const v = village, q = v.turf.near(v.P.x, v.P.z, v.P.ry); return { P: v.P, goods: v.own.goods, bar: v.own.bar, on: v.own.on, act: v.act?.k, at: [v.at, v.what, v.can], view: v.view, plot: q && [q.i, q.j, q.left, q.gone], lock: !!document.pointerLockElement, focus: document.hasFocus(), now: Math.round(performance.now()), input: window.__input }; }).catch((x) => x.message);
     throw new Error(`멈춤: ${what} ${JSON.stringify({ s, errors })}`);
   };
   return { base, setup, launch, ready, enter, stuck };

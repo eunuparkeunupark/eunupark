@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { clamp } from '../low/kit';
 import { makePerson, openLook, type Person } from '../low/person';
-import { maxLife, wearOf } from '../low/species';
+import { swims } from '../low/land';
+import { levelOf, powersOf, wearOf } from '../low/species';
 import { hearK } from '../net/net.js';
 import { toolIn } from './moves';
 import { prefs } from './prefs';
@@ -44,11 +45,11 @@ export function makePeople(scene: THREE.Scene, layer: HTMLElement) {
         const go = Math.hypot(o.x - px, o.z - pz) / Math.max(dt, 1e-3); o.speed += (Math.min(go, 8) - o.speed) * (1 - Math.exp(-10 * dt));
         if (r.act !== o.act) { o.act = r.act; o.began = t - (r.since || 0); o.clap = 0; }
         const d = Math.hypot(o.x - me.x, o.z - me.z); o.p.root.visible = d < 90; o.p.root.position.set(o.x, o.y, o.z); o.p.root.rotation.y = o.ry;
-        o.p.pose(t, r.act ? 0 : o.speed < 0.25 ? 0 : o.speed, r.air, dt, o.act, t - o.began); o.p.blink(t + uid.charCodeAt(uid.length - 1) * 0.37); const loud = Math.max(r.lvl || 0, r.heard || 0); o.p.talk(loud, dt);
+        o.p.swim(!r.air && swims(o.x, o.y, o.z)); o.p.pose(t, r.act ? 0 : o.speed < 0.25 ? 0 : o.speed, r.air, dt, o.act, t - o.began); o.p.blink(t + uid.charCodeAt(uid.length - 1) * 0.37); const loud = Math.max(r.lvl || 0, r.heard || 0); o.p.talk(loud, dt);
         o.held = toolIn(o.act) || (o.act ? 0 : r.hd || 0); o.p.tool(o.held); // what they hold, or are working with
-        if (o.speed > 1 && !r.air && !o.act) { o.step += o.speed * dt; if (o.step > 1.5) { o.step = 0; sound.step(1 - hearK(d) * 0.7); } } if (o.act === 'clap') { const n = Math.floor((t - o.began) / 0.26); if (n !== o.clap) { o.clap = n; sound.clap(1 - hearK(d)); } }
+        if (o.speed > 1 && !r.air && !o.act && !swims(o.x, o.y, o.z)) { o.step += o.speed * dt; if (o.step > 1.5) { o.step = 0; sound.step(1 - hearK(d) * 0.7); } } if (o.act === 'clap') { const n = Math.floor((t - o.began) / 0.26); if (n !== o.clap) { o.clap = n; sound.clap(1 - hearK(d)); } }
         if (o.tag.textContent !== (r.name || '…')) o.tag.textContent = r.name || '…'; o.tag.classList.toggle('loud', loud > 0.12);
-        o.p.armor(r.ar || 0); if (r.hp != null && !o.hp) layer.append((o.hp = hpBar())); const at = spot(cam, o.x, o.y + (o.act === 'lie' ? 1.1 : 1.78), o.z, 32), life = r.hp != null; if (o.hp) { if (life) paintHp(o.hp, r.hp, maxLife(wearOf(r.ar || 0))); pin(o.hp, life ? at : null); }
+        o.p.armor(r.ar || 0); if (r.hp != null && !o.hp) layer.append((o.hp = hpBar())); const at = spot(cam, o.x, o.y + (o.act === 'lie' ? 1.1 : 1.66), o.z, 32), life = r.hp != null; if (o.hp) { if (life) paintHp(o.hp, r.hp, powersOf(wearOf(r.ar || 0), levelOf(r.ar || 0)).life); pin(o.hp, life ? at : null); }
         pin(o.tag, prefs.tags ? at : null, life ? 19 : 0);
       }
     },

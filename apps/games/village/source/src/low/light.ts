@@ -43,7 +43,7 @@ const PARS = 'tonemapping_pars_fragment', PLAIN = 'vec3 CustomToneMapping( vec3 
 if (THREE.ShaderChunk[PARS].includes(PLAIN)) THREE.ShaderChunk[PARS] = THREE.ShaderChunk[PARS].replace(PLAIN, GRADE);
 
 // ---------- corners ----------
-const CELL = 0.5, X0 = -72, Y0 = -3, Z0 = -96, NX = 288, NY = 52, NZ = 320;
+const CELL = 0.5, X0 = -88, Y0 = -3, Z0 = -92, NX = 352, NY = 52, NZ = 356;
 /** marks where things are, then darkens every corner of a mesh by how much stands close around it */
 export function makeCorners() {
   const full = new Uint8Array(NX * NY * NZ), A = new THREE.Vector3(), B = A.clone(), C = A.clone();

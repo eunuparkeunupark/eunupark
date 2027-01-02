@@ -16,19 +16,19 @@
 }
 body, body * { border-radius: 0 !important; }
 
-:where(.w-icon-btn, .w-btn, .w-menu, #purse, #got > div, #use, #sit, #jump, #tag, .tag, .bub, #note, .msg, .lb-name, .lb-btn, .lk-back, .lk-card, .lk-chip, .wh-t, .bar5 button) { --bg: #fff; --fx: var(--fl); --cut: var(--bar1); isolation: isolate; background: none !important; border: 0 !important; box-shadow: none !important; filter: var(--edge); }
-:where(.w-icon-btn, .w-btn, .w-menu, #purse, #got > div, #use, #sit, #jump, #tag, .tag, .bub, #note, .msg, .lb-name, .lb-btn, .lk-back, .lk-card, .lk-chip, .wh-t, .bar5 button)::after { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--fx), var(--bg); clip-path: var(--cut); pointer-events: none; }
+:where(.w-icon-btn, .w-btn, .w-menu, #purse, #got > div, #use, #sit, #jump, #tag, .tag, .bub, #note, .msg, #worn, .find, .lb-name, .lb-btn, .lk-back, .lk-card, .lk-chip, .wh-t, .bar5 button) { --bg: #fff; --fx: var(--fl); --cut: var(--bar1); isolation: isolate; background: none !important; border: 0 !important; box-shadow: none !important; filter: var(--edge); }
+:where(.w-icon-btn, .w-btn, .w-menu, #purse, #got > div, #use, #sit, #jump, #tag, .tag, .bub, #note, .msg, #worn, .find, .lb-name, .lb-btn, .lk-back, .lk-card, .lk-chip, .wh-t, .bar5 button)::after { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--fx), var(--bg); clip-path: var(--cut); pointer-events: none; }
 :is(.w-btn, .lb-btn, .lk-back, .lk-card, .lk-chip, #purse, #got > div, .msg) { position: relative; }
 :is(.w-primary, .lb-btn.go, #use, #note, .w-icon-btn.on, .tag.loud, #tag.loud) { --bg: #16181d; --fx: var(--fd); color: #fff; }
 :is(.w-primary, .lb-btn.go, #use, #note, .w-icon-btn.on) { filter: drop-shadow(0 3px 0 #000) drop-shadow(0 4px 4px #1e222a44); }
 /* pressed: down onto its own edge */
-:is(.w-icon-btn, .w-btn, #purse, #use, #sit, #jump, .lb-btn, .lk-back, .lk-card, .lk-chip):active:not(:disabled) { translate: 0 2px; filter: drop-shadow(0 1px 0 #59606c); } #use:active { translate: -50% 2px; }
+:is(.w-icon-btn, .w-btn, #purse, #use, #sit, #jump, .lb-btn, .lk-back, .lk-card, .lk-chip):active:not(:disabled) { translate: 0 2px; filter: drop-shadow(0 1px 0 #59606c); }
 @media (hover: hover) { :is(.w-icon-btn, .w-btn, #purse, .lb-btn:not(.go), .lk-back, .lk-card):not(.w-primary, .on, :disabled):hover { --bg: #fff3c9; } }
 :is(button, a, .lb-name):is(:focus-visible, :focus-within:has(input)) { outline: 0; filter: drop-shadow(0 0 1px #16181d) drop-shadow(0 0 2px #16181d); }
 
 :is(.w-icon-btn, #sit, #jump, .lk-back) { --cut: var(--cut1); } .w-icon-btn:nth-child(3n + 2), #jump { --cut: var(--cut2); } .w-icon-btn:nth-child(3n) { --cut: var(--cut3); }
 .w-icon-btn { width: 38px; height: 38px; } .w-avatar { width: 38px; height: 38px; clip-path: var(--cut2); box-shadow: none !important; background: var(--fl), #fff; }
-:is(.w-btn, #got > div:nth-child(even), .lb-btn.go, .msg:nth-child(even), .bub, #use) { --cut: var(--bar2); } :is(.w-menu, .wh-t) { --cut: var(--tile); --fx: var(--fs); }
+:is(.w-btn, #got > div:nth-child(even), .lb-btn.go, .msg:nth-child(even), .bub) { --cut: var(--bar2); } :is(.w-menu, .wh-t) { --cut: var(--tile); --fx: var(--fs); }
 .w-btn:disabled { filter: none; } .tag, #tag, .msg { --fx: var(--fs); filter: drop-shadow(0 2px 0 #59606c99); } .lb-name { --fx: var(--fs); }
 .lk-card { --bg: #f2f2ef; --cut: var(--tile); --fx: var(--fs); filter: none; } .lk-card.on::before, .lk-chip.on::before { content: ''; position: absolute; inset: -4px; z-index: -2; background: #16181d; clip-path: var(--cut); } .lk-card:nth-child(even) { --cut: var(--bar2); }
 .lk-chip { --bg: var(--c); --cut: var(--cut1); --fx: conic-gradient(from 14deg at 41% 44%, #ffffff00 0 17%, #0000001c 0 34%, #00000038 0 49%, #0000001f 0 63%, #ffffff1a 0 80%, #ffffff47 0); width: 46px; height: 46px; } .lk-chip:nth-child(even) { --cut: var(--cut3); } .lk-chip.on::before { inset: -5px; }
@@ -56,9 +56,9 @@ body.play:not(.touchy) #side { top: calc(var(--w-header-h) + 16px + env(safe-are
 #perf { box-shadow: none; filter: var(--edge); clip-path: none; }
 
 .bar5 button { --cut: var(--tile); } .bar5 button:nth-child(even) { --cut: var(--bar2); } .bar5 button:nth-child(3n) { --cut: polygon(3px 6px, 40% 0, calc(100% - 9px) 2px, 100% 40%, calc(100% - 2px) calc(100% - 6px), 62% 100%, 9px calc(100% - 2px), 0 62%); }
-.bar5 button.on { translate: 0 -5px; } .bar5 button.on::before { content: ''; position: absolute; inset: -4px; z-index: -2; background: #16181d; clip-path: var(--cut); } .st .bar5 button { --bg: #f4f4f1; filter: none; } .st .bar5 button.on { translate: none; }
+.bar5 button.on { translate: 0 -5px; } .bar5 button.on::before { content: ''; position: absolute; inset: -4px; z-index: -2; background: #16181d; clip-path: var(--cut); } body:has(:is(#inv, #craft):not([hidden])) .bar5 button.on { --bg: #ffe08a; translate: none; }
 .st .slots li.on { background: var(--fl), #ffe08a; } .mix :is(button, span) { background: var(--fl), #f4f4f1; clip-path: var(--tile); } .mix button:last-of-type { clip-path: var(--bar2); } .mix .ok { background: var(--fl), #fff3c9; } .mix .new { background: var(--fl), #ffe08a; }
-body:not(.touchy) #note { bottom: calc(186px + env(safe-area-inset-bottom, 0px)); } @media (pointer: coarse) and (max-width: 640px) { #note { bottom: calc(262px + env(safe-area-inset-bottom, 0px)) !important; } }
+body:not(.touchy) #note { bottom: calc(166px + env(safe-area-inset-bottom, 0px)); } @media (pointer: coarse) and (max-width: 640px) { #note { bottom: calc(242px + env(safe-area-inset-bottom, 0px)) !important; } }
 
 /* the guide, the shop's tabs; the button fills up as the work goes on */
 #guide { filter: var(--edge); } #guide::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--fs), #fff; clip-path: var(--slab); } .g-p { background: var(--fl), #dff1f8; clip-path: var(--tile); } #guide.ok .g-p { background: var(--fl), #ffe08a; } .g-b { clip-path: none; } .g-b i { background: var(--fl), #6fb04a; }
@@ -67,3 +67,9 @@ body:not(.touchy) #note { bottom: calc(186px + env(safe-area-inset-bottom, 0px))
 
 /* life bars: a cut slot with a red stone in it */
 :is(#hp, .hpo) > span { background: #1e222ad9; clip-path: polygon(4px 0, 52% 1px, calc(100% - 5px) 0, 100% 45%, calc(100% - 3px) 100%, 40% calc(100% - 1px), 2px 100%, 0 40%); } :is(#hp, .hpo) i { background: linear-gradient(#ffffff47 46%, #0000 0), linear-gradient(100deg, #0000 34%, #0000001f 0 62%, #0000 0), #e5483d; }
+#hp u { background: #1e222ad9; clip-path: polygon(3px 0, 100% 0, calc(100% - 3px) 100%, 0 100%); } #hp s { background: #7cc4ee; } #hp u.rest s { background: #8b919b; }
+#worn { --cut: var(--tile); --fx: var(--fs); } #worn:active { translate: 0 2px; } @media (hover: hover) { #worn:hover { --bg: #fff3c9; } } .find { --bg: #f4f4f1; --cut: var(--bar1); --fx: var(--fs); filter: none; } .find:focus-within { filter: drop-shadow(0 0 1px #16181d) drop-shadow(0 0 2px #16181d); }
+.sorts button::after { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--fl), #efefeb; clip-path: var(--tile); } .sorts button:nth-child(even)::after { clip-path: var(--bar2); } .sorts .on::after { background: var(--fd), #16181d; }
+.st .slots li:is(.can, .coat.on, .up) { background: var(--fl), #ffe08a; } .make > svg { background: var(--fl), #f4f4f1; clip-path: var(--tile); } .make.new > svg { background: var(--fl), #ffe08a; }
+.cells button { background: var(--fl), #f4f4f1; clip-path: var(--tile); } .cells button:nth-child(3n + 2) { clip-path: var(--bar2); } .cells .in { background: var(--fl), #fff3c9; } .mat, .only { background: var(--fs), #f4f4f1; clip-path: var(--bar1); } :is(.mat:not(:disabled), .only):hover { background: var(--fs), #fff3c9; }
+#use { --cut: var(--cut2); }

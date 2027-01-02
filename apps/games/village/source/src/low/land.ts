@@ -20,21 +20,33 @@ export const HOUSES: HouseDef[] = [
   { x: -13, z: 37, r: 5, w: 4.6, d: 4.6, h: 2.9, roof: '#4d8a5b', wall: '#f6efe0' },
   { x: 23, z: 36, r: 5.2, w: 5.2, d: 4.4, h: 2.6, roof: '#8a4a7a', wall: '#f0e3c8', side: true },
   { x: 18, z: -37, r: 5.4, w: 5, d: 4.8, h: 2.9, roof: '#3f6f9c', wall: '#f3e7cd' },
+  // far out
+  { x: -58, z: -20, r: 5.2, w: 5, d: 4.6, h: 2.8, roof: '#c65a36', wall: '#f7f2e6', side: true },
+  { x: 53, z: 40, r: 5.2, w: 5.2, d: 4.6, h: 2.8, roof: '#2f6aa3', wall: '#f6ead2', side: true },
+  { x: 65.5, z: 2, r: 5, w: 4.8, d: 4.6, h: 2.7, roof: '#4d8a5b', wall: '#f0e3c8' },
 ];
 export const faceSquare = (x: number, z: number) => Math.atan2(-x, -z);
 export const PLAZA = 9.6;
 export const MILL = { x: -34, z: -30, r: 4.2 };
-export const POND = { x: 37, z: 14, r: 5.4, y: 0.78 };
+const POND_Y = 0.78;
+export const POND = { x: 37, z: 14, r: 5.4, y: POND_Y }, LAKE = { x: -50, z: 37, r: 10.5, y: POND_Y };
+/** all the water there is: the little pond and the big lake, both with their surface at POND.y */
+export const WATERS = [POND, LAKE];
+/** how far from the nearest shore; less than nothing in the water */
+export const shore = (x: number, z: number) => Math.min(...WATERS.map((w) => Math.hypot(x - w.x, z - w.z) - w.r));
 /** nothing under your feet: past the edge there is only air */
 export const VOID = -1000;
 export const PATHS: [number, number][][] = [
-  [[0, 8], [1, 16], [-1, 26], [1, 38], [0, 51]],
+  [[0, 8], [1, 16], [-1, 26], [1, 38], [0, 51], [2, 62], [0, 72]],
   [[-7.4, -5.6], [-10, -7.9]], [[7, -6], [11, -10.5]], [[0, -9], [0, -15]],
   [[-9, 0], [-17, 1]], [[9, 0], [17, -1]], [[-6.5, 7], [-12.5, 12.5]], [[6.5, 7], [11.5, 14]],
   [[-9, -1.5], [-15, -4.6], [-20.5, -9.5], [-25, -15], [-31.5, -24.5]],
   [[8.8, 3], [17, 6], [25, 8], [30.5, 11.5]],
   [[-9, 3.5], [-16, 8], [-27, 8], [-31.7, 4.4]], [[9, -3], [15, -7], [25, -10.5], [31.5, -12.3]],
   [[-0.5, 28], [-5, 31], [-11, 34]], [[0.6, 35], [9, 36], [18.5, 34]], [[5.5, -8], [8.3, -17], [8.5, -27], [14, -34]],
+  // out to the far side: round the lake, east past the pond, the wolves' wood, the west and the south-east
+  [[-5, 31], [-12, 29.5], [-24, 31], [-37, 29]], [[25, 8], [30, 3.5], [42, 3], [54, 6], [61.5, 2.5]],
+  [[25, -10.5], [29, -20], [38, -28], [46, -35], [53, -41]], [[-31.5, -24.5], [-41, -21], [-48, -18], [-54, -18.5]], [[9, 36], [14, 42.5], [26, 47], [40, 46], [49.5, 38]],
   // to the mine, round the town hall, and on inside
   [[-4.6, -8.4], [-6.4, -15], [-6.6, -24], [-4.5, -33], [-3, -42], [-3, -52]],
 ];
@@ -51,7 +63,7 @@ export const pathDist = (x: number, z: number) => {
 /** 0 at the middle of the island, 1 at the cliff edge */
 export const edge = (x: number, z: number) => {
   const a = Math.atan2(z, x);
-  return Math.hypot(x, z) / (57 + Math.sin(a * 3 + 0.6) * 2.6 + Math.sin(a * 5 + 2) * 1.8 + Math.sin(a * 2 - 1) * 1.8 + Math.sin(a * 11) * 0.7 + 27 * Math.exp(-(((a + Math.PI / 2 + 0.05) / 0.5) ** 4)));
+  return Math.hypot(x, z) / (80 + Math.sin(a * 3 + 0.6) * 2.6 + Math.sin(a * 5 + 2) * 1.8 + Math.sin(a * 2 - 1) * 1.8 + Math.sin(a * 11) * 0.7 + 7 * Math.exp(-(((a + Math.PI / 2 + 0.05) / 0.5) ** 4)));
 };
 // ---------- the mine: a mountain on the north headland with one big cavern in it ----------
 /** mountain radius, cavern radius, half the width and the height of the way in (which faces the village, +z) */
@@ -90,8 +102,7 @@ export function ground(x: number, z: number) {
     const k = smooth(s.r + 2.4, s.r, Math.hypot(x - s.x, z - s.z));
     if (k > 0) h += (plate(s) - h) * k;
   }
-  const p = Math.hypot(x - POND.x, z - POND.z);
-  if (p < POND.r + 2.5) { h += (1.15 - h) * smooth(POND.r + 2.5, POND.r + 0.6, p); h -= 1.3 * smooth(POND.r, POND.r - 1.6, p); }
+  const p = shore(x, z); if (p < 2.5) { h += (1.15 - h) * smooth(2.5, 0.6, p); h -= 1.3 * smooth(0, -1.6, p); }
   return h;
 }
 /** the height feet stand on */
@@ -142,5 +153,9 @@ export class Walls {
     return false;
   }
 }
-/** the pond stops you, the cliff does not */
-export const canStand = (x: number, z: number) => Math.hypot(x - POND.x, z - POND.z) > POND.r + 0.15;
+/** feet this far under the water when you swim */
+export const DEEP = 0.7;
+/** out of your depth in the pond or the lake */
+export const swims = (x: number, y: number, z: number) => !canStand(x, z) && y < POND.y - 0.4;
+/** dry land: nobody sets up or wanders into the pond, though people may swim in it */
+export const canStand = (x: number, z: number) => shore(x, z) > 0.15;

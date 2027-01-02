@@ -1,7 +1,7 @@
 // The low-poly village on an island in the sky: nothing but air around it. Homes, the places (places.ts) and the mine (mine.ts).
 import * as THREE from 'three';
 import { FLAT, Lump, clamp, rng, smooth } from './kit';
-import { HOUSES, MILL, MINE, PLAZA, POND, PATHS, Walls, edge, faceSquare, floor, ground, inMine, pathDist, type HouseDef } from './land';
+import { HOUSES, LAKE, MILL, MINE, PLAZA, PATHS, WATERS, Walls, edge, faceSquare, floor, ground, inMine, pathDist, shore, type HouseDef } from './land';
 import { buildMine, caveTone } from './mine';
 import { makeBeasts } from './beasts';
 import { makeFarm } from './farm';
@@ -15,7 +15,7 @@ const GRASS = ['#7cb850', '#71ae49', '#88c159', '#68a445'], DIRT = '#d5b37c';
 
 // ---------- ground ----------
 function makeGround(): Grid {
-  const L = new Lump(2), r = rng(5), step = 1.3, n = 116, z0 = -13, half = (n * step) / 2, pts: (THREE.Vector3 | null)[] = [];
+  const L = new Lump(2), r = rng(5), step = 1.3, n = 136, z0 = -2, half = (n * step) / 2, pts: (THREE.Vector3 | null)[] = [];
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
     let x = -half + i * step + (j % 2 ? step / 2 : 0) + (r() - 0.5) * step * 0.45, z = z0 - half + j * step + (r() - 0.5) * step * 0.45;
     const e = edge(x, z), out = Math.hypot(x, z) * (1 - 1 / e); // corners just past the edge are pulled back onto it, the rest is air
@@ -29,9 +29,9 @@ function makeGround(): Grid {
     N.subVectors(b, a).cross(e1.subVectors(d, a)); if (N.y < 1e-3) return;
     for (const [p, q] of [[a, b], [b, d], [d, a]]) { const k = id.get(p) + ',' + id.get(q); if (!rim.delete(id.get(q) + ',' + id.get(p))) rim.set(k, [p, q]); }
     N.normalize(); mid.copy(a).add(b).add(d).divideScalar(3);
-    const pd = pathDist(mid.x, mid.z), rr = Math.hypot(mid.x, mid.z), pond = Math.hypot(mid.x - POND.x, mid.z - POND.z);
+    const pd = pathDist(mid.x, mid.z), rr = Math.hypot(mid.x, mid.z), pond = shore(mid.x, mid.z);
     if (rr < PLAZA + 0.4) c.set('#b9a88a');
-    else if (pond < POND.r + 0.5) c.set('#c9b27c');
+    else if (pond < 0.5) c.set('#c9b27c');
     else if (pd < 1.25) c.set(DIRT);
     else if (N.y < 0.55) c.set(ROCK);
     else c.set(GRASS[Math.min(3, Math.floor((Math.sin(mid.x * 0.21) * Math.cos(mid.z * 0.18) * 0.5 + 0.5) * 3 + r() * 1.3))]);
@@ -198,8 +198,9 @@ export function buildVillage(opts: { light: boolean }) {
   blades.add(bl.mesh()); blades.position.set(MILL.x + Math.sin(mry) * 2.5, my + 6.25, MILL.z + Math.cos(mry) * 2.5); blades.rotation.y = mry; scene.add(blades);
   walls.add({ x: MILL.x, z: MILL.z, r: 2.5, h: 8 });
 
-  // a bench at the end of the south path, looking out over nothing
-  bench(L, -2.6, 50.5, 0); sitAt(-2.6, 50.5, 0, 0.6, 0.02); walls.add({ x: -2.6, z: 50.5, w: 1.8, d: 0.7, ry: 0, h: 1 });
+  // benches: at the end of the south path, looking out over nothing, by the lake, and at the far ends of the other ways
+  const rests: [number, number][] = [];
+  for (const [x, z, ry] of [[-2.6, 71, 0], [-39, 32.5, -1.2], [56, 9.4, 1.4], [50, -33, 2.3]]) { bench(L, x, z, ry); sitAt(x, z, ry, 0.6, 0.02); walls.add({ x, z, w: 1.8, d: 0.7, ry, h: 1 }); rests.push([x, z]); }
 
   // signpost, well, campfire
   L.at({ at: [3.1, ground(3.1, 11.5), 11.5], rot: [0, -0.3, 0] }, () => L.cyl(0.09, 0.11, 2.1, 6, DARK).box(1.1, 0.3, 0.09, '#b98a57', { at: [0.32, 1.75, 0.08] }).box(1.0, 0.28, 0.09, '#a9713f', { at: [-0.3, 1.36, 0.08], rot: [0, 0.3, 0] })); walls.add({ x: 3.1, z: 11.5, r: 0.15, h: 2 });
@@ -227,29 +228,32 @@ export function buildVillage(opts: { light: boolean }) {
     if (i % 2) { lamp(L, x, z); walls.add({ x, z, r: 0.2, h: 3 }); } else { const k = PLAZA - 1.15, bx = Math.sin(a) * k, bz = Math.cos(a) * k; bench(L, bx, bz, a + Math.PI); sitAt(bx, bz, a + Math.PI, 0.6, 0.02); walls.add({ x: bx, z: bz, w: 1.8, d: 0.7, ry: a + Math.PI, h: 1 }); }
     for (const s of [-1, 1]) { const b = a + s * 0.17, px = Math.sin(b) * (PLAZA + 0.9), pz = Math.cos(b) * (PLAZA + 0.9); bush(L, px, pz, 0.8 + r() * 0.3, r() < 0.5 ? '#5f9f45' : '#4f9246'); walls.add({ x: px, z: pz, r: 0.5, h: 0.6 }); }
   }
-  for (const [x, z] of [[2.8, 19], [0.6, 28], [-12.5, -3], [13.5, 3.2], [-19.5, -12], [22, 8.8], [3, 41], [-23, 9.8], [24, -8.2], [10.2, -25], [-7, 30], [12, 33.8], [-9, -26], [-1.4, -37]]) { lamp(L, x, z); walls.add({ x, z, r: 0.2, h: 3 }); }
+  for (const [x, z] of [[2.8, 19], [0.6, 28], [-12.5, -3], [13.5, 3.2], [-19.5, -12], [22, 8.8], [3, 41], [-23, 9.8], [24, -8.2], [10.2, -25], [-7, 30], [12, 33.8], [-9, -26], [-1.4, -37], [4.2, 60], [-25, 29], [-36, 31.5], [40, 5.4], [52, 9.2], [31, -24], [45, -36.5], [-44, -17.8], [-54, -15], [20, 42.5], [37, 48.5], [46, 46]]) { lamp(L, x, z); walls.add({ x, z, r: 0.2, h: 3 }); }
 
   // pond
-  const pond = new Lump(43); pond.add(new THREE.CircleGeometry(POND.r + 0.4, 18).toNonIndexed(), '#57bcd8', { at: [POND.x, POND.y, POND.z], rot: [-Math.PI / 2, 0, 0], tint: 0.07 }); scene.add(pond.mesh(false, true));
-  for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2, d = POND.r + 0.2 + r() * 0.4, x = POND.x + Math.cos(a) * d, z = POND.z + Math.sin(a) * d; if (i % 9 === 4) continue; L.blob(0.3 + r() * 0.28, 0, 0.2, ROCK, { at: [x, 1.02, z], s: [1.1, 0.75, 1.1], rot: [0, a, 0], tint: 0.1 }); }
-  for (let i = 0; i < 9; i++) { const a = 2.4 + r() * 1.6, d = POND.r - 0.7 - r() * 0.7, x = POND.x + Math.cos(a) * d, z = POND.z + Math.sin(a) * d; L.cyl(0.03, 0.04, 1.5 + r() * 0.5, 4, '#5c9a41', { at: [x, 0.3, z], rot: [(r() - 0.5) * 0.2, 0, (r() - 0.5) * 0.2] }).cyl(0.07, 0.07, 0.3, 5, DARK, { at: [x, 1.55, z] }); }
-  for (let i = 0; i < 7; i++) { const a = r() * 6.3, d = 1.4 + r() * 2.6, x = POND.x + Math.cos(a) * d, z = POND.z + Math.sin(a) * d; L.cyl(0.42, 0.42, 0.06, 7, '#5fae55', { at: [x, POND.y + 0.02, z], tint: 0.1 }); if (i % 2) L.ico(0.16, 0, '#f2a7bd', { at: [x, POND.y + 0.16, z] }); }
+  const pond = new Lump(43); for (const POND of WATERS) { const big = POND === LAKE ? 1.9 : 1; pond.add(new THREE.CircleGeometry(POND.r + 0.4, Math.round(18 * big)).toNonIndexed(), '#57bcd8', { at: [POND.x, POND.y, POND.z], rot: [-Math.PI / 2, 0, 0], tint: 0.07 });
+  for (let i = 0; i < 26 * big; i++) { const a = (i / Math.ceil(26 * big)) * Math.PI * 2, d = POND.r + 0.2 + r() * 0.4, x = POND.x + Math.cos(a) * d, z = POND.z + Math.sin(a) * d; if (i % 9 === 4) continue; L.blob(0.3 + r() * 0.28, 0, 0.2, ROCK, { at: [x, 1.02, z], s: [1.1, 0.75, 1.1], rot: [0, a, 0], tint: 0.1 }); }
+  for (let i = 0; i < 9 * big * big; i++) { const a = 2.4 + r() * (big > 1 ? 3.4 : 1.6), d = POND.r - 0.7 - r() * 0.7, x = POND.x + Math.cos(a) * d, z = POND.z + Math.sin(a) * d; L.cyl(0.03, 0.04, 1.5 + r() * 0.5, 4, '#5c9a41', { at: [x, 0.3, z], rot: [(r() - 0.5) * 0.2, 0, (r() - 0.5) * 0.2] }).cyl(0.07, 0.07, 0.3, 5, DARK, { at: [x, 1.55, z] }); }
+  for (let i = 0; i < 7 * big * big; i++) { const a = r() * 6.3, d = 1.4 + r() * (POND.r - 2.8), x = POND.x + Math.cos(a) * d, z = POND.z + Math.sin(a) * d; L.cyl(0.42, 0.42, 0.06, 7, '#5fae55', { at: [x, POND.y + 0.02, z], tint: 0.1 }); if (i % 2) L.ico(0.16, 0, '#f2a7bd', { at: [x, POND.y + 0.16, z] }); }
+  } scene.add(pond.mesh(false, true));
 
   // trees, bushes, rocks, flowers: seeded, kept off paths and buildings
   const taken: [number, number, number][] = [];
-  const free = (x: number, z: number, pad: number) => edge(x, z) < 0.955 && Math.hypot(x - MINE.x, z - MINE.z) > MINE.r + 0.6 + pad && !(Math.abs(x - MINE.x) < 6 && z < -34 && z > MINE.z) && pathDist(x, z) > 1.5 + pad && Math.hypot(x, z) > PLAZA + 2 + pad && Math.hypot(x - POND.x, z - POND.z) > POND.r + 1 + pad && Math.hypot(x - fx, z - fz) > 3.6 + pad
-    && Math.hypot(x - wx, z - wz) > 2 + pad && HOUSES.every((h) => Math.hypot(x - h.x, z - h.z) > h.r - 0.4 + pad) && Math.hypot(x - MILL.x, z - MILL.z) > 4.5 + pad && HOUSES.every((h) => { if (!h.place) return true; const d = Math.hypot(h.x, h.z), u = (x * h.x + z * h.z) / d; return u < 0 || u > d || Math.abs(x * h.z - z * h.x) / d > h.w / 2 + 0.6 + pad; }) && taken.every((t) => Math.hypot(x - t[0], z - t[1]) > t[2] + pad);
-  const spot = (pad: number): [number, number] | null => { for (let i = 0; i < 40; i++) { const x = (r() - 0.5) * 124, z = 62 - r() * 146; if (free(x, z, pad)) return [x, z]; } return null; };
+  const free = (x: number, z: number, pad: number) => edge(x, z) < 0.955 && Math.hypot(x - MINE.x, z - MINE.z) > MINE.r + 0.6 + pad && !(Math.abs(x - MINE.x) < 6 && z < -34 && z > MINE.z) && pathDist(x, z) > 1.5 + pad && Math.hypot(x, z) > PLAZA + 2 + pad && shore(x, z) > 1 + pad && Math.hypot(x - fx, z - fz) > 3.6 + pad
+    && Math.hypot(x - wx, z - wz) > 2 + pad && HOUSES.every((h) => Math.hypot(x - h.x, z - h.z) > h.r - 0.4 + pad) && Math.hypot(x - MILL.x, z - MILL.z) > 4.5 + pad && HOUSES.every((h) => { if (!h.place) return true; const d = Math.hypot(h.x, h.z), u = (x * h.x + z * h.z) / d; return u < 0 || u > d || Math.abs(x * h.z - z * h.x) / d > h.w / 2 + 0.6 + pad; }) && rests.every((q) => Math.hypot(x - q[0], z - q[1]) > 1.6 + pad) && mine.veins.every((v) => Math.hypot(x - v.x, z - v.z) > 2.2 + pad) && taken.every((t) => Math.hypot(x - t[0], z - t[1]) > t[2] + pad);
+  const spot = (pad: number): [number, number] | null => { for (let i = 0; i < 40; i++) { const x = (r() - 0.5) * 172, z = 84 - r() * 172; if (free(x, z, pad)) return [x, z]; } return null; };
   const T = new Map<string, Lump>(), grove: Parameters<typeof makeWoods>[3] = [];
-  for (let i = 0; i < 300; i++) {
-    const p = spot(i < 180 ? 1.3 : 0.7); if (!p) continue; const [x, z] = p, s = 0.95 + r() * 0.55, far = Math.hypot(x, z);
-    const pick = z < -24 || (far > 42 && r() < 0.5) ? (r() < 0.75 ? 1 : 0) : x < -24 && z > -8 && z < 20 ? 6 : [0, 0, 5, 2, 3, 4, 0, 6][Math.floor(r() * 8)], kind = pick === 3 && i % 2 ? 7 : pick === 0 && i % 3 === 1 ? 8 : pick; // the red and the orange trees, without moving any other
-    const cell = Math.floor(x / 24) + ',' + Math.floor(z / 24), W = T.get(cell) ?? new Lump(47 + T.size), from = W.count; T.set(cell, W); W.at({ at: [x, ground(x, z), z] }, () => tree(W, kind, s, r)); taken.push([x, z, i < 180 ? 1.1 : 0.9]); grove.push({ x, z, s, r: 0.28 * s, sort: kind, cell, from, to: W.count });
+  const WOOD1 = { x: 52, z: -38, r: 21 }; // where the wolves live: dark, and thick with trees
+  for (let i = 0; i < 540; i++) {
+    const deep1 = i >= 470, p = deep1 ? ((): [number, number] | null => { for (let k = 0; k < 30; k++) { const a = r() * 6.283, d = Math.sqrt(r()) * WOOD1.r, x = WOOD1.x + Math.cos(a) * d, z = WOOD1.z + Math.sin(a) * d; if (free(x, z, 0.8)) return [x, z]; } return null; })() : spot(i < 320 ? 1.3 : 0.7); if (!p) continue; const [x, z] = p, s = 0.95 + r() * 0.55, far = Math.hypot(x, z);
+    const outer = r() < 0.75 ? (Math.hypot(x - WOOD1.x, z - WOOD1.z) < WOOD1.r + 4 ? [1, 5, 5][i % 3] : far < 54 ? -1 : x > 24 && z > 20 ? [4, 4, 2][i % 3] : x < -20 && z > 12 ? [2, 0, 5][i % 3] : x < -30 ? [7, 3, 7][i % 3] : x > 40 ? [6, 8, 0][i % 3] : -1) : -1; // every far corner has its own trees
+    const pick = outer >= 0 ? outer : z < -24 || (far > 42 && r() < 0.5) ? (r() < 0.75 ? 1 : 0) : x < -24 && z > -8 && z < 20 ? 6 : [0, 0, 5, 2, 3, 4, 0, 6][Math.floor(r() * 8)], kind = outer >= 0 ? outer : pick === 3 && i % 2 ? 7 : pick === 0 && i % 3 === 1 ? 8 : pick; // the red and the orange trees, without moving any other
+    const cell = Math.floor(x / 24) + ',' + Math.floor(z / 24), W = T.get(cell) ?? new Lump(47 + T.size), from = W.count; T.set(cell, W); W.at({ at: [x, ground(x, z), z] }, () => tree(W, kind, s, r)); taken.push([x, z, i < 320 ? 1.1 : 0.9]); grove.push({ x, z, s, r: 0.28 * s, sort: kind, cell, from, to: W.count });
   }
-  for (let i = 0; i < 66; i++) { const p = spot(0.3); if (p) { const s = 0.7 + r() * 0.5; bush(L, ...p, s, ['#5f9f45', '#4f9246', '#79b04c'][i % 3]); taken.push([...p, 0.9]); walls.add({ x: p[0], z: p[1], r: 0.5 * s, h: 0.6 }); } }
-  for (let i = 0; i < 36; i++) { const p = spot(0.2); if (p) { const s = 0.3 + r() * 0.5; rock(L, ...p, s); taken.push([...p, 0.8]); walls.add({ x: p[0], z: p[1], r: s * 0.85, h: 0.6 }); } }
-  const grown: Sprout[] = []; for (let i = 0; i < 95; i++) { const p = spot(-0.6); if (p) flowers(L, ...p, r, grown); }
-  for (let i = 0; i < 380; i++) { const p = spot(-0.6); if (p) { const from = L.count / 3; grassTuft(L, ...p, r); grown.push({ x: p[0], z: p[1], from, to: L.count / 3 }); } }
+  for (let i = 0; i < 125; i++) { const p = spot(0.3); if (p) { const s = 0.7 + r() * 0.5; bush(L, ...p, s, ['#5f9f45', '#4f9246', '#79b04c'][i % 3]); taken.push([...p, 0.9]); walls.add({ x: p[0], z: p[1], r: 0.5 * s, h: 0.6 }); } }
+  for (let i = 0; i < 75; i++) { const p = spot(0.2); if (p) { const s = 0.3 + r() * 0.5; rock(L, ...p, s); taken.push([...p, 0.8]); walls.add({ x: p[0], z: p[1], r: s * 0.85, h: 0.6 }); } }
+  const grown: Sprout[] = []; for (let i = 0; i < 190; i++) { const p = spot(-0.6); if (p) flowers(L, ...p, r, grown); }
+  for (let i = 0; i < 720; i++) { const p = spot(-0.6); if (p) { const from = L.count / 3; grassTuft(L, ...p, r); grown.push({ x: p[0], z: p[1], from, to: L.count / 3 }); } }
   // fences along the two front gardens
   for (const h of [HOUSES[5], HOUSES[9], HOUSES[10]]) L.at({ at: [h.x, ground(h.x, h.z), h.z], rot: [0, faceSquare(h.x, h.z), 0] }, () => {
     for (const s of [-1, 1]) for (let k = 0; k < 4; k++) L.box(0.16, 0.95, 0.1, '#fbf7ee', { at: [s * (1.5 + k * 0.62), 0.36, h.d / 2 + 2.3] });

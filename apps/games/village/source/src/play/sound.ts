@@ -16,7 +16,7 @@ function tone(f0: number, f1: number, len: number, vol: number, when = 0) {
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0005, t + len); o.connect(g).connect(out); o.start(t); o.stop(t + len + 0.02);
 }
 /** a voice for each: [from, to, seconds, loudness, times, breath] */
-const CRY: Record<Species, [number, number, number, number, number, number]> = { cow: [190, 128, 0.62, 0.17, 1, 300], pig: [330, 210, 0.11, 0.12, 3, 700], sheep: [430, 360, 0.09, 0.09, 5, 900], rabbit: [1500, 1900, 0.07, 0.05, 2, 0], chicken: [760, 1050, 0.08, 0.08, 3, 1800], duck: [420, 300, 0.1, 0.11, 3, 1300], pigeon: [420, 520, 0.16, 0.08, 2, 0], frog: [210, 330, 0.09, 0.12, 3, 500], croc: [120, 70, 0.4, 0.17, 1, 420], fox: [900, 520, 0.16, 0.08, 2, 1500], bear: [150, 82, 0.66, 0.2, 1, 340] };
+const CRY: Record<Species, [number, number, number, number, number, number]> = { cow: [190, 128, 0.62, 0.17, 1, 300], pig: [330, 210, 0.11, 0.12, 3, 700], sheep: [430, 360, 0.09, 0.09, 5, 900], rabbit: [1500, 1900, 0.07, 0.05, 2, 0], chicken: [760, 1050, 0.08, 0.08, 3, 1800], duck: [420, 300, 0.1, 0.11, 3, 1300], pigeon: [420, 520, 0.16, 0.08, 2, 0], frog: [210, 330, 0.09, 0.12, 3, 500], croc: [120, 70, 0.4, 0.17, 1, 420], fox: [900, 520, 0.16, 0.08, 2, 1500], bear: [150, 82, 0.66, 0.2, 1, 340], wolf: [300, 210, 0.5, 0.15, 1, 700], turtle: [240, 170, 0.14, 0.07, 1, 300] };
 /** far = 0 (here) .. 1 (too far to hear) */
 export const sound = {
   step: (far = 0, stone = false) => hiss(stone ? 1500 + Math.random() * 500 : 620 + Math.random() * 200, 0.9, 0.07, 0.09 * (1 - far)),

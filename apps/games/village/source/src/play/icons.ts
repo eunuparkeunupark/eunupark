@@ -29,7 +29,7 @@ const PIC: Partial<Record<Good, string>> = {
 const pelt = (k: Species) => { const [a, b] = BEASTS[k].hide, d = dark(a, 0.8); return svg(`<path fill="${dark(a, 0.58)}" d="M12 3h8l1 5 8-3 1 6-6 4v4l6 4-3 6-7-2-2 4h-4l-2-4-7 2-3-6 6-4v-4L2 11l1-6 8 3z"/><path fill="${a}" d="M13 3h6l1 6 8-3 1 4-6 4v6l6 4-2 4-7-2-2 3h-4l-2-3-7 2-2-4 6-4v-6l-6-4 1-4 8 3z"/><path fill="${d}" d="M20 9l8-3 1 4-6 4v6l6 4-2 4-7-2-2 3h-2V14z"/><path fill="${b}" d="M12 12l4-1 1 4-4 1zM17 19l4-1 1 3-4 2zM11 20l3-1 0 4-3 0z"/>`); };
 /** a leather vest in the animal's colours; what flies has its wings on it */
 export const armorIcon = (k: Species) => {
-  const [a, b] = BEASTS[k].hide, d = dark(a, 0.8), fly = k === 'pigeon' || k === 'chicken', horn = k === 'cow', ears = k === 'bear' || k === 'fox' || k === 'rabbit';
+  const [a, b] = BEASTS[k].hide, d = dark(a, 0.8), fly = k === 'pigeon' || k === 'chicken', horn = k === 'cow', ears = k === 'bear' || k === 'wolf' || k === 'fox' || k === 'rabbit';
   return svg((fly ? `<path fill="${b}" d="M8 10L0 6l1 9 3 1 1 4 5-2zM24 10l8-4-1 9-3 1-1 4-5-2z"/>` : '') + (horn ? '<path fill="#e9dcc0" d="M6 7L3 1l1 7zM26 7l3-6-1 7z"/>' : '') + (ears ? `<path fill="${dark(b, 0.9)}" d="M5 8l1-6 5 4zM27 8l-1-6-5 4z"/>` : '') + `<path fill="${dark(a, 0.6)}" d="M5 6l7-3 4 4 4-4 7 3 1 8-3 1v14l-9 2-9-2V15l-3-1z"/><path fill="${a}" d="M6 7l6-3 4 5v20l-8-2V14l-3-1z"/><path fill="${d}" d="M26 7l-6-3-4 5v20l8-2V14l3-1z"/><path fill="${b}" d="M11 12l5 2 5-2v7l-5 3-5-3z"/><path fill="#5c3a24" d="M8 22l8 2 8-2v3l-8 2-8-2z"/><path fill="#f4c542" d="M14 23h4v4h-4z"/>`);
 };
 export const goodIcon = (o: Good) => { const c = GOODS[o].color, from = hideFrom(o); if (from) return pelt(from); return PIC[o] ?? (o === 'leaf' || o === 'deep' || o === 'lime' || o === 'amber' ? leafy(c) : svg(`<path fill="${c}" d="M9 6l9-2 8 8-9 5z"/><path fill="${dark(c, 0.86)}" d="M9 6l8 11-6 11-7-12z"/><path fill="${dark(c, 0.72)}" d="M26 12l2 9-8 7-3-11z"/><path fill="${dark(c, 0.6)}" d="M17 17l3 11-9 0z"/>`)); };
@@ -38,10 +38,13 @@ export const toolIcon = (k: Kind, tier: number) => {
   if (k === 'pick') return svg(`<path fill="${w}" d="M7 28l-3-3 15-15 3 3z"/><path fill="${a}" d="M9 4l12 2 5 5 2 12-4-7-9-8z"/><path fill="${d}" d="M9 4l6 4 2 2 5-4z"/>`);
   if (k === 'axe') return svg(`<path fill="${w}" d="M7 29l-3-3L19 7l3 3z"/><path fill="${a}" d="M14 9l5-6 9 7c1 5-1 9-5 11l-3-6z"/><path fill="${d}" d="M25 7l3 3c1 5-1 9-5 11l-1-2c3-3 4-7 3-12z"/>`);
   if (k === 'hoe') return svg(`<path fill="${w}" d="M6 30l-3-3L21 7l3 3z"/><path fill="${d}" d="M17 3l6-1 5 6-2 4-4-3z"/><path fill="${a}" d="M17 3l5 5-9 8-7-6z"/>`);
+  if (k === 'sword') return svg(`<path fill="${w}" d="M6 29l-3-3 6-6 3 3z"/><path fill="${a}" d="M11 17L24 4l6-2-2 6-13 13z"/><path fill="${d}" d="M15 21L28 8l2-6-17 17z"/><path fill="${dark(a, 0.62)}" d="M6 17l3-2 8 8-2 3z"/>`);
   return svg(`<path fill="${w}" d="M19 16l-3-3L26 3l3 3z"/><path fill="${w}" d="M23 2l2-1 6 6-1 2z"/><path fill="${a}" d="M11 11l10 10-6 7-12 2 1-13z"/><path fill="${d}" d="M21 21l-6 7-12 2L16 16z"/>`);
 };
 export const coin = svg('<path fill="#ffd75a" d="M10 3h12l7 7v12l-7 7H10l-7-7V10z"/><path fill="#e0a92c" d="M12 8h8l4 4v8l-4 4h-8l-4-4v-8z"/><path fill="#ffe48c" d="M14 11h4l3 3v4l-3 3h-4l-3-3v-4z"/>');
 export const heart = svg('<path fill="#e5483d" d="M3 9l5-5 5 1 3 4 3-4 5-1 5 5 0 7-13 13L3 16z"/><path fill="#b9322b" d="M29 9v7L16 29l0-10z"/><path fill="#ff8d7e" d="M6 10l3-3 3 1-5 6z"/>');
+export const shield = svg('<path fill="#8fa3b8" d="M16 2l12 4-1 12-5 7-6 5-6-5-5-7L4 6z"/><path fill="#c9d6e2" d="M16 2v28l-6-5-5-7L4 6z"/><path fill="#5f7389" d="M16 14l11 4-5 7-6 5z"/>');
+export const talk = svg('<path fill="#fff" d="M5 5l11-2 11 2 2 10-3 7-9 1-6 6-1-6-5-2-2-8z"/><path fill="#16181d" d="M9 11h3v4H9zM15 11h3v4h-3zM21 11h3v4h-3z"/>');
 export const sack = svg('<path fill="#8a5a33" d="M11 9V5h10v4h-3V7h-4v2z"/><path fill="#b98a57" d="M6 11l4-3h12l4 3 1 17H5z"/><path fill="#9c7346" d="M6 11h20l.4 7-10.4 3-10.4-3z"/><path fill="#f4c542" d="M14 18h4v5h-4z"/>');
 export const itemIcon = (b: Bag, i: Item) => (isKind(i) ? toolIcon(i, b[i]) : goodIcon(i));
 
