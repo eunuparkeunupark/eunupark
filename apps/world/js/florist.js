@@ -15,9 +15,7 @@ import { flattenSteps } from './aquarium.js';
 import { lotMid } from './lots.js';
 import { Q } from './quality.js';
 import { tex, M, box, cyl, plane, textTex, frame, rng, roomSeen } from './bkit.js';
-import { makeAvatar } from './avatar.js';
 import { simplifySteps } from './gfx.js';
-import { apron, flowerPin } from './low/uniform.js';
 
 export const FLOWERS = {
   rose: { n: '장미', lang: '사랑해요', c: '#d81e3a', c2: '#a3122a' },
@@ -54,12 +52,13 @@ const MAIN = ['rose', 'peony', 'tulip', 'pink', 'sunflower', 'gerbera', 'daisy',
 const W = 6, D = 12, H = 6.6, GH = 4.5, DOOR = 0.8, LI = 0.03, E = W - LI, IW = W - 0.46;
 const FL = { x: lotMid('florist'), Z0: -(PARK.z1 + 24.5) };
 const Fm = frame({ x: FL.x, Z0: FL.Z0, W, D, doors: [{ lx: 0, hw: DOOR }], ceil: GH - 0.3 });
-const DENS = Q.touch ? 0.45 : Q.tier === 'low' ? 0.6 : 1;
+const DENS = Q.touch ? 0.7 : Q.tier === 'low' ? 0.8 : 1;
 const TAU = Math.PI * 2, HP = Math.PI / 2;
 
 // ── 꽃 빌더 ──
 const strip = (g) => { g.deleteAttribute('uv'); return g; };
-const UG = { s: strip(new THREE.SphereGeometry(1, 7, 5)), p: strip(new THREE.SphereGeometry(1, 5, 3)), c: strip(new THREE.CylinderGeometry(1, 1, 1, 5, 1, true)) };
+const UG = { s: strip(new THREE.IcosahedronGeometry(1, 0)), p: strip(new THREE.OctahedronGeometry(1, 0)), c: strip(new THREE.CylinderGeometry(1, 1, 1, 3, 1, true)) };
+for (const g of Object.values(UG)) if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
 const FMAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72 });
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _u = new THREE.Vector3(0, 1, 0), _d = new THREE.Vector3();
 function flora() {
@@ -95,64 +94,27 @@ function flora() {
 const tint = (c, k) => { _c.set(c); const o = new THREE.Color(c); o.lerp(k > 0 ? new THREE.Color('#ffffff') : new THREE.Color('#000000'), Math.abs(k)); return '#' + o.getHexString(); };
 const any = (a, r) => a[Math.floor(r() * a.length) % a.length];
 
-// 꽃 머리(머리 자리가 원점, 위 +y, 1 = 실제 m)
+// 꽃 머리(머리 자리가 원점, 위 +y, 1 = 실제 m): 큼직한 조각 몇 개로
+const ringOf = (F, n, c, c2, rr, y, sx, sy, sz, tl, a0 = 0) => { for (let i = 0; i < n; i++) { const a = a0 + i / n * TAU; F.add('p', i % 2 ? c2 : c, Math.cos(a) * rr, y, Math.sin(a) * rr, sx, sy, sz, tl, HP - a); } };
 const HEAD = {
-  rose(F, c, r) {
-    F.add('s', tint(c, -0.3), 0, 0.012, 0, 0.016, 0.022, 0.016);
-    for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + r() * 0.3; F.add('p', tint(c, -0.1), Math.cos(a) * 0.014, 0.014, Math.sin(a) * 0.014, 0.022, 0.03, 0.009, 0.3, HP - a); }
-    for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + r() * 0.4; F.add('p', c, Math.cos(a) * 0.03, 0.006, Math.sin(a) * 0.03, 0.03, 0.03, 0.009, 0.85, HP - a); }
+  rose(F, c) { F.add('s', tint(c, -0.22), 0, 0.02, 0, 0.028, 0.034, 0.028); ringOf(F, 5, c, tint(c, 0.12), 0.032, 0.008, 0.036, 0.034, 0.014, 0.7); },
+  peony(F, c) { F.add('s', tint(c, 0.25), 0, 0.024, 0, 0.04, 0.032, 0.04); ringOf(F, 6, c, tint(c, 0.18), 0.05, 0.006, 0.044, 0.04, 0.014, 1.0); },
+  tulip(F, c) { ringOf(F, 3, c, c, 0.016, 0.036, 0.03, 0.052, 0.016, 0.1); ringOf(F, 3, tint(c, -0.14), tint(c, -0.14), 0.012, 0.034, 0.028, 0.048, 0.014, 0.05, 1); },
+  pink(F, c) { F.add('s', c, 0, 0.012, 0, 0.042, 0.03, 0.042); F.add('s', tint(c, 0.25), 0, 0.03, 0, 0.026, 0.02, 0.026, 0.4, 0.5); },
+  sunflower(F, c) { F.add('s', '#5a3412', 0, 0.004, 0, 0.046, 0.02, 0.046); ringOf(F, 9, c, tint(c, -0.12), 0.07, 0, 0.024, 0.007, 0.042, -0.15); },
+  gerbera(F, c) { F.add('p', '#3a2a10', 0, 0.006, 0, 0.022, 0.014, 0.022); ringOf(F, 8, c, tint(c, 0.15), 0.044, 0, 0.018, 0.005, 0.034, -0.1); },
+  daisy(F, c) { F.add('p', '#ffcc1a', 0, 0.005, 0, 0.016, 0.012, 0.016); ringOf(F, 6, c, tint(c, -0.05), 0.028, 0, 0.013, 0.005, 0.026, -0.1); },
+  lily(F, c) { ringOf(F, 6, c, tint(c, -0.1), 0.032, 0.026, 0.02, 0.007, 0.06, -0.8); F.add('p', '#c4501a', 0, 0.06, 0, 0.01, 0.022, 0.01); },
+  hydrangea(F, c, r) { F.add('s', tint(c, -0.12), 0, 0.012, 0, 0.062, 0.05, 0.062); for (let i = 0; i < 7; i++) { const a = i * 2.4, e = 0.2 + (i / 7) * 1.2; F.add('p', i % 2 ? tint(c, 0.25) : c, Math.cos(a) * Math.cos(e) * 0.056, 0.014 + Math.sin(e) * 0.046, Math.sin(a) * Math.cos(e) * 0.056, 0.03, 0.02, 0.03, r(), a); } },
+  lavender(F, c) { for (let i = 0; i < 4; i++) F.add('p', i % 2 ? c : tint(c, 0.2), 0, i * 0.03, 0, 0.018 - i * 0.003, 0.024, 0.018 - i * 0.003, 0, i * 0.7); },
+  babys(F, c, r) { for (let i = 0; i < 6; i++) { const a = i * 2.4; F.add('p', c, Math.cos(a) * 0.035, 0.02 + r() * 0.04, Math.sin(a) * 0.035, 0.013, 0.013, 0.013); } },
+  eucalyptus(F, c) { for (let i = 0; i < 5; i++) { F.push(0, -0.06 + i * 0.032, 0, 0, i * 1.9, 0); F.add('p', i % 2 ? c : tint(c, 0.15), 0.026, 0, 0, 0.026, 0.024, 0.006, 0.3); F.pop(); } },
+  cactus(F, c) {
+    F.add('s', c, 0, 0.12, 0, 0.06, 0.15, 0.06);
+    for (const sd of [-1, 1]) { F.add('p', c, sd * 0.07, 0.12 + sd * 0.02, 0, 0.04, 0.025, 0.025); F.add('s', c, sd * 0.095, 0.17 + sd * 0.02, 0, 0.026, 0.055, 0.026); }
+    F.add('p', '#f25c8a', 0, 0.275, 0, 0.028, 0.022, 0.028);
   },
-  peony(F, c, r) {
-    F.add('s', '#f6d36b', 0, 0.02, 0, 0.014, 0.01, 0.014);
-    [[5, 0.012, 0.25, 0.022, 0.03], [7, 0.032, 0.75, 0.032, 0.02], [9, 0.058, 1.25, 0.04, 0.006]].forEach(([n, rr, tl, sz, y], j) => {
-      for (let i = 0; i < n; i++) { const a = i / n * TAU + r() * 0.5; F.add('p', tint(c, 0.25 - j * 0.1), Math.cos(a) * rr, y, Math.sin(a) * rr, sz, sz * 0.9, 0.009, tl + r() * 0.2, HP - a); }
-    });
-  },
-  tulip(F, c, r) {
-    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + (i % 2) * 0.5, rr = i % 2 ? 0.009 : 0.015; F.add('p', i % 2 ? tint(c, -0.12) : c, Math.cos(a) * rr, 0.034, Math.sin(a) * rr, 0.021, 0.045, 0.009, 0.1 + r() * 0.1, HP - a); }
-  },
-  pink(F, c, r) {
-    for (let i = 0; i < 11; i++) { const a = r() * TAU, el = r() * 1.2, rr = 0.026; F.add('p', i % 3 ? c : tint(c, 0.2), Math.cos(a) * Math.cos(el) * rr, 0.006 + Math.sin(el) * rr * 0.8, Math.sin(a) * Math.cos(el) * rr, 0.022, 0.015, 0.019, r() * 1.4, r() * TAU, r() * 0.8); }
-    F.add('s', '#6f9e57', 0, -0.012, 0, 0.012, 0.016, 0.012);
-  },
-  sunflower(F, c, r) {
-    F.add('s', '#5a3412', 0, 0, 0, 0.05, 0.014, 0.05); F.add('s', '#3b2410', 0, 0.006, 0, 0.032, 0.01, 0.032);
-    for (let j = 0; j < 2; j++) for (let i = 0; i < 12; i++) { const a = (i + j * 0.5) / 12 * TAU; F.add('p', j ? tint(c, -0.1) : c, Math.cos(a) * 0.072, -0.002 * j, Math.sin(a) * 0.072, 0.016, 0.005, 0.036, -0.18 + j * 0.15, HP - a); }
-  },
-  gerbera(F, c, r) {
-    F.add('s', '#3a2a10', 0, 0.004, 0, 0.02, 0.01, 0.02); F.add('s', tint(c, 0.4), 0, 0.001, 0, 0.026, 0.008, 0.026);
-    for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; F.add('p', c, Math.cos(a) * 0.05, 0, Math.sin(a) * 0.05, 0.0095, 0.003, 0.03, -0.06, HP - a); }
-  },
-  daisy(F, c, r) {
-    F.add('s', '#ffcc1a', 0, 0.004, 0, 0.012, 0.008, 0.012);
-    for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; F.add('p', c, Math.cos(a) * 0.028, 0, Math.sin(a) * 0.028, 0.006, 0.003, 0.022, -0.1, HP - a); }
-  },
-  lily(F, c, r) {
-    F.add('s', '#b9d48a', 0, 0, 0, 0.012, 0.02, 0.012);
-    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + (i % 2) * 0.1; F.add('p', i % 2 ? c : tint(c, -0.06), Math.cos(a) * 0.032, 0.028, Math.sin(a) * 0.032, 0.017, 0.005, 0.06, -0.75 - (i % 2) * 0.2, HP - a); }
-    for (let i = 0; i < 5; i++) { const a = i / 5 * TAU, tip = new THREE.Vector3(Math.cos(a) * 0.022, 0.07, Math.sin(a) * 0.022); F.seg(new THREE.Vector3(0, 0.01, 0), tip, 0.0018, '#d9e7b0'); F.add('s', '#c4501a', tip.x, tip.y, tip.z, 0.004, 0.007, 0.004); }
-  },
-  hydrangea(F, c, r) {
-    F.add('p', tint(c, -0.35), 0, 0.01, 0, 0.055, 0.04, 0.055);
-    for (let i = 0; i < 17; i++) { const a = r() * TAU, el = -0.2 + r() * 1.7, rr = 0.058; F.add('p', r() < 0.35 ? tint(c, 0.3) : r() < 0.5 ? tint(c, -0.1) : c, Math.cos(a) * Math.cos(el) * rr, 0.01 + Math.sin(el) * rr * 0.75, Math.sin(a) * Math.cos(el) * rr, 0.022, 0.013, 0.022, r(), r() * TAU); }
-  },
-  lavender(F, c, r) {
-    for (let i = 0; i < 13; i++) { const a = i * 2.4, y = i * 0.011, rr = 0.006 * (1 - i / 16); F.add('p', i % 2 ? c : tint(c, 0.2), Math.cos(a) * rr, y, Math.sin(a) * rr, 0.0075 * (1 - i / 20), 0.011, 0.0075 * (1 - i / 20)); }
-  },
-  babys(F, c, r) {
-    for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + r(), tip = new THREE.Vector3(Math.cos(a) * 0.04, 0.03 + r() * 0.03, Math.sin(a) * 0.04); F.seg(new THREE.Vector3(0, -0.02, 0), tip, 0.0015, '#7ea06a'); for (let j = 0; j < 5; j++) F.add('p', c, tip.x + (r() - 0.5) * 0.03, tip.y + (r() - 0.3) * 0.02, tip.z + (r() - 0.5) * 0.03, 0.0055, 0.0055, 0.0055); }
-  },
-  eucalyptus(F, c, r) {
-    for (let i = 0; i < 8; i++) { const s = i % 2 ? 1 : -1, y = -0.06 + i * 0.022, sz = 0.02 * (1 - i / 14); F.push(0, y, 0, 0, i * 1.9, 0); F.add('p', i % 3 ? c : tint(c, 0.15), s * 0.018, 0, 0, sz, sz, 0.003, 0, HP); F.pop(); }
-  },
-  cactus(F, c, r) {
-    F.add('s', c, 0, 0.12, 0, 0.055, 0.14, 0.055);
-    for (const sd of [-1, 1]) { F.add('s', c, sd * 0.07, 0.12 + sd * 0.02, 0, 0.03, 0.018, 0.018); F.add('s', c, sd * 0.09, 0.17 + sd * 0.02, 0, 0.022, 0.05, 0.022); }
-    F.add('p', '#f25c8a', 0, 0.27, 0, 0.022, 0.014, 0.022); F.add('p', '#ffd1e3', 0, 0.282, 0, 0.01, 0.008, 0.01);
-  },
-  fern(F, c, r) {
-    for (let i = 0; i < 11; i++) { const a = i / 11 * TAU + r() * 0.4; F.push(0, 0, 0, -0.4 - r() * 0.7, HP - a, 0); F.add('p', i % 2 ? c : tint(c, -0.15), 0, 0, 0.12, 0.022, 0.004, 0.12); F.pop(); }
-  },
+  fern(F, c, r) { for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + r() * 0.4; F.push(0, 0, 0, -0.4 - r() * 0.7, HP - a, 0); F.add('p', i % 2 ? c : tint(c, -0.15), 0, 0, 0.13, 0.034, 0.008, 0.13); F.pop(); } },
 };
 const ball = (p, r, c, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), M(c, { rough: 0.6 })); o.position.set(x, y, z); o.scale.set(sx, sy, sz); p.add(o); return o; };
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -162,14 +124,14 @@ function flower(F, k, base, head, s, col, r, from) {
   const mid = base.clone().lerp(head, 0.55); mid.x += (r() - 0.5) * 0.05; mid.z += (r() - 0.5) * 0.05;
   const sr = (k === 'lavender' || k === 'babys' ? 0.0035 : 0.0055) * Math.min(s, 1.6);
   F.seg(base, mid, sr, stemC); F.seg(mid, head, sr, stemC);
-  if (k !== 'babys' && k !== 'eucalyptus' && k !== 'lavender') { F.push(mid.x, mid.y, mid.z, -0.5 - r() * 0.4, r() * TAU, 0, s); F.add('p', '#3f7f33', 0, 0, 0.04, 0.013, 0.004, 0.042); F.pop(); }
+  if (k !== 'babys' && k !== 'eucalyptus' && k !== 'lavender') { F.push(mid.x, mid.y, mid.z, -0.5 - r() * 0.4, r() * TAU, 0, s); F.add('p', '#4f9a3f', 0, 0, 0.05, 0.022, 0.007, 0.052); F.pop(); }
   _d.subVectors(head, from || base).normalize(); if (k === 'sunflower') _d.lerp(v3(0, 0, 1), 0.5).normalize();
   const q = new THREE.Quaternion().setFromUnitVectors(_u, _d.lerp(_u, k === 'lavender' || k === 'eucalyptus' ? 0.5 : 0.25).normalize());
   F.pushQ(head, q, s); HEAD[k](F, col, r); F.pop();
 }
 // 양동이·꽃병 하나에 돔 모양으로 꽂기. 주 종류 + 안개꽃·유칼립투스·다른 꽃 섞음
 function bunch(F, k, cx, cy, cz, { n = 11, rb = 0.08, R = 0.2, h0 = 0.3, h1 = 0.55, s0 = 1.5, s1 = 2.1, mix = 0.3 } = {}, r) {
-  n = Math.max(3, Math.round(n * DENS * 1.1)); s0 *= 1.45; s1 *= 1.45; R *= 1.2;
+  n = Math.max(3, Math.round(n * DENS * 0.5)); s0 *= 2; s1 *= 2; R *= 1.15; // 몇 송이만 큼직하게
   const main = any(PAL[k], r), from = v3(cx, cy - 0.35, cz);
   for (let i = 0; i < n; i++) {
     let kk = k, col = r() < 0.75 ? main : any(PAL[k], r);
@@ -416,7 +378,7 @@ function* interior(g, F) {
       yield;
     } yield;
   }
-  return { picks, rects, counter: Fm.toW(CX - 0.2, CZ + 1.2), clerk: { lx: CX, lz: CZ - 0.85 } };
+  return { picks, rects, counter: Fm.toW(CX - 0.2, CZ + 1.2) };
 }
 
 export function* buildFlorist(statics, scene) {
@@ -427,13 +389,6 @@ export function* buildFlorist(statics, scene) {
   const inner = new THREE.Group(); room.add(inner);
   const FI = flora(), inn = yield* interior(inner, FI);
   const flat = yield* flattenSteps(inner); room.remove(inner); room.add(flat); const fiM = FI.mesh(); yield; room.add(fiM);
-  // 점원: 갈색 똥머리 + 해바라기 핀 + 파랑 앞치마
-  let staff = null;
-  {
-    staff = makeAvatar({ seed: 'fl-staff', look: { hs: 7, hc: 3, top: 0, tc: 5, bot: 0, bc: 7, bd: 0, ow: 0, ew: 0 } });
-    apron(staff.folk, '#0B5394'); flowerPin(staff.folk); yield;
-    const w = Fm.toW(inn.clerk.lx, inn.clerk.lz); staff.g.position.set(w.x, 0, w.z); staff.g.rotation.y = 0; scene.add(staff.g);
-  } yield;
   const out = { seats: [], colliders: [], rects: [...Fm.wallRects(), ...inn.rects, Fm.rectW(-W, -DOOR - 0.2, 0.2, 1.22), Fm.rectW(DOOR + 0.2, W, 0.2, 1.22)], labels: [{ n: '꽃집', ...Fm.toW(0, -D / 2) }], rooms: [room], picks: [...ex.picks, ...inn.picks] };
   out.tris = () => [foM, fiM].map((m) => (m.geometry?.index?.count || 0) / 3);
   out.near = (x, z) => Math.hypot(x - FL.x, z - (FL.Z0 - D / 2 + 2)) < 11;
@@ -444,24 +399,13 @@ export function* buildFlorist(statics, scene) {
   // 바깥 진열대 꽃(수십만 삼각형)은 35m 밖이면 칸 묶기로 줄인 것(꽃 무더기 색 덩어리)으로
   const foHi = foM.geometry, foLo = foHi ? yield* simplifySteps(foHi, 0.035) : null;
   out.showNear = (cx, cz) => {
-    const d = Math.hypot(cx - FL.x, cz - (FL.Z0 - D / 2)), v = roomSeen(Fm.box, cx, cz, d < 80, 28); room.visible = v; if (staff) staff.g.visible = v;
+    const d = Math.hypot(cx - FL.x, cz - (FL.Z0 - D / 2)), v = roomSeen(Fm.box, cx, cz, d < 80, 28); room.visible = v;
     if (foLo) foM.geometry = d > (Q.touch ? 20 : 35) ? foLo : foHi; // d 는 건물 가운데까지(진열대는 그보다 12m 앞): 휴대폰은 약 8m 부터 줄인 것
   };
-  let greetAt = 0, waveT = 0;
-  out.say = null; yield; // main 이 말풍선 함수를 넣는다
-  out.staffHead = (o) => staff.head.getWorldPosition(o);
-  out.staffShown = () => room.visible;
-  out.wave = () => { waveT = 2.5; };
+  yield;
   out.update = (t, dt, P) => {
     const L = P ? Fm.toL(P.x, P.z) : { lx: 99, lz: 99 }, want = Math.abs(L.lx) < 1.6 && Math.abs(L.lz) < 1.8 ? 1 : 0;
     open += (want - open) * Math.min(1, dt * 5); ex.leaf.rotation.y = -open * 1.45;
-    if (!room.visible || !P) return;
-    const w = staff.g.position, ins = Fm.inside(P.x, P.z), a = ins ? Math.atan2(P.x - w.x, P.z - w.z) : 0;
-    let d = a - staff.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); staff.g.rotation.y += d * Math.min(1, dt * 3);
-    const tt = performance.now() / 1000;
-    if (ins && Math.hypot(P.x - w.x, P.z - w.z) < 5.5 && tt > greetAt) { greetAt = tt + 25; waveT = 2.5; out.say?.('fl-staff', '어서 오세요! 꽃에 마우스를 대 보세요'); }
-    waveT = Math.max(0, waveT - dt);
-    staff.update(dt, { moving: false, pose: waveT > 0 ? 'emo:hello' : null });
   };
   return out;
 }

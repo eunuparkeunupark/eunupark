@@ -129,10 +129,10 @@ function* interior(g) {
   const rects = [], seats = [], colliders = [], glows = [], lcol = [], lbox = [];
   const IW = W - 0.46, chromeM = M('#d9dde2', { rough: 0.15, metal: 0.9 }); // 실내 벽 면(구조 벽 안쪽 면보다 안)
   // 바닥: 라운지 전체가 원목 마루(어프로치는 밝은 메이플)
-  const oak = M('#ffffff', { map: plankTex(), rough: 0.35 }); oak.map.wrapS = oak.map.wrapT = THREE.RepeatWrapping; oak.map.repeat.set(4, 3);
+  const oak = M('#ffffff', { map: plankTex(), rough: 0.35 });
   const fl = plane(g, 2 * IW, -FOUL - 4.8, oak, 0, 0.02, (-0.41 + FOUL + 4.4) / 2); fl.rotation.x = -Math.PI / 2;
   const app = M('#ffffff', { map: appTex(), rough: 0.22 });
-  { const a = plane(g, 2 * IW, 4.4, app, 0, 0.024, FOUL + 2.2); a.rotation.x = -Math.PI / 2; app.map.wrapS = THREE.RepeatWrapping; app.map.repeat.set(6, 1); } yield;
+  { const a = plane(g, 2 * IW, 4.4, app, 0, 0.024, FOUL + 2.2); a.rotation.x = -Math.PI / 2; } yield;
   // 천장: 짙은 남색 + 블랙라이트(보라) 줄 + 핀 쪽 LED 줄
   const ce = plane(g, 2 * IW, D - 0.8, M('#0c0e22', { emissive: '#0a0c1c', ei: 0.6 }), 0, H - 1.2, -D / 2); ce.rotation.x = Math.PI / 2;
   const blk = M('#ffffff', { emissive: '#9fc4ff', ei: 1.5, tm: false });

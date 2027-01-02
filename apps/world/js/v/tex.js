@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import * as CUT from '../cut.js';
 import { rng } from "./kit.js";
+import { toneTex } from '../gfx.js';
 const base = /* @__PURE__ */ new Map();
 const mats = /* @__PURE__ */ new Map();
 function canvas(key, w, h, draw) {
@@ -261,26 +262,8 @@ function tmat(kind, rx = 1, ry = 1, opts = {}) {
   let m = mats.get(key);
   if (!m) {
     const [w, h, draw] = KINDS[kind];
-    const t = new THREE.CanvasTexture(canvas(kind, w, h, draw));
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(rx, ry);
-    t.anisotropy = 4;
+    const t = toneTex(w, h, (x, a, b) => draw(x, a, b, rng(kind.length * 31 + 7))); // 무늬는 그리지 않고 평균색만
     m = new THREE.MeshStandardMaterial({ map: t, roughness: opts.rough ?? 0.88, metalness: opts.metal ?? 0 });
-    if (kind === "grass" || kind === "meadow") {
-      const sm = m;
-      const [nm, rm] = surfaceMaps(canvas(kind, w, h, draw));
-      for (const tx of [nm, rm]) {
-        tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
-        tx.repeat.set(rx, ry);
-        tx.anisotropy = 4;
-      }
-      sm.normalMap = nm;
-      sm.normalScale.set(0.9, 0.9);
-      sm.roughnessMap = rm;
-      sm.roughness = 1;
-      sm.envMapIntensity = 0.7;
-    }
     mats.set(key, m);
   }
   return m;

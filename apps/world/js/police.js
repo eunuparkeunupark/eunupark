@@ -10,10 +10,8 @@ import { flattenSteps } from './aquarium.js';
 import { lotMid, FRONT_X } from './lots.js';
 import { tex, M, box, cyl, plane, frame, rng, roomSeen } from './bkit.js';
 import { column } from './statehouse.js';
-import { makeAvatar } from './avatar.js';
 import { makeCar } from './car.js';
 import { h } from './panel.js';
-import { badge, policeCap } from './low/uniform.js';
 
 const W = 13, D = 22, H = 10, GH = 4.6, DOOR = 1.4, IW = W - 0.45;
 const PO = { x: -FRONT_X, Z0: lotMid('police') };
@@ -158,7 +156,7 @@ function* interior(g) {
   for (let k = 0; k < 4; k++) { box(g, 0.5, 1.4, 0.6, M('#8f9aa6', { metal: 0.5, rough: 0.4 }), IW - 0.35, 0.7, -16.6 - k * 0.62); for (let d = 0; d < 3; d++) box(g, 0.02, 0.05, 0.2, M('#ddd', { metal: 0.6 }), IW - 0.62, 0.3 + d * 0.45, -16.6 - k * 0.62); yield; } yield;
   rects.push(Fm.rectW(IW - 0.7, IW, -19.2, -16.2));
   plane(g, 3.2, 1.3, new THREE.MeshStandardMaterial({ map: tex(512, 208, (x, w, h) => { x.fillStyle = '#fbfbfb'; x.fillRect(0, 0, w, h); x.strokeStyle = '#1f3a68'; x.lineWidth = 3; x.font = '700 28px Inter, "Asta Sans", sans-serif'; x.fillStyle = '#1f3a68'; x.fillText('이번 주 순찰', 20, 40); x.fillStyle = '#c00'; x.fillText('· 분수 광장 · 책상 광장 · 놀이공원', 20, 90); x.fillStyle = '#333'; x.fillText('· 고양이 참치캔 도난 수사 중', 20, 140); }), roughness: 0.4 }), 5.5, 1.8, -D + 0.5);
-  return { rects, seats, desk: { lx: DX, lz: DZ + 1.1 }, officers: [{ lx: DX - 0.75, lz: DZ - 0.9 }, { lx: DX + 0.75, lz: DZ - 0.9 }], guard: { lx: -6.5, lz: -10.5 }, cell: { x0: JX0 + 0.5, x1: JX1 - 0.5, z0: JZ0 + 0.5, z1: JZ1 - 0.5 } };
+  return { rects, seats, desk: { lx: DX, lz: DZ + 1.1 } };
 }
 
 export function* buildPolice(statics, scene) {
@@ -169,49 +167,25 @@ export function* buildPolice(statics, scene) {
   const inner = new THREE.Group(); room.add(inner);
   const inn = yield* interior(inner);
   const flat = yield* flattenSteps(inner); room.remove(inner); room.add(flat); yield;
-  // 경찰관 둘(데스크 뒤) + 감옥 앞 경비 + 죄수(주황 죄수복)
-  const people = [];
-  const officer = (seed, L, hs) => { const a = makeAvatar({ seed, look: { hs, hc: 2, top: 3, tc: 10, bot: 3, bc: 10, bd: 0, ow: 0, ew: 0 } }); policeCap(a.folk); badge(a.folk); const w = Fm.toW(L.lx, L.lz); a.g.position.set(w.x, 0, w.z); a.g.rotation.y = Fm.ryW(0); scene.add(a.g); people.push(a); return a; };
-  const offs = []; for (const [i, L] of inn.officers.entries()) { offs.push(officer('po-off' + i, L, [3, 7][i])); yield; }
-  const guard = officer('po-guard', inn.guard, 1); guard.g.rotation.y = Fm.ryW(-HP); yield;
-  const pris = makeAvatar({ seed: 'po-pris', look: { hs: 1, hc: 2, top: 0, tc: 13, bot: 4, bc: 13, bd: 1, ow: 0, ew: 0 } }); yield; scene.add(pris.g); people.push(pris);
   const out = { seats: inn.seats, colliders: [], rects: [...Fm.wallRects(), ...inn.rects, ex.carRect], labels: [{ n: '경찰청', ...Fm.toW(0, -D / 2) }], rooms: [room], Fm };
   out.clampWalk = (P) => { const L = Fm.toL(P.x, P.z); if (L.lz > 0.3 && L.lz < 1.6 && Math.abs(L.lx) < W) return false; return Fm.clampWalk(P); };
   out.inside = Fm.inside; out.camBox = Fm.camBox;
   out.near = (x, z) => Math.hypot(x - (PO.x - D / 2), z - PO.Z0) < 22;
   out.desk = { ...Fm.toW(inn.desk.lx, inn.desk.lz), y: 1.2 }; yield;
   let vis = true, open = 0;
-  out.showNear = (cx, cz) => { vis = roomSeen(Fm.box, cx, cz, Math.hypot(cx - (PO.x - D / 2), cz - PO.Z0) < 85, 40); room.visible = vis; for (const p of people) p.g.visible = vis; };
-  out.staffHead = (o) => offs[0].head.getWorldPosition(o); out.staffShown = () => vis;
-  out.prisHead = (o) => pris.head.getWorldPosition(o);
-  out.say = null; let greetAt = 0, prisAt = 20, waveT = 0;
-  const C = inn.cell, PR = { lx: (C.x0 + C.x1) / 2, lz: C.z1, tx: 0, tz: 0, t: 0, mode: 'walk' };
-  const LINES = ['억울해요! 저는 참치캔 안 훔쳤다고요!', '여기서 언제 나가요…', '애벌레 한 번 던진 게 죄인가요?', '고양이가 먼저 시작했어요!', '변호사 불러 주세요!']; yield;
+  out.showNear = (cx, cz) => { vis = roomSeen(Fm.box, cx, cz, Math.hypot(cx - (PO.x - D / 2), cz - PO.Z0) < 85, 40); room.visible = vis; };
+  yield;
   out.update = (t, dt, P) => {
     const L = P ? Fm.toL(P.x, P.z) : { lx: 99, lz: 99 }, want = Math.abs(L.lx) < 2.2 && Math.abs(L.lz) < 2.2 ? 1 : 0;
     open += (want - open) * Math.min(1, dt * 4); for (const lf of ex.leaves) lf.g.position.x = lf.s * (DOOR / 2 + open * (DOOR - 0.1));
     const ph = Math.floor(performance.now() / 260) % 2; ex.lr.visible = ph === 0; ex.lb.visible = ph === 1;
-    if (!vis) return;
-    const tt = performance.now() / 1000;
-    // 죄수: 감옥 안을 서성이다 창살 앞에 서서 바깥을 봄
-    PR.t -= dt; if (PR.t <= 0) { PR.mode = Math.random() < 0.4 ? 'bars' : 'walk'; PR.tx = PR.mode === 'bars' ? C.x1 + 0.1 : C.x0 + Math.random() * (C.x1 - C.x0); PR.tz = C.z0 + Math.random() * (C.z1 - C.z0); PR.t = 4 + Math.random() * 5; }
-    const dx = PR.tx - PR.lx, dz = PR.tz - PR.lz, dd = Math.hypot(dx, dz), mv = dd > 0.08;
-    if (mv) { const s = Math.min(dd, dt * 0.9); PR.lx += dx / dd * s; PR.lz += dz / dd * s; }
-    const pw = Fm.toW(PR.lx, PR.lz); pris.g.position.set(pw.x, 0, pw.z); pris.g.rotation.y = mv ? Fm.ryW(Math.atan2(dx, dz)) : Fm.ryW(HP);
-    pris.update(dt, { moving: mv, pose: !mv && PR.mode === 'bars' && P && Fm.inside(P.x, P.z) && Math.hypot(P.x - pw.x, P.z - pw.z) < 6 ? 'emo:cry' : null });
-    if (P && Fm.inside(P.x, P.z) && Math.hypot(P.x - pw.x, P.z - pw.z) < 5 && tt > prisAt) { prisAt = tt + 18; out.say?.('po-pris', LINES[Math.floor(Math.random() * LINES.length)]); }
-    // 경찰관: 안에 들어온 사람을 봄, 데스크 앞이면 인사
-    for (const o of [...offs, guard]) { const w = o.g.position, ins = P && Fm.inside(P.x, P.z), a = ins ? Math.atan2(P.x - w.x, P.z - w.z) : o.g.rotation.y; let d = a - o.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); o.g.rotation.y += d * Math.min(1, dt * 2.5); }
-    if (P && Fm.inside(P.x, P.z) && Math.hypot(P.x - out.desk.x, P.z - out.desk.z) < 4 && tt > greetAt) { greetAt = tt + 30; waveT = 2.2; out.say?.('po-off', '무엇을 도와드릴까요? 신고는 데스크를 클릭하세요'); }
-    waveT = Math.max(0, waveT - dt);
-    offs.forEach((o, i) => o.update(dt, { moving: false, pose: i === 0 && waveT > 0 ? 'emo:hello' : null })); guard.update(dt, { moving: false, pose: null });
   };
   return out;
 }
 
 // ── 신고 ──
 const CATS = ['욕설·비하', '괴롭힘·따라다니기', '도배·스팸', '부적절한 이름·채팅', '사기·거짓말', '게임 방해', '기타'];
-export function createPolice({ shop, P, me, store, panel, people, chatLog, aimRay, bubble }) {
+export function createPolice({ shop, P, me, store, panel, people, chatLog, aimRay }) {
   const v = new THREE.Vector3();
   function target() {
     if (P.sit || !shop.near(P.x, P.z) || !shop.inside(P.x, P.z)) return null;
@@ -224,18 +198,18 @@ export function createPolice({ shop, P, me, store, panel, people, chatLog, aimRa
   const card = (title, sub, ...kids) => h('div', { class: 'wp-card po-card', style: 'border-top:8px solid #0B5394' }, h('h2', {}, title), sub ? h('p', { class: 'wp-sub' }, sub) : null, ...kids, h('button', { type: 'button', class: 'wp-x', 'aria-label': 'Close', onclick: close }, '×'));
   const rowBtn = (label, sub, f, on) => h('button', { type: 'button', onclick: f, style: `display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;padding:11px 14px;border-radius:12px;border:1px solid ${on ? '#0B5394' : '#e3e7ee'};background:${on ? '#eaf2fc' : '#fff'};font:inherit;font-size:15px;cursor:pointer;margin-bottom:6px` }, h('span', { style: 'font-weight:700' }, label), sub ? h('span', { style: 'font-size:12px;color:#888' }, sub) : null);
   let R = null;
-  function open() { R = { who: null, name: '', cat: null, detail: '', lines: new Set() }; bubble?.('po-off', '누구를 신고하시겠어요?'); stepWho(); }
+  function open() { R = { who: null, name: '', cat: null, detail: '', lines: new Set() }; stepWho(); }
   function stepWho() {
     const map = new Map(); for (const p of people()) if (p.uid !== me.uid) map.set(p.uid, { uid: p.uid, name: p.name, on: true, n: 0 });
     for (const l of chatLog()) if (l.uid !== me.uid) { const o = map.get(l.uid) || { uid: l.uid, name: l.name, on: false, n: 0 }; o.n++; if (!o.name) o.name = l.name; map.set(l.uid, o); }
     const list = [...map.values()].sort((a, b) => (b.on - a.on) || (b.n - a.n));
-    const box2 = h('div', { style: 'max-height:46vh;overflow:auto' }, list.length ? list.map((o) => rowBtn(o.name || 'Guest', `${o.on ? '접속 중' : '나감'}${o.n ? ` · 채팅 ${o.n}줄` : ''}`, () => { R.who = o.uid; R.name = o.name || 'Guest'; bubble?.('po-off', '어떤 일로 신고하시나요?'); stepWhat(); })) : h('p', { class: 'wp-empty' }, '신고할 수 있는 사람이 없어요'));
+    const box2 = h('div', { style: 'max-height:46vh;overflow:auto' }, list.length ? list.map((o) => rowBtn(o.name || 'Guest', `${o.on ? '접속 중' : '나감'}${o.n ? ` · 채팅 ${o.n}줄` : ''}`, () => { R.who = o.uid; R.name = o.name || 'Guest'; stepWhat(); })) : h('p', { class: 'wp-empty' }, '신고할 수 있는 사람이 없어요'));
     panel.open(card('신고 1/3 · 누구를 신고할까요?', '지금 공원에 있는 사람과 최근 채팅에 나온 사람이에요', box2));
   }
   function stepWhat() {
     const ta = h('textarea', { maxlength: 500, rows: 3, placeholder: '무슨 일이 있었는지 적어 주세요 (선택)', style: 'width:100%;box-sizing:border-box;border:1px solid #ccc;border-radius:10px;padding:8px 10px;font:inherit;font-size:14px;margin:6px 0 10px' });
     ta.value = R.detail;
-    const cats = h('div', {}, CATS.map((c) => rowBtn(c, null, () => { R.cat = c; R.detail = ta.value.trim(); bubble?.('po-off', '채팅 기록을 보여 드릴게요. 문제 된 줄을 골라 주세요'); stepLines(); }, R.cat === c)));
+    const cats = h('div', {}, CATS.map((c) => rowBtn(c, null, () => { R.cat = c; R.detail = ta.value.trim(); stepLines(); }, R.cat === c)));
     panel.open(card(`신고 2/3 · ${R.name} 님을 무엇으로 신고할까요?`, null, ta, cats, h('div', { class: 'wp-row' }, btn('← 뒤로', () => stepWho(), true))));
   }
   function stepLines() {
@@ -251,7 +225,7 @@ export function createPolice({ shop, P, me, store, panel, people, chatLog, aimRa
       const lines = mine.filter((l) => R.lines.has(l.ts + ':' + l.text)).map((l) => ({ t: String(l.text).slice(0, 300), at: l.ts }));
       send.disabled = true;
       store.put('world_reports', null, { uid: me.uid, name: (me.name || '').slice(0, 80), target: String(R.who).slice(0, 128), tname: String(R.name).slice(0, 80), cat: R.cat, detail: R.detail.slice(0, 500), lines })
-        .then(() => { msg.textContent = '접수됐어요. 관리자가 확인할게요.'; bubble?.('po-off', '신고가 접수되었습니다. 협조 감사합니다!'); setTimeout(close, 1400); },
+        .then(() => { msg.textContent = '접수됐어요. 관리자가 확인할게요.'; setTimeout(close, 1400); },
           (e) => { send.disabled = false; msg.style.color = '#c00'; msg.textContent = '보내지 못했어요 (' + (e.code || e) + ')'; });
     });
     panel.open(card(`신고 3/3 · ${R.name} 님의 채팅`, `${R.cat} · 문제 된 줄을 골라 주세요 (최대 15줄, 없어도 돼요)`, list, msg, h('div', { class: 'wp-row' }, btn('← 뒤로', () => stepWhat(), true), send)));

@@ -15,7 +15,6 @@ import { lotMid } from './lots.js';
 import { Q } from './quality.js';
 import { tex, M, box, cyl, plane, frame, rng, glowTex, rbox, roomSeen } from './bkit.js';
 import { fontTex } from './rides.js';
-import { makeAvatar } from './avatar.js';
 import { NOW } from './daytime.js';
 
 const W = 18, D = 78, H = 14, CEIL = 4, HCEIL = 5;
@@ -471,7 +470,7 @@ function* interior(g, m) {
   for (let i = 1; i < 4; i++) { const bx = -IW + i * 2 * ROOM.hw; box(g, 0.2, HCEIL, ROOM.d - ROOM.t, m.hallW, bx, HCEIL / 2, Z.back + (ROOM.d - ROOM.t) / 2); box(g, 0.2, HCEIL, ROOM.t + 0.01, m.walnut, bx, HCEIL / 2, Z.back + ROOM.d - ROOM.t / 2 + 0.005); R(bx - 0.1, bx + 0.1, Z.back, Z.back + ROOM.d); yield; } yield;
   const snk = HALL_ROOMS.find((q) => q.kind === 'snack');
   for (const o of g.children) if (o.isMesh) U(o); // m 단위 UV(대리석·화강암·황토·얼음)
-  return { rects, seats, picks, showers, strips, doors, mats, embers, rooms: ROOMS_SIDE, clerk: snk.clerk };
+  return { rects, seats, picks, showers, strips, doors, mats, embers, rooms: ROOMS_SIDE };
 }
 
 // ── 옷걸이 행거: 크롬 봉(바퀴 달린 H 받침) + 나무 옷걸이에 걸린 사우나복(티셔츠·반바지, 모양대로 오린 천에 두께) ──
@@ -756,7 +755,6 @@ function* martInside(G, m, rm, K) {
     sign([nm, pr + '원'], 0.62, 0.3, { w: 320, h: 156, bg: '#fffbe9', fg: '#3b2a1a', border: '#1d7a48', font: '800 46px "Asta Sans", Inter, sans-serif' }, X + x + 0.42, y + 0.25, Z0 + z, Math.PI / 2, 0.15);
     picks.push({ kind: 'buy', item, name: nm, price: pr, box: new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(wpos.x, y + 0.25, wpos.z), new THREE.Vector3(1.0, 0.8, 1.0)) });
   } yield;
-  rm.clerk = { x: X + cx - 0.85, z: Z0 + 2.8 };
 }
 // 유리 미닫이 두 짝(가운데 lx, lz, 반폭, 높이): open 0..1
 function slide(g, m, lx, lz, hw, h) {
@@ -833,12 +831,6 @@ export function* buildSpa(statics, scene) {
   const steam = new THREE.Points(stG, new THREE.PointsMaterial({ map: glowTex(), size: 1.6, color: '#ffffff', transparent: true, opacity: 0.16, depthWrite: false, sizeAttenuation: true }));
   steam.frustumCulled = false; live.add(steam);
   const seeds = Array.from({ length: NST * 2 }, (_, i) => ({ s: i < NST ? -1 : 1, x: (Math.random() - 0.5) * 2 * (TH.x - 0.5), z: (Math.random() - 0.5) * 2 * (TH.z - 0.5), p: Math.random() }));
-  // 직원(로비 카운터 뒤): 흰 티 + 주황 반바지, 양머리 수건
-  const staff = makeAvatar({ seed: 'sp-staff', look: { hs: 1, hc: 4, top: 0, tc: 13, bot: 5, bc: 13, bd: 0, ow: 0, ew: 5 } }); yield;
-  { const w = Fm.toW(0, -7.6); staff.g.position.set(w.x, 0, w.z); staff.g.rotation.y = 0; scene.add(staff.g); }
-  // 매점 직원(계산대 뒤): 흰 티 + 초록 반바지, 양머리
-  const clerk = makeAvatar({ seed: 'sn-staff', look: { hs: 1, hc: 2, top: 0, tc: 9, bot: 5, bc: 13, bd: 0, ow: 0, ew: 5 } });
-  { const w = Fm.toW(inn.clerk.x, inn.clerk.z); clerk.g.position.set(w.x, 0, w.z); clerk.g.rotation.y = Fm.ryW(Math.PI / 2); scene.add(clerk.g); }
   // 출구 초록 원 채움(서 있는 동안 차오름)
   const padFill = (() => { const w = Fm.toW(PAD.x, EXZ), mm = new THREE.Mesh(new THREE.CircleGeometry(PAD.r - 0.1, 40), new THREE.MeshBasicMaterial({ color: '#2fd36b', transparent: true, opacity: 0.7, depthWrite: false })); mm.rotation.x = -Math.PI / 2; mm.position.set(w.x, 0.02, w.z); mm.visible = false; scene.add(mm); return mm; })(); yield;
 
@@ -930,13 +922,11 @@ export function* buildSpa(statics, scene) {
   let dryT = 0, drySide = 0;
   out.dry = (t) => { dryT = 2.2; drySide = t.side; };
   out.hint = (t) => t.kind === 'buy' ? `Click  ${t.name} 사기 (${t.price}원)` : ({ rack: 'Click  사우나복 + 양머리', dryer: 'Click  드라이기로 말리기', soap: 'Click  비누칠하기', shower: 'Click  샤워기 틀기' })[t.kind];
-  out.showNear = (cx, cz) => { const v = roomSeen(Fm.box, cx, cz, Math.hypot(cx - SPA.x, cz - (SPA.Z0 - D / 2)) < 110); room.visible = v; staff.g.visible = v; clerk.g.visible = v; };
-  out.clerkHead = (o) => clerk.head.getWorldPosition(o); yield;
-  out.staffHead = (o) => staff.head.getWorldPosition(o);
-  out.staffShown = () => room.visible;
+  out.showNear = (cx, cz) => { const v = roomSeen(Fm.box, cx, cz, Math.hypot(cx - SPA.x, cz - (SPA.Z0 - D / 2)) < 110); room.visible = v; };
+  yield;
   out.say = null;
   out.showerLevel = 0;
-  let greetAt = 0, waveT = 0, doorSpin = 0, padT = 0, snackAt = 0, snackWave = 0;
+  let doorSpin = 0, padT = 0;
   const near = [];
   out.update = (t, dt, P) => {
     // 근처 사람(나 + 남)
@@ -997,24 +987,6 @@ export function* buildSpa(statics, scene) {
     // 드라이기: 말리는 중이면 손잡이가 들려 떨림
     dryT = Math.max(0, dryT - dt);
     for (const p of inn.picks) if (p.dryers) for (const d of p.dryers) { const on = dryT > 0 && p.side === drySide; d.body.position.y = 0.16 + (on ? 0.25 : 0); d.body.rotation.z = on ? Math.sin(t * 40) * 0.03 : 0; }
-    // 직원
-    if (P) {
-      const w = staff.g.position, ins = out.inside(P.x, P.z), a = ins ? Math.atan2(P.x - w.x, P.z - w.z) : 0;
-      let dd = a - staff.g.rotation.y; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); staff.g.rotation.y += dd * Math.min(1, dt * 3);
-      const tt = performance.now() / 1000;
-      if (ins && Math.hypot(P.x - w.x, P.z - w.z) < 5.5 && tt > greetAt) { greetAt = tt + 25; waveT = 2.5; out.say?.('sp-staff', '어서 오세요~ 남탕은 왼쪽, 여탕은 오른쪽이에요'); }
-    }
-    waveT = Math.max(0, waveT - dt);
-    staff.update(dt, { moving: false, pose: waveT > 0 ? 'emo:hello' : null });
-    // 매점 직원: 가까운 사람을 보고 인사
-    if (P) {
-      const w = clerk.g.position, d = Math.hypot(P.x - w.x, P.z - w.z), a = d < 8 ? Math.atan2(P.x - w.x, P.z - w.z) : Fm.ryW(Math.PI / 2);
-      let dd = a - clerk.g.rotation.y; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); clerk.g.rotation.y += dd * Math.min(1, dt * 3);
-      const tt = performance.now() / 1000;
-      if (d < 4.5 && tt > snackAt) { snackAt = tt + 30; snackWave = 2.2; out.say?.('sn-staff', '식혜 한 잔 하고 가세요~ 라면·계란도 있어요'); }
-    }
-    snackWave = Math.max(0, snackWave - dt);
-    clerk.update(dt, { moving: false, pose: snackWave > 0 ? 'emo:hello' : null });
   }; yield;
   void NOW;
   return out;

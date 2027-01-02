@@ -8,8 +8,7 @@ import * as CUT from './cut.js';
 import { PARK } from './map.js';
 import { lotMid } from './lots.js';
 import { Q } from './quality.js';
-import { mk, lit, rng, lazyTex, dropCpu, EMPTY_GEO, plainKey, plainMat, fuse, boxGeo } from './gfx.js';
-import { makeAvatar } from './avatar.js';
+import { mk, lit, rng, lazyTex, toneTex, dropCpu, EMPTY_GEO, plainKey, plainMat, fuse, boxGeo } from './gfx.js';
 import { roomSeen } from './bkit.js';
 import * as S from './sealife.js';
 
@@ -33,10 +32,8 @@ const TANKS = {
   reef: { x0: -OUTX, x1: OUTX, z0: OUTZ, z1: BACK, gx: 'z1', g: [-HX, HX], name: 'CORAL REEF' },
   jelly: { x0: HX, x1: OUTX, z0: BACK, z1: NOOK, gx: 'x0', g: [BACK, NOOK], name: 'JELLYFISH' },
 };
-const STAFF = { lx: 13.6, lz: -2.3 };
-const LINES = ['어서 오세요! EP 아쿠아리움입니다.', '돌고래는 ㄷ자 수조를 한 바퀴씩 돌아요.', '복어는 가끔 빵빵하게 부풀어요.', '콧수염 난 물고기를 찾아보세요!', '해파리는 오른쪽 수조에 있어요.', '유리를 톡 치면 물고기가 놀라요.', '문어는 색이 천천히 바뀌어요.', '곰치가 바위 구멍에서 빼꼼 나와요.', '상어는 바닥 가까이 천천히 다녀요.'];
 
-const tex = (w, h, draw) => { const t = lazyTex(w, h, draw); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+const tex = (w, h, draw) => { const q = draw.pat && toneTex(w, h, draw); if (q) return q; const t = lazyTex(w, h, draw); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 const box = (w, h, d, m, x, y, z) => { const o = mk(boxGeo(w, h, d), m); o.position.set(x, y, z); return o; };
 const plane = (w, h, m) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.castShadow = false; o.receiveShadow = false; return o; };
 const textTex = (t, { w = 1024, h = 160, size = 120, color = '#fff', bg = null, font = '900' } = {}) => tex(w, h, (x) => {
@@ -155,32 +152,6 @@ export function* flattenSteps(group) { // 나눠 하기(later.js)
   return out;
 }
 
-// 물고기 모자: 머리 위에 앉은 파란 물고기(입은 앞 이마 위, 갈라진 꼬리는 뒤통수 밖으로), 등·옆 지느러미, 앞쪽에 큰 동그란 눈
-function fishHat() {
-  const g = new THREE.Group(), blue = lit('#1e8cff', { flat: false, rough: 0.45 }), belly = lit('#bfe3ff', { flat: false, rough: 0.5 }), fin = lit('#1670d6', { flat: false, rough: 0.5 });
-  const white = lit('#ffffff', { flat: false, rough: 0.3 }), black = lit('#111111', { flat: false, rough: 0.2 });
-  const b = mk(new THREE.SphereGeometry(1, 24, 16), blue); b.scale.set(0.205, 0.135, 0.27); g.add(b);
-  const bl = mk(new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45), belly); bl.scale.set(0.207, 0.137, 0.272); g.add(bl);
-  // 꼬리(뒤, 위아래로 갈라짐): 옆에서 본 모양을 x 로 얇게
-  const ts = new THREE.Shape(); ts.moveTo(0, 0); ts.lineTo(-0.17, 0.13); ts.quadraticCurveTo(-0.12, 0, -0.17, -0.11); ts.lineTo(0, 0);
-  const tg = new THREE.ExtrudeGeometry(ts, { depth: 0.03, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2, curveSegments: 8 }).translate(0, 0, -0.015).rotateY(Math.PI / 2);
-  const t = mk(tg, fin); t.position.set(0, 0.02, -0.24); g.add(t);
-  // 등지느러미
-  const ds = new THREE.Shape(); ds.moveTo(-0.12, 0); ds.quadraticCurveTo(-0.02, 0.12, 0.1, 0); ds.lineTo(-0.12, 0);
-  const d = mk(new THREE.ExtrudeGeometry(ds, { depth: 0.016, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 1 }).translate(0, 0, -0.008).rotateY(Math.PI / 2), fin); d.position.set(0, 0.12, -0.02); g.add(d);
-  // 옆지느러미
-  for (const s of [-1, 1]) { const f = mk(new THREE.SphereGeometry(1, 12, 8), fin); f.scale.set(0.012, 0.045, 0.08); f.position.set(s * 0.2, -0.02, 0.02); f.rotation.set(0.3, s * 0.5, s * 0.5); g.add(f); }
-  // 눈: 앞쪽 양옆 위에 큰 흰 눈 + 검은 눈동자(앞을 봄)
-  for (const s of [-1, 1]) {
-    const e = mk(new THREE.SphereGeometry(0.052, 18, 12), white); e.position.set(s * 0.12, 0.075, 0.19); g.add(e);
-    const p = mk(new THREE.SphereGeometry(0.027, 14, 10), black); p.position.set(s * 0.13, 0.08, 0.232); g.add(p);
-    const hl = mk(new THREE.SphereGeometry(0.008, 8, 6), white); hl.position.set(s * 0.12, 0.093, 0.255); g.add(hl);
-  }
-  // 입(앞 끝 작은 고리)
-  const m = mk(new THREE.TorusGeometry(0.028, 0.009, 8, 16), lit('#0b4c99', { flat: false })); m.position.set(0, -0.01, 0.268); g.add(m);
-  g.position.set(0, 0.17, -0.01);
-  return g;
-}
 
 // 지붕 위 큰 물고기: 매끈한 회전체 몸(등 진파랑 → 배 하양 정점 색) + 갈라진 꼬리·등/뒷/가슴지느러미 + 눈·아가미·입
 function roofFish() {
@@ -515,10 +486,6 @@ export function* buildAquarium(statics, scene) {
   const crab = S.makeCrab(), crabAt = inTank('reef', 0.45, 0.75); room.add(crab);
   yield; const hermit = S.makeHermit(), hermitAt = inTank('reef', 0.12, 0.7); room.add(hermit);
   const eel = S.makeEel(); room.add(eel);
-  // 직원
-  yield; const staff = makeAvatar({ seed: 'aq-staff', look: { hs: 1, hc: 4, top: 7, tc: 1, bot: 3, bc: 7, bd: 0, ow: 0, ew: 0 } });
-  staff.head.add(fishHat());
-  staff.g.position.set(STAFF.lx, 0, STAFF.lz); staff.g.rotation.y = -Math.PI / 2; room.add(staff.g);
   const flat = yield* flattenSteps(inner); room.add(flat);
 
   // ── 문(자동 유리문) ──
@@ -539,17 +506,13 @@ export function* buildAquarium(statics, scene) {
   const insideL = (lx, lz) => lz < -0.3 && lz > -52.2 && Math.abs(lx) < 16.8;
 
   // ── 상태 ──
-  let greetAt = 0, waveT = 0, k = 0, shown = true, lastSay = -1;
+  let k = 0, shown = true;
   const v = new THREE.Vector3(), tmpL = new THREE.Vector3();
-  const say = { fn: null };
-  function staffSay(i) { lastSay = i ?? ((lastSay + 1 + Math.floor(Math.random() * (LINES.length - 1))) % LINES.length); say.fn?.('aq-staff', LINES[lastSay]); waveT = 2.5; }
-  // 유리 앞에서 바라보는 곳: 바라보는 수조 이름 또는 직원
+  // 유리 앞에서 바라보는 곳: 바라보는 수조
   function target(x, z, ry) {
     const L = aqLocal(x, z); if (!insideL(L.lx, L.lz) && !(L.lz < 1 && Math.abs(L.lx) < DOOR)) return null;
     // 세계 바라보는 방향(sin ry, cos ry) → local
     const fx = Math.sin(ry), fz = Math.cos(ry), lfx = -fz, lfz = fx;
-    const sx = STAFF.lx - L.lx, sz = STAFF.lz - L.lz, sd = Math.hypot(sx, sz);
-    if (sd < 3.6 && (sx * lfx + sz * lfz) / sd > 0.5) return { kind: 'staff' };
     for (const [name, T] of Object.entries(TANKS)) {
       const px = L.lx + lfx * 1.0, pz = L.lz + lfz * 1.0;
       const ga = T.g[0], gb = T.g[1];
@@ -574,12 +537,9 @@ export function* buildAquarium(statics, scene) {
     ceil: CEIL - 0.3,
     label: { n: '아쿠아리움', ...aqWorld(0, -16) },
     zoneK: () => k,
-    set onSay(fn) { say.fn = fn; },
-    staffHead: (out) => staff.head.getWorldPosition(out),
     target,
-    hint: (tg) => (tg.kind === 'staff' ? 'Click  Talk' : 'Click  Tap glass'),
+    hint: () => 'Click  Tap glass',
     click(tg, sound) {
-      if (tg.kind === 'staff') { staffSay(); return; }
       for (const s of swimmers) if (s.tank === tg.tank) s.S.scare(tg.p, 1);
       for (const s of schools) s.scare(tg.p);
       const w = aqWorld(tg.p.x, tg.p.z); sound?.tap?.(w.x, 1.6, w.z, 1.2);
@@ -613,15 +573,6 @@ export function* buildAquarium(statics, scene) {
         eel.position.set(cave.x + 0.1, Y0 + 0.55, cave.z - 0.2 + e * 0.75); eel.rotation.y = Math.sin(T * 0.8) * 0.25 * e; eel.userData.anim(T); }
       rayM.opacity = 0.12 + Math.sin(T * 0.5) * 0.05;
       causM[0].map.offset.set(T * 0.02, T * 0.013); causM[1].map.offset.set(-T * 0.015, T * 0.021); floorCaus.offset.set(T * 0.03, -T * 0.02);
-      // 직원: 가까운 사람을 바라보고, 처음 다가오면 인사
-      let best = null, bd = 9;
-      for (const p of people) { const q = aqLocal(p.x, p.z), d = Math.hypot(q.lx - STAFF.lx, q.lz - STAFF.lz); if (d < bd) { bd = d; best = q; } }
-      const want = best ? Math.atan2(best.lx - STAFF.lx, best.lz - STAFF.lz) : -Math.PI / 2;
-      let dd = want - staff.g.rotation.y; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); staff.g.rotation.y += dd * Math.min(1, dt * 3);
-      const myD = Math.hypot(L.lx - STAFF.lx, L.lz - STAFF.lz);
-      if (myD < 5.5 && t > greetAt) { greetAt = t + 25; staffSay(0); }
-      waveT = Math.max(0, waveT - dt);
-      staff.update(dt, { moving: false, pose: waveT > 0 ? 'emo:hello' : null });
     },
   };
 }

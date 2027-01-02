@@ -68,6 +68,17 @@ const LAZY = [];
 export const cells = (w) => (w >= 512 ? 11 : w >= 256 ? 8 : 6);
 export const surface = (draw) => (draw.cut ? draw : (x, w, h) => { draw(x, w, h); facet(x, w, h, cells(w)); });
 export const cut = (f) => { f.cut = true; return f; };
+// 반복 무늬 그림 대신 그 그림의 평균색 하나(Village 처럼 면은 단색). 재질을 만들 때 three-low.js 가 색으로 바꾸고 그림은 뺀다 → 건물 벽·바닥이 모두 한 재질로 합쳐진다.
+// 비치는 그림(쇠사슬·물결)은 null: 부르는 쪽이 원래대로 그린다
+const TN = 20; let toneX = null;
+export function toneTex(w, h, draw) {
+  if (!toneX) { const c = document.createElement('canvas'); c.width = c.height = TN; toneX = c.getContext('2d', { willReadFrequently: true }); }
+  const x = toneX; x.save(); x.clearRect(0, 0, TN, TN); x.scale(TN / w, TN / h); draw(x, w, h); x.restore(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.setLineDash([]);
+  const d = x.getImageData(0, 0, TN, TN).data, n = TN * TN, s = [0, 0, 0]; let a = 255;
+  for (let i = 0; i < d.length; i += 4) { s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; if (d[i + 3] < a) a = d[i + 3]; }
+  if (a < 200) return null;
+  const t = new THREE.Texture(); t.userData.tone = s.map((v) => v / n / 255); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
 export function lazyTex(w, h, draw) {
   const k = Q.touch && w * h >= 131072 ? 0.5 : 1; // 휴대폰: 큰 것은 절반 해상도(canvasTex 와 같은 방식). 텍스처 메모리 약 520MB 의 대부분이 건물 안이었다
   const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
@@ -95,7 +106,8 @@ export function drainLazy(ms = 4, renderer = null) {
 // 캔버스로 그린 바닥 텍스처(평면 메시용)
 // 휴대폰: 큰 텍스처(256×256 이상)는 캔버스를 절반 크기로 만들고 좌표계만 0.5배로 줄여 같은 그림을 그린다(그리기·GPU 업로드 1/4).
 // 그리는 함수는 원래 w·h 를 그대로 받으므로 고칠 필요 없음(픽셀 데이터 getImageData 를 쓰는 그림은 여기로 넘기지 말 것)
-export function canvasTex(w, h, draw, { repeat = null, aniso = 8, lazy = false, raw = false } = {}) { // lazy: 처음 화면에 올릴 때 그린다(lazyTex 와 같음)
+export function canvasTex(w, h, draw, { repeat = null, aniso = 8, lazy = false, raw = false } = {}) { // lazy: 처음 화면에 올릴 때 그린다(lazyTex 와 같음), raw: 반복해도 그림 그대로
+  if ((repeat || draw.pat) && !raw) { const t = toneTex(w, h, draw); if (t) return t; }
   const k = Q.touch && w * h >= 65536 ? 0.5 : 1;
   const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
   const paint = () => { const ctx = c.getContext('2d'); if (k !== 1) ctx.scale(k, k); draw(ctx, w, h); if (repeat && !raw && !draw.cut) facet(ctx, w, h, cells(w)); };
@@ -225,7 +237,27 @@ export function uploadDropped(renderer, camera, max = Infinity) {
 // list = [{ g: 원본 지오메트리(건드리지 않음), m: 변환 행렬, c: 정점 색으로 옮길 단색 또는 null, v: 이 메시의 정점 색을 곱할지(기본 vc) }], uv = uv 를 넣을지, vc = 원래 정점 색을 쓸지. 인덱스는 살리고 나무 번호(aTree)는 없는 쪽에 0
 const rawArr = (a) => { if (a.array instanceof Float32Array && !a.isInterleavedBufferAttribute) return a.array; const k = a.itemSize, o = new Float32Array(a.count * k), get = ['getX', 'getY', 'getZ', 'getW']; for (let i = 0; i < a.count; i++) for (let j = 0; j < k; j++) o[i * k + j] = a[get[j]](i); return o; };
 const NM = new THREE.Matrix3();
+// 합치기 전에 덜어 내기(무늬 없는 단색 묶음만): 손톱만 한 조각은 버리고, 작은 공·기둥은 크기에 맞는 면 수의 단위 모양으로 바꿔 끼운다
+const SHAPE = {}; const unit = (k, f) => (SHAPE[k] ??= (() => { const g = f(); g.computeBoundingBox(); return g; })());
+const SWAP = new THREE.Matrix4(), SC = new THREE.Vector3(), CE = new THREE.Vector3();
+export function slim(list) {
+  const out = [];
+  for (const q of list) {
+    const { g, m } = q; if (g.attributes.aTree) { out.push(q); continue; }
+    if (!g.boundingBox) g.computeBoundingBox(); const e = m.elements, b = g.boundingBox; b.getSize(SC);
+    const a = Math.hypot(e[0], e[1], e[2]) * SC.x, c = Math.hypot(e[4], e[5], e[6]) * SC.y, d = Math.hypot(e[8], e[9], e[10]) * SC.z, hi = Math.max(a, c, d), lo = Math.min(a, c, d), md = a + c + d - hi - lo;
+    if (hi < 0.055 || (md < 0.02 && hi < 1)) continue;
+    const n = (g.index ? g.index.count : g.attributes.position.count) / 3; let u = null;
+    if (g.type === 'SphereGeometry' && g.parameters.phiLength > 6.28 && g.parameters.thetaLength > 3.14 && !g.attributes.color) { if (hi < 0.16 && n > 8) u = unit('o', () => new THREE.OctahedronGeometry(0.62)); else if (hi < 0.5 && n > 20) u = unit('i', () => new THREE.IcosahedronGeometry(0.53, 0)); }
+    else if (g.type === 'CylinderGeometry' && g.parameters.thetaLength > 6.28 && !g.parameters.openEnded && Math.max(a, d) < 0.07 && n > 12) u = unit('c', () => new THREE.CylinderGeometry(0.5, 0.5, 1, 4));
+    if (!u) { out.push(q); continue; }
+    b.getCenter(CE); SC.set(Math.max(SC.x, 1e-4), Math.max(SC.y, 1e-4), Math.max(SC.z, 1e-4));
+    out.push({ ...q, g: u, m: new THREE.Matrix4().copy(m).multiply(SWAP.makeScale(SC.x, SC.y, SC.z).setPosition(CE.x, CE.y, CE.z)) });
+  }
+  return out;
+}
 export function fuse(list, { uv = true, vc = false } = {}) {
+  if (list.some((x) => x.c)) list = slim(list);
   let n = 0, t = 0, tree = false, cs = 3; const plain = list.some((x) => x.c);
   for (const { g } of list) { const c = g.attributes.position.count; n += c; t += g.index ? g.index.count : c; if (g.attributes.aTree) tree = true; if (vc && g.attributes.color) cs = Math.max(cs, g.attributes.color.itemSize); }
   if (!n) return null;
@@ -272,11 +304,11 @@ export function* bakeSteps(root, scene) {
     // 공간 칸(CELL m)마다 따로 합쳐서 화면 밖·그림자 범위 밖 칸은 통째로 건너뛴다(프러스텀 컬링)
     if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
     const c = o.geometry.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);
-    const pk = plainKey(o.material); // 'b' = 큰 물체(반지름 14m 넘음)는 따로: 작은 것과 합치면 덩어리의 경계가 커져 늘 화면에 걸린다
+    const pk = plainKey(o.material, true); // 'b' = 큰 물체(반지름 14m 넘음)는 따로: 작은 것과 합치면 덩어리의 경계가 커져 늘 화면에 걸린다
     const cell = pk && Q.lambert ? 40 : CELL; // 단색 묶음은 정점이 많아 칸을 잘게(안 보이는 쪽을 더 건너뛴다)
     const key = (pk || o.material.uuid) + (o.castShadow && Q.shadow ? 'c' : '') + (o.material.transparent ? 't' : '') + (o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() > 14 ? 'b' : '') + ':' + Math.floor(c.x / cell) + ',' + Math.floor(c.z / cell);
     let g = groups.get(key); if (!g) groups.set(key, (g = { m: pk ? plainMat(pk, o.material) : o.material, cast: o.castShadow, list: [], plain: !!pk }));
-    g.list.push({ g: o.geometry, m: o.matrixWorld, c: pk ? o.material.color : null }); used.push(o);
+    g.list.push({ g: o.geometry, m: o.matrixWorld, c: pk ? o.material.color : null, v: o.material.vertexColors }); used.push(o);
   }
   const out = new THREE.Group(); out.name = 'baked';
   for (const g of groups.values()) {
