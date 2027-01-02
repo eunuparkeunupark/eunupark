@@ -22,9 +22,9 @@ jobs:
           if [ -n "$FIREBASE_SERVICE_ACCOUNT" ] && [ -n "$BACKUP_KEY" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"
           else echo "::warning::백업을 건너뜀: Secret FIREBASE_SERVICE_ACCOUNT 와 BACKUP_KEY 를 넣어야 해요"; fi
       - if: steps.has.outputs.ok
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - if: steps.has.outputs.ok
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with: { node-version: 22 }
       - if: steps.has.outputs.ok
         run: npm ci --omit=dev --no-audit --no-fund
@@ -32,7 +32,7 @@ jobs:
       - if: steps.has.outputs.ok
         run: node scripts/backup/backup.mjs dump "$RUNNER_TEMP/firestore.epb"
       - if: ${{ !cancelled() && steps.has.outputs.ok }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: firestore-${{ github.run_id }}
           path: ${{ runner.temp }}/firestore.epb

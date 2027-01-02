@@ -17,7 +17,7 @@ jobs:
       R: ${{ github.repository }}
       TITLE: 서비스 문제 알림
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: |
           if msg=$(scripts/health.sh); then bad=; else bad=1; fi
           echo "$msg" | tee -a "$GITHUB_STEP_SUMMARY"
