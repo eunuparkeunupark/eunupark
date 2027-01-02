@@ -62,8 +62,8 @@ function serve(dir, port) {
   return new Promise((ok, bad) => server.once('error', bad).listen(port, '127.0.0.1', () => ok(server)));
 }
 
-// world(3D 장면)·studio(House 3D)는 무겁고 chill 은 시나리오가 많아 CI 러너에서 3분을 넘긴다
-const LIMIT = { world: 420000, worldhome: 420000, worldmeet: 420000, studio: 420000, chill: 480000, connect: 300000 };
+// world(3D 장면)·studio(House 3D)는 무겁고(village 도 3D) chill 은 시나리오가 많아 CI 러너에서 3분을 넘긴다
+const LIMIT = { village: 420000, world: 420000, worldhome: 420000, worldmeet: 420000, studio: 420000, chill: 480000, connect: 300000 };
 
 function run(file) {
   return new Promise((ok) => {
