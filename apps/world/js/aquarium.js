@@ -8,7 +8,7 @@ import * as CUT from './cut.js';
 import { PARK } from './map.js';
 import { lotMid } from './lots.js';
 import { Q } from './quality.js';
-import { mk, lit, rng, lazyTex, toneTex, dropCpu, EMPTY_GEO, plainKey, plainMat, fuse, boxGeo } from './gfx.js';
+import { mk, lit, rng, lazyTex, toneTex, toned, meltKids, dropCpu, EMPTY_GEO, plainKey, plainMat, fuse, boxGeo } from './gfx.js';
 import { roomSeen } from './bkit.js';
 import * as S from './sealife.js';
 
@@ -140,7 +140,7 @@ export function* flattenSteps(group) { // 나눠 하기(later.js)
     used.push(o);
     const ro = src.userData?.ro || 0, pk = Q.lambert ? plainKey(o.material, true) : null; // (Lambert 단계만: 거칠기·금속감을 묶어도 티가 안 난다) 무늬 없는 단색은 색을 정점으로 옮겨 한 재질로(찜질방 안만 해도 그리기 호출 570번 → 수십 번)
     const mt = pk ? plainMat(pk, o.material) : o.material, key = mt.uuid + ':' + ro;
-    if (!by.has(key)) by.set(key, { m: mt, list: [], ro }); by.get(key).list.push({ g: src, m: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), c: pk ? o.material.color : null, v: o.material.vertexColors });
+    if (!by.has(key)) by.set(key, { m: mt, list: [], ro }); by.get(key).list.push({ g: src, m: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), c: pk ? toned(o.material) : null, v: o.material.vertexColors });
   }
   const out = new THREE.Group(); out.userData.flat = true;
   for (const { m, list, ro } of by.values()) { const mg = fuse(list, { uv: !list[0].c, vc: m.vertexColors && !list[0].c }), me = new THREE.Mesh(mg, m); dropCpu(mg, me); me.castShadow = false; me.receiveShadow = false; me.renderOrder = ro; me.matrixAutoUpdate = false; out.add(me); yield; }
@@ -202,7 +202,7 @@ function roofFish() {
     for (const sd of [-1, 1]) { const tg = new THREE.TorusGeometry(r, 0.035, 6, 24, 1.7).rotateZ(-0.85).rotateY(sd > 0 ? -Math.PI / 2 : Math.PI / 2); const o = add(tg, dark, (t - 0.5) * L, 0, 0); o.scale.z = 0.68; } }
   // 입(코끝 아래로 웃는 호)
   { const m = add(new THREE.TorusGeometry(0.2, 0.04, 6, 16, Math.PI).rotateZ(Math.PI).rotateY(Math.PI / 2), dark, L / 2 - 0.12, -0.08, 0); m.scale.z = 0.9; }
-  return g;
+  meltKids(g); return g;
 }
 
 export function* buildAquarium(statics, scene) {

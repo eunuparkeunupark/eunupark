@@ -345,7 +345,7 @@ export function buildMap(scene) {
   }
 
   // ── 가로등(가스등 모양) ──
-  const lampPost = lit('#2f3a36', { flat: false, rough: 0.4 }), lampGlass = new THREE.MeshStandardMaterial({ color: '#ffe9a8', emissive: '#ffe1a0', emissiveIntensity: 0.25, roughness: 0.2 });
+  const lampPost = lit('#2f3a36', { flat: false, rough: 0.4 }), lampGlass = new THREE.MeshStandardMaterial({ color: '#ffe9a8', emissive: '#ffe1a0', emissiveIntensity: 0.25, roughness: 0.2 }); lampGlass.userData.keep = true;
   const lamps = [];
   function lamp(x, z) {
     if (loopDist(x, z) < LOOP_W / 2 + 0.5) return; // 둘레길 위에는 두지 않는다
@@ -752,7 +752,7 @@ export function buildMap(scene) {
   }
 
   // ── 구름 ──
-  const cloudMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true, emissive: '#dde8f2', emissiveIntensity: 0.35, fog: false });
+  const cloudMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true, emissive: '#dde8f2', emissiveIntensity: 0.35, fog: false }); cloudMat.userData.keep = true;
   const NCL = Q.tier === 'low' ? 4 : 12;
   for (let i = 0; i < NCL; i++) {
     const a = (i / NCL) * Math.PI * 2 + R(), rr = 210 + R() * 80;

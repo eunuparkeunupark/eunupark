@@ -13,7 +13,7 @@ import { PARK } from './map.js';
 import { flattenSteps } from './aquarium.js';
 import { lotMid } from './lots.js';
 import { Q } from './quality.js';
-import { tex, M, box, cyl, plane, frame, rng, glowTex, rbox, roomSeen } from './bkit.js';
+import { tex, M, box, cyl, plane, frame, rng, glowTex, rbox, roomSeen, meltKids } from './bkit.js';
 import { fontTex } from './rides.js';
 import { NOW } from './daytime.js';
 
@@ -223,7 +223,7 @@ function revolving(dyn, m) {
     }
   }
   cyl(rot, 0.09, 0.09, DH_ROT, m.black, 0, DH_ROT / 2 + 0.02, 0, 12);
-  return rot;
+  meltKids(rot); return rot;
 }
 const DH_ROT = 3.16;
 
@@ -649,7 +649,7 @@ function* hallRoom(g, m, rm, K) {
     for (let q = 0; q < 6; q++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 2 * IWr, 8), m.log); b.rotation.z = Math.PI / 2; b.position.set(0, ROOM.ch - 0.38, 0.5 + q * (d - 1) / 5); G.add(b); yield; }
     const bx0 = -1.6, bx1 = 1.6, bz0 = 1.5, bz1 = 4.6;
     for (const [w, dd, x, z] of [[bx1 - bx0, 0.1, 0, bz0], [bx1 - bx0, 0.1, 0, bz1], [0.1, bz1 - bz0, bx0, (bz0 + bz1) / 2], [0.1, bz1 - bz0, bx1, (bz0 + bz1) / 2]]) box(G, w, 0.14, dd, m.log, x, 0.07, z);
-    const NB = LOW ? 260 : 700, im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.06, 7, 5), M('#9a5a2a', { rough: 0.85 }), NB), mt = new THREE.Matrix4(), cl = new THREE.Color(), rr = rng(31);
+    const NB = LOW ? 120 : 190, im = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.13, 0), M('#9a5a2a', { rough: 0.85 }), NB), mt = new THREE.Matrix4(), cl = new THREE.Color(), rr = rng(31);
     for (let q = 0; q < NB; q++) { mt.makeTranslation(bx0 + 0.08 + rr() * (bx1 - bx0 - 0.16), 0.05 + rr() * 0.05, bz0 + 0.08 + rr() * (bz1 - bz0 - 0.16)); im.setMatrixAt(q, mt); im.setColorAt(q, cl.set('#9a5a2a').offsetHSL((rr() - 0.5) * 0.03, 0, (rr() - 0.5) * 0.12)); yield; }
     G.add(im);
     for (let q = 0; q < 3; q++) { const sx = -1.1 + q * 1.1; box(G, 0.7, 0.03, 0.9, m.burlap, sx, 0.19, 3.05); const p = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.12, 0.14), m.wood); p.position.set(sx, 0.27, 2.45); G.add(p); seat(`spa:clay:${q}`, X + sx, Z0 + 3.05, 0, -1, 0.7); yield; }
@@ -684,18 +684,18 @@ function* martInside(G, m, rm, K) {
   const hw = ROOM.hw, X = rm.x, Z0 = Z.back, d = ROOM.d - ROOM.t;
   for (let i = 0; i < 3; i++) { box(G, 2 * hw - 1.4, 0.04, 0.35, M('#ffffff', { emissive: '#ffffff', ei: 1.0 }), 0, ROOM.ch - 0.03, 1.0 + i * 1.8); yield; } yield;
   // 상품은 InstancedMesh 몇 개로: 포장 상자·봉지·병·캔·컵(인스턴스 색 + 공용 라벨 텍스처 = 브랜드처럼 보이는 띠·글자 줄)
-  const lab = tex(128, 128, (x, w, h) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.95)'; x.fillRect(0, h * 0.34, w, h * 0.3); x.fillStyle = 'rgba(0,0,0,.55)'; for (let i = 0; i < 3; i++) x.fillRect(w * 0.18, h * 0.4 + i * 9, w * (0.64 - i * 0.14), 5); x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(0, h * 0.86, w, h * 0.14); x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(w * 0.08, 0, w * 0.06, h); });
-  const PK = { box: [new THREE.BoxGeometry(1, 1, 1), 0.55], bag: [(() => { const gq = new THREE.BoxGeometry(1, 1, 0.3, Q.touch ? 4 : 6, Q.touch ? 4 : 8, 1), pp = gq.attributes.position; for (let i = 0; i < pp.count; i++) { const x = pp.getX(i), y = pp.getY(i), k = (1 - 4 * x * x * 0.6) * (1 - 4 * y * y); pp.setZ(i, pp.getZ(i) * (0.25 + 2.2 * Math.max(0, k))); } gq.computeVertexNormals(); return gq; })(), 0.35], bot: [(() => { const pts = [[0, 0], [0.5, 0], [0.5, 0.62], [0.38, 0.74], [0.18, 0.82], [0.18, 1], [0, 1]].map(([px, py]) => new THREE.Vector2(px, py)); return new THREE.LatheGeometry(pts, Q.touch ? 7 : 12); })(), 0.15], can: [new THREE.CylinderGeometry(0.5, 0.5, 1, Q.touch ? 9 : 14).translate(0, 0.5, 0), 0.25], cup: [new THREE.CylinderGeometry(0.5, 0.38, 1, Q.touch ? 10 : 14).translate(0, 0.5, 0), 0.5] }; yield;
+  const lab = tex(128, 128, CUT.tone((x, w, h) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.95)'; x.fillRect(0, h * 0.34, w, h * 0.3); x.fillStyle = 'rgba(0,0,0,.55)'; for (let i = 0; i < 3; i++) x.fillRect(w * 0.18, h * 0.4 + i * 9, w * (0.64 - i * 0.14), 5); x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(0, h * 0.86, w, h * 0.14); x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(w * 0.08, 0, w * 0.06, h); }));
+  const PK = { box: [new THREE.BoxGeometry(1, 1, 1), 0.55], bag: [(() => { const gq = new THREE.BoxGeometry(1, 1, 0.3, 2, 2, 1), pp = gq.attributes.position; for (let i = 0; i < pp.count; i++) { const x = pp.getX(i), y = pp.getY(i), k = (1 - 4 * x * x * 0.6) * (1 - 4 * y * y); pp.setZ(i, pp.getZ(i) * (0.25 + 2.2 * Math.max(0, k))); } gq.computeVertexNormals(); return gq; })(), 0.35], bot: [(() => { const pts = [[0, 0], [0.5, 0], [0.5, 0.62], [0.38, 0.74], [0.18, 0.82], [0.18, 1], [0, 1]].map(([px, py]) => new THREE.Vector2(px, py)); return new THREE.LatheGeometry(pts, Q.touch ? 7 : 12); })(), 0.15], can: [new THREE.CylinderGeometry(0.5, 0.5, 1, Q.touch ? 9 : 14).translate(0, 0.5, 0), 0.25], cup: [new THREE.CylinderGeometry(0.5, 0.38, 1, Q.touch ? 10 : 14).translate(0, 0.5, 0), 0.5] }; yield;
   PK.box[0].translate(0, 0.5, 0); PK.bag[0].translate(0, 0.5, 0);
   const inst = { box: [], bag: [], bot: [], can: [], cup: [] }, rr = rng(52);
   const PAL = { snack: ['#e53935', '#fdd835', '#fb8c00', '#1e88e5', '#8e24aa', '#43a047', '#d81b60'], drink: ['#e53935', '#29b6f6', '#66bb6a', '#ffca28', '#ab47bc', '#ff7043', '#eceff1', '#26a69a'], ramen: ['#c62828', '#f57c00', '#2e7d32', '#ad1457'] };
   // 한 칸 채우기: x0..x1(방 local x) 또는 z0..z1 따라 같은 상품을 줄줄이(앞에서 뒤로 2~3줄)
   const fill = (kind, pal, along, a0, a1, y, c, depth, face, w, h, gap = 0.012) => {
-    let a = a0 + 0.02; let col = pal[Math.floor(rr() * pal.length)], run = 0;
+    w *= 1.7; h *= 1.15; let a = a0 + 0.02; let col = pal[Math.floor(rr() * pal.length)], run = 0;
     while (a + w < a1 - 0.02) {
       if (run-- <= 0) { col = pal[Math.floor(rr() * pal.length)]; run = 2 + Math.floor(rr() * 5); }
       if (rr() < 0.06) { a += w + gap; continue; } // 군데군데 빈 자리(팔린 것)
-      const rows = Math.max(1, Math.floor(depth / (kind === 'bag' ? w * 0.6 : w)));
+      const rows = 1;
       for (let k = 0; k < rows; k++) { const off = (k + 0.5) * depth / rows - depth / 2, hh = h * (0.95 + rr() * 0.08);
         inst[kind].push({ x: along === 'x' ? a + w / 2 : c + off * face, z: along === 'x' ? c + off * face : a + w / 2, y, w, h: hh, dz: kind === 'box' ? depth / rows * 0.9 : w, ry: along === 'x' ? 0 : Math.PI / 2, col }); }
       a += w + gap;
@@ -815,7 +815,7 @@ export function* buildSpa(statics, scene) {
   for (const o of movers) o.parent?.remove(o); yield;
   const flat = yield* flattenSteps(inner); room.remove(inner); room.add(flat);
   const live = new THREE.Group(); room.add(live);
-  for (const o of movers) live.add(o); yield;
+  for (const o of movers) { live.add(o); meltKids(o); } yield;
   // 샤워 물줄기: 원뿔(흐르는 줄무늬 텍스처), 켜진 것만 보임
   const sTex = streakTex(); sTex.repeat.set(2, 1.5);
   const sMat = new THREE.MeshBasicMaterial({ map: sTex, color: '#d6ecff', transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide });
@@ -922,7 +922,7 @@ export function* buildSpa(statics, scene) {
   let dryT = 0, drySide = 0;
   out.dry = (t) => { dryT = 2.2; drySide = t.side; };
   out.hint = (t) => t.kind === 'buy' ? `Click  ${t.name} 사기 (${t.price}원)` : ({ rack: 'Click  사우나복 + 양머리', dryer: 'Click  드라이기로 말리기', soap: 'Click  비누칠하기', shower: 'Click  샤워기 틀기' })[t.kind];
-  out.showNear = (cx, cz) => { const v = roomSeen(Fm.box, cx, cz, Math.hypot(cx - SPA.x, cz - (SPA.Z0 - D / 2)) < 110); room.visible = v; };
+  out.showNear = (cx, cz) => { const v = roomSeen(Fm.box, cx, cz, 0, 12); room.visible = v; };
   yield;
   out.say = null;
   out.showerLevel = 0;

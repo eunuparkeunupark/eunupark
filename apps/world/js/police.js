@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import * as CUT from './cut.js';
 import { flattenSteps } from './aquarium.js';
 import { lotMid, FRONT_X } from './lots.js';
-import { tex, M, box, cyl, plane, frame, rng, roomSeen } from './bkit.js';
+import { tex, M, box, cyl, plane, frame, rng, roomSeen, meltKids } from './bkit.js';
 import { column } from './statehouse.js';
 import { makeCar } from './car.js';
 import { h } from './panel.js';
@@ -72,7 +72,7 @@ function* exterior(g, dyn) {
   for (const s of [-1, 1]) { box(g, 0.16, 3.4, 0.3, navy, s * (DOOR + 0.06), 1.7, 0.0); yield; } yield; box(g, 2 * DOOR + 0.3, 0.18, 0.3, navy, 0, 3.4, 0.0);
   plane(g, 2.6, 0.36, new THREE.MeshBasicMaterial({ map: textT('EP WORLD POLICE STATION', { w: 1024, h: 140, font: '800 74px Georgia, serif', fg: '#e1ce93' }), transparent: true }), 0, 3.85, 0.02);
   const leaves = [];
-  for (const s of [-1, 1]) { const lf = new THREE.Group(); lf.position.set(s * DOOR / 2, 0, -0.2); dyn.add(lf); leaves.push({ g: lf, s }); box(lf, DOOR, 3.3, 0.06, glassM, 0, 1.65, 0).renderOrder = 4; for (const y of [0.05, 3.25]) box(lf, DOOR, 0.1, 0.08, navy, 0, y, 0); for (const x of [-DOOR / 2 + 0.05, DOOR / 2 - 0.05]) box(lf, 0.1, 3.3, 0.08, navy, x, 1.65, 0); box(lf, 0.04, 0.9, 0.06, goldM, -s * (DOOR / 2 - 0.18), 1.2, 0.07); yield; } yield;
+  for (const s of [-1, 1]) { const lf = new THREE.Group(); lf.position.set(s * DOOR / 2, 0, -0.2); dyn.add(lf); leaves.push({ g: lf, s }); box(lf, DOOR, 3.3, 0.06, glassM, 0, 1.65, 0).renderOrder = 4; for (const y of [0.05, 3.25]) box(lf, DOOR, 0.1, 0.08, navy, 0, y, 0); for (const x of [-DOOR / 2 + 0.05, DOOR / 2 - 0.05]) box(lf, 0.1, 3.3, 0.08, navy, x, 1.65, 0); box(lf, 0.04, 0.9, 0.06, goldM, -s * (DOOR / 2 - 0.18), 1.2, 0.07); meltKids(lf); yield; } yield;
   // 파란 경찰 등(기둥 앞 바깥, 기둥 + 흰 글자 파란 유리 등)
   const lamps = [];
   for (const s of [-1, 1]) { const x = s * (DOOR + 3.1); cyl(g, 0.06, 0.09, 2.6, M('#1c1c22', { metal: 0.5, rough: 0.4 }), x, 1.3, 0.9, 10); cyl(g, 0.18, 0.18, 0.08, M('#1c1c22'), x, 2.62, 0.9, 12);

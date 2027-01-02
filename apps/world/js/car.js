@@ -1,5 +1,6 @@
 // 차 세 종류(세단·해치백·작은 SUV). 옆모양을 압출해 둥근 차체·바퀴 아치·기울어진 유리를 만들고,
 // 같은 재질끼리는 종류마다 한 지오메트리로 합쳐 둔다(차 한 대 = 메시 8개). 앞은 +z.
+import { melt } from './gfx.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 
@@ -64,7 +65,7 @@ function parts(kind) {
   return (cache[kind] = { K, body: bodyG, glass: glassG, black: merge(black), chrome: merge(chrome), plate: merge(plate), head: merge(head), tail: merge(tail) });
 }
 
-const bodyMats = {};
+const bodyMats = {}, whole = {}; // whole = 차 한 대를 한 덩이로(색마다 한 번)
 const glassM = new THREE.MeshStandardMaterial({ color: '#1a232c', metalness: 0.65, roughness: 0.06 });
 const blackM = new THREE.MeshStandardMaterial({ color: '#17181a', roughness: 0.65 });
 const chromeM = new THREE.MeshStandardMaterial({ color: '#c9cdd1', metalness: 1, roughness: 0.25 });
@@ -73,9 +74,10 @@ const paint = (color) => bodyMats[color] || (bodyMats[color] = new THREE.MeshSta
 
 // lights: { headM, tailM } (밤에 함께 밝아지는 공용 재질)
 export function makeCar(color, kind, lights) {
-  const P = parts(kind), g = new THREE.Group();
+  const P = parts(kind), g = new THREE.Group(), key = kind + color;
   const add = (geo, m, shadow = true) => { const o = new THREE.Mesh(geo, m); o.castShadow = shadow; o.receiveShadow = true; g.add(o); return o; };
-  add(P.body, paint(color)); add(P.glass, glassM); add(P.black, blackM); add(P.chrome, chromeM, false); add(P.plate, plateM, false);
+  if (!whole[key]) { const t = new THREE.Group(), put = (geo, m) => t.add(new THREE.Mesh(geo, m)); put(P.body, paint(color)); put(P.glass, glassM); put(P.black, blackM); put(P.chrome, chromeM); put(P.plate, plateM); whole[key] = melt(t); }
+  add(whole[key].geometry, whole[key].material);
   add(P.head, lights.headM, false); add(P.tail, lights.tailM, false);
   g.userData.front = P.K.L / 2;
   return g;

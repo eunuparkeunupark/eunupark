@@ -25,7 +25,7 @@ function haloTex() {
 export function buildFlood(scene, statics, venues, mobile) {
   const add = (o) => (statics.add(o), o), colliders = [];
   const steel = lit('#50565c', { flat: false, rough: 0.45 }), dark = lit('#2b2f33', { flat: false, rough: 0.6 }), concrete = lit('#b9b5ab', { rough: 0.9 });
-  const lampMat = new THREE.MeshStandardMaterial({ color: '#f4f1e6', emissive: '#fff4d6', emissiveIntensity: 0.3, roughness: 0.3 });
+  const lampMat = new THREE.MeshStandardMaterial({ color: '#f4f1e6', emissive: '#fff4d6', emissiveIntensity: 0.3, roughness: 0.3 }); lampMat.userData.keep = true;
   const pole = new THREE.CylinderGeometry(0.11, 0.16, H, 10), base = new THREE.CylinderGeometry(0.42, 0.5, 0.45, 12);
   const panel = new THREE.BoxGeometry(1.7, 1.0, 0.18), lamp = new THREE.CylinderGeometry(0.17, 0.2, 0.08, 14), arm = new THREE.BoxGeometry(0.08, 0.08, 0.8);
   const rung = new THREE.CylinderGeometry(0.018, 0.018, 0.3, 4);

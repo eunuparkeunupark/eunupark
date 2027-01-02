@@ -13,7 +13,7 @@ import { flattenSteps } from './aquarium.js';
 import { NOW } from './daytime.js';
 import { Q } from './quality.js';
 import { lotMid } from './lots.js';
-import { tex, M, box, cyl, plane, textTex, glowTex, frame, rng, rbox, roomSeen } from './bkit.js';
+import { tex, M, box, cyl, plane, textTex, glowTex, frame, rng, rbox, roomSeen, meltKids } from './bkit.js';
 import { Block, shadeOf } from './block.js';
 import { offer, withdraw } from './lightpool.js';
 import { chandelier, ashlarTex, fit, lathe, ext, column, pilaster, balustrade, entab, lamp } from './statehouse.js';
@@ -153,7 +153,7 @@ function* exterior(g, dyn) {
     box(L, DOOR, 0.06, 0.06, T.bronze, 0, 0.95, 0); box(L, DOOR, 0.06, 0.06, T.bronze, 0, 2.3, 0);
     plane(L, DOOR - 0.2, AR - 0.2, glass, 0, AR / 2, 0).renderOrder = 4;
     for (const z of [0.06, -0.06]) box(L, 0.05, 1.1, 0.05, T.goldE, -s * (DOOR / 2 - 0.22), 1.15, z);
-    return { L, s };
+    meltKids(L); return { L, s };
   }); yield;
   const cols = [-1, 1].map((s) => ({ ...Fm.toW(s * 7.9, 1.4), r: 0.55 }));
   return { leaves, glassM: T.glass, cols };

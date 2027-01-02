@@ -2,6 +2,7 @@
 // 건물 local: 앞면 z=0, 안쪽 -z, 앞에서 볼 때 오른쪽 +x. rot 0 = 앞면이 세계 +z(북쪽 줄), rot 1 = 앞면이 세계 -z(남쪽 줄), rot 2 = 앞면이 세계 +x(서쪽 줄), rot 3 = 앞면이 세계 -x(동쪽 줄).
 import * as THREE from 'three';
 import { mk, lazyTex, boxGeo, surface, toneTex } from './gfx.js';
+export { meltKids } from './gfx.js';
 import { Q } from './quality.js';
 
 export const tex = (w, h, draw, rep) => {
@@ -34,7 +35,7 @@ export const glowTex = () => tex(64, 64, (x, w, h) => { const g = x.createRadial
 // PC 는 각 건물이 정한 거리(base) 그대로
 const ROOMS = [];
 export function roomSeen(r, cx, cz, base, lim = 32) {
-  if (!Q.touch) return base;
+  void base; if (!Q.touch) lim *= 1.25; // PC 도 안은 가까울 때만(다른 건물 안에 있으면 안 그림)
   if (!ROOMS.includes(r)) ROOMS.push(r);
   for (const o of ROOMS) if (o !== r && cx > o.x0 + 0.6 && cx < o.x1 - 0.6 && cz > o.z0 + 0.6 && cz < o.z1 - 0.6) return false;
   return Math.hypot(Math.max(r.x0 - cx, 0, cx - r.x1), Math.max(r.z0 - cz, 0, cz - r.z1)) < lim;

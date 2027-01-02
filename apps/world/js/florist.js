@@ -14,7 +14,7 @@ import { PARK } from './map.js';
 import { flattenSteps } from './aquarium.js';
 import { lotMid } from './lots.js';
 import { Q } from './quality.js';
-import { tex, M, box, cyl, plane, textTex, frame, rng, roomSeen } from './bkit.js';
+import { tex, M, box, cyl, plane, textTex, frame, rng, roomSeen, meltKids } from './bkit.js';
 import { simplifySteps } from './gfx.js';
 
 export const FLOWERS = {
@@ -239,7 +239,7 @@ function* exterior(g, dyn, F) {
   { const lw = 2 * DOOR; box(leaf, 0.12, 2.92, 0.07, green, 0.06, 1.46, 0); box(leaf, 0.12, 2.92, 0.07, green, lw - 0.06, 1.46, 0); box(leaf, lw, 0.14, 0.07, green, lw / 2, 2.85, 0); box(leaf, lw, 0.45, 0.07, green, lw / 2, 0.225, 0); box(leaf, lw, 0.08, 0.07, green, lw / 2, 1.2, 0);
     box(leaf, lw - 0.24, 2.3, 0.015, glass, lw / 2, 1.6, 0);
     const bar = cyl(leaf, 0.018, 0.018, 0.55, gold, lw - 0.2, 1.2, 0.09, 8); for (const y of [0.95, 1.45]) { box(leaf, 0.03, 0.03, 0.07, gold, lw - 0.2, y, 0.05); yield; } yield; bar.castShadow = false;
-    box(leaf, lw - 0.3, 0.04, 0.02, gold, lw / 2, 0.45, 0.045); } yield;
+    box(leaf, lw - 0.3, 0.04, 0.02, gold, lw / 2, 0.45, 0.045); meltKids(leaf); } yield;
   // 줄무늬 차양 + 놋쇠 팔
   const stripe = tex(256, 64, (x, w, h) => { for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#f3ecd9' : '#24513b'; x.fillRect(i * w / 8, 0, w / 8, h); } }, [Math.round(ws * 1.2), 1]);
   const awM = new THREE.MeshStandardMaterial({ map: stripe, roughness: 0.85, side: THREE.DoubleSide });

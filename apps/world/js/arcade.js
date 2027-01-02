@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import * as CUT from './cut.js';
 import { flattenSteps } from './aquarium.js';
 import { lotMid, FRONT_X } from './lots.js';
-import { tex, M, box, cyl, plane, frame, rng, glowTex, roomSeen } from './bkit.js';
+import { tex, M, box, cyl, plane, frame, rng, glowTex, roomSeen, meltKids } from './bkit.js';
 import { NOW } from './daytime.js';
 import { DOLL_KEYS, TOY_KEYS, TOY_ODDS, TOYS, DOLLS, dollMesh, toyMesh } from './prizes.js';
 import { createArcadeGames } from './arcadegames.js';
@@ -286,7 +286,7 @@ function* exterior(g, dyn) {
   for (const s of [-1, 1]) { box(g, 0.16, 3.2, 0.3, chrome(), s * (DOOR + 0.06), 1.6, 0.02); yield; } yield; box(g, 2 * DOOR + 0.3, 0.16, 0.3, chrome(), 0, 3.2, 0.02);
   signPlane(dyn, 'OPEN  24H', 2.4, 0.42, 0, 3.6, 0.2, { glow: '#39ff14', fg: '#eaffea', w: 512, h: 96, font: '900 60px Impact, sans-serif' });
   const leaves = [];
-  for (const s of [-1, 1]) { const lf = new THREE.Group(); lf.position.set(s * DOOR / 2, 0, -0.2); dyn.add(lf); leaves.push({ g: lf, s }); box(lf, DOOR, 3.0, 0.06, glassM(), 0, 1.5, 0).renderOrder = 4; for (const y of [0.05, 2.95]) box(lf, DOOR, 0.1, 0.08, blackM(), 0, y, 0); for (const x of [-DOOR / 2 + 0.05, DOOR / 2 - 0.05]) box(lf, 0.1, 3.0, 0.08, blackM(), x, 1.5, 0); box(lf, 0.04, 0.9, 0.06, chrome(), -s * (DOOR / 2 - 0.18), 1.2, 0.07); yield; } yield;
+  for (const s of [-1, 1]) { const lf = new THREE.Group(); lf.position.set(s * DOOR / 2, 0, -0.2); dyn.add(lf); leaves.push({ g: lf, s }); box(lf, DOOR, 3.0, 0.06, glassM(), 0, 1.5, 0).renderOrder = 4; for (const y of [0.05, 2.95]) box(lf, DOOR, 0.1, 0.08, blackM(), 0, y, 0); for (const x of [-DOOR / 2 + 0.05, DOOR / 2 - 0.05]) box(lf, 0.1, 3.0, 0.08, blackM(), x, 1.5, 0); box(lf, 0.04, 0.9, 0.06, chrome(), -s * (DOOR / 2 - 0.18), 1.2, 0.07); meltKids(lf); yield; } yield;
   for (const s of [-1, 1]) { const cx = s * (WX0 + WX1) / 2; plane(g, WX1 - WX0, WY1 - WY0, glassM(), cx, (WY0 + WY1) / 2, -0.05).renderOrder = 4; for (const y of [WY0, WY1]) box(g, WX1 - WX0 + 0.1, 0.12, 0.16, chrome(), cx, y, 0.06); for (const k of [-1, 0, 1]) box(g, 0.08, WY1 - WY0, 0.14, chrome(), cx + k * (WX1 - WX0) / 3, (WY0 + WY1) / 2, 0.06); yield; } yield;
   // 바닥 앞 깔판(보라·흰 줄)
   const mt = plane(g, 4.2, 1.2, M('#3d2a6e', { rough: 0.9 }), 0, 0.015, 0.75); mt.rotation.x = -HP;

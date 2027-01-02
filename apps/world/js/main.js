@@ -137,7 +137,7 @@ async function buildWorld() {
   const brBuilt = buildBoards(map.statics, scene, map.colliders); // 칠판(board.js)
   await loadStep(0.72);
   const baked = bake(map.statics, scene); scene.remove(map.statics);
-  const streamer = stream([baked], Q.view); // 칸 스트리밍: 내 주변 Q.view m 안의 칸만 그린다
+  look.shade.add(baked); const streamer = stream([baked], Q.view); // 칸 스트리밍: 내 주변 Q.view m 안의 칸만 그린다
   if (Q.lambert) lambertize(scene); // 하: Lambert 재질
   await loadStep(0.84);
   // 셰이더 미리 컴파일(1): 지금 보이는 것만(로비 첫 그림). 숨긴 칸·건물 안은 건물을 다 지은 뒤 로비 동안 compileAsync(아래)
@@ -168,7 +168,7 @@ async function buildWorld() {
     if (pr) await Promise.race([pr.catch(() => {}), new Promise((r) => setTimeout(r, max))]);
   };
   // 경기장·도시처럼 바로 보여도 되는 묶음은 지은 즉시 따로 합쳐(bake) 칸 스트리밍에 넣는다 → 로비 배경에 짓는 대로 나타남
-  function* place(g) { const b = yield* bakeSteps(g, scene); streamer.add(b); if (Q.lambert) lambertize(b); }
+  function* place(g) { const b = yield* bakeSteps(g, scene); streamer.add(b); look.shade.add(b); if (Q.lambert) lambertize(b); }
   const side = (r, m = 1.1, e = 0.6) => ({ ...r, towers: [[r.x0 - m, r.z0 + e], [r.x0 - m, r.z1 - e], [r.x1 + m, r.z0 + e], [r.x1 + m, r.z1 - e]] });
   const corner = (r, m = 1.3) => ({ ...r, towers: [[r.x0 - m, r.z0 - m], [r.x0 - m, r.z1 + m], [r.x1 + m, r.z0 - m], [r.x1 + m, r.z1 + m]] });
   const CORE = [
@@ -211,7 +211,7 @@ async function buildWorld() {
     if (prep.done) await compile(stage, 3000); // 모두 짓고 입장할 때는 마지막에 한 번에
     if (Q.touch) for (;;) { await rest1(); if (!uploadDropped(renderer, camera, prep.playing ? 6e5 : 6e6)) break; } // 휴대폰: 합친 정적 메시를 GPU 에 올리고 JS 사본을 놓는다(gfx.js dropCpu)
     for (const o of [...stage.children]) scene.add(o);
-    for (const g of groups) streamer.add(g);
+    for (const g of groups) { streamer.add(g); look.shade.add(g); }
     if (r.colliders) map.colliders.push(...r.colliders); if (r.rects) map.rects.push(...r.rects);
     L[name].fill(r);
   }
@@ -1083,7 +1083,7 @@ export async function start(store) {
     }
   }
   const smpTmp = { x: 0, y: 0, z: 0, ry: 0 };
-  let shFrame = 0, nextAt = 0;
+  let nextAt = 0;
   // ── 집 가기: 스폰 앞 초록 원 → 내 집 / 남의 집 고르는 창 → 같은 캔버스에 집(js/home/home.js). 그동안 공원은 멈추고 접속도 잠깐 나간다 ──
   let away = false;
   const homePad = createHomePad({ scene, onOpen: openDoor });
@@ -1513,8 +1513,6 @@ export async function start(store) {
 
     pf.mark('ui');
     updateLights(camera.position);
-    // 휴대폰·PC '중': 그림자 지도는 두 프레임에 한 번만 다시 그린다(그림자 패스가 그리기 호출의 절반쯤)
-    if (Q.shadow && (Q.touch || Q.tier === 'mid')) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = (shFrame++ & 1) === 0; }
     // 행렬 갱신: 숨긴 맨 위 묶음(먼 건물 안·숨은 행인·스트리밍으로 끈 칸 등, 객체의 약 60%)은 건너뛴다. 보이게 되는 프레임에 다시 갱신
     for (const c of scene.children) c.matrixWorldAutoUpdate = c.visible;
     draw();

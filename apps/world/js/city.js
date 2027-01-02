@@ -113,15 +113,13 @@ export function* buildCity(scene, statics) {
   // 신호등: 횡단보도 양쪽 끝 기둥마다
   //  - 보행 신호(빨강·초록 2구, 기둥 2.6m): 건너려고 서 있는 사람 쪽과 건너편 쪽을 둘 다 봄. 차가 빨강(서는 동안)이면 초록, 끝 4초는 깜빡임.
   //  - 차량 전용 신호(빨강·노랑·초록 3구): 기둥 꼭대기에서 차도 위로 뻗은 팔(하늘)에 매달려 차선 위에서 오가는 차를 봄.
-  // 검은 상자(위가 둥긂) + 차양 + 렌즈(가운데가 밝은 방사형) + 빛무리 스프라이트. 램프·차 정지 모두 carLight() 하나를 따른다.
-  const lensTex = (c) => canvasTex(64, 64, (x, w, h) => { const g = x.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2); g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, c); g.addColorStop(1, c); x.fillStyle = g; x.fillRect(0, 0, w, h); });
-  const haloTex = canvasTex(64, 64, (x, w, h) => { const g = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); }); yield;
+  // 검은 상자(위가 둥긂) + 차양 + 단색 렌즈(켜지면 제 색, 꺼지면 어두운 색). 램프·차 정지 모두 carLight() 하나를 따른다.
+  yield;
   const LC = { R: '#ff3b2a', Y: '#ffb31f', G: '#2bff7a', W: '#2bff7a' };
-  const lens = {}, halo = {};
+  const lens = {}, lensC = {};
   for (const k of ['R', 'Y', 'G', 'P', 'W']) {
     const c = LC[k === 'P' ? 'R' : k];
-    lens[k] = new THREE.MeshStandardMaterial({ map: lensTex(c), color: '#ffffff', emissive: c, emissiveMap: lensTex(c), emissiveIntensity: 0.05, roughness: 0.15, toneMapped: false });
-    halo[k] = new THREE.SpriteMaterial({ map: haloTex, color: c, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+    lens[k] = new THREE.MeshBasicMaterial({ color: c, toneMapped: false }); lens[k].userData.keep = true; lensC[k] = new THREE.Color(c);
     yield;
   } yield;
   const sigM = lit('#121314', { flat: false, rough: 0.45 });
@@ -135,11 +133,9 @@ export function* buildCity(scene, statics) {
       const ly = n === 1 ? 0.2 : n === 2 ? 0.5 - i * 0.29 : 0.79 - i * 0.29;
       const l = new THREE.Mesh(lensG, lens[k]); l.rotation.x = Math.PI / 2; l.position.set(0, ly, 0.06); l.scale.set(1, 1, 0.5); g.add(l);
       const hd = mk(hoodG, sigM); hd.rotation.x = Math.PI / 2; hd.rotation.y = 0; hd.position.set(0, ly + 0.02, 0.17); hd.rotation.z = 0; g.add(hd);
-      const sp = new THREE.Sprite(halo[k]); sp.position.set(0, ly, 0.2); sp.scale.setScalar(0.6); sp.renderOrder = 3; sp.userData.k = big; g.add(sp); glowSp.push(sp);
     });
     g.scale.setScalar(big); add(g);
   };
-  const glowSp = []; yield;
   // 횡단보도 4곳 × 양쪽 끝: [기둥 x, z, 도로 방향 각(차가 오는 두 방향), 건너편을 보는 각]
   const poles = [];
   for (const s of [-1, 1]) {
@@ -168,9 +164,8 @@ export function* buildCity(scene, statics) {
     } yield;
   } yield;
   updaters.push(() => {
-    const ph = sigPhase(), L = carLight(ph), n = NOW.night || 0, walk = L === 'R' && (ph < 14 || Math.floor(ph * 2.5) % 2 === 0), on = { R: L === 'R', Y: L === 'Y', G: L === 'G', P: L !== 'R', W: walk };
-    for (const k in lens) { lens[k].emissiveIntensity = on[k] ? 2.4 : 0.04; halo[k].opacity = on[k] ? 0.75 + 0.25 * n : 0; }
-    const sc = 0.55 + n * 0.55; for (const sp of glowSp) sp.scale.setScalar(sc * (sp.userData.k > 1 ? 1.5 : 1));
+    const ph = sigPhase(), L = carLight(ph), walk = L === 'R' && (ph < 14 || Math.floor(ph * 2.5) % 2 === 0), on = { R: L === 'R', Y: L === 'Y', G: L === 'G', P: L !== 'R', W: walk };
+    for (const k in lens) { lens[k].color.copy(lensC[k]).multiplyScalar(on[k] ? 1 : 0.16); }
   });
 
   // ── 집 ── 한 채: 앞면 local +z. o = { w, n, side } → js/boston.js
