@@ -146,7 +146,7 @@ async function buildWorld() {
     if (pr) await Promise.race([pr.catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
   }
   loadMark('compile');
-  // 짓기 큐. 먼저 경기장·도시·행인(core), 그다음 건물을 나와 가까운 순서로. 한 채는 짓기 → 합치기 → 셰이더 → GPU 올리기를 장면 밖(stage)에서 몇 ms 씩 하고 다 되면 한 번에 나타난다.
+  // 짓기 큐. 먼저 경기장·도시(core), 그다음 건물을 나와 가까운 순서로. 한 채는 짓기 → 합치기 → 셰이더 → GPU 올리기를 장면 밖(stage)에서 몇 ms 씩 하고 다 되면 한 번에 나타난다.
   // core(경기장·도시·State House)까지만 짓고 입장하고, 나머지 건물은 로비에 있거나 걷는 동안 가까운 것부터 짓는다(?enter 만 모두 짓고 들어감)
   const prep = { p: 0, done: false, all: false, pos: { x: 0, z: 0 }, slices: [] }; // done = 입장할 수 있음, all = 모두 지음, pos = 내 자리(start 가 P 로 바꿈)
   const LATE = true;
@@ -1521,7 +1521,7 @@ export async function start(store) {
 
     pf.mark('ui');
     updateLights(camera.position);
-    // 행렬 갱신: 숨긴 맨 위 묶음(먼 건물 안·숨은 행인·스트리밍으로 끈 칸 등, 객체의 약 60%)은 건너뛴다. 보이게 되는 프레임에 다시 갱신
+    // 행렬 갱신: 숨긴 맨 위 묶음(먼 건물 안·스트리밍으로 끈 칸 등, 객체의 약 60%)은 건너뛴다. 보이게 되는 프레임에 다시 갱신
     for (const c of scene.children) { c.matrixWorldAutoUpdate = c.visible; if (c.visible && c.name === 'amuse-root') for (const k of c.children) k.matrixWorldAutoUpdate = k.visible; }
     draw();
     pf.mark('render'); pf.end();
