@@ -1,12 +1,13 @@
-// Village: a low-poly lobby and an island in the sky to walk around, with a shop and a mine you dig in yourself.
+// Village: a low-poly lobby and an island in the sky to walk around, with trees to fell, a workshop, a shop, a mine and a farm you work yourself.
 // The old management game (buying land, production) is set aside in main-full.ts; its saves are never touched.
 import * as THREE from 'three';
 import './low/ui.css';
 import './low/shards.css';
 import { damp, clamp } from './low/kit';
 import { HOUSES, PLAZA, canStand, edge, floor as level, ground } from './low/land';
+import { FARM } from './low/farm';
 import { ORES } from './low/mine';
-import { TREE } from './low/woods';
+import { SORTS, TREE } from './low/woods';
 import { doorOf } from './low/places';
 import { cleanLook, makePerson, packLook, type Look } from './low/person';
 import { makeTitle } from './low/title';
@@ -14,8 +15,9 @@ import { buildVillage, type Seat } from './low/village';
 import { createNet } from './net/net.js';
 import { openSession, type Session } from './net/session';
 import { makeList, makeMap, makePhoto, makeSettings, makeWheel, panel } from './play/hud';
-import { TIER, TOOLS, isKind, loadBag, put, type Good, type Kind } from './play/bag';
-import { HIT_AT, MOVES, toolIn } from './play/moves';
+import { makeGuide } from './play/guide';
+import { FIST, GOODS, TIER, TOOLS, isKind, loadBag, put, type Good, type Kind } from './play/bag';
+import { BLOW, MOVES, blowIn, hitAt, toolIn } from './play/moves';
 import { code } from './low/tools';
 import { makePeople } from './play/people';
 import { makeBeat, makeShade, pixelScale } from './play/gfx';
@@ -126,7 +128,7 @@ function start() {
   const openPanel = (f: () => void) => { if (mode !== 'play') return; const was = panel.open; if (!was) unlock(); f(); };
   const wheel = makeWheel((m) => { if (mode === 'play') doAct(m.k); }, relock);
   const photo = makePhoto(canvas, () => { title.mesh.visible = false; renderer.setPixelRatio(scale(1)); renderer.render(V.scene, cam); return () => { renderer.setPixelRatio(scale()); renderer.render(V.scene, cam); }; }, relock, () => net?.broadcast({ t: 'snap' }));
-  const settings = makeSettings({ closed: relock, lobby: () => { held = false; toLobby(); }, photo: () => openPanel(() => photo.shoot()), blocked: () => S.store ? S.store.safety.openList() : note('로그인하면 볼 수 있어요'), size: () => `${canvas.width}×${canvas.height}`, restart: () => restart() });
+  const settings = makeSettings({ closed: relock, lobby: () => { held = false; toLobby(); }, photo: () => openPanel(() => photo.shoot()), blocked: () => S.store ? S.store.safety.openList() : note('로그인하면 볼 수 있어요'), size: () => `${canvas.width}×${canvas.height}`, restart: () => restart(), guide: () => guide.again() });
   /** smoothing edges is fixed when the 3D view is made: open the page again and carry on from the same spot */
   const restart = () => { try { sessionStorage.setItem('village.back', JSON.stringify({ x: P.x, z: P.z, ry: P.ry, yaw: view.yaw, at: Date.now() })); } catch { /* private window */ } location.reload(); };
   const talkTo = () => { if (!chat || !net) { if (S.login) note('로그인하면 채팅할 수 있어요'); return; } if (!chat.open) unlock(); chat.toggle(); };
@@ -135,42 +137,45 @@ function start() {
   $('sit').addEventListener('pointerdown', (e) => { e.preventDefault(); sit(); });
   $('bar').addEventListener('click', (e) => { if (mode === 'play') (e.target as HTMLElement).closest('button')?.blur(); });
 
-  // ---------- the shop, the smith, the mine, the trees and the ground: one button, or a click, for whatever is in front of me ----------
-  type At = 'shop' | 'smith' | 'vein' | 'tree' | 'turf';
-  const own = loadBag(), use = $('use'), SHOP = doorOf('shop', HOUSES, 0, 1.6), HOUSE = HOUSES.find((h) => h.place === 'shop')!, swinging = () => toolIn(act?.k) > 0;
-  let using = false, again = false, struck = false, at: At | null = null, vein: ReturnType<typeof V.mine.near> = null, wood: ReturnType<typeof V.woods.near> = null, plot: ReturnType<typeof V.turf.near> = null, told = -9, inHand = 0, aimed: ReturnType<typeof V.turf.near> = null;
-  const store = makeStore(own, { closed: relock, changed: () => hold() });
+  // ---------- the three who work here, the mine, the trees, the farm and the ground: one button, or a click, for whatever is in front of me ----------
+  type At = 'shop' | 'maker' | 'smith' | 'vein' | 'tree' | 'bed' | 'turf';
+  const own = loadBag(), use = $('use'), swinging = () => !!blowIn(act?.k);
+  let using = false, again = false, struck = false, at: At | null = null, vein: ReturnType<typeof V.mine.near> = null, wood: ReturnType<typeof V.woods.near> = null, plot: ReturnType<typeof V.turf.near> = null, told = -9, inHand = 0, aimed: ReturnType<typeof V.turf.near> = null, bed: ReturnType<typeof V.farm.near> = null, full = -1;
+  const store = makeStore(own, { closed: relock, changed: () => hold(), sold: () => guide.tell({ sold: true }) });
   /** in my hand: whatever is in the chosen slot */
   const sel = () => own.bar[own.on];
   const hold = () => { const i = sel(); inHand = mode !== 'play' || (act && !swinging()) || !i ? 0 : code(i, isKind(i) ? own[i] : 1); me.tool(swinging() ? toolIn(act!.k) : inHand); };
   const pick = (n: number) => { if (mode !== 'play' || panel.open) return; if (swinging()) act = null; store.pick(n); };
-  const staff = (l: object, more: object, place: 'shop' | 'armory', x: number, out: number) => { const p = makePerson(cleanLook(l), more), s = doorOf(place, HOUSES, x, out); V.scene.add(p.root); p.root.rotation.y = s.ry; p.root.position.set(s.x, ground(s.x, s.z), s.z); V.walls.add({ x: s.x, z: s.z, r: 0.3, h: 1.6 }); return { p, ...s }; };
-  const clerk = staff({ hair: 4, skin: 2, eye: 1 }, {}, 'shop', -0.95, 0.75), smith = staff({ hair: 8, skin: 2, eye: 2, face: { jc: 2, bt: 7, bh: 9, jw: 7 } }, { bd: 3, hc: '#3a2a20', apron: '#6b472b' }, 'armory', 0.95, 0.72);
+  const staff = (l: object, more: object, place: 'shop' | 'armory' | 'workshop', name: string, x: number, out: number) => { const p = makePerson(cleanLook(l), more), s = doorOf(place, HOUSES, x, out); V.scene.add(p.root); p.root.rotation.y = s.ry; p.root.position.set(s.x, ground(s.x, s.z), s.z); V.walls.add({ x: s.x, z: s.z, r: 0.3, h: 1.6 }); const tag = document.createElement('div'); tag.className = 'tag npc'; tag.textContent = name; tag.hidden = true; $('tags').append(tag); return { p, tag, up: 2.35, y: ground(s.x, s.z), ...s }; };
+  const clerk = staff({ hair: 4, skin: 2, eye: 1 }, { apron: '#3f8f6b', glove: '#f2849e' }, 'shop', '상점 주인', -0.95, 0.75), smith = staff({ hair: 8, skin: 2, eye: 2, face: { jc: 2, bt: 7, bh: 9, jw: 7 } }, { bd: 3, hc: '#3a2a20', apron: '#6b472b' }, 'armory', '대장장이', 0.95, 0.72), maker = staff({ hair: 9, skin: 1, eye: 2, face: { jc: 1, bt: 5 } }, { bd: 1, hc: '#8a5a33', apron: '#c98f45' }, 'workshop', '목수', -1.35, 0.72);
+  const crew = [clerk, maker, smith], ASK = { shop: () => store.open(), maker: () => store.craft(), smith: () => store.forge() }, guide = makeGuide(V, P, own, { clerk, maker, smith }, touch);
   const near = (p: { x: number; z: number }) => Math.hypot(P.x - p.x, P.z - p.z);
   const look1 = () => {
     const free = mode === 'play' && !panel.open && !act?.seat, tool = sel(); vein = free ? V.mine.near(P.x, P.z, P.ry) : null;
-    const talk = free && !vein && near(smith) < 2.6, front = free && !vein && near(SHOP) < 3.4; wood = free && !vein && !front && !talk && tool !== 'shovel' ? V.woods.near(P.x, P.z, P.ry) : null;
-    const shop = front || (free && near(HOUSE) < HOUSE.r + 1.8 && !vein); plot = free && !vein && !wood && !talk && !shop && tool === 'shovel' && !P.air ? V.turf.near(P.x, P.z, P.ry, eye === 2 ? clamp(1.2 / Math.tan(Math.max(0.1, view.pitch)), 0.5, 2.2) : 1) : null;
-    const now: At | null = vein ? 'vein' : talk ? 'smith' : wood ? 'tree' : shop ? 'shop' : plot ? 'turf' : null, text = !now ? '' : now === 'vein' ? ORES[vein!.kind].name + ' 캐기' : { tree: '나무 베기', smith: '말 걸기', shop: '상점 열기', turf: plot?.gone ? '흙 파기' : '잔디 파기' }[now];
+    const who: At | null = !free || vein ? null : near(clerk) < 2.7 ? 'shop' : near(maker) < 2.7 ? 'maker' : near(smith) < 2.7 ? 'smith' : null, digs = tool === 'shovel'; bed = free && !vein && !who && !digs && !P.air ? V.farm.near(P.x, P.z, P.ry) : null;
+    wood = free && !vein && !who && !bed && !digs ? V.woods.near(P.x, P.z, P.ry) : null; plot = free && !vein && !wood && !who && digs && !P.air ? V.turf.near(P.x, P.z, P.ry, eye === 2 ? clamp(1.2 / Math.tan(Math.max(0.1, view.pitch)), 0.5, 2.2) : 1) : null;
+    const now: At | null = vein ? 'vein' : who ?? (bed ? 'bed' : wood ? 'tree' : plot ? 'turf' : null), text = !now ? '' : now === 'vein' ? ORES[vein!.kind].name + ' 캐기' : now === 'bed' ? (bed!.grown ? GOODS[bed!.crop].name + ' 캐기' : '밭 갈기') : now === 'tree' ? '나무 캐기' : now === 'turf' ? (plot?.gone ? '흙 파기' : '잔디 파기') : '말 걸기';
+    const p = vein ? 1 - vein.left / ORES[vein.kind].hits : wood ? 1 - wood.left / TREE.hits : bed ? 1 - bed.left / (bed.grown ? FARM.lift : FARM.till) : 0; if (p !== full) { full = p; use.style.setProperty('--p', p.toFixed(3)); } // how far along it is
     if (text && use.textContent !== text) use.textContent = text; if (now !== at) { at = now; use.hidden = !at; document.body.classList.toggle('using', !!at); } V.turf.mark(plot); hold();
   };
   const say1 = (t: string) => { if (clock - told > 2.5) { told = clock; note(t); } };
   /** is the right tool in my hand? if not, say where it is */
-  const ready = (k: Kind) => { if (sel() === k) return true; using = false; const t = TOOLS[k], n = own.bar.indexOf(k); say1(!own[k] ? `${t.name}${t.s} 없어요. 광장 옆 상점에서 살 수 있어요` : n >= 0 ? `${t.name}${t.o} 손에 들어 주세요. ${n + 1}번 칸` : `E를 눌러 ${t.name}${t.o} 아래 칸에 넣어 주세요`); return false; };
+  const ready = (k: Kind) => { if (sel() === k) return true; using = false; const t = TOOLS[k], n = own.bar.indexOf(k); say1(!own[k] ? `${t.name}${t.s} 없어요. 공방에서 나무 ${t.wood}개로 만들 수 있어요` : n >= 0 ? `${t.name}${t.o} 손에 들어 주세요. ${n + 1}번 칸` : `E를 눌러 ${t.name}${t.o} 아래 칸에 넣어 주세요`); return false; };
   const press = () => {
-    if (mode !== 'play' || P.air || panel.open) return; if (at === 'shop' || at === 'smith') { using = false; const f = at === 'shop' ? store.open : store.forge; openPanel(f); return; } if (swinging()) { again = true; return; } const it = vein ?? wood ?? plot; if (!it) return; // a click during a blow counts as the next one
-    const k: Kind = vein ? 'pick' : wood ? 'axe' : 'shovel'; if (!ready(k)) return;
-    P.ry = Math.atan2(it.x - P.x, it.z - P.z); doAct({ pick: 'mine', axe: 'chop', shovel: 'dig' }[k] + own[k]); struck = false; aimed = plot; hold();
+    if (mode !== 'play' || P.air || panel.open) return; if (at === 'shop' || at === 'maker' || at === 'smith') { using = false; openPanel(ASK[at]); return; } if (swinging()) { again = true; return; } const it = vein ?? bed ?? wood ?? plot; if (!it) return; // a click during a blow counts as the next one
+    const k: Kind = vein ? 'pick' : bed ? 'hoe' : wood ? 'axe' : 'shovel', bare = k === 'axe' && !own.axe; if (!bare && !ready(k)) return; // no axe yet: fists will do
+    P.ry = Math.atan2(it.x - P.x, it.z - P.z); doAct(bare ? 'punch' : BLOW[k] + own[k]); struck = false; aimed = plot; hold();
   };
-  const gain = (g: Good, n: number, loud = true) => { put(own, g, n); if (loud) sound.crack(); store.got(g, n); store.after(); };
+  const gain = (g: Good, n: number, from: 'tree' | 'mine' | 'farm' | 'turf', loud = true) => { guide.tell({ got: g, n, from }); put(own, g, n); if (loud) sound.crack(); store.got(g, n); store.after(); };
   /** the blow lands part-way through the swing */
   const mining = () => {
-    if (!swinging()) { const go = (using || again) && work(); again = false; if (go) press(); return; } if (struck || clock - act!.at < HIT_AT) return; struck = true; const n = toolIn(act!.k), power = TIER[(n % 10) - 1].power, kind = Math.floor(n / 10);
-    if (kind === 3) { if (!aimed) return; const sod = !aimed.gone, off = V.turf.hit(aimed, power, P); sound.dig(sod); if (off) gain(off, 1, false); return; }
-    if (kind === 2) { const t = V.woods.near(P.x, P.z, P.ry); if (!t) return; if (V.woods.hit(t, P, power)) gain('wood', TREE.n); else sound.chop(); return; }
-    const v = V.mine.near(P.x, P.z, P.ry); if (!v) return; if (V.mine.hit(v, power, P)) gain(v.kind, ORES[v.kind].n); else sound.pick();
+    if (!swinging()) { const go = (using || again) && work(); again = false; if (go) press(); return; } if (struck || clock - act!.at < hitAt(act!.k)) return; struck = true; const { kind, tier } = blowIn(act!.k)!, power = tier ? TIER[tier - 1].power : FIST;
+    if (kind === 'shovel') { if (!aimed) return; const sod = !aimed.gone, off = V.turf.hit(aimed, power, P); sound.dig(sod); if (off) gain(off, 1, 'turf', false); return; }
+    if (kind === 'hoe') { const b = V.farm.near(P.x, P.z, P.ry); if (!b) return; const off = V.farm.hit(b, power, P); sound.dig(true); if (off) gain(off, FARM.n, 'farm', false); return; }
+    if (kind !== 'pick') { const t = V.woods.near(P.x, P.z, P.ry); if (!t) return; if (!V.woods.hit(t, P, power)) { sound.chop(); return; } const { drop, fruit } = SORTS[t.sort]; gain('wood', TREE.n, 'tree'); gain(drop, TREE.leaves, 'tree', false); if (fruit) gain(fruit, 2, 'tree', false); return; }
+    const v = V.mine.near(P.x, P.z, P.ry); if (!v) return; if (V.mine.hit(v, power, P)) gain(v.kind, ORES[v.kind].n, 'mine'); else sound.pick();
   };
-  const work = () => at !== 'shop' && at !== 'smith';
+  const work = () => at !== 'shop' && at !== 'maker' && at !== 'smith';
   use.addEventListener('pointerdown', (e) => { e.preventDefault(); using = work(); press(); }); use.addEventListener('click', (e) => { if (!e.detail) press(); });
   for (const k of ['pointerup', 'pointercancel', 'blur']) addEventListener(k, () => { using = false; });
 
@@ -179,7 +184,6 @@ function start() {
     mem.set('village.name', nameIn.value.trim()); tag.textContent = nameIn.value.trim(); tag.hidden = !tag.textContent;
     nameIn.blur(); setEdit(false); mode = 'play'; document.body.classList.add('play'); title.mesh.visible = false;
     P.ry = spin; spin = spinV = 0; eye = 0; lens(); view.yaw = 0; view.pitch = 0.3; view.dist = back = size.h > size.w ? 9 : 7; glide(); canvas.focus(); join();
-    if (!own.pick) note('왼쪽 앞 상점에서 곡괭이, 도끼, 삽을 살 수 있어요');
   };
   const toLobby = () => {
     act = null; using = false; panel.close(); part(); if (locked()) document.exitPointerLock(); eye = 0;
@@ -296,7 +300,7 @@ function start() {
     if (mode === 'play') walk(dt); else if (drag.id < 0) { spin += spinV * dt; spinV *= Math.exp(-3 * dt); if (Math.abs(spinV) < 0.3) { spin = Math.atan2(Math.sin(spin), Math.cos(spin)); spin *= Math.exp(-1.2 * dt); } }
     me.root.position.set(P.x, P.y, P.z); me.root.rotation.y = mode === 'play' ? P.ry : spin; me.pose(t, mode === 'play' ? P.speed : 0, P.air, dt, act?.k, act ? t - act.at : 0); me.blink(t); me.talk(net?.level ?? 0, dt); if (mode === 'play' && eye === 2 && !falling) me.inside(view.pitch);
     if (act?.k === 'clap') { const n = Math.floor((t - act.at) / 0.26); if (n !== claps) { claps = n; sound.clap(); } }
-    V.update(t, dt, P); if (mode === 'play') mining(); look1(); for (const [i, c] of [clerk, smith].entries()) { const u = (t + i * 3) % 7; c.p.pose(t + i, 0, false, dt, near(c) < 7 && u < 2.4 && mode === 'play' ? 'hello' : null, u); c.p.blink(t + 1.7 + i); }
+    V.update(t, dt, P); if (mode === 'play') mining(); look1(); for (const [i, c] of crew.entries()) { const u = (t + i * 3) % 7; c.p.pose(t + i, 0, false, dt, near(c) < 7 && u < 2.4 && mode === 'play' ? 'hello' : null, u); c.p.blink(t + 1.7 + i); }
     if (mode === 'play') { playCam(dt); V.woods.veil(cam.position, head.set(P.x, P.y + 1.1, P.z)); } else lobbyCam(t);
     look0.position.copy(want); look0.up.set(0, 1, 0); q.setFromRotationMatrix(new THREE.Matrix4().lookAt(want, aim, look0.up));
     if (blend < 1) { blend = Math.min(1, blend + dt / 0.9); const k = blend * blend * (3 - 2 * blend); cam.position.lerpVectors(from.p, want, k); cam.quaternion.slerpQuaternions(from.q, q, k); } else { cam.position.copy(want); cam.quaternion.copy(q); }
@@ -305,8 +309,9 @@ function start() {
     if (shift > 0.002) { const tall = size.h > size.w; cam.setViewOffset(size.w, size.h, tall ? 0 : size.w * 0.21 * shift, tall ? size.h * 0.26 * shift : 0, size.w, size.h); } else if (cam.view?.enabled) cam.clearViewOffset();
     if (title.mesh.visible) { title.mesh.rotation.set(calm.matches ? 0 : Math.sin(t * 0.8) * 0.02, calm.matches ? 0 : Math.sin(t * 0.55) * 0.07, 0); }
     if (net) { cam.updateMatrixWorld(); people.update(net, t, dt, cam, P); net.mixAudio(P.x, P.z); if (t > rollT) { rollT = t + 0.5; roll(); } }
-    shade.follow(P.x, P.z); if (+V.woods.changed | +V.turf.changed) shade.redraw(); renderer.render(V.scene, cam);
-    if (mode === 'play') { map(P, view.yaw, people.all.values()); people.bubbles(cam, (u) => { const o = u === S.store?.me.uid ? (eye === 2 ? null : P) : people.all.get(u); return o ? { x: o.x, y: o.y + (o === P ? 1.95 : 1.78), z: o.z } : null; }); }
+    for (const c of crew) people.pin(c.tag, mode === 'play' && prefs.tags && (cam.position.x - c.x) * Math.sin(c.ry) + (cam.position.z - c.z) * Math.cos(c.ry) > 0 ? people.spot(cam, c.x, c.y + 1.82, c.z, 24) : null); guide.update(t, dt, mode === 'play', view.yaw);
+    shade.follow(P.x, P.z); if (+V.woods.changed | +V.turf.changed | +V.farm.changed) shade.redraw(); renderer.render(V.scene, cam);
+    if (mode === 'play') { map(P, view.yaw, people.all.values(), guide.spot); people.bubbles(cam, (u) => { const o = u === S.store?.me.uid ? (eye === 2 ? null : P) : people.all.get(u); return o ? { x: o.x, y: o.y + (o === P ? 1.95 : 1.78), z: o.z } : null; }); }
     if (mode === 'play' && !tag.hidden) {
       tag.style.visibility = eye === 2 || !prefs.tags ? 'hidden' : ''; tag.classList.toggle('loud', (net?.level ?? 0) > 0.12);
       head.set(P.x, P.y + (act?.k === 'lie' ? 1.1 : 1.95), P.z).project(cam); tag.style.transform = `translate(${((head.x + 1) / 2) * size.w}px, ${((1 - head.y) / 2) * size.h}px) translate(-50%, -100%)`;
@@ -322,7 +327,7 @@ function start() {
   document.fonts?.ready.then(resize);
   if (new URLSearchParams(location.search).has('enter')) { enter(); blend = 1; }
   try { const b = JSON.parse(sessionStorage.getItem('village.back') ?? 'null'); sessionStorage.removeItem('village.back'); if (b && Date.now() - b.at < 30000 && canStand(b.x, b.z)) { enter(); Object.assign(P, { x: b.x, z: b.z, y: floor(b.x, b.z), ry: b.ry }); view.yaw = b.yaw; blend = 1; } } catch { /* private window */ }
-  (window as unknown as Record<string, unknown>).village = { P, view, me, enter, toLobby, setEdit, renderer, people, doAct, sit, nextView, get act() { return act; }, get eye() { return eye; }, get net() { return net; }, get safety() { return S.store?.safety; }, get mode() { return mode; }, own, press, mine: V.mine, woods: V.woods, turf: V.turf, pick, store, cam, sun: V.sun, shade, beat, get look() { return look; } };
+  (window as unknown as Record<string, unknown>).village = { P, view, me, enter, toLobby, setEdit, renderer, people, doAct, sit, nextView, get act() { return act; }, get eye() { return eye; }, get net() { return net; }, get safety() { return S.store?.safety; }, get mode() { return mode; }, own, press, mine: V.mine, woods: V.woods, turf: V.turf, farm: V.farm, guide, crew, pick, store, cam, sun: V.sun, shade, beat, get look() { return look; } };
 }
 
 canvas.tabIndex = -1;

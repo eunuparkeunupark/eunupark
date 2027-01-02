@@ -26,6 +26,9 @@ export const sound = {
   /** the shovel scraping through grass, or into earth; the smith's hammer */
   dig: (sod = false, far = 0) => { const k = 1 - far; for (let i = 0; i < 4; i++) hiss((sod ? 2100 : 950) + i * 240 + Math.random() * 300, 0.7, 0.09, (sod ? 0.17 : 0.24) * k, i * 0.035); hiss(260, 0.8, 0.1, 0.26 * k, 0.02); },
   forge: () => { for (const t of [0, 0.26, 0.52]) { tone(1240, 1190, 0.3, 0.09, t); tone(3010, 2950, 0.16, 0.04, t); hiss(2600, 1, 0.05, 0.3, t); } tone(1568, 1568, 0.3, 0.06, 0.8); tone(2093, 2093, 0.4, 0.06, 0.9); },
+  /** the carpenter: a few strokes of the saw, two taps; the guide coming down with the next thing to do */
+  build: () => { for (let i = 0; i < 4; i++) hiss(1500 + (i % 2) * 500, 0.8, 0.11, 0.2, i * 0.13); for (const t of [0.6, 0.78]) { tone(230, 140, 0.1, 0.16, t); hiss(1100, 1.1, 0.05, 0.3, t); } tone(784, 784, 0.16, 0.05, 1); tone(1175, 1175, 0.3, 0.05, 1.1); },
+  next: () => { tone(659, 659, 0.13, 0.06); tone(880, 880, 0.13, 0.06, 0.1); tone(1319, 1319, 0.34, 0.06, 0.2); },
   coin: () => { tone(1180, 1180, 0.09, 0.07); tone(1570, 1570, 0.26, 0.07, 0.08); },
   clap: (far = 0) => hiss(1250 + Math.random() * 300, 1.3, 0.06, 0.24 * (1 - far)), shutter: (far = 0) => { hiss(3200, 1, 0.03, 0.2 * (1 - far)); hiss(2200, 1, 0.05, 0.16 * (1 - far), 0.07); },
 };

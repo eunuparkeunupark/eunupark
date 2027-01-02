@@ -1,5 +1,5 @@
-// The shop, the smith, what I am carrying (E) with the five slots along the bottom, and the list under the profile that shows what I just picked up.
-import { GOODS, GOOD_IDS, KINDS, METALS, NEED, SLOTS, TIER, TOOLS, buy, forge, has, isKind, mix, nameOf, place, saveBag, sell, short, toolName, type Bag, type Good, type Item, type Kind } from './bag';
+// The shop, the workshop, the smith, what I am carrying (E) with the five slots along the bottom, and the list under the profile that shows what I just picked up.
+import { GOODS, GOOD_IDS, KINDS, METALS, NEED, SLOTS, STOCK, TIER, TOOLS, buy, costOf, craft, forge, has, isKind, mix, nameOf, place, saveBag, sell, short, toolName, type Bag, type Good, type Item, type Kind } from './bag';
 import { panel } from './hud';
 import { coin, goodIcon, itemIcon, sack, toolIcon } from './icons';
 import { sound } from './sound';
@@ -9,8 +9,8 @@ const cross = '<button type="button" class="w-icon-btn" data-x aria-label="닫�
 const won = (n: number) => n.toLocaleString('en-US');
 const ROOM = 15, STAY = 6000;
 
-export function makeStore(b: Bag, o: { closed: () => void; changed: () => void }) {
-  const box = $('store'), inv = $('inv'), smithy = $('forge'), purse = $('purse'), feed = $('got'), bar = $('bar5'), said = $('held'), rows = new Map<Good, { el: HTMLElement; n: number; off: number }>();
+export function makeStore(b: Bag, o: { closed: () => void; changed: () => void; sold?: () => void }) {
+  const box = $('store'), inv = $('inv'), smithy = $('forge'), yard = $('craft'), purse = $('purse'), feed = $('got'), bar = $('bar5'), said = $('held'), rows = new Map<Good, { el: HTMLElement; n: number; off: number }>();
   const head = (t: string) => `<header><h2>${t}</h2><span class="c">${coin}<b title="${won(b.coins)}">${short(b.coins)}</b></span>${cross}</header>`;
   /** on the smith's table */
   let tool: Kind | null = null, metal: Good | null = null, made = 0, picked: Item | null = null;
@@ -18,15 +18,25 @@ export function makeStore(b: Bag, o: { closed: () => void; changed: () => void }
   const slots = (at: (n: number) => string) => b.bar.map((i, n) => `<button type="button" data-s="${n}" class="${at(n)}" aria-label="${n + 1}번 칸${i ? ' ' + nameOf(b, i) : ''}"><i>${n + 1}</i>${i ? itemIcon(b, i) + many(i) : ''}</button>`).join('');
   const paint = () => {
     purse.innerHTML = `${sack}<span class="c">${coin}<b>${short(b.coins)}</b></span>`; bar.innerHTML = slots((n) => (n === b.on ? 'on' : ''));
-    if (!box.hidden) shop(); if (!inv.hidden) bag(); if (!smithy.hidden) smith();
+    if (!box.hidden) shop(); if (!inv.hidden) bag(); if (!smithy.hidden) smith(); if (!yard.hidden) works();
   };
+  /** the counter: what I sell, or what there is to buy */
+  let side: 'sell' | 'buy' = 'sell', fresh: Kind | null = null;
   const shop = () => {
     const have = GOOD_IDS.filter((i) => b.goods[i]), total = have.reduce((n, i) => n + b.goods[i] * GOODS[i].price, 0), at = box.querySelector('.st')?.scrollTop ?? 0;
-    const ware = (k: Kind) => `<li>${toolIcon(k, b[k] || 1)}<div><b>${toolName(k, b[k] || 1)}</b><small>${TOOLS[k].why}</small></div><button type="button" class="w-btn${b[k] ? '' : ' w-primary'}" data-buy="${k}" ${b[k] || b.coins < TOOLS[k].price ? 'disabled' : ''}>${b[k] ? '있음' : won(TOOLS[k].price)}</button></li>`;
-    box.innerHTML = `<div class="st" role="dialog" aria-label="상점">${head('상점')}
-      <ul>${KINDS.map(ware).join('')}</ul>
-      ${have.length ? `<h3>팔기</h3><ul>${have.map((i) => `<li>${goodIcon(i)}<div><b>${GOODS[i].name} ${short(b.goods[i])}</b><small>하나에 ${GOODS[i].price}</small></div><button type="button" class="w-btn" data-sell="${i}">${short(b.goods[i] * GOODS[i].price)}</button></li>`).join('')}</ul><button type="button" class="w-btn w-primary all" data-sell="all">모두 팔기 ${short(total)}</button>` : ''}</div>`;
+    const mine = (i: Good) => `<li>${goodIcon(i)}<div><b>${GOODS[i].name} ${short(b.goods[i])}</b><small>하나에 ${GOODS[i].price}</small></div><button type="button" class="w-btn" data-sell="${i}" data-n="1">1개</button><button type="button" class="w-btn" data-sell="${i}">모두 ${short(b.goods[i] * GOODS[i].price)}</button></li>`;
+    const ware = (i: Good) => `<li>${goodIcon(i)}<div><b>${GOODS[i].name}</b><small>하나에 ${costOf(i)}</small></div>${[1, 10].map((n) => `<button type="button" class="w-btn" data-buy="${i}" data-n="${n}" ${b.coins < costOf(i) * n ? 'disabled' : ''}>${n}개</button>`).join('')}</li>`;
+    box.innerHTML = `<div class="st" role="dialog" aria-label="상점">${head('상점')}<p class="say">${side === 'buy' ? '오늘 들어온 거야. 골라 봐.' : have.length ? '어서 와! 뭘 가져왔어?' : '팔 게 없네? 나무나 돌을 캐 와 봐.'}</p>
+      <div class="tabs" role="tablist">${([['sell', '팔기'], ['buy', '사기']] as const).map(([k, n]) => `<button type="button" role="tab" data-side="${k}" aria-selected="${side === k}" class="${side === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <ul>${side === 'buy' ? STOCK.map(ware).join('') : have.map(mine).join('')}</ul>${side === 'sell' && have.length ? `<button type="button" class="w-btn w-primary all" data-sell="all">모두 팔기 ${short(total)}</button>` : ''}</div>`;
     box.querySelector('.st')!.scrollTop = at;
+  };
+  /** the workshop: wood in, wooden tools out */
+  const works = () => {
+    const at = yard.querySelector('.st')?.scrollTop ?? 0, left = KINDS.filter((k) => !b[k]), able = left.some((k) => b.goods.wood >= TOOLS[k].wood), line = fresh ? `자, ${toolName(fresh, 1)}${TOOLS[fresh].s === '이' ? '이야' : '야'}!` : !left.length ? '다 만들었네! 더 좋은 건 무기고에서 바꿔 줘.' : able ? '뭘 만들어 줄까?' : '나무를 가져오면 만들어 줄게.';
+    yard.innerHTML = `<div class="st" role="dialog" aria-label="공방"><header><h2>공방</h2><span class="c">${goodIcon('wood')}<b title="${won(b.goods.wood)}">${short(b.goods.wood)}</b></span>${cross}</header><p class="say">${line}</p>
+      <ul>${KINDS.map((k) => { const t = TOOLS[k], few = b.goods.wood < t.wood; return `<li class="${fresh === k ? 'new' : ''}">${toolIcon(k, b[k] || 1)}<div><b>${toolName(k, b[k] || 1)}</b><small>${t.why}</small></div>${b[k] ? '<button type="button" class="w-btn" disabled>있음</button>' : `<span class="cost${few ? ' few' : ''}">${goodIcon('wood')}${Math.min(b.goods.wood, t.wood)}/${t.wood}</span><button type="button" class="w-btn w-primary" data-craft="${k}" ${few ? 'disabled' : ''}>만들기</button>`}</li>`; }).join('')}</ul></div>`;
+    yard.querySelector('.st')!.scrollTop = at;
   };
   const mine = (): Item[] => [...KINDS, ...GOOD_IDS].filter((i) => has(b, i));
   const bag = () => {
@@ -69,17 +79,20 @@ export function makeStore(b: Bag, o: { closed: () => void; changed: () => void }
   addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
   const lay = (i: Item) => { if (made) { made = 0; tool = metal = null; } if (isKind(i)) tool = tool === i ? null : i; else metal = metal === i ? null : i; sound.pop(); smith(); };
   const click = (e: Event) => {
-    const t = e.target as Element, c = t.closest<HTMLElement>('[data-buy]'), s = t.closest<HTMLElement>('[data-sell]'), off = t.closest<HTMLElement>('[data-off]'), i = t.closest<HTMLElement>('#forge [data-i]');
-    if (c) { if (buy(b, c.dataset.buy as Kind)) { sound.coin(); after(); } } else if (s) { if (sell(b, s.dataset.sell as Good | 'all')) { sound.coin(); after(); } }
+    const t = e.target as Element, c = t.closest<HTMLElement>('[data-buy]'), m = t.closest<HTMLElement>('[data-craft]'), tab = t.closest<HTMLElement>('[data-side]'), s = t.closest<HTMLElement>('[data-sell]'), off = t.closest<HTMLElement>('[data-off]'), i = t.closest<HTMLElement>('#forge [data-i]');
+    if (c) { const g = c.dataset.buy as Good, n = +c.dataset.n!; if (buy(b, g, n)) { sound.coin(); got(g, n); after(); } } else if (s) { if (sell(b, s.dataset.sell as Good | 'all', +(s.dataset.n ?? 0) || undefined)) { sound.coin(); after(); o.sold?.(); } }
+    else if (m) { const k = m.dataset.craft as Kind; if (craft(b, k)) { fresh = k; sound.build(); after(); } } else if (tab) { side = tab.dataset.side as 'buy'; sound.pop(); shop(); }
     else if (i) lay(i.dataset.i as Item); else if (off) { if (off.dataset.off === 'tool') tool = null; else metal = null; smith(); }
     else if (t.closest('[data-forge]')) { if (tool && metal && forge(b, tool, metal)) { made = 1; sound.forge(); after(); } }
-    else if (t === box || t === inv || t === smithy || t.closest('[data-x]')) panel.close();
+    else if (t === box || t === inv || t === smithy || t === yard || t.closest('[data-x]')) panel.close();
   };
-  for (const w of [box, inv, smithy]) { w.addEventListener('click', click); w.addEventListener('keydown', (e) => { const i = (e.target as Element).closest<HTMLElement>('li[data-i]')?.dataset.i as Item | undefined; if (i && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); e.stopPropagation(); w === inv ? tap(-1, i) : lay(i); w.querySelector<HTMLElement>(`li[data-i=${i}]`)?.focus(); } else if (w === inv && e.target instanceof HTMLButtonElement && e.target.dataset.s && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); e.stopPropagation(); tap(+e.target.dataset.s, b.bar[+e.target.dataset.s]); } }); }
+  for (const w of [box, inv, smithy, yard]) { w.addEventListener('click', click); w.addEventListener('keydown', (e) => { const i = (e.target as Element).closest<HTMLElement>('li[data-i]')?.dataset.i as Item | undefined; if (i && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); e.stopPropagation(); w === inv ? tap(-1, i) : lay(i); w.querySelector<HTMLElement>(`li[data-i=${i}]`)?.focus(); } else if (w === inv && e.target instanceof HTMLButtonElement && e.target.dataset.s && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); e.stopPropagation(); tap(+e.target.dataset.s, b.bar[+e.target.dataset.s]); } }); }
   bar.addEventListener('pointerdown', (e) => { const t = (e.target as Element).closest<HTMLElement>('[data-s]'); if (t) { e.preventDefault(); pick(+t.dataset.s!); } }); paint();
   const show = (w: HTMLElement) => { panel.show(w, o.closed); paint(); w.querySelector<HTMLElement>('button:not([disabled]):not([data-x])')?.focus({ preventScroll: true }); };
   return {
-    open() { show(box); },
+    open() { side = GOOD_IDS.some((i) => b.goods[i]) ? 'sell' : 'buy'; show(box); },
+    /** the carpenter's list */
+    craft() { fresh = null; show(yard); },
     /** the smith's table, cleared */
     forge() { tool = metal = null; made = 0; for (const k of KINDS) if (b.bar[b.on] === k && b[k] && b[k] < TIER.length) tool = k; show(smithy); },
     /** E: everything I have */

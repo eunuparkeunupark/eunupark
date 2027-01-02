@@ -48,6 +48,8 @@ export class Lump {
     N.subVectors(c, b).cross(AB.subVectors(a, b)).normalize();
     for (const v of [a, b, c]) { this.pos.push(v.x, v.y, v.z); this.nor.push(N.x, N.y, N.z); this.col.push(color.r, color.g, color.b); }
   }
+  /** the same, but placed like everything else */
+  face(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, color: THREE.Color) { const m = this.stack[this.stack.length - 1]; this.tri(a.clone().applyMatrix4(m), b.clone().applyMatrix4(m), c.clone().applyMatrix4(m), color); return this; }
   add(g: THREE.BufferGeometry, color: THREE.ColorRepresentation | ((y: number) => THREE.ColorRepresentation), o: Put = {}) {
     M.multiplyMatrices(this.stack[this.stack.length - 1], matrix(o));
     const p = g.attributes.position, tint = o.tint ?? 0.05, c = new THREE.Color();

@@ -5,10 +5,16 @@ import { FLAT, Lump, clamp, damp, smooth } from './kit';
 import { ground, type Solid, type Walls } from './land';
 import { makeChips } from './chips';
 import { WOOD } from './parts';
+import type { Thing } from './tools';
 
-/** blows to fell one, pieces of wood it gives, seconds until it has grown back */
-export const TREE = { hits: 4, n: 3, back: 60 };
-export interface Tree { x: number; z: number; s: number; r: number; /** leaf colour */ leaf: string; /** its square, and its corners in that mesh */ cell: string; from: number; to: number; left: number; back: number }
+/** blows of the wooden axe to fell one, pieces of wood and leaves it gives, seconds until it has grown back */
+export const TREE = { hits: 7, n: 4, leaves: 3, back: 60 };
+/** each sort by its number in village.ts: the colour of its crown, the leaves it drops and the fruit, if it bears any */
+export const SORTS: { leaf: string; drop: Thing; fruit?: Thing }[] = [
+  { leaf: '#6fb04a', drop: 'leaf' }, { leaf: '#468f52', drop: 'needle' }, { leaf: '#a3cf52', drop: 'lime' }, { leaf: '#f0a33c', drop: 'amber' }, { leaf: '#f2a7bd', drop: 'petal', fruit: 'cherry' },
+  { leaf: '#3f7f3c', drop: 'deep' }, { leaf: '#69ab48', drop: 'leaf', fruit: 'apple' }, { leaf: '#d2492c', drop: 'maple' }, { leaf: '#5f9f45', drop: 'leaf', fruit: 'orange' },
+];
+export interface Tree { x: number; z: number; s: number; r: number; /** its number in SORTS */ sort: number; /** its square, and its corners in that mesh */ cell: string; from: number; to: number; left: number; back: number }
 
 export function makeWoods(scene: THREE.Object3D, home: THREE.Object3D, lumps: Map<string, Lump>, list: Omit<Tree, 'left' | 'back'>[], walls: Walls) {
   const meshes = new Map([...lumps].map(([k, L]) => { const m = L.mesh(); m.geometry.computeBoundingSphere(); home.add(m); return [k, m] as const; })), chips = makeChips(scene), axis = new THREE.Vector3();
@@ -35,7 +41,7 @@ export function makeWoods(scene: THREE.Object3D, home: THREE.Object3D, lumps: Ma
     /** one blow of `power`; true when it comes down */
     hit(t: T, from: { x: number; z: number }, power = 1) {
       if (t.back) return false; if (!t.m) lift(t); changed = true; const d = Math.hypot(from.x - t.x, from.z - t.z) || 1; t.dx = (from.x - t.x) / d; t.dz = (from.z - t.z) / d; t.left -= power; t.shake = 1; const done = t.left <= 0;
-      chips.burst(t.x + t.dx * t.r, t.y + 0.75, t.z + t.dz * t.r, t.dx, t.dz, 6, ['#e0b984', WOOD]); chips.burst(t.x, t.y + 2.1 * t.s, t.z, t.dx, t.dz, done ? 14 : 5, [t.leaf]);
+      chips.burst(t.x + t.dx * t.r, t.y + 0.75, t.z + t.dz * t.r, t.dx, t.dz, 6, ['#e0b984', WOOD]); chips.burst(t.x, t.y + 2.1 * t.s, t.z, t.dx, t.dz, done ? 18 : 6, [SORTS[t.sort].leaf]);
       if (done) { t.back = clock + TREE.back; t.fall = 0; t.solid.h = 0.5; cut(t); } return done;
     },
     /** leaves between the camera and me */

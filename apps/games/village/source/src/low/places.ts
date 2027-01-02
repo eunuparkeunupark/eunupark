@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { Lump } from './kit';
 import { faceSquare, ground, type HouseDef, type PlaceId, type Walls } from './land';
-import { toolMesh } from './tools';
+import { thing, toolMesh, type Thing } from './tools';
 import { DARK, STONE, WOOD, roof, windowAt } from './parts';
 import { sign } from './signs';
 
@@ -37,20 +37,28 @@ const DRAW: Record<PlaceId, (c: Ctx) => void> = {
     const n = 11, w = (h.w + 0.5) / n; L.at({ at: [0, Y + 2.32, f + 0.02], rot: [0.5, 0, 0] }, () => { for (let i = 0; i < n; i++) { const x = -(h.w + 0.5) / 2 + (i + 0.5) * w, col = i % 2 ? '#fff8ec' : '#c8342a'; L.box(w, 0.08, 1.5, col, { at: [x, 0, 0.75], tint: 0.02 }).cyl(0.001, w * 0.56, 0.3, 4, col, { at: [x, -0.02, 1.46], rot: [Math.PI - 0.5, Math.PI / 4, 0], tint: 0.02 }); } });
     c.board('shop', 2.9, 0, top + 0.72, f + 0.24); L.box(3.1, 1.12, 0.16, DARK, { at: [0, top + 0.72, f + 0.13] });
     lampOn(L, -2.85, Y + 2.5, f); lampOn(L, 2.85, Y + 2.5, f);
-    const big = toolMesh(11); big.scale.setScalar(3.1); c.put(big, 0, top + 1.2, 0.5, 0, Math.PI / 2, 0);
-    for (const [x, col] of [[0.1, '#e5484d'], [1.15, '#f0a33c'], [2.2, '#8cc152']] as const) { L.box(0.92, 0.5, 0.72, '#b98a57', { at: [x, 0.25, f + 1.1], rot: [0.18, 0, 0], tint: 0.08 }); for (let i = 0; i < 7; i++) L.ico(0.14, 0, col, { at: [x - 0.3 + (i % 4) * 0.2, 0.56 - Math.floor(i / 4) * 0.02, f + 0.95 + Math.floor(i / 4) * 0.24], tint: 0.1 }); }
+    L.at({ at: [0, top + 1.72, 0.9], s: 4.2, rot: [0, 0.5, 0] }, () => thing(L, 'apple')); L.cyl(0.5, 0.62, 0.34, 8, CREAM, { at: [0, top + 0.8, 0.9] });
+    for (const [x, k] of [[0.1, 'apple'], [1.15, 'orange'], [2.2, 'strawberry']] as [number, Thing][]) { L.box(0.92, 0.5, 0.72, '#b98a57', { at: [x, 0.25, f + 1.1], rot: [0.18, 0, 0], tint: 0.08 }); for (let i = 0; i < 9; i++) L.at({ at: [x - 0.3 + (i % 3) * 0.3, 0.6 - Math.floor(i / 3) * 0.05, f + 0.9 + Math.floor(i / 3) * 0.22], rot: [0.2, i * 2.1, 0.2], s: 0.92 }, () => thing(L, k)); }
+    for (const [x, k] of [[-0.3, 'corn'], [0.1, 'pumpkin'], [0.95, 'cabbage'], [1.4, 'carrot'], [2, 'cherry']] as [number, Thing][]) c.L.at({ at: [x + 0.15, Y + 0.56, f + 0.24], rot: [0, x, 0], s: 0.9 }, () => thing(L, k));
     c.solid(1.15, f + 1.1, 3.1, 0.8, 0.7); barrel(L, 3.35, f + 0.3); c.solid(3.35, f + 0.3, 0.6, 0.6, 1);
   },
-  // half-timbered cottage with a big studio window, an easel and paint pots
+  // half-timbered cottage with a big window and a carpenter's yard: wood goes in, tools come out
   workshop(c) {
     const { L, h, r, f, top } = c; base(c); pitched(L, h, top, r, DARK);
     for (const x of [-0.5, -0.17, 0.17, 0.5]) L.box(0.2, h.h, 0.12, DARK, { at: [x * (h.w - 0.1), Y + h.h / 2, f + 0.02] }); for (const y of [0.1, 1.7, h.h - 0.1]) L.box(h.w, 0.16, 0.12, DARK, { at: [0, Y + y, f + 0.02] }); for (const s of [-1, 1]) L.box(0.14, 1.15, 0.1, DARK, { at: [s * 1.75, Y + 2.14, f + 0.03], rot: [0, 0, s * 0.95] });
     L.box(1.5, 1.1, 0.14, DARK, { at: [-1.78, Y + 0.95, f + 0.04] }).box(1.3, 0.9, 0.12, '#9fdcf2', { at: [-1.78, Y + 0.95, f + 0.08], tint: 0.08 }).box(0.07, 0.9, 0.1, DARK, { at: [-1.78, Y + 0.95, f + 0.12] }); door(L, 1.78, f + 0.03, '#a5542f');
     for (const s of [-1, 1]) windowAt(L, s * h.w / 2, Y + 1.5, 0, s * Math.PI / 2, '#a5542f', false);
     over(c, 'workshop', 2.5);
-    L.box(0.1, 0.1, 0.9, IRON, { at: [h.w / 2 - 0.1, Y + 2.65, f + 0.4] }); L.cyl(0.46, 0.46, 0.08, 9, '#d9b07a', { at: [h.w / 2 - 0.1, Y + 2.05, f + 0.68], rot: [Math.PI / 2, 0, 0] }); ['#e0301e', '#2f7fd0', '#f2c230', '#3fae4a', '#ffffff'].forEach((k, i) => L.ico(0.09, 0, k, { at: [h.w / 2 - 0.1 + Math.cos(0.5 + i * 1.1) * 0.28, Y + 2.05 + Math.sin(0.5 + i * 1.1) * 0.28, f + 0.78], s: [1, 1, 0.5] }));
-    L.at({ at: [-1.6, 0, f + 1.35], rot: [0, 0.35, 0] }, () => { for (const s of [-1, 1]) L.box(0.08, 1.7, 0.08, '#a9713f', { at: [s * 0.3, 0.82, 0], rot: [0, 0, s * 0.1] }); L.box(0.08, 1.6, 0.08, '#a9713f', { at: [0, 0.76, -0.34], rot: [0.28, 0, 0] }).box(1, 0.78, 0.06, CREAM, { at: [0, 1.15, 0.07] }).box(0.4, 0.3, 0.03, '#3f8ad0', { at: [-0.18, 1.3, 0.115] }).box(0.55, 0.2, 0.03, '#5fae55', { at: [0.08, 0.92, 0.115] }).ico(0.1, 0, '#f2c230', { at: [0.26, 1.34, 0.11], s: [1, 1, 0.4] }); }); c.solid(-1.6, f + 1.35, 0.8, 0.6, 1.6);
-    ['#e0301e', '#2f7fd0', '#3fae4a'].forEach((k, i) => L.cyl(0.14, 0.12, 0.24, 7, '#c3c9cf', { at: [-0.5 + i * 0.36, 0.02, f + 0.55] }).cyl(0.12, 0.12, 0.03, 7, k, { at: [-0.5 + i * 0.36, 0.25, f + 0.55] }));
+    // a crossed axe and pickaxe over the board; out front a bench with a half-made axe and a vice, a sawhorse with a log in it, planks, a pile of logs
+    for (const k of [-1, 1]) { const big = toolMesh(k < 0 ? 11 : 21); big.scale.setScalar(2); c.put(big, k * -0.15, top + 1.62, f + 0.66 + k * 0.05, 0, k * Math.PI / 2, 0); big.rotation.set(0, 0, k * 0.75); }
+    L.at({ at: [-1.35, 0, f + 1.55] }, () => {
+      L.box(2, 0.12, 0.78, '#c9975f', { at: [0, 0.78, 0], tint: 0.06 }).box(1.7, 0.1, 0.5, '#a9713f', { at: [0, 0.28, 0], tint: 0.08 }); for (const x of [-0.85, 0.85]) for (const z of [-0.28, 0.28]) L.box(0.13, 0.76, 0.13, WOOD, { at: [x, 0.36, z] });
+      L.box(0.2, 0.2, 0.22, IRON, { at: [0.82, 0.92, 0.2] }).cyl(0.03, 0.03, 0.34, 5, '#c3c9cf', { at: [0.82, 0.92, 0.28], rot: [Math.PI / 2, 0, 0] }); for (let i = 0; i < 6; i++) L.ico(0.05, 0, '#e6c48f', { at: [-0.5 + r() * 1.1, 0.85, -0.2 + r() * 0.45], s: [1.3, 0.3, 0.8], rot: [0, i, 0] });
+      for (let i = 0; i < 4; i++) L.cyl(0.055, 0.06, 0.7, 6, '#a9713f', { at: [-0.5 + i * 0.13, 0.4, -0.35], rot: [Math.PI / 2, 0, 0], tint: 0.1 });
+    }); const half = toolMesh(21); half.scale.setScalar(0.85); c.put(half, -1.2, 0.87, f + 1.52, 0, 0, 0); half.rotation.set(0, 0, 1.35); c.solid(-1.35, f + 1.55, 2, 0.78, 1);
+    L.at({ at: [2.55, 0, f + 1.5], rot: [0, -0.5, 0] }, () => { for (const x of [-0.42, 0.42]) for (const k of [-1, 1]) L.box(0.1, 1, 0.1, '#a9713f', { at: [x, 0.42, 0], rot: [k * 0.62, 0, 0] }); L.cyl(0.19, 0.2, 1.5, 7, WOOD, { at: [0.75, 0.66, 0], rot: [0, 0, Math.PI / 2], tint: 0.1 }).cyl(0.165, 0.165, 1.52, 7, '#e0b984', { at: [0.76, 0.66, 0], rot: [0, 0, Math.PI / 2], tint: 0.03 }); L.box(0.02, 0.24, 0.72, '#dfe5ea', { at: [0.05, 0.95, 0.16], rot: [0.35, 0, 0] }).box(0.05, 0.2, 0.16, '#a5542f', { at: [0.05, 1.1, 0.56], rot: [0.35, 0, 0] }); }); c.solid(2.55, f + 1.5, 1.5, 0.8, 1);
+    for (const [x, y] of [[0, 0.17], [0.36, 0.17], [0.72, 0.17], [0.18, 0.47], [0.54, 0.47], [0.36, 0.77]]) L.cyl(0.18, 0.18, 1.9, 7, WOOD, { at: [-h.w / 2 - 1.1 + x, y, -0.9], rot: [Math.PI / 2, 0, 0], tint: 0.1 }).cyl(0.145, 0.145, 1.92, 7, '#e0b984', { at: [-h.w / 2 - 1.1 + x, y, -0.91], rot: [Math.PI / 2, 0, 0], tint: 0.04 }); c.solid(-h.w / 2 - 0.74, 0.05, 1.1, 1.9, 1);
+    for (let i = 0; i < 3; i++) L.box(0.24, 2, 0.06, ['#d3a064', '#c9975f', '#dcb078'][i], { at: [h.w / 2 + 0.34, 0.95, -1.2 + i * 0.3], rot: [0, Math.PI / 2, 0.2], tint: 0.06 });
   },
   // stucco, blue roof, a plaque with two lamps, flower boxes, a SALE post in the yard
   realty(c) {
@@ -95,20 +103,14 @@ const DRAW: Record<PlaceId, (c: Ctx) => void> = {
     L.at({ at: [-3, 0.62, f + 0.75], rot: [-0.25, 0.3, 0] }, () => { L.cyl(0.46, 0.46, 0.18, 10, '#c3ccd6', { at: [0, 0, -0.09], rot: [Math.PI / 2, 0, 0] }); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; L.box(0.2, 0.2, 0.18, '#aab4be', { at: [Math.cos(a) * 0.52, Math.sin(a) * 0.52, 0], rot: [0, 0, a] }); } L.cyl(0.16, 0.16, 0.2, 6, '#33363c', { at: [0, 0, -0.1], rot: [Math.PI / 2, 0, 0] }); });
     barrel(L, 3, f + 0.6); c.solid(3, f + 0.6, 0.7, 0.7, 1); c.solid(-3, f + 0.75, 1, 0.5, 1);
   },
-  // a fenced field: carrots, cabbages, wheat, pumpkins, a scarecrow and a little tool shed
+  // a fenced field (what grows in it is farm.ts), a scarecrow and a little tool shed
   farm(c) {
-    const { L, h, r, f } = c, hw = h.w / 2;
-    for (let i = 0; i < 6; i++) { const z = -f + 1.1 + i * 1.12; L.box(h.w - 2.6, 0.3, 0.72, '#7a5336', { at: [0.9, 0.1, z], tint: 0.06 }); for (let k = 0; k < 9; k++) { const x = -hw + 2.55 + k * 0.62 + (r() - 0.5) * 0.08; L.at({ at: [x, 0.24, z] }, () => {
-      if (i < 1 || i === 3) { L.ico(0.1, 0, '#f0802f', { at: [0, 0.03, 0] }); for (let q = 0; q < 3; q++) L.cyl(0, 0.05, 0.36, 3, '#4f9a3f', { at: [0, 0.06, 0], rot: [(q - 1) * 0.5, q * 2, 0.3] }); }
-      else if (i < 2) L.ico(0.24, 0, '#8ccf6a', { at: [0, 0.12, 0], tint: 0.12 }).ico(0.14, 0, '#c9e8a4', { at: [0, 0.24, 0] });
-      else if (i < 5) { for (let q = 0; q < 3; q++) L.cyl(0.02, 0.03, 0.62 + r() * 0.16, 3, '#d8ae45', { at: [(q - 1) * 0.14, 0, (r() - 0.5) * 0.2], tint: 0.1 }).ico(0.08, 0, '#f0cb62', { at: [(q - 1) * 0.14, 0.72, 0], s: [0.8, 1.8, 0.8] }); }
-      else if (k % 2 === 0) L.ico(0.27, 0, '#ef8a2c', { at: [0.1, 0.16, 0], s: [1, 0.78, 1], tint: 0.1 }).cyl(0.03, 0.04, 0.14, 4, '#4f8f3c', { at: [0.1, 0.34, 0] });
-    }); } }
+    const { L, h, f } = c, hw = h.w / 2;
     const fence = (x: number, z: number, len: number, ry: number) => { L.at({ at: [x, 0, z], rot: [0, ry, 0] }, () => { for (const y of [0.42, 0.8]) L.box(len, 0.11, 0.09, '#a8763f', { at: [0, y, 0], tint: 0.08 }); const n = Math.max(1, Math.round(len / 1.3)); for (let i = 0; i <= n; i++) L.box(0.16, 1.05, 0.16, WOOD, { at: [-len / 2 + (i / n) * len, 0.5, 0] }); }); ry ? c.solid(x, z, 0.16, len, 1) : c.solid(x, z, len, 0.16, 1); };
     fence(0, -f, h.w, 0); fence(-hw, 0, h.d, Math.PI / 2); fence(hw, 0, h.d, Math.PI / 2); const gate = 2, side = (h.w - gate) / 2; fence(-hw + side / 2, f, side, 0); fence(hw - side / 2, f, side, 0);
     for (const s of [-1, 1]) L.box(0.2, 2.5, 0.2, DARK, { at: [s * (gate / 2 + 0.05), 1.2, f] }); L.box(2.5, 0.84, 0.14, DARK, { at: [0, 2.45, f] }); c.board('farm', 2.34, 0, 2.45, f + 0.085);
-    L.at({ at: [-hw + 1, 0, -1.6] }, () => { L.box(1.3, 1.7, 1.8, '#c9a06a', { at: [0, 0.8, 0], tint: 0.06 }).prism(1.7, 0.7, 2.1, '#b8452f', { at: [0, 1.62, 0] }).box(0.1, 1.2, 0.7, DARK, { at: [0.66, 0.62, 0] }); }); c.solid(-hw + 1, -1.6, 1.3, 1.8, 2);
-    L.at({ at: [-hw + 1.1, 0, 1.4], rot: [0, 0.5, 0] }, () => { L.box(0.1, 1.9, 0.1, DARK, { at: [0, 0.95, 0] }).box(1.3, 0.1, 0.1, DARK, { at: [0, 1.35, 0] }).box(0.52, 0.62, 0.3, '#4e79b8', { at: [0, 1.18, 0] }); for (const s of [-1, 1]) L.box(0.44, 0.2, 0.22, '#4e79b8', { at: [s * 0.4, 1.36, 0] }); L.ico(0.25, 1, '#f1d9a6', { at: [0, 1.8, 0] }).cyl(0.42, 0.46, 0.05, 8, '#dfb75f', { at: [0, 1.95, 0] }).cyl(0.14, 0.24, 0.24, 7, '#dfb75f', { at: [0, 2, 0] }); });
+    L.at({ at: [-hw + 1.1, 0, -3.4] }, () => { L.box(1.3, 1.7, 1.8, '#c9a06a', { at: [0, 0.8, 0], tint: 0.06 }).prism(1.7, 0.7, 2.1, '#b8452f', { at: [0, 1.62, 0] }).box(0.1, 1.2, 0.7, DARK, { at: [0.66, 0.62, 0] }); }); c.solid(-hw + 1.1, -3.4, 1.3, 1.8, 2);
+    crate(L, -hw + 0.85, -0.4, 0.6, 0.2); for (let i = 0; i < 4; i++) L.at({ at: [-hw + 0.72 + (i % 2) * 0.26, 0.66, -0.52 + Math.floor(i / 2) * 0.24], rot: [0, i, 0.4] }, () => thing(L, i % 2 ? 'cabbage' : 'carrot')); c.solid(-hw + 0.85, -0.4, 0.6, 0.6, 0.7); L.at({ at: [-hw + 1, 0, 2.4], rot: [0, 0.5, 0] }, () => { L.box(0.1, 1.9, 0.1, DARK, { at: [0, 0.95, 0] }).box(1.3, 0.1, 0.1, DARK, { at: [0, 1.35, 0] }).box(0.52, 0.62, 0.3, '#4e79b8', { at: [0, 1.18, 0] }); for (const s of [-1, 1]) L.box(0.44, 0.2, 0.22, '#4e79b8', { at: [s * 0.4, 1.36, 0] }); L.ico(0.25, 1, '#f1d9a6', { at: [0, 1.8, 0] }).cyl(0.42, 0.46, 0.05, 8, '#dfb75f', { at: [0, 1.95, 0] }).cyl(0.14, 0.24, 0.24, 7, '#dfb75f', { at: [0, 2, 0] }); });
   },
 };
 

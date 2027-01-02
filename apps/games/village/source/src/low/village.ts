@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { FLAT, Lump, clamp, rng, smooth } from './kit';
 import { HOUSES, MILL, MINE, PLAZA, POND, PATHS, Walls, canStand, edge, faceSquare, ground, inMine, pathDist, type HouseDef } from './land';
 import { buildMine, caveTone } from './mine';
+import { makeFarm } from './farm';
 import { makeTurf, type Grid, type Sprout } from './turf';
-import { makeWoods } from './woods';
+import { SORTS, makeWoods } from './woods';
 import { DARK, ROCK, STONE, WOOD, roof, windowAt } from './parts';
 import { buildPlace } from './places';
 
@@ -121,7 +122,6 @@ function bench(L: Lump, x: number, z: number, ry: number) {
 }
 
 // ---------- plants ----------
-const LEAF = ['#6fb04a', '#468f52', '#8cc152', '#f0a33c', '#f2a7bd', '#5b9e4a', '#69ab48'];
 export function tree(L: Lump, kind: number, s: number, r: () => number) {
   L.at({ s, rot: [0, r() * 6.3, 0] }, () => {
     if (kind === 1) { // pine
@@ -130,11 +130,12 @@ export function tree(L: Lump, kind: number, s: number, r: () => number) {
       for (let i = 0; i < 3; i++) L.cyl(0.02, 1.25 - i * 0.3, 1.5 - i * 0.15, 7, c[i], { at: [0, 0.6 + i * 0.85, 0], rot: [0, i * 0.5, (r() - 0.5) * 0.06], tint: 0.07 });
       return;
     }
-    const top = LEAF[kind], dark = new THREE.Color(top).multiplyScalar(0.84), base = new THREE.Color(top), c = new THREE.Color();
+    const top = SORTS[kind].leaf, dark = new THREE.Color(top).multiplyScalar(0.84), base = new THREE.Color(top), c = new THREE.Color();
     const leaf = (y: number) => c.copy(dark).lerp(base, clamp(y * 0.7 + 0.6, 0, 1));
     L.cyl(0.13, 0.24, 1.7, 6, WOOD, { at: [0, -0.2, 0], rot: [0, 0, (r() - 0.5) * 0.12] });
     if (kind === 2) { L.blob(1, 1, 0.1, leaf, { at: [0, 2.5, 0], s: [0.85, 1.5, 0.85] }); return; }
-    if (kind === 6) for (let i = 0; i < 9; i++) { const a = i * 2.4, y = 1.75 + (i % 4) * 0.33, d = 1.16 - Math.abs(y - 2.2) * 0.35; L.ico(0.13, 0, '#d8392f', { at: [Math.cos(a) * d + 0.05, y, Math.sin(a) * d], tint: 0.08 }); } // apples
+    const fruit = { 4: '#c2213f', 6: '#d8392f', 8: '#f58a1f' }[kind];
+    if (fruit) for (let i = 0; i < 9; i++) { const a = i * 2.4, y = 1.75 + (i % 4) * 0.33, d = 1.16 - Math.abs(y - 2.2) * 0.35; L.ico(kind === 4 ? 0.085 : 0.13, 0, fruit, { at: [Math.cos(a) * d + 0.05, y, Math.sin(a) * d], tint: 0.08 }); }
     L.blob(1.15, 1, 0.13, leaf, { at: [0, 2.35, 0], s: [1, 0.86, 1] }).blob(0.78, 1, 0.13, leaf, { at: [0.72, 1.95, 0.28] }).blob(0.72, 1, 0.13, leaf, { at: [-0.66, 2.05, -0.3] }).blob(0.66, 1, 0.13, leaf, { at: [-0.1, 2.95, -0.25] });
   });
 }
@@ -252,8 +253,8 @@ export function buildVillage(opts: { light: boolean }) {
   const T = new Map<string, Lump>(), grove: Parameters<typeof makeWoods>[3] = [];
   for (let i = 0; i < 300; i++) {
     const p = spot(i < 180 ? 1.3 : 0.7); if (!p) continue; const [x, z] = p, s = 0.95 + r() * 0.55, far = Math.hypot(x, z);
-    const kind = z < -24 || (far > 42 && r() < 0.5) ? (r() < 0.75 ? 1 : 0) : x < -24 && z > -8 && z < 20 ? 6 : [0, 0, 5, 2, 3, 4, 0, 6][Math.floor(r() * 8)];
-    const cell = Math.floor(x / 24) + ',' + Math.floor(z / 24), W = T.get(cell) ?? new Lump(47 + T.size), from = W.count; T.set(cell, W); W.at({ at: [x, ground(x, z), z] }, () => tree(W, kind, s, r)); taken.push([x, z, i < 180 ? 1.1 : 0.9]); grove.push({ x, z, s, r: 0.28 * s, leaf: LEAF[kind], cell, from, to: W.count });
+    const pick = z < -24 || (far > 42 && r() < 0.5) ? (r() < 0.75 ? 1 : 0) : x < -24 && z > -8 && z < 20 ? 6 : [0, 0, 5, 2, 3, 4, 0, 6][Math.floor(r() * 8)], kind = pick === 3 && i % 2 ? 7 : pick === 0 && i % 3 === 1 ? 8 : pick; // the red and the orange trees, without moving any other
+    const cell = Math.floor(x / 24) + ',' + Math.floor(z / 24), W = T.get(cell) ?? new Lump(47 + T.size), from = W.count; T.set(cell, W); W.at({ at: [x, ground(x, z), z] }, () => tree(W, kind, s, r)); taken.push([x, z, i < 180 ? 1.1 : 0.9]); grove.push({ x, z, s, r: 0.28 * s, sort: kind, cell, from, to: W.count });
   }
   for (let i = 0; i < 66; i++) { const p = spot(0.3); if (p) { const s = 0.7 + r() * 0.5; bush(L, ...p, s, ['#5f9f45', '#4f9246', '#79b04c'][i % 3]); taken.push([...p, 0.9]); walls.add({ x: p[0], z: p[1], r: 0.5 * s, h: 0.6 }); } }
   for (let i = 0; i < 36; i++) { const p = spot(0.2); if (p) { const s = 0.3 + r() * 0.5; rock(L, ...p, s); taken.push([...p, 0.8]); walls.add({ x: p[0], z: p[1], r: s * 0.85, h: 0.6 }); } }
@@ -265,7 +266,7 @@ export function buildVillage(opts: { light: boolean }) {
     for (const s of [-1, 1]) for (const y of [0.3, 0.62]) L.box(2.2, 0.1, 0.05, '#fbf7ee', { at: [s * 2.42, y, h.d / 2 + 2.3] });
   });
   for (const h of [HOUSES[5], HOUSES[9], HOUSES[10]]) { const ry = faceSquare(h.x, h.z), o = h.d / 2 + 2.3; for (const s of [-1, 1]) walls.add({ x: h.x + s * 2.42 * Math.cos(ry) + o * Math.sin(ry), z: h.z - s * 2.42 * Math.sin(ry) + o * Math.cos(ry), w: 2.2, d: 0.14, ry, h: 1 }); }
-  const plain = L.cells(24); still.add(plain); const forest = new THREE.Group(); still.add(forest); const woods = makeWoods(scene, forest, T, grove, walls), turf = makeTurf(scene, still, grid, walls, plain, grown);
+  const plain = L.cells(24); still.add(plain); const forest = new THREE.Group(); still.add(forest); const woods = makeWoods(scene, forest, T, grove, walls), turf = makeTurf(scene, still, grid, walls, plain, grown), farm = makeFarm(scene, still);
 
   // things that move
   const N = smokeAt.length * 5, smoke = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.42, 0), new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#aab4bd', emissiveIntensity: 0.5, flatShading: true, transparent: true, opacity: 0.9 }), N);
@@ -280,7 +281,7 @@ export function buildVillage(opts: { light: boolean }) {
 
   const o = new THREE.Object3D();
   const update = (t: number, dt: number, me: { x: number; z: number }) => {
-    mine.update(t, dt); woods.update(t, dt); turf.update(t, dt, me);
+    mine.update(t, dt); woods.update(t, dt); turf.update(t, dt, me); farm.update(t, dt);
     blades.rotation.z = -t * 0.55;
     flames.forEach((m, i) => { m.scale.set(1, 1 + Math.sin(t * (9 + i * 2.3) + i) * 0.18, 1); m.rotation.y = t * (1.5 + i); });
     smokeAt.forEach((p, h) => { for (let k = 0; k < 5; k++) { const a = (t * 0.16 + k / 5 + h * 0.13) % 1; o.position.set(p.x + Math.sin(a * 3 + h) * 0.3 + a * 1.3, p.y + a * 3.4, p.z); o.rotation.set(a * 2, h + k, 0); o.scale.setScalar(Math.sin(Math.min(1, a * 1.4) * Math.PI * 0.9) * (0.7 + a) + 0.001); o.updateMatrix(); smoke.setMatrixAt(h * 5 + k, o.matrix); } });
@@ -304,5 +305,5 @@ export function buildVillage(opts: { light: boolean }) {
     }
     for (const s of flock) { s.g.position.set(s.x, ground(s.x, s.z), s.z); s.g.rotation.y = s.ry; }
   };
-  return { scene, walls, sun, still, seats, mine, woods, turf, update, FLAT, PATHS };
+  return { scene, walls, sun, still, seats, mine, woods, turf, farm, update, FLAT, PATHS };
 }

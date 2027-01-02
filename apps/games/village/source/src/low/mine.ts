@@ -6,10 +6,10 @@ import { DARK, ROCK, WOOD } from './parts';
 import { sign } from './signs';
 import { makeChips } from './chips';
 
-export type OreId = 'stone' | 'coal' | 'copper' | 'ore' | 'gold';
+export type OreId = 'stone' | 'coal' | 'copper' | 'silver' | 'ore' | 'gold';
 /** hits = swings with the wooden pickaxe (harder = much longer), n = pieces it gives, back = seconds until it has grown back */
 export const ORES: Record<OreId, { name: string; color: string; hits: number; n: number; back: number }> = {
-  stone: { name: '돌', color: '#b7b0a6', hits: 4, n: 2, back: 25 }, coal: { name: '석탄', color: '#2b2b31', hits: 6, n: 2, back: 35 }, copper: { name: '구리', color: '#e08a4f', hits: 9, n: 2, back: 45 }, ore: { name: '철', color: '#dfe6ee', hits: 14, n: 2, back: 60 }, gold: { name: '금', color: '#ffcf3a', hits: 20, n: 1, back: 90 },
+  stone: { name: '돌', color: '#b7b0a6', hits: 6, n: 2, back: 25 }, coal: { name: '석탄', color: '#2b2b31', hits: 9, n: 2, back: 35 }, copper: { name: '구리', color: '#e08a4f', hits: 14, n: 2, back: 45 }, silver: { name: '은', color: '#dce7f8', hits: 20, n: 2, back: 60 }, ore: { name: '철', color: '#8f9bab', hits: 26, n: 2, back: 60 }, gold: { name: '금', color: '#ffcf3a', hits: 40, n: 1, back: 90 },
 };
 export interface Vein { kind: OreId; x: number; z: number; r: number; /** swings still needed, in hits of the smallest pickaxe */ left: number; /** clock time it comes back, 0 = here */ back: number }
 
@@ -18,9 +18,9 @@ const at = (a: number, d: number): [number, number] => [MINE.x + Math.sin(a) * d
 /** lanterns: angle from the way in, distance, height */
 const LAMPS: [number, number, number][] = [[0.5, 12, 2.5], [-0.5, 12, 2.5], [1.55, 12, 2.7], [-1.55, 12, 2.7], [2.6, 12, 2.7], [-2.6, 12, 2.7]];
 export const VEINS: [OreId, number, number, number][] = [
-  ['stone', 0.62, 9.6, 0.85], ['coal', 0.98, 10.9, 0.9], ['copper', 1.3, 10.6, 0.9], ['ore', 1.78, 10.8, 1], ['coal', 2.08, 10.8, 0.85], ['gold', 2.42, 10.9, 0.95], ['ore', 2.84, 10.7, 1], ['gold', 3.18, 10.8, 1.05],
+  ['stone', 0.62, 9.6, 0.85], ['coal', 0.98, 10.9, 0.9], ['copper', 1.3, 10.6, 0.9], ['ore', 1.78, 10.8, 1], ['silver', 2.08, 10.8, 0.9], ['gold', 2.42, 10.9, 0.95], ['ore', 2.84, 10.7, 1], ['gold', 3.18, 10.8, 1.05],
   ['copper', -2.78, 10.8, 0.95], ['gold', -2.4, 10.9, 0.95], ['ore', -2.06, 10.8, 1], ['stone', -1.78, 10.7, 0.9], ['copper', -1.3, 10.8, 0.9], ['coal', -0.98, 10.8, 0.9], ['ore', -0.64, 9.7, 0.9],
-  ['stone', 1.15, 6.2, 0.95], ['coal', 2.3, 6.4, 0.95], ['copper', -2.35, 6.3, 1], ['stone', -1.15, 6.1, 0.9], ['ore', 2.95, 5.4, 0.9],
+  ['stone', 1.15, 6.2, 0.95], ['coal', 2.3, 6.4, 0.95], ['copper', -2.35, 6.3, 1], ['stone', -1.15, 6.1, 0.9], ['ore', 2.95, 5.4, 0.9], ['silver', -1.78, 5.9, 0.9],
   ['stone', 0.36, 21.6, 0.85], ['coal', -0.36, 21.4, 0.8], ['stone', -0.5, 22.4, 0.75], // by the way in
 ];
 const lights = () => LAMPS.map(([a, d, y]) => { const [x, z] = at(a, d); return { x, y: ground(MINE.x, MINE.z) + y, z }; });

@@ -8,8 +8,9 @@ import { K, handAt, shapes } from '../../../../../world/js/low/folk.js';
 import { Lump as WLump } from '../../../../../world/js/low/kit.js';
 import { patch, shade } from '../../../../../world/js/low/wear.js';
 import { FLAT, Lump } from './kit';
-import { toolMesh } from './tools';
-import { play, rest, toolIn, type Rig } from '../play/moves';
+import { hand } from './hands';
+import { GRIPS, kindOf, toolMesh } from './tools';
+import { SWING, aimed, blowIn, play, rest, swingOf, toolPose, type Hold, type Rig } from '../play/moves';
 
 export { IRISES, SKINS };
 /** saved looks keep the number, so new styles go at the end */
@@ -54,40 +55,58 @@ export interface Person {
   dispose(): void;
 }
 
-/** the smith's apron: a bib, a skirt and the string round the waist */
+/** how big a tool is in their hands, how far in front of the wrist the handle sits, and the way it is carried */
+const SIZE = 1.06, PALM = 0.034, CARRY = aimed([0, 0, 0], [-0.3, 0.86, 0.4], [-0.9, -0.2, 0.55]), FLAT_ON = aimed([0, 0, 0], [-0.3, 0.86, 0.4], [-0.35, 0, 1]) /* a shovel shows its blade, not its edge */, EYES2 = aimed([0, 0, 0], [0.12, 0.9, 0.42], [0.45, -0.2, 0.9]), EYES = aimed([0, 0, 0], [0.12, 0.9, 0.42], [0.5, -0.2, 0.85]), DOWN = new THREE.Vector3(0, -1, 0), FRONT = new THREE.Vector3(0, 0, 1);
+/** an apron: a bib, a skirt and the string round the waist */
 function apron(color: string) {
   const L = new WLump(4), d = shade(color, 0.86), o = 0.056; patch(L, -1.15, 1.15, 0.13, 0.44, o + 0.01, color, { cols: 6, rows: 2, base: 0 }); patch(L, 0, Math.PI * 2, 0.425, 0.465, o + 0.016, d, { cols: 16, base: 0 }); patch(L, -0.5, 0.5, 0.27, 0.36, o + 0.018, d, { cols: 2 });
   patch(L, -0.72, 0.72, 0.46, 0.665, o - 0.006, color, { cols: 4, base: 0 }); for (const s of [-1, 1]) patch(L, s * 0.62 - 0.09, s * 0.62 + 0.09, 0.66, 0.83, o - 0.008, d, { rows: 2, base: 0 }); return L.geometry(K);
 }
 /** the head is a little smaller than EP World's; its chin stays where it sat on the body */
 const HEAD_K = 0.92, HEAD_AT = 1.172 - 0.42 * (1 - HEAD_K);
-export function makePerson(look: Look, more: { bd?: number; hc?: string; apron?: string } = {}): Person {
+export function makePerson(look: Look, more: { bd?: number; hc?: string; apron?: string; /** rubber gloves, in this colour */ glove?: string; ew?: string } = {}): Person {
   const root = new THREE.Group(), all = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group(), feet: THREE.Group[] = [], arms: THREE.Group[] = [];
   root.add(all); all.add(body); body.add(head); head.position.y = HEAD_AT; head.scale.setScalar(HEAD_K);
   // shapes() draws in EP World's unit: 1 / K brings it to ours. The shapes are shared, never thrown away
   const part = (p: THREE.Object3D, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(undefined, FLAT); m.scale.setScalar(1 / K); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; p.add(m); return m; };
   const skull = part(head), gaze = part(head), hair = part(head), lids = [0, 1].map(() => part(head)), brows = [-1, 1].map((s) => part(head, s * BROW[0], BROW[1], BROW[2])), mouth = new Lump(3).ico(1, 1, '#3b1719', { tint: 0 }).mesh(false, false);
   mouth.visible = false; head.add(mouth);
-  const trunk = part(body), limbs: THREE.Mesh[][] = [], hands: THREE.Mesh[] = [], shoes: THREE.Mesh[] = [];
+  const trunk = part(body), limbs: THREE.Mesh[][] = [], hands: THREE.Mesh[] = [], shoes: THREE.Mesh[] = [], far: THREE.Vector3[] = [];
+  /** the tool and the fists that hold it, round the body: the arms reach for them */
+  const kit = new THREE.Group(), solid = () => { const m = new THREE.Mesh(undefined, FLAT); m.castShadow = m.receiveShadow = true; return m; }, fists = [solid(), solid()]; kit.add(...fists); body.add(kit);
   for (const s of [-1, 1]) {
     const foot = new THREE.Group(); foot.position.set(s * 0.17, 0.34, 0); all.add(foot); feet.push(foot); shoes.push(part(foot, 0, 0.066 - 0.34, 0.08));
-    const a = new THREE.Group(), h = handAt(s).map((v: number) => v / K) as [number, number, number], q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), new THREE.Vector3(...h).normalize()); a.position.set(s * 0.18, 0.72, 0); body.add(a); arms.push(a);
-    limbs.push([part(a), part(a)]); for (const m of limbs[limbs.length - 1]) m.quaternion.copy(q); hands.push(part(a, ...h));
+    const a = new THREE.Group(), h = new THREE.Vector3(...(handAt(s).map((v: number) => v / K) as [number, number, number])), q = new THREE.Quaternion().setFromUnitVectors(DOWN, h.clone().normalize()); a.position.set(s * 0.18, 0.72, 0); body.add(a); arms.push(a); far.push(h);
+    limbs.push([part(a), part(a)]); for (const m of limbs[limbs.length - 1]) m.quaternion.copy(q); const m = solid(); m.position.copy(h); a.add(m); hands.push(m);
   }
+  const LEN = far[0].length(), along = far.map((v) => v.clone().normalize()), D = new THREE.Vector3(), T = new THREE.Vector3(), Qi = new THREE.Quaternion();
+  const stretch = (i: number, k: number) => { for (const m of limbs[i]) m.scale.y = k / K; hands[i].position.copy(far[i]).multiplyScalar(k); };
+  /** fist i shut round the handle at height y of it, and its arm turned, and made a little longer or shorter, to get there */
+  const reach = (i: number, y: number) => {
+    const f = fists[i]; f.visible = true; hands[i].visible = false; f.position.set(0, y, 0); T.copy(f.position).applyQuaternion(kit.quaternion).add(kit.position); D.subVectors(T, arms[i].position); const l = D.length() || 1e-3; D.divideScalar(l);
+    arms[i].quaternion.setFromUnitVectors(along[i], D); stretch(i, Math.max(0.3, (l - PALM) / LEN)); D.applyQuaternion(Qi.copy(kit.quaternion).invert()); f.rotation.set(0, Math.atan2(D.x, D.z), 0);
+  };
+  /** the tool is there: both hands on it, or only the right one */
+  const grasp = (h: Hold, two: boolean) => { kit.position.copy(h.at); kit.quaternion.copy(h.q); const g = GRIPS[kindOf(has)!]; reach(0, g[1] * SIZE); if (two) reach(1, g[0] * SIZE); };
+  /** carried in one hand, wherever that arm is now */
+  const carry = (lean = has > 30 && has < 41 ? FLAT_ON.q : CARRY.q) => { const g = GRIPS[kindOf(has)!][1] * SIZE; T.copy(far[0]).applyQuaternion(arms[0].quaternion); D.copy(T).normalize(); kit.position.copy(T).addScaledVector(D, PALM).add(arms[0].position); kit.quaternion.copy(lean); reach(0, g); };
   const rig: Rig = { body, head, arms, feet, all };
-  let held: THREE.Mesh | null = null, has = 0, wide = 1, digging = false;
+  let held: THREE.Mesh | null = null, has = 0, wide = 1;
   const put = (m: THREE.Mesh, g: THREE.BufferGeometry | null) => { m.visible = !!g; if (g) m.geometry = g; };
   const set = (l: Look) => {
     const g = shapes(worn(l, more)) as any; put(skull, g.head); put(gaze, g.eyes); put(hair, g.hair); put(trunk, g.body[0]); mouth.position.fromArray(g.mouth); wide = g.mouthW;
-    for (const i of [0, 1]) { put(lids[i], g.lid[i]); lids[i].position.y = g.lidY; lids[i].visible = false; put(brows[i], g.brow[i]); put(limbs[i][0], g.arm[i][0]); put(limbs[i][1], g.arm[i][1]); put(hands[i], g.hand[i]); put(shoes[i], g.foot); }
+    for (const i of [0, 1]) { put(lids[i], g.lid[i]); lids[i].position.y = g.lidY; lids[i].visible = false; put(brows[i], g.brow[i]); put(limbs[i][0], g.arm[i][0]); put(limbs[i][1], g.arm[i][1]); hands[i].geometry = hand(i ? 1 : -1, false, SKINS[l.skin], more.glove); fists[i].geometry = hand(i ? 1 : -1, true, SKINS[l.skin], more.glove); put(shoes[i], g.foot); }
   };
   set(look); if (more.apron) part(body).geometry = apron(more.apron);
-  let acting = false, phase = 0, swing = 0, said = 0;
+  /** something gathered lies on the open hand */
+  const offer = () => { T.copy(far[0]).applyQuaternion(arms[0].quaternion).add(arms[0].position); kit.position.set(T.x, T.y + 0.15, T.z + 0.03); kit.quaternion.identity(); };
+  let acting = false, phase = 0, swing = 0, said = 0, at: Hold | null = null;
   return {
     root, head, set, feetY: 0,
     pose(t, speed, air, dt, act = null, since = 0) {
-      if (held) { held.scale.setScalar(1.2); held.position.set(-0.15, -0.35, 0.06); const k = Math.floor(toolIn(act) / 10); digging = k === 3; if (k === 2) held.rotation.set(1.3, 0, -0.5); else if (k === 1) held.rotation.set(1.35, 0, 0); else if (k === 3) held.rotation.set(2.15, 0, 0.1); else if (has > 40) held.rotation.set(0.5, 0, 0); else held.rotation.set(-0.25, 0, 0.5); } // carried, or swung
-      head.visible = trunk.visible = true; acting = !!act; rest(rig); if (act) { swing = 0; play(rig, act, since); return; }
+      const blow = blowIn(act), tool = kindOf(has); if (blow) since %= swingOf(act); // someone who keeps at it is seen to strike again and again
+      head.visible = trunk.visible = true; acting = !!act; rest(rig); fists[0].visible = fists[1].visible = false; hands[0].visible = hands[1].visible = true; stretch(0, 1); stretch(1, 1); at = null;
+      if (act) { swing = 0; play(rig, act, since); if (blow?.kind && tool) { at = toolPose(blow.kind, (since * SWING) / swingOf(act)); grasp(at, true); } else if (blow) for (const i of [0, 1]) { hands[i].visible = false; fists[i].visible = true; kit.position.set(0, 0, 0); kit.quaternion.identity(); fists[i].position.copy(far[i]).applyQuaternion(arms[i].quaternion).add(arms[i].position); fists[i].quaternion.setFromUnitVectors(FRONT, D.copy(along[i]).applyQuaternion(arms[i].quaternion)); } return; }
       const k = Math.min(1, speed / 4.5); swing += (k - swing) * (1 - Math.exp(-12 * dt)); phase += dt * (5 + speed * 1.3);
       const s = Math.sin(phase) * swing;
       if (air) { feet[0].rotation.x = -0.45; feet[1].rotation.x = 0.4; arms[0].rotation.set(-0.3, 0, -1.9); arms[1].rotation.set(-0.3, 0, 1.9); }
@@ -95,22 +114,23 @@ export function makePerson(look: Look, more: { bd?: number; hc?: string; apron?:
         feet[0].rotation.x = -s * 0.75; feet[1].rotation.x = s * 0.75; const calm = Math.sin(t * 1.9) * 0.05 * (1 - swing);
         arms[0].rotation.set(s * 0.95, 0, -calm); arms[1].rotation.set(-s * 0.95, 0, calm);
       }
+      if (tool) { arms[0].rotation.set(-0.66 + s * 0.22, 0, -0.27 - Math.sin(t * 1.9) * 0.02); carry(); } else if (held) { arms[0].rotation.set(-1.12 + s * 0.12, 0, 0.12); offer(); }
       body.position.y = Math.abs(Math.cos(phase)) * 0.05 * swing + Math.sin(t * 1.9) * 0.008 * (1 - swing);
       body.rotation.set(swing * 0.07, 0, Math.sin(phase) * 0.035 * swing); head.rotation.z = Math.sin(t * 0.9) * 0.015 * (1 - swing);
     },
     inside(pitch) {
       head.visible = trunk.visible = false;
       const c = Math.cos(pitch), n = Math.sin(pitch), y = 0.31 - 1.24, z = 0.16; body.rotation.set(pitch, 0, 0); body.position.set(0, 1.24 + y * c - z * n, y * n + z * c); // the arms turn with the view, about the eyes
-      if (!acting) for (const [i, a] of arms.entries()) a.rotation.set(-1.28 + a.rotation.x * 0.22, (i ? 1 : -1) * -0.1, (i ? 1 : -1) * -0.06);
-      if (held && acting && digging) for (const a of arms) a.rotation.x -= 0.5; // the strokes stay in sight
-      if (held && !acting) { if (has > 40) { held.scale.setScalar(0.5); held.position.set(-0.11, -0.44, 0.1); held.rotation.set(1.75, 0, -0.1); } else { held.scale.setScalar(0.8); held.rotation.set(2.05, has > 30 ? 0.5 : 0, -0.5); } } // standing up out of the hand, leaning in
+      if (at) { const k = kindOf(has), low = k === 'shovel' ? -0.02 : k === 'hoe' ? 0.09 : 0.17; at.at.y += low; at.at.z += k === 'shovel' ? 0.13 : 0.06; grasp(at, true); return; } if (acting) return; // the strokes stay in sight
+      const tool = kindOf(has); if (!held) for (const [i, a] of arms.entries()) a.rotation.set(-1.28 + a.rotation.x * 0.22, (i ? 1 : -1) * -0.1, (i ? 1 : -1) * -0.06);
+      else { const sway = (arms[0].rotation.x + 0.62) * 0.2; arms[1].rotation.set(-1.28, -0.1, -0.06); arms[0].rotation.set(-1.5 + (tool ? sway : 0), 0.1, tool ? -0.12 : 0.16); if (tool) carry(tool === 'shovel' ? EYES2.q : EYES.q); else offer(); }
     },
     blink(t) { const b = t % 3.9, shut = b < 0.16 ? Math.sin((b / 0.16) * Math.PI) : 0; for (const m of lids) { m.visible = shut > 0.02; m.scale.y = Math.max(0.001, shut) / K; } },
     talk(level, dt) { // the head swells a little, as in EP World, and the mouth opens
       said += (Math.min(1, level) - said) * (1 - Math.exp(-(level > said ? 26 : 12) * dt)); if (said < 0.01) said = 0;
       head.scale.setScalar(HEAD_K * (1 + said * 0.14)); mouth.visible = said > 0.06; mouth.scale.set((0.052 - said * 0.012) * wide, 0.008 + said * 0.036, 0.024);
     },
-    tool(n) { if (n === has) return; has = n; held?.removeFromParent(); held = n ? toolMesh(n) : null; if (held) arms[0].add(held); },
+    tool(n) { if (n === has) return; has = n; held?.removeFromParent(); held = n ? toolMesh(n) : null; if (held) { held.scale.setScalar(kindOf(n) ? SIZE : 0.95); kit.add(held); } },
     dispose() { root.removeFromParent(); },
   };
 }
