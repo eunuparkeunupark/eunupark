@@ -64,6 +64,10 @@ export const inMine = (x: number, z: number) => mineAt(x, z).d < MINE.r + 0.4 &&
 const rockSd = (x: number, z: number) => Math.max(mineAt(x, z).d - MINE.r, -caveSd(x, z));
 export const mountTop = (x: number, z: number) => { const k = mineAt(x, z).d / MINE.r; return k >= 1 ? 0 : 4.2 + (MINE.top - 4.2) * Math.pow(1 - k, 0.8); };
 export const caveTop = (x: number, z: number) => { const { dz, d } = mineAt(x, z); return d < MINE.cave ? MINE.roof - 2.2 * (d / MINE.cave) ** 2 : dz > 0 ? MINE.h : 0; };
+/** the height of the mountain over the ground when you stand on it: a little under its peaks */
+export const onTop = (x: number, z: number) => (mineAt(x, z).d < MINE.r - 0.2 ? mountTop(x, z) : 0);
+/** as high as feet get in the cavern and its way in before the head meets the rock; no limit anywhere else, or up on the mountain */
+export const headroom = (x: number, y: number, z: number) => { const g = ground(MINE.x, MINE.z), t = mountTop(x, z); return t && caveSd(x, z) < 0 && y < g + t - 1.2 ? g + caveTop(x, z) - 1.9 : Infinity; };
 /** is this point inside the rock? (camera) */
 export const inRock = (x: number, y: number, z: number, pad: number) => { const h = y - ground(MINE.x, MINE.z); return h < mountTop(x, z) + pad && !(caveSd(x, z) < -pad && h < caveTop(x, z) - pad) && mineAt(x, z).d < MINE.r + pad; };
 
@@ -108,25 +112,23 @@ export class Walls {
       }
   }
   near(x: number, z: number) { return this.cells.get(Math.floor(x / 4) + ',' + Math.floor(z / 4)) ?? []; }
-  /** push a round body out of everything solid */
-  push(x: number, z: number): [number, number] {
-    for (let n = 0; n < 2; n++) for (const s of this.near(x, z)) {
-      if ('r' in s) {
-        const dx = x - s.x, dz = z - s.z, d = Math.hypot(dx, dz) || 1e-4, m = s.r + BODY;
-        if (d < m) { x = s.x + (dx / d) * m; z = s.z + (dz / d) * m; }
-      } else {
-        const c = Math.cos(s.ry), q = Math.sin(s.ry), dx = x - s.x, dz = z - s.z;
-        const lx = dx * c - dz * q, lz = dx * q + dz * c, hw = s.w / 2 + BODY, hd = s.d / 2 + BODY;
-        if (Math.abs(lx) >= hw || Math.abs(lz) >= hd) continue;
-        let nx = lx, nz = lz;
-        if (hw - Math.abs(lx) < hd - Math.abs(lz)) nx = Math.sign(lx || 1) * hw; else nz = Math.sign(lz || 1) * hd;
-        x = s.x + nx * c + nz * q; z = s.z - nx * q + nz * c;
-      }
-    }
+  /** what is right under (or round) a body at this height, if its top is no higher: nothing stands on a roof for long */
+  under(x: number, y: number, z: number): { top: number; x: number; z: number } | null {
+    for (const s of this.near(x, z)) { const top = ground(s.x, s.z) + s.h; if (y > top + 0.12 || y < top - 1.2) continue; const [a, b] = this.out(s, x, z); if (a !== x || b !== z) return { top, x: a, z: b }; } return null;
+  }
+  /** push a round body out of everything solid; y = how high its feet are, when it may pass over things */
+  push(x: number, z: number, y = -Infinity): [number, number] {
+    for (let n = 0; n < 2; n++) for (const s of this.near(x, z)) if (y < ground(s.x, s.z) + s.h) [x, z] = this.out(s, x, z);
+    if (y > -Infinity && onTop(x, z) && y > ground(MINE.x, MINE.z) + mountTop(x, z) - 1.2) return [x, z];
     for (let n = 0; n < 3; n++) { // the mountain: out along the shortest way
       const d = rockSd(x, z); if (d >= BODY - 1e-3) break; const e = 0.02, gx = rockSd(x + e, z) - rockSd(x - e, z), gz = rockSd(x, z + e) - rockSd(x, z - e), k = (BODY - d) / (Math.hypot(gx, gz) || 1e-6); x += gx * k; z += gz * k;
     }
     return [x, z];
+  }
+  private out(s: Solid, x: number, z: number): [number, number] {
+    if ('r' in s) { const dx = x - s.x, dz = z - s.z, d = Math.hypot(dx, dz) || 1e-4, m = s.r + BODY; return d < m ? [s.x + (dx / d) * m, s.z + (dz / d) * m] : [x, z]; }
+    const c = Math.cos(s.ry), q = Math.sin(s.ry), dx = x - s.x, dz = z - s.z, lx = dx * c - dz * q, lz = dx * q + dz * c, hw = s.w / 2 + BODY, hd = s.d / 2 + BODY; if (Math.abs(lx) >= hw || Math.abs(lz) >= hd) return [x, z];
+    let nx = lx, nz = lz; if (hw - Math.abs(lx) < hd - Math.abs(lz)) nx = Math.sign(lx || 1) * hw; else nz = Math.sign(lz || 1) * hd; return [s.x + nx * c + nz * q, s.z - nx * q + nz * c];
   }
   /** is this point inside something tall? (camera; leaves turn see-through instead, see woods.ts) */
   inside(x: number, y: number, z: number, pad: number) {

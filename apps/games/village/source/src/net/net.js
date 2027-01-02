@@ -7,6 +7,7 @@
 import { parsePeer } from '../../../../../../packages/wae-ui/wae-peer.js';
 import { KINDS } from '../play/moves';
 import { isCode } from '../low/tools';
+import { isWear } from '../low/species';
 import { isFace } from '../../../../../world/js/low/facelook.js';
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
 export const FRESH_MS = 35000;
@@ -181,6 +182,8 @@ export function createNet({ store, getState, onChange, onMessage }) {
       look: typeof m.look === 'string' && /^\d{6}$/.test(m.look) ? m.look : r.look || null,
       fc: p2p ? (isFace(m.fc) ? m.fc : '') : r.fc || '', // 얼굴 커스텀: 접속 표시에는 없고(규칙) P2P·릴레이로만
       hd: p2p && isCode(m.hd) ? m.hd : 0, // 손에 든 것(low/tools.ts 번호), 역시 P2P·릴레이로만
+      ar: p2p && isWear(m.ar) ? m.ar : 0, // 입은 가죽갑바(low/species.ts 차례)와 남은 체력. 체력을 안 보낸 사람은 null
+      hp: p2p && Number.isInteger(m.hp) && m.hp >= 0 && m.hp <= 999 ? m.hp : null,
       via: p2p ? via || 'p2p' : 'presence',
     });
     if (p2p) addSample(r, r.at, +m.ts); else r.buf = null;
@@ -234,7 +237,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
   const tx = setInterval(() => {
     const s = getState();
     if (tick++ % 2) return;
-    const m = { ts: 0, x: round(s.x), y: round(s.y), z: round(s.z), ry: round(s.ry), mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20, look: s.look, ...(s.fc ? { fc: s.fc } : {}), ...(s.hd ? { hd: s.hd } : {}), ...(s.air ? { ai: 1 } : {}), ...(s.act ? { a: s.act } : {}) };
+    const m = { ts: 0, x: round(s.x), y: round(s.y), z: round(s.z), ry: round(s.ry), mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20, look: s.look, ...(s.fc ? { fc: s.fc } : {}), ...(s.hd ? { hd: s.hd } : {}), ...(s.ar ? { ar: s.ar } : {}), ...(s.hp == null ? {} : { hp: s.hp }), ...(s.air ? { ai: 1 } : {}), ...(s.act ? { a: s.act } : {}) };
     let j = JSON.stringify(m), now = Date.now();
     if (j === lastSent && now - lastAt < 1000) return;
     lastSent = j; lastAt = now;

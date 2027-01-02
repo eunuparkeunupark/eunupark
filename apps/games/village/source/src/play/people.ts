@@ -2,12 +2,16 @@
 import * as THREE from 'three';
 import { clamp } from '../low/kit';
 import { makePerson, openLook, type Person } from '../low/person';
+import { maxLife, wearOf } from '../low/species';
 import { hearK } from '../net/net.js';
 import { toolIn } from './moves';
 import { prefs } from './prefs';
 import { sound } from './sound';
 
-interface One { p: Person; tag: HTMLElement; look: string; x: number; y: number; z: number; ry: number; speed: number; act: string | null; began: number; clap: number; step: number; held: number; vis: boolean }
+interface One { p: Person; tag: HTMLElement; look: string; x: number; y: number; z: number; ry: number; speed: number; act: string | null; began: number; clap: number; step: number; held: number; vis: boolean; hp: HTMLElement | null }
+/** a bar and, next to it, how much is left */
+export const hpBar = () => { const el = document.createElement('div'); el.className = 'hpo'; el.innerHTML = '<span><i></i></span><b></b>'; el.hidden = true; return el; };
+export const paintHp = (el: HTMLElement, hp: number, max: number, full = false) => { const n = Math.ceil(hp), text = full ? `${n}/${max}` : String(n), b = el.querySelector('b')!; if (b.textContent !== text) b.textContent = text; el.style.setProperty('--hp', (Math.max(0, Math.min(1, hp / max))).toFixed(3)); el.classList.toggle('low', hp / max <= 0.3); };
 export function makePeople(scene: THREE.Scene, layer: HTMLElement) {
   const all = new Map<string, One>(), v = new THREE.Vector3(), out = { x: 0, y: 0, z: 0, ry: 0 }, talk = new Map<string, { el: HTMLElement; t: number }[]>();
   /** screen position of a point, or null when it is behind us or too far to read */
@@ -23,15 +27,15 @@ export function makePeople(scene: THREE.Scene, layer: HTMLElement) {
       const now = performance.now();
       for (const [uid, l] of talk) {
         while (l.length && now - l[0].t > 5000) l.shift()!.el.remove(); if (!l.length) { talk.delete(uid); continue; }
-        const w = where(uid), s = w && spot(cam, w.x, w.y, w.z, 30); let lift = s ? clamp(34 - s.d * 0.3, 24, 34) : 0; for (let i = l.length - 1; i >= 0; i--) { pin(l[i].el, s, lift); lift += l[i].el.offsetHeight + 6; }
+        const w = where(uid), s = w && spot(cam, w.x, w.y, w.z, 30); let lift = s ? clamp(34 - s.d * 0.3, 24, 34) + 19 : 0; for (let i = l.length - 1; i >= 0; i--) { pin(l[i].el, s, lift); lift += l[i].el.offsetHeight + 6; }
       }
     },
     update(net: any, t: number, dt: number, cam: THREE.PerspectiveCamera, me: { x: number; y: number; z: number }) {
-      for (const [uid, o] of all) if (!net.remote.has(uid)) { o.p.dispose(); o.tag.remove(); all.delete(uid); }
+      for (const [uid, o] of all) if (!net.remote.has(uid)) { o.p.dispose(); o.tag.remove(); o.hp?.remove(); all.delete(uid); }
       const now = Date.now();
       for (const [uid, r] of net.remote) {
         let o = all.get(uid);
-        if (!o) { const tag = document.createElement('div'); tag.className = 'tag'; tag.hidden = true; layer.append(tag); const look = (r.look ?? '') + '/' + (r.fc ?? ''); all.set(uid, (o = { p: makePerson(openLook(r.look, r.fc)), tag, look, x: r.x, y: r.y, z: r.z, ry: r.ry, speed: 0, act: null, began: 0, clap: 0, step: 0, held: 0, vis: true })); scene.add(o.p.root); }
+        if (!o) { const tag = document.createElement('div'); tag.className = 'tag'; tag.hidden = true; layer.append(tag); const look = (r.look ?? '') + '/' + (r.fc ?? ''); all.set(uid, (o = { p: makePerson(openLook(r.look, r.fc)), tag, look, x: r.x, y: r.y, z: r.z, ry: r.ry, speed: 0, act: null, began: 0, clap: 0, step: 0, held: 0, vis: true, hp: null })); scene.add(o.p.root); }
         const look = (r.look ?? '') + '/' + (r.fc ?? ''); if (look !== o.look) { o.look = look; o.p.set(openLook(r.look, r.fc)); }
         const s = net.sample(r, now, out), px = o.x, pz = o.z;
         if (s && Math.hypot(s.x - o.x, s.z - o.z) < 12) { o.x = s.x; o.y = s.y; o.z = s.z; o.ry = s.ry; }
@@ -44,10 +48,11 @@ export function makePeople(scene: THREE.Scene, layer: HTMLElement) {
         o.held = toolIn(o.act) || (o.act ? 0 : r.hd || 0); o.p.tool(o.held); // what they hold, or are working with
         if (o.speed > 1 && !r.air && !o.act) { o.step += o.speed * dt; if (o.step > 1.5) { o.step = 0; sound.step(1 - hearK(d) * 0.7); } } if (o.act === 'clap') { const n = Math.floor((t - o.began) / 0.26); if (n !== o.clap) { o.clap = n; sound.clap(1 - hearK(d)); } }
         if (o.tag.textContent !== (r.name || '…')) o.tag.textContent = r.name || '…'; o.tag.classList.toggle('loud', loud > 0.12);
-        pin(o.tag, prefs.tags ? spot(cam, o.x, o.y + (o.act === 'lie' ? 1.1 : 1.78), o.z, 32) : null);
+        o.p.armor(r.ar || 0); if (r.hp != null && !o.hp) layer.append((o.hp = hpBar())); const at = spot(cam, o.x, o.y + (o.act === 'lie' ? 1.1 : 1.78), o.z, 32), life = r.hp != null; if (o.hp) { if (life) paintHp(o.hp, r.hp, maxLife(wearOf(r.ar || 0))); pin(o.hp, life ? at : null); }
+        pin(o.tag, prefs.tags ? at : null, life ? 19 : 0);
       }
     },
-    clear() { for (const o of all.values()) { o.p.dispose(); o.tag.remove(); } all.clear(); for (const l of talk.values()) for (const b of l) b.el.remove(); talk.clear(); },
+    clear() { for (const o of all.values()) { o.p.dispose(); o.tag.remove(); o.hp?.remove(); } all.clear(); for (const l of talk.values()) for (const b of l) b.el.remove(); talk.clear(); },
     spot, pin,
   };
 }

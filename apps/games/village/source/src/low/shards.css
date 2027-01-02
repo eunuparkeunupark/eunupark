@@ -58,9 +58,12 @@ body.play:not(.touchy) #side { top: calc(var(--w-header-h) + 16px + env(safe-are
 .bar5 button { --cut: var(--tile); } .bar5 button:nth-child(even) { --cut: var(--bar2); } .bar5 button:nth-child(3n) { --cut: polygon(3px 6px, 40% 0, calc(100% - 9px) 2px, 100% 40%, calc(100% - 2px) calc(100% - 6px), 62% 100%, 9px calc(100% - 2px), 0 62%); }
 .bar5 button.on { translate: 0 -5px; } .bar5 button.on::before { content: ''; position: absolute; inset: -4px; z-index: -2; background: #16181d; clip-path: var(--cut); } .st .bar5 button { --bg: #f4f4f1; filter: none; } .st .bar5 button.on { translate: none; }
 .st .slots li.on { background: var(--fl), #ffe08a; } .mix :is(button, span) { background: var(--fl), #f4f4f1; clip-path: var(--tile); } .mix button:last-of-type { clip-path: var(--bar2); } .mix .ok { background: var(--fl), #fff3c9; } .mix .new { background: var(--fl), #ffe08a; }
-body:not(.touchy) #note { bottom: calc(160px + env(safe-area-inset-bottom, 0px)); } @media (pointer: coarse) and (max-width: 640px) { #note { bottom: calc(240px + env(safe-area-inset-bottom, 0px)) !important; } }
+body:not(.touchy) #note { bottom: calc(186px + env(safe-area-inset-bottom, 0px)); } @media (pointer: coarse) and (max-width: 640px) { #note { bottom: calc(262px + env(safe-area-inset-bottom, 0px)) !important; } }
 
 /* the guide, the shop's tabs; the button fills up as the work goes on */
 #guide { filter: var(--edge); } #guide::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--fs), #fff; clip-path: var(--slab); } .g-p { background: var(--fl), #dff1f8; clip-path: var(--tile); } #guide.ok .g-p { background: var(--fl), #ffe08a; } .g-b { clip-path: none; } .g-b i { background: var(--fl), #6fb04a; }
 .st .tabs button::after { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--fl), #efefeb; clip-path: var(--bar1); } .st .tabs button:nth-child(2)::after { clip-path: var(--bar2); } .st .tabs .on::after { background: var(--fd), #16181d; }
 #use { --fx: linear-gradient(90deg, #ffcf3a66 calc(var(--p, 0) * 100%), #0000 0), var(--fd); } .tag.npc { --bg: #ffe08a; color: #16181d; }
+
+/* life bars: a cut slot with a red stone in it */
+:is(#hp, .hpo) > span { background: #1e222ad9; clip-path: polygon(4px 0, 52% 1px, calc(100% - 5px) 0, 100% 45%, calc(100% - 3px) 100%, 40% calc(100% - 1px), 2px 100%, 0 40%); } :is(#hp, .hpo) i { background: linear-gradient(#ffffff47 46%, #0000 0), linear-gradient(100deg, #0000 34%, #0000001f 0 62%, #0000 0), #e5483d; }

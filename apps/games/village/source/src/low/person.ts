@@ -9,6 +9,8 @@ import { Lump as WLump } from '../../../../../world/js/low/kit.js';
 import { patch, shade } from '../../../../../world/js/low/wear.js';
 import { FLAT, Lump } from './kit';
 import { hand } from './hands';
+import { makeArmor, type Armor } from './armor';
+import { wearOf } from './species';
 import { GRIPS, kindOf, toolMesh } from './tools';
 import { SWING, aimed, blowIn, play, rest, swingOf, toolPose, type Hold, type Rig } from '../play/moves';
 
@@ -52,6 +54,8 @@ export interface Person {
   talk(level: number, dt: number): void;
   /** what is in the right hand: 0 nothing, or a number from tools.ts */
   tool(n: number): void;
+  /** the leather armour over the shirt: 0 none, or a number from species.ts */
+  armor(n: number): void;
   dispose(): void;
 }
 
@@ -91,7 +95,7 @@ export function makePerson(look: Look, more: { bd?: number; hc?: string; apron?:
   /** carried in one hand, wherever that arm is now */
   const carry = (lean = has > 30 && has < 41 ? FLAT_ON.q : CARRY.q) => { const g = GRIPS[kindOf(has)!][1] * SIZE; T.copy(far[0]).applyQuaternion(arms[0].quaternion); D.copy(T).normalize(); kit.position.copy(T).addScaledVector(D, PALM).add(arms[0].position); kit.quaternion.copy(lean); reach(0, g); };
   const rig: Rig = { body, head, arms, feet, all };
-  let held: THREE.Mesh | null = null, has = 0, wide = 1;
+  let held: THREE.Mesh | null = null, has = 0, wide = 1, coat: Armor | null = null, coatN = 0;
   const put = (m: THREE.Mesh, g: THREE.BufferGeometry | null) => { m.visible = !!g; if (g) m.geometry = g; };
   const set = (l: Look) => {
     const g = shapes(worn(l, more)) as any; put(skull, g.head); put(gaze, g.eyes); put(hair, g.hair); put(trunk, g.body[0]); mouth.position.fromArray(g.mouth); wide = g.mouthW;
@@ -105,7 +109,7 @@ export function makePerson(look: Look, more: { bd?: number; hc?: string; apron?:
     root, head, set, feetY: 0,
     pose(t, speed, air, dt, act = null, since = 0) {
       const blow = blowIn(act), tool = kindOf(has); if (blow) since %= swingOf(act); // someone who keeps at it is seen to strike again and again
-      head.visible = trunk.visible = true; acting = !!act; rest(rig); fists[0].visible = fists[1].visible = false; hands[0].visible = hands[1].visible = true; stretch(0, 1); stretch(1, 1); at = null;
+      head.visible = trunk.visible = true; if (coat) { coat.root.visible = true; coat.beat(t, air, dt); } acting = !!act; rest(rig); fists[0].visible = fists[1].visible = false; hands[0].visible = hands[1].visible = true; stretch(0, 1); stretch(1, 1); at = null;
       if (act) { swing = 0; play(rig, act, since); if (blow?.kind && tool) { at = toolPose(blow.kind, (since * SWING) / swingOf(act)); grasp(at, true); } else if (blow) for (const i of [0, 1]) { hands[i].visible = false; fists[i].visible = true; kit.position.set(0, 0, 0); kit.quaternion.identity(); fists[i].position.copy(far[i]).applyQuaternion(arms[i].quaternion).add(arms[i].position); fists[i].quaternion.setFromUnitVectors(FRONT, D.copy(along[i]).applyQuaternion(arms[i].quaternion)); } return; }
       const k = Math.min(1, speed / 4.5); swing += (k - swing) * (1 - Math.exp(-12 * dt)); phase += dt * (5 + speed * 1.3);
       const s = Math.sin(phase) * swing;
@@ -119,7 +123,7 @@ export function makePerson(look: Look, more: { bd?: number; hc?: string; apron?:
       body.rotation.set(swing * 0.07, 0, Math.sin(phase) * 0.035 * swing); head.rotation.z = Math.sin(t * 0.9) * 0.015 * (1 - swing);
     },
     inside(pitch) {
-      head.visible = trunk.visible = false;
+      head.visible = trunk.visible = false; if (coat) coat.root.visible = false;
       const c = Math.cos(pitch), n = Math.sin(pitch), y = 0.31 - 1.24, z = 0.16; body.rotation.set(pitch, 0, 0); body.position.set(0, 1.24 + y * c - z * n, y * n + z * c); // the arms turn with the view, about the eyes
       if (at) { const k = kindOf(has), low = k === 'shovel' ? -0.02 : k === 'hoe' ? 0.09 : 0.17; at.at.y += low; at.at.z += k === 'shovel' ? 0.13 : 0.06; grasp(at, true); return; } if (acting) return; // the strokes stay in sight
       const tool = kindOf(has); if (!held) for (const [i, a] of arms.entries()) a.rotation.set(-1.28 + a.rotation.x * 0.22, (i ? 1 : -1) * -0.1, (i ? 1 : -1) * -0.06);
@@ -131,6 +135,7 @@ export function makePerson(look: Look, more: { bd?: number; hc?: string; apron?:
       head.scale.setScalar(HEAD_K * (1 + said * 0.14)); mouth.visible = said > 0.06; mouth.scale.set((0.052 - said * 0.012) * wide, 0.008 + said * 0.036, 0.024);
     },
     tool(n) { if (n === has) return; has = n; held?.removeFromParent(); held = n ? toolMesh(n) : null; if (held) { held.scale.setScalar(kindOf(n) ? SIZE : 0.95); kit.add(held); } },
+    armor(n) { if (n === coatN) return; coatN = n; coat?.root.removeFromParent(); const k = wearOf(n); coat = k && makeArmor(k); if (coat) body.add(coat.root); },
     dispose() { root.removeFromParent(); },
   };
 }

@@ -1,8 +1,9 @@
 // The low-poly village on an island in the sky: nothing but air around it. Homes, the places (places.ts) and the mine (mine.ts).
 import * as THREE from 'three';
 import { FLAT, Lump, clamp, rng, smooth } from './kit';
-import { HOUSES, MILL, MINE, PLAZA, POND, PATHS, Walls, canStand, edge, faceSquare, ground, inMine, pathDist, type HouseDef } from './land';
+import { HOUSES, MILL, MINE, PLAZA, POND, PATHS, Walls, edge, faceSquare, floor, ground, inMine, pathDist, type HouseDef } from './land';
 import { buildMine, caveTone } from './mine';
+import { makeBeasts } from './beasts';
 import { makeFarm } from './farm';
 import { makeTurf, type Grid, type Sprout } from './turf';
 import { SORTS, makeWoods } from './woods';
@@ -150,18 +151,7 @@ function flowers(L: Lump, x: number, z: number, r: () => number, grown: Sprout[]
 }
 const grassTuft = (L: Lump, x: number, z: number, r: () => number) => { const y = ground(x, z); for (let i = 0; i < 3; i++) L.cyl(0, 0.07, 0.34 + r() * 0.2, 3, '#5c9a41', { at: [x + (r() - 0.5) * 0.22, y - 0.05, z + (r() - 0.5) * 0.22], rot: [(r() - 0.5) * 0.7, r() * 6, (r() - 0.5) * 0.7], tint: 0.12 }); };
 
-// ---------- animals ----------
-function makeSheep(seed: number) {
-  const g = new THREE.Group(), L = new Lump(seed), legs: THREE.Object3D[] = [];
-  L.blob(0.46, 1, 0.09, '#f4efe4', { at: [0, 0.66, 0], s: [0.9, 0.86, 1.2] }).blob(0.22, 1, 0.1, '#f4efe4', { at: [0, 1.05, 0.5] });
-  L.ico(0.22, 1, '#3d3a3a', { at: [0, 0.92, 0.64], s: [0.82, 0.95, 1.15] });
-  for (const s of [-1, 1]) L.ico(0.1, 0, '#3d3a3a', { at: [s * 0.25, 1, 0.55], s: [1.3, 0.5, 0.7] }).ico(0.045, 0, '#ffffff', { at: [s * 0.13, 1, 0.82], tint: 0 }).ico(0.025, 0, '#16181d', { at: [s * 0.14, 1, 0.858], tint: 0 });
-  g.add(L.mesh());
-  for (const [x, z] of [[-.2, .3], [.2, .3], [-.2, -.3], [.2, -.3]]) { const m = new Lump(1).cyl(0.07, 0.06, 0.42, 5, '#3d3a3a', { at: [0, -0.4, 0] }).mesh(); m.position.set(x, 0.42, z); g.add(m); legs.push(m); }
-  return { g, legs };
-}
-const makeDuck = () => new Lump(4).blob(0.26, 1, 0.05, '#fbf6e6', { s: [0.85, 0.7, 1.25] }).ico(0.15, 1, '#fbf6e6', { at: [0, 0.3, 0.2] }).cyl(0, 0.06, 0.16, 4, '#f0a33c', { at: [0, 0.28, 0.32], rot: [Math.PI / 2, 0, 0] })
-  .cyl(0, 0.13, 0.26, 4, '#fbf6e6', { at: [0, 0.06, -0.26], rot: [-0.9, 0, 0] }).ico(0.025, 0, '#16181d', { at: [0.08, 0.34, 0.31], tint: 0 }).ico(0.025, 0, '#16181d', { at: [-0.08, 0.34, 0.31], tint: 0 }).mesh();
+// ---------- birds far up; every other animal is in beasts.ts ----------
 function makeBird() {
   const g = new THREE.Group(), wing = (s: number) => {
     const L = new Lump(3), c = new THREE.Color('#f7f6f2'), a = new THREE.Vector3(0, 0, 0.16), b = new THREE.Vector3(s * 0.75, 0.02, -0.1), d = new THREE.Vector3(0, 0, -0.16);
@@ -268,7 +258,7 @@ export function buildVillage(opts: { light: boolean }) {
   for (const h of [HOUSES[5], HOUSES[9], HOUSES[10]]) { const ry = faceSquare(h.x, h.z), o = h.d / 2 + 2.3; for (const s of [-1, 1]) walls.add({ x: h.x + s * 2.42 * Math.cos(ry) + o * Math.sin(ry), z: h.z - s * 2.42 * Math.sin(ry) + o * Math.cos(ry), w: 2.2, d: 0.14, ry, h: 1 }); }
   const plain = L.cells(24); still.add(plain); const forest = new THREE.Group(); still.add(forest); const woods = makeWoods(scene, forest, T, grove, walls);
   { const corners = makeCorners(), dark = (x: number, z: number) => inMine(x, z), solid = [...grid.group.children, ...plain.children] as THREE.Mesh[], trees = [...woods.meshes.values()]; solid.forEach((m) => corners.add(m)); solid.forEach((m) => corners.shade(m, 0.62, dark)); if (!opts.light) { trees.forEach((m) => corners.add(m)); trees.forEach((m) => corners.shade(m, 0.5)); } }
-  const turf = makeTurf(scene, still, grid, walls, plain, grown), farm = makeFarm(scene, still);
+  const turf = makeTurf(scene, still, grid, walls, plain, grown), farm = makeFarm(scene, still), beasts = makeBeasts(scene, walls, (x, z) => floor(x, z) - turf.depth(x, z));
 
   // things that move
   const N = smokeAt.length * 5, smoke = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.42, 0), new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#aab4bd', emissiveIntensity: 0.5, flatShading: true, transparent: true, opacity: 0.9 }), N);
@@ -276,10 +266,7 @@ export function buildVillage(opts: { light: boolean }) {
   smoke.frustumCulled = drops.frustumCulled = false; scene.add(smoke, drops);
   const basin = new Lump(45); const y0 = ground(0, 0) + 0.05;
   basin.add(new THREE.CircleGeometry(3, 12).toNonIndexed(), '#6fd0e4', { at: [0, y0 + 0.66, 0], rot: [-Math.PI / 2, 0, 0], tint: 0.07 }).add(new THREE.CircleGeometry(1.36, 10).toNonIndexed(), '#8cdcec', { at: [0, y0 + 2.2, 0], rot: [-Math.PI / 2, 0, 0], tint: 0.06 }); scene.add(basin.mesh(false, true));
-  const ducks = [0, 1, 2].map((i) => { const m = makeDuck(); m.scale.setScalar(i ? 0.75 : 1); scene.add(m); return m; });
   const birds = [0, 1, 2, 3, 4].map(() => { const b = makeBird(); scene.add(b.g); return b; });
-  const flock = ([[-25, 12], [-28, 15], [-24, 17], [27, 22], [24, 25]] as [number, number][]).map(([x, z], i) => ({ ...makeSheep(60 + i), x, z, hx: x, hz: z, ry: i * 1.3, tx: x, tz: z, wait: 1 + i, step: 0 }));
-  flock.forEach((s) => { s.g.scale.setScalar(0.92); scene.add(s.g); });
 
   const o = new THREE.Object3D();
   const update = (t: number, dt: number, me: { x: number; z: number }) => {
@@ -294,19 +281,7 @@ export function buildVillage(opts: { light: boolean }) {
       o.position.set(Math.sin(a) * (r0 + (r1 - r0) * f), y0 + (up ? 3.3 + f * 1.5 - f * f * 2.6 : 2.2 + f * 0.25 - f * f * 1.75), Math.cos(a) * (r0 + (r1 - r0) * f)); o.rotation.set(f * 3, a, 0); o.scale.set(1, 1.5, 1); o.updateMatrix(); drops.setMatrixAt(i, o.matrix);
     }
     drops.instanceMatrix.needsUpdate = true;
-    ducks.forEach((d, i) => { const q = t * 0.22 - i * 0.28, k = 2.5 + Math.sin(q * 1.7) * 0.7; d.position.set(POND.x + Math.cos(q) * k, POND.y + 0.1 + Math.sin(t * 2 + i) * 0.02, POND.z + Math.sin(q) * k); d.rotation.y = -q; });
     birds.forEach((b, i) => { const q = t * 0.13 + i * 0.16 + (i % 2) * 0.05, k = 30 + i * 1.6; b.g.position.set(Math.cos(q) * k, 17 + Math.sin(t * 0.4 + i) * 1.2 + (i % 3), Math.sin(q) * k); b.g.rotation.y = -q; const w = Math.sin(t * 8 + i * 1.4) * 0.55; b.l.rotation.z = -w; b.r.rotation.z = w; });
-    for (const s of flock) {
-      const near = Math.hypot(me.x - s.x, me.z - s.z);
-      if (near < 2 && s.wait > 0) { s.tx = s.x + ((s.x - me.x) / (near || 1)) * 3; s.tz = s.z + ((s.z - me.z) / (near || 1)) * 3; s.wait = 0; } // a little shy
-      if ((s.wait -= dt) > 0) { s.legs.forEach((l) => (l.rotation.x *= 0.85)); continue; }
-      const dx = s.tx - s.x, dz = s.tz - s.z, d = Math.hypot(dx, dz);
-      const v = near < 2.6 ? 1.7 : 0.7, nx = s.x + (dx / (d || 1)) * v * dt, nz = s.z + (dz / (d || 1)) * v * dt, [px, pz] = walls.push(nx, nz);
-      if (d < 0.15 || !canStand(px, pz) || edge(px, pz) > 0.94 || Math.hypot(px - nx, pz - nz) > 0.001) { s.wait = 2 + r() * 5; const a = r() * 6.3, k = r() * 3.5; s.tx = s.hx + Math.cos(a) * k; s.tz = s.hz + Math.sin(a) * k; continue; }
-      s.x = px; s.z = pz; s.step += dt * v * 7; const want = Math.atan2(dx, dz); s.ry += Math.atan2(Math.sin(want - s.ry), Math.cos(want - s.ry)) * Math.min(1, dt * 4);
-      s.legs.forEach((l, i) => (l.rotation.x = Math.sin(s.step + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.5));
-    }
-    for (const s of flock) { s.g.position.set(s.x, ground(s.x, s.z), s.z); s.g.rotation.y = s.ry; }
   };
-  return { scene, walls, sun, wide, still, seats, mine, woods, turf, farm, update, FLAT, PATHS };
+  return { scene, walls, sun, wide, still, seats, mine, woods, turf, farm, beasts, update, FLAT, PATHS };
 }

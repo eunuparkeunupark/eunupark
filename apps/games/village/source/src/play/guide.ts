@@ -4,13 +4,14 @@ import { Lump } from '../low/kit';
 import { HOUSES, MINE, floor } from '../low/land';
 import type { buildVillage } from '../low/village';
 import { KINDS, TOOLS, type Bag, type Good } from './bag';
-import { goodIcon, scene as pics, toolIcon } from './icons';
+import { SKINS_NEED, SPECIES, hideOf } from '../low/species';
+import { armorIcon, goodIcon, scene as pics, toolIcon } from './icons';
 import { sound } from './sound';
 
 type Village = ReturnType<typeof buildVillage>;
 interface Spot { x: number; z: number; /** height of the arrow over the ground */ up: number }
 interface Step { pic: string; title: string; say: string; need?: number; /** counted while the step is up */ on?: (e: Event1) => number; /** or read off my things */ have?: () => number; done?: () => boolean; to: () => Spot | null }
-type Event1 = { got: Good; n: number; from: 'tree' | 'mine' | 'farm' | 'turf' } | { sold: true };
+type Event1 = { got: Good; n: number; from: 'tree' | 'mine' | 'farm' | 'turf' | 'animal' } | { sold: true };
 const KEY = 'village.guide', $ = (id: string) => document.getElementById(id)!;
 
 export function makeGuide(V: Village, me: { x: number; z: number }, own: Bag, npc: { clerk: Spot; maker: Spot; smith: Spot }, touch: boolean) {
@@ -20,6 +21,7 @@ export function makeGuide(V: Village, me: { x: number; z: number }, own: Bag, np
   const dig = (only?: string) => () => { const d = Math.hypot(me.x - MINE.x, me.z - MINE.z); return d > MINE.r - 2 ? { x: MINE.x, z: MINE.z + MINE.r, up: 3 } : over(near(V.mine.veins.filter((v) => !v.back && (!only || v.kind === only))), 2); };
   const field = () => { const h = HOUSES.find((v) => v.place === 'farm')!; return Math.hypot(me.x - h.x, me.z - h.z) > 8.5 ? { ...V.farm.gate, up: 3.6 } : over(near(V.farm.beds.filter((b) => b.grown === 1)), 2); };
   const make = (k: 'axe' | 'pick' | 'hoe', title: string): Step => ({ pic: toolIcon(k, 1), title, say: `나무 ${TOOLS[k].wood}개를 들고 공방 목수에게 말을 거세요`, need: TOOLS[k].wood, have: () => own.goods.wood, done: () => own[k] > 0, to: wood(k) });
+  const hides = () => Math.max(...SPECIES.map((k) => own.goods[hideOf(k)])), game = () => { const most = hides(), a = V.beasts.closest(me.x, me.z, (k) => (most ? own.goods[hideOf(k)] === most : k !== 'croc' && k !== 'bear')); return over(a, a ? 2 : 0); };
   const STEPS: Step[] = [
     { pic: pics.tree, title: '나무를 캐세요', say: `나무 앞에서 ${tap}`, need: 4, on: (e) => ('got' in e && e.got === 'wood' ? e.n : 0), to: tree },
     make('axe', '공방에서 나무 도끼를 만드세요'),
@@ -31,11 +33,13 @@ export function makeGuide(V: Village, me: { x: number; z: number }, own: Bag, np
     { pic: pics.farm, title: '농장에서 농작물을 캐세요', say: '괭이를 들고 서쪽 농장으로 가세요', need: 4, on: (e) => ('got' in e && e.from === 'farm' ? e.n : 0), to: field },
     { pic: goodIcon('copper'), title: '광산에서 구리를 캐세요', say: '다섯 개면 도구 하나를 바꿀 수 있어요', need: 5, have: () => own.goods.copper, done: () => best() > 1, to: dig('copper') },
     { pic: toolIcon('pick', 2), title: '무기고에서 업그레이드하세요', say: '대장장이에게 도구와 구리 5개를 주세요', done: () => best() > 1, to: () => npc.smith },
+    { pic: pics.cow, title: '동물을 잡아 가죽을 모으세요', say: '같은 동물 가죽 세 장이 필요해요. 악어와 곰은 덤벼요', need: SKINS_NEED, have: hides, done: () => own.armor.length > 0, to: game },
+    { pic: armorIcon('frog'), title: '공방에서 가죽갑바를 만드세요', say: '갑바마다 다른 능력이 생겨요', need: SKINS_NEED, have: hides, done: () => own.armor.length > 0, to: () => (hides() < SKINS_NEED ? game() : npc.maker) },
   ];
   // ---------- where we are ----------
   let i = 0, n = 0, state: 'down' | 'up' | 'ok' | 'bye' | 'off' = 'up', wait = 0, seen = '', spot: Spot | null = null, spotT = 0;
-  try { const s = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (s && Number.isInteger(s.i) && s.i >= 0) { i = Math.min(s.i, STEPS.length); n = Number.isFinite(s.n) ? Math.max(0, s.n) : 0; } } catch { /* private window */ } if (i >= STEPS.length) state = 'off';
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ i, n })); } catch { /* private window */ } };
+  try { const s = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (s && Number.isInteger(s.i) && s.i >= 0) { if (s.v !== 2 && s.i >= 10) s.i = STEPS.length; /* finished, or sent away, before there were animals */ i = Math.min(s.i, STEPS.length); n = Number.isFinite(s.n) ? Math.max(0, s.n) : 0; } } catch { /* private window */ } if (i >= STEPS.length) state = 'off';
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ i, n, v: 2 })); } catch { /* private window */ } };
   const count = (s: Step) => s.done?.() ? s.need ?? 0 : Math.min(s.need ?? 0, s.have ? s.have() : n), met = (s: Step) => !!s.done?.() || (!!s.need && !s.title.startsWith('공방') && count(s) >= s.need);
   const show = () => {
     const s = STEPS[i]; seen = ''; box.innerHTML = s ? `<div class="g-p">${s.pic}</div><div class="g-t"><small>튜토리얼 ${i + 1}/${STEPS.length}</small><b>${s.title}</b><p>${s.say}</p><div class="g-b"><i></i></div><span class="g-d"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l8 18-8-5-8 5z"/></svg><em></em></span></div><button type="button" title="튜토리얼 끄기" aria-label="튜토리얼 끄기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`

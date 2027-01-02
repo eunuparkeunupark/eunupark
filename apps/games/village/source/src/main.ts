@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import './low/ui.css';
 import './low/shards.css';
 import { damp, clamp } from './low/kit';
-import { HOUSES, PLAZA, canStand, edge, floor as level, ground } from './low/land';
+import { HOUSES, MINE, PLAZA, POND, canStand, edge, floor as level, ground, headroom, onTop } from './low/land';
+import type { Animal } from './low/beasts';
+import { BEASTS, LIFE, hurtOf, maxLife, wearCode } from './low/species';
 import { FARM } from './low/farm';
 import { ORES } from './low/mine';
 import { SORTS, TREE } from './low/woods';
@@ -19,10 +21,11 @@ import { makeGuide } from './play/guide';
 import { FIST, GOODS, TIER, TOOLS, isKind, loadBag, put, type Good, type Kind } from './play/bag';
 import { BLOW, MOVES, blowIn, hitAt, toolIn } from './play/moves';
 import { code } from './low/tools';
-import { makePeople } from './play/people';
+import { hpBar, makePeople, paintHp } from './play/people';
 import { makeBeat, makeShade, pixelScale } from './play/gfx';
 import { onPrefs, prefs } from './play/prefs';
 import { sound } from './play/sound';
+import { heart } from './play/icons';
 import { makeStore } from './play/store';
 import { makeWardrobe } from './play/wardrobe';
 import { createChat } from '../../../../world/js/chat.js';
@@ -50,12 +53,16 @@ function start() {
   V.scene.add(me.root, cam);
   /** the height feet stand on, holes you have dug included */
   const floor = (x: number, z: number) => level(x, z) - V.turf.depth(x, z);
+  /** where I stand: waist-deep in the pond when something carried me over its edge, on the mountain when I came down on it */
+  const stand = (x: number, z: number) => { const f = floor(x, z); if (!canStand(x, z)) return Math.max(f, POND.y - (own.worn === 'duck' ? 0.4 : 0.7)); const m = lofty() ? onTop(x, z) : 0, top = ground(MINE.x, MINE.z) + m; return m && P.y > top - 1.2 ? top : f; };
+  /** high enough, in this armour, to pass over things */
+  const lofty = () => own.worn === 'pigeon' || own.worn === 'frog' || own.worn === 'chicken';
   const beat = makeBeat(), shade = makeShade(renderer, V.scene, V.sun, V.wide, V.still);
   const title = makeTitle(); cam.add(title.mesh);
 
   // ---------- who and where ----------
   const HOME = { x: 0, z: 6.3 };
-  const P = { x: HOME.x, z: HOME.z, y: floor(HOME.x, HOME.z), vy: 0, air: false, ry: 0, speed: 0 };
+  const P = { x: HOME.x, z: HOME.z, y: floor(HOME.x, HOME.z), vy: 0, air: false, ry: 0, speed: 0, twice: false };
   const view = { yaw: 0, pitch: 0.3, dist: 7 };
   /** 0 behind, 1 in front, 2 through my own eyes (Tab, as in EP World) */
   let eye: 0 | 1 | 2 = 0, act: { k: string; at: number; end: number; seat: Seat | null } | null = null, clock = 0;
@@ -88,7 +95,7 @@ function start() {
   };
   const join = () => {
     if (net || mode !== 'play' || !S.store) return; S.store.me.name = nameIn.value.trim() || S.name; known = null; joined = performance.now();
-    net = createNet({ store: S.store, getState: () => ({ x: P.x, y: P.y, z: P.z, ry: P.ry, moving: P.speed > 0.3, air: P.air, act: act?.k ?? null, since: act ? clock - act.at : 0, look: packLook(look), fc: packFace(look.face), hd: inHand }), onChange: () => {}, onMessage: hear });
+    net = createNet({ store: S.store, getState: () => ({ x: P.x, y: P.y, z: P.z, ry: P.ry, moving: P.speed > 0.3, air: P.air, act: act?.k ?? null, since: act ? clock - act.at : 0, look: packLook(look), fc: packFace(look.face), hd: inHand, ar: wearCode(own.worn), hp: Math.ceil(life.hp) }), onChange: () => {}, onMessage: hear });
     net.setAudio({ voice: prefs.voice, micVol: prefs.mic, micId: prefs.micId, nr: prefs.nr }); document.body.classList.add('net'); S.store.visitStart(S.store.me.name);
     chat ??= createChat({ root: $('chat'), store: S.store, onNew: (m: any) => { if (mode !== 'play') return; people.say(m.uid, String(m.text)); if (m.uid !== S.store.me.uid) sound.pop(); }, onSay: undefined, onCommand: undefined, onLog: undefined, onClose: () => relock() });
     if (wantMic) mic(true);
@@ -109,11 +116,11 @@ function start() {
 
   // ---------- sitting, gestures, views ----------
   const stop = () => { if (!act) return; const s = act.seat; act = null; if (s) { P.x = s.x + Math.sin(s.ry) * 0.75; P.z = s.z + Math.cos(s.ry) * 0.75; P.y = floor(P.x, P.z); } };
-  const doAct = (k: string, seat: Seat | null = null) => { if (P.air) return; if (act?.seat && !seat) stop(); act = { k, at: clock, end: MOVES.get(k)?.d || Infinity, seat }; P.speed = 0; claps = 0; };
+  const doAct = (k: string, seat: Seat | null = null) => { if (P.air || life.down > 0) return; if (act?.seat && !seat) stop(); act = { k, at: clock, end: MOVES.get(k)?.d || Infinity, seat }; P.speed = 0; claps = 0; };
   let claps = 0, steps = 0;
   /** Shift: the nearest free seat, or the ground, then lie down, then up again */
   const sit = () => {
-    if (mode !== 'play' || P.air) return; if (act?.seat || act?.k === 'lie') { stop(); return; } if (act?.k === 'ground') { doAct('lie'); return; }
+    if (mode !== 'play' || P.air || life.down > 0) return; if (act?.seat || act?.k === 'lie') { stop(); return; } if (act?.k === 'ground') { doAct('lie'); return; }
     const free = V.seats.filter((s) => Math.hypot(s.x - P.x, s.z - P.z) < 1.7 && ![...people.all.values()].some((o) => o.act === 'sit' && Math.hypot(o.x - s.x, o.z - s.z) < 0.4)).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0];
     if (!free) { doAct('ground'); return; } doAct('sit', free); P.x = free.x; P.z = free.z; P.y = free.y - 0.24; P.ry = free.ry; if (eye) view.yaw = P.ry + Math.PI;
   };
@@ -138,9 +145,9 @@ function start() {
   $('bar').addEventListener('click', (e) => { if (mode === 'play') (e.target as HTMLElement).closest('button')?.blur(); });
 
   // ---------- the three who work here, the mine, the trees, the farm and the ground: one button, or a click, for whatever is in front of me ----------
-  type At = 'shop' | 'maker' | 'smith' | 'vein' | 'tree' | 'bed' | 'turf';
+  type At = 'shop' | 'maker' | 'smith' | 'vein' | 'tree' | 'bed' | 'turf' | 'beast';
   const own = loadBag(), use = $('use'), swinging = () => !!blowIn(act?.k);
-  let using = false, again = false, struck = false, at: At | null = null, vein: ReturnType<typeof V.mine.near> = null, wood: ReturnType<typeof V.woods.near> = null, plot: ReturnType<typeof V.turf.near> = null, told = -9, inHand = 0, aimed: ReturnType<typeof V.turf.near> = null, bed: ReturnType<typeof V.farm.near> = null, full = -1;
+  let using = false, again = false, struck = false, beast: Animal | null = null, prey: Animal | null = null, at: At | null = null, vein: ReturnType<typeof V.mine.near> = null, wood: ReturnType<typeof V.woods.near> = null, plot: ReturnType<typeof V.turf.near> = null, told = -9, inHand = 0, aimed: ReturnType<typeof V.turf.near> = null, bed: ReturnType<typeof V.farm.near> = null, full = -1;
   const store = makeStore(own, { closed: relock, changed: () => hold(), sold: () => guide.tell({ sold: true }) });
   /** in my hand: whatever is in the chosen slot */
   const sel = () => own.bar[own.on];
@@ -151,31 +158,53 @@ function start() {
   const crew = [clerk, maker, smith], ASK = { shop: () => store.open(), maker: () => store.craft(), smith: () => store.forge() }, guide = makeGuide(V, P, own, { clerk, maker, smith }, touch);
   const near = (p: { x: number; z: number }) => Math.hypot(P.x - p.x, P.z - p.z);
   const look1 = () => {
-    const free = mode === 'play' && !panel.open && !act?.seat, tool = sel(); vein = free ? V.mine.near(P.x, P.z, P.ry) : null;
-    const who: At | null = !free || vein ? null : near(clerk) < 2.7 ? 'shop' : near(maker) < 2.7 ? 'maker' : near(smith) < 2.7 ? 'smith' : null, digs = tool === 'shovel'; bed = free && !vein && !who && !digs && !P.air ? V.farm.near(P.x, P.z, P.ry) : null;
-    wood = free && !vein && !who && !bed && !digs ? V.woods.near(P.x, P.z, P.ry) : null; plot = free && !vein && !wood && !who && digs && !P.air ? V.turf.near(P.x, P.z, P.ry, eye === 2 ? clamp(1.2 / Math.tan(Math.max(0.1, view.pitch)), 0.5, 2.2) : 1) : null;
-    const now: At | null = vein ? 'vein' : who ?? (bed ? 'bed' : wood ? 'tree' : plot ? 'turf' : null), text = !now ? '' : now === 'vein' ? ORES[vein!.kind].name + ' 캐기' : now === 'bed' ? (bed!.grown ? GOODS[bed!.crop].name + ' 캐기' : '밭 갈기') : now === 'tree' ? '나무 캐기' : now === 'turf' ? (plot?.gone ? '흙 파기' : '잔디 파기') : '말 걸기';
-    const p = vein ? 1 - vein.left / ORES[vein.kind].hits : wood ? 1 - wood.left / TREE.hits : bed ? 1 - bed.left / (bed.grown ? FARM.lift : FARM.till) : 0; if (p !== full) { full = p; use.style.setProperty('--p', p.toFixed(3)); } // how far along it is
+    const free = mode === 'play' && !panel.open && !act?.seat && !life.down, tool = sel(), busy = (using || swinging()) && at && at !== 'beast'; beast = free && !busy && !P.air ? V.beasts.near(P.x, P.y, P.z, P.ry) : null; if (beast && !beast.mad && crew.some((c) => near(c) < 2.7)) beast = null; // one that wanders by does not get between me and what I am at
+    vein = free && !beast ? V.mine.near(P.x, P.z, P.ry) : null;
+    const who: At | null = !free || vein || beast ? null : near(clerk) < 2.7 ? 'shop' : near(maker) < 2.7 ? 'maker' : near(smith) < 2.7 ? 'smith' : null, digs = tool === 'shovel'; bed = free && !beast && !vein && !who && !digs && !P.air ? V.farm.near(P.x, P.z, P.ry) : null;
+    wood = free && !beast && !vein && !who && !bed && !digs ? V.woods.near(P.x, P.z, P.ry) : null; plot = free && !beast && !vein && !wood && !who && digs && !P.air ? V.turf.near(P.x, P.z, P.ry, eye === 2 ? clamp(1.2 / Math.tan(Math.max(0.1, view.pitch)), 0.5, 2.2) : 1) : null;
+    const now: At | null = beast ? 'beast' : vein ? 'vein' : who ?? (bed ? 'bed' : wood ? 'tree' : plot ? 'turf' : null), text = !now ? '' : now === 'beast' ? BEASTS[beast!.k].name + ' 때리기' : now === 'vein' ? ORES[vein!.kind].name + ' 캐기' : now === 'bed' ? (bed!.grown ? GOODS[bed!.crop].name + ' 캐기' : '밭 갈기') : now === 'tree' ? '나무 캐기' : now === 'turf' ? (plot?.gone ? '흙 파기' : '잔디 파기') : '말 걸기';
+    const p = beast ? 1 - beast.hp / BEASTS[beast.k].hp : vein ? 1 - vein.left / ORES[vein.kind].hits : wood ? 1 - wood.left / TREE.hits : bed ? 1 - bed.left / (bed.grown ? FARM.lift : FARM.till) : 0; if (p !== full) { full = p; use.style.setProperty('--p', p.toFixed(3)); } // how far along it is
     if (text && use.textContent !== text) use.textContent = text; if (now !== at) { at = now; use.hidden = !at; document.body.classList.toggle('using', !!at); } V.turf.mark(plot); hold();
   };
   const say1 = (t: string) => { if (clock - told > 2.5) { told = clock; note(t); } };
   /** is the right tool in my hand? if not, say where it is */
   const ready = (k: Kind) => { if (sel() === k) return true; using = false; const t = TOOLS[k], n = own.bar.indexOf(k); say1(!own[k] ? `${t.name}${t.s} 없어요. 공방에서 나무 ${t.wood}개로 만들 수 있어요` : n >= 0 ? `${t.name}${t.o} 손에 들어 주세요. ${n + 1}번 칸` : `E를 눌러 ${t.name}${t.o} 아래 칸에 넣어 주세요`); return false; };
   const press = () => {
-    if (mode !== 'play' || P.air || panel.open) return; if (at === 'shop' || at === 'maker' || at === 'smith') { using = false; openPanel(ASK[at]); return; } if (swinging()) { again = true; return; } const it = vein ?? bed ?? wood ?? plot; if (!it) return; // a click during a blow counts as the next one
+    if (mode !== 'play' || P.air || panel.open || life.down > 0) return; if (at === 'shop' || at === 'maker' || at === 'smith') { using = false; openPanel(ASK[at]); return; } if (swinging()) { again = true; return; }
+    if (beast) { const k = sel(); prey = beast; P.ry = Math.atan2(prey.x - P.x, prey.z - P.z); doAct(isKind(k) ? BLOW[k] + own[k] : 'punch'); struck = false; aimed = null; hold(); return; } prey = null; // whatever is in my hand will do, or my fists
+    const it = vein ?? bed ?? wood ?? plot; if (!it) return; // a click during a blow counts as the next one
     const k: Kind = vein ? 'pick' : bed ? 'hoe' : wood ? 'axe' : 'shovel', bare = k === 'axe' && !own.axe; if (!bare && !ready(k)) return; // no axe yet: fists will do
     P.ry = Math.atan2(it.x - P.x, it.z - P.z); doAct(bare ? 'punch' : BLOW[k] + own[k]); struck = false; aimed = plot; hold();
   };
-  const gain = (g: Good, n: number, from: 'tree' | 'mine' | 'farm' | 'turf', loud = true) => { guide.tell({ got: g, n, from }); put(own, g, n); if (loud) sound.crack(); store.got(g, n); store.after(); };
+  const gain = (g: Good, n: number, from: 'tree' | 'mine' | 'farm' | 'turf' | 'animal', loud = true) => { guide.tell({ got: g, n, from }); put(own, g, n); if (loud) sound.crack(); store.got(g, n); store.after(); };
   /** the blow lands part-way through the swing */
   const mining = () => {
-    if (!swinging()) { const go = (using || again) && work(); again = false; if (go) press(); return; } if (struck || clock - act!.at < hitAt(act!.k)) return; struck = true; const { kind, tier } = blowIn(act!.k)!, power = tier ? TIER[tier - 1].power : FIST;
+    if (!swinging()) { const go = (using || again) && work(); again = false; if (go) press(); return; } if (struck || clock - act!.at < hitAt(act!.k)) return; struck = true; const { kind, tier } = blowIn(act!.k)!, bare = tier ? TIER[tier - 1].power : FIST, power = bare * (own.worn === 'bear' ? 2 : 1);
+    if (prey) { const a = prey; if (!a.gone && Math.hypot(a.x - P.x, a.z - P.z) < BEASTS[a.k].r + 1.9 && Math.abs(a.y - P.y) < 1.8) { V.beasts.hit(a, hurtOf(bare, own.worn), { ...P, fox: own.worn === 'fox' }); sound.hit(); } return; }
     if (kind === 'shovel') { if (!aimed) return; const sod = !aimed.gone, off = V.turf.hit(aimed, power, P); sound.dig(sod); if (off) gain(off, 1, 'turf', false); return; }
     if (kind === 'hoe') { const b = V.farm.near(P.x, P.z, P.ry); if (!b) return; const off = V.farm.hit(b, power, P); sound.dig(true); if (off) gain(off, FARM.n, 'farm', false); return; }
     if (kind !== 'pick') { const t = V.woods.near(P.x, P.z, P.ry); if (!t) return; if (!V.woods.hit(t, P, power)) { sound.chop(); return; } const { drop, fruit } = SORTS[t.sort]; gain('wood', TREE.n, 'tree'); gain(drop, TREE.leaves, 'tree', false); if (fruit) gain(fruit, 2, 'tree', false); return; }
     const v = V.mine.near(P.x, P.z, P.ry); if (!v) return; if (V.mine.hit(v, power, P)) gain(v.kind, ORES[v.kind].n, 'mine'); else sound.pick();
   };
   const work = () => at !== 'shop' && at !== 'maker' && at !== 'smith';
+  // ---------- life: animals take it, rest gives it back; with none left I wake up in the square ----------
+  const life = { hp: maxLife(own.worn), calm: 0, down: 0, seen: '' }, mine5 = $('hp'), over = hpBar(), bars = new Map<Animal, HTMLElement>(); $('tags').append(over); mine5.innerHTML = heart + mine5.innerHTML;
+  const wound = (n: number, from: { x: number; z: number }) => {
+    if (mode !== 'play' || life.down > 0) return; life.hp = Math.max(0, life.hp - Math.round(n * (own.worn === 'sheep' ? 0.5 : 1))); life.calm = 0; sound.hurt(); const h = $('hurt'); h.classList.remove('on'); void h.offsetWidth; h.classList.add('on');
+    const d = Math.hypot(P.x - from.x, P.z - from.z) || 1; push.x = ((P.x - from.x) / d) * 5; push.z = ((P.z - from.z) / d) * 5; if (act && !swinging() && !act.seat) act = null;
+    if (life.hp <= 0) { act = null; using = false; if (!P.air) doAct('lie'); life.down = 2.4; note('쓰러졌어요. 광장에서 다시 일어나요'); }
+  };
+  const push = { x: 0, z: 0 };
+  const live = (dt: number) => {
+    const max = maxLife(own.worn), pig = own.worn === 'pig'; if (mode !== 'play') return;
+    if (life.down > 0) { if ((life.down -= dt) <= 0) { life.down = 0; act = null; life.hp = max; Object.assign(P, { ...HOME, y: floor(HOME.x, HOME.z), vy: 0, air: false, speed: 0, ry: 0 }); view.yaw = 0; cut = true; } } else { life.calm += dt; if (life.calm > LIFE.calm) life.hp += LIFE.heal * (pig ? 3 : 1) * dt; }
+    life.hp = Math.min(max, life.hp); const n = `${Math.ceil(life.hp)}/${max}`; if (n !== life.seen) { life.seen = n; paintHp(mine5, life.hp, max, true); paintHp(over, life.hp, max); }
+  };
+  /** the bars over animals that were hit just now */
+  const marks = () => {
+    for (const a of V.beasts.list) { let el = bars.get(a); if (a.shown <= 0 || a.gone || mode !== 'play') { if (el) { el.remove(); bars.delete(a); } continue; } if (!el) { el = hpBar(); bars.set(a, el); $('tags').append(el); } paintHp(el, a.hp, BEASTS[a.k].hp); people.pin(el, people.spot(cam, a.x, a.y + a.up + BEASTS[a.k].tall, a.z, 24)); }
+  };
+  const calls = () => { for (const s of V.beasts.said) { const d = Math.hypot(s.x - P.x, s.z - P.z); if (mode === 'play' && d < 24) sound.animal(s.k, s.why, d / 24); } };
   use.addEventListener('pointerdown', (e) => { e.preventDefault(); using = work(); press(); }); use.addEventListener('click', (e) => { if (!e.detail) press(); });
   for (const k of ['pointerup', 'pointercancel', 'blur']) addEventListener(k, () => { using = false; });
 
@@ -186,7 +215,7 @@ function start() {
     P.ry = spin; spin = spinV = 0; eye = 0; lens(); view.yaw = 0; view.pitch = 0.3; view.dist = back = size.h > size.w ? 9 : 7; glide(); canvas.focus(); join();
   };
   const toLobby = () => {
-    act = null; using = false; panel.close(); part(); if (locked()) document.exitPointerLock(); eye = 0;
+    act = null; using = false; life.down = 0; life.hp = maxLife(own.worn); life.seen = ''; push.x = push.z = 0; panel.close(); part(); if (locked()) document.exitPointerLock(); eye = 0;
     mode = 'lobby'; lens(); document.body.classList.remove('play'); title.mesh.visible = true; keys.clear(); dropStick();
     Object.assign(P, { ...HOME, y: floor(HOME.x, HOME.z), vy: 0, air: false, ry: 0, speed: 0 }); blend = 1;
   };
@@ -204,7 +233,9 @@ function start() {
   // ---------- input ----------
   const keys = new Set<string>(), joy = { id: -1, x: 0, y: 0, ox: 0, oy: 0 }, drag = { id: -1, x: 0, y: 0, x0: 0, y0: 0, t: 0 };
   const typing = (e: Event) => e.target instanceof HTMLInputElement;
-  const hop = () => { if (mode !== 'play') return; if (act?.seat || act?.k === 'ground' || act?.k === 'lie') { stop(); return; } if (!P.air) { act = null; P.vy = 5.4; P.air = true; sound.jump(); } };
+  const hop = () => { if (mode !== 'play' || life.down > 0) return; held1 = true; if (act?.seat || act?.k === 'ground' || act?.k === 'lie') { stop(); return; } if (!P.air) { act = null; P.vy = own.worn === 'frog' ? 10.8 : 5.4; P.air = true; P.twice = false; sound.jump(); } else if (own.worn === 'chicken' && !P.twice) { P.twice = true; P.vy = 6.2; sound.flap(); } };
+  /** the jump button, or Space, is down: wings carry me while it is */
+  let held1 = false; const rising = () => held1 && own.worn === 'pigeon' && !panel.open; for (const k of ['pointerup', 'pointercancel', 'blur']) addEventListener(k, () => { if (!keys.has('Space')) held1 = false; });
   addEventListener('keydown', (e) => {
     if (e.code === 'Escape') { if (panel.close()) return; if (editing) setEdit(false); return; }
     if (editing && (e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); wardrobe.undo(); return; }
@@ -227,7 +258,7 @@ function start() {
     if (e.code.startsWith('Arrow')) e.preventDefault();
     keys.add(e.code);
   });
-  addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
+  addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'Space') held1 = false; }); addEventListener('blur', () => { keys.clear(); held1 = false; });
   const roll0 = { d: 0, t: 0 };
   const dropStick = () => { joy.id = -1; joy.x = joy.y = 0; stick.hidden = true; };
   canvas.addEventListener('pointerdown', (e) => {
@@ -263,21 +294,27 @@ function start() {
 
   // ---------- every frame ----------
   const want = new THREE.Vector3(), aim = new THREE.Vector3(), look0 = new THREE.Object3D(), head = new THREE.Vector3(), q = new THREE.Quaternion();
+  let flaps = 0;
   const walk = (dt: number) => {
     const on = (...k: string[]) => (k.some((c) => keys.has(c)) ? 1 : 0);
     let mx = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft') + joy.x, mz = on('KeyS', 'ArrowDown') - on('KeyW', 'ArrowUp') + joy.y;
-    if (panel.open) mx = mz = 0; const m = Math.hypot(mx, mz); if (act) { if (m > 0.2 || clock - act.at > act.end) { if (swinging()) mining(); stop(); } else { P.speed = 0; if (act.seat) return; } } if (m > 1) { mx /= m; mz /= m; }
-    const s = Math.sin(view.yaw), c = Math.cos(view.yaw), dx = mx * c + mz * s, dz = mz * c - mx * s, v = m > 0.08 ? Math.min(1, m) * 5.4 : 0;
+    if (panel.open || life.down > 0) mx = mz = 0; const m = Math.hypot(mx, mz); if (act) { if (m > 0.2 || (clock - act.at > act.end && !life.down)) { if (swinging()) mining(); stop(); } else { P.speed = 0; if (act.seat) return; } } if (m > 1) { mx /= m; mz /= m; }
+    const s = Math.sin(view.yaw), c = Math.cos(view.yaw), dx = mx * c + mz * s, dz = mz * c - mx * s, fly = P.air && own.worn === 'pigeon', v = m > 0.08 ? Math.min(1, m) * (fly ? 8.5 : own.worn === 'rabbit' ? 8.1 : 5.4) : 0, high = lofty();
+    const ok = (x: number, z: number) => (canStand(x, z) || own.worn === 'duck' || !canStand(P.x, P.z) || (high && P.air && P.y > POND.y + 0.3)) && stand(x, z) - P.y < 0.75 && P.y < headroom(x, P.y, z) + 0.3;
+    const step1 = (ux: number, uz: number, step: number) => { for (const [x, z] of [[P.x + ux * step, P.z + uz * step], [P.x + ux * step, P.z], [P.x, P.z + uz * step]]) { const [a, b] = V.walls.push(x, z, high ? P.y : undefined); if (ok(a, b)) { P.x = a; P.z = b; break; } } };
+    if (prey && swinging() && !struck && !prey.gone) { const ex = prey.x - P.x, ez = prey.z - P.z, e = Math.hypot(ex, ez) || 1; P.ry = Math.atan2(ex, ez); if (e > BEASTS[prey.k].r + 0.8) step1(ex / e, ez / e, Math.min(5 * dt, e - BEASTS[prey.k].r - 0.7)); } // after it, while I swing
+    if (Math.abs(push.x) + Math.abs(push.z) > 0.1) { const e = Math.hypot(push.x, push.z); step1(push.x / e, push.z / e, e * dt); push.x *= Math.exp(-9 * dt); push.z *= Math.exp(-9 * dt); }
     P.speed += (v - P.speed) * damp(14, dt);
     if (v) {
       const d = Math.hypot(dx, dz), ux = dx / d, uz = dz / d, step = P.speed * dt, go = Math.atan2(ux, uz); P.ry += Math.atan2(Math.sin(go - P.ry), Math.cos(go - P.ry)) * damp(13, dt);
-      const ok = (x: number, z: number) => canStand(x, z) && floor(x, z) - P.y < 0.75;
-      for (const [x, z] of [[P.x + ux * step, P.z + uz * step], [P.x + ux * step, P.z], [P.x, P.z + uz * step]]) { const [a, b] = V.walls.push(x, z); if (ok(a, b)) { P.x = a; P.z = b; break; } }
+      step1(ux, uz, step);
     }
     if (eye === 2 || (eye === 1 && !v && !act)) { const go = view.yaw + Math.PI; P.ry += Math.atan2(Math.sin(go - P.ry), Math.cos(go - P.ry)) * (eye === 2 ? 1 : damp(9, dt)); }
     if (v && !P.air && (steps += P.speed * dt) > 1.5) { steps = 0; sound.step(0, Math.hypot(P.x, P.z) < PLAZA); }
-    const f = floor(P.x, P.z);
-    if (P.air) { P.vy -= 15 * dt; P.y += P.vy * dt; if (P.y <= f && P.vy < 0) { P.y = f; P.air = false; P.vy = 0; sound.land(); } } else if (P.y - f > 0.5) { P.air = true; P.vy = 0; } else P.y += (f - P.y) * damp(22, dt);
+    const f = stand(P.x, P.z);
+    if (P.air && rising()) { P.vy = Math.min(P.y > 36 ? 0 : 5.5, Math.max(P.vy, -1) + 26 * dt); if ((flaps += dt) > 0.56) { flaps = 0; sound.flap(); } } else if (P.air) { P.vy -= 15 * dt; if (own.worn === 'pigeon') P.vy = Math.max(P.vy, -3.4); else if (own.worn === 'chicken') P.vy = Math.max(P.vy, -2.4); }
+    if (P.air && high && P.vy <= 0) { const u = V.walls.under(P.x, P.y, P.z); if (u) { P.y = Math.max(P.y, u.top); P.vy = 0; const ex = u.x - P.x, ez = u.z - P.z, e = Math.hypot(ex, ez) || 1, q = Math.min(e + 0.01, 5 * dt); P.x += (ex / e) * q; P.z += (ez / e) * q; } } // a roof: I slide down off it
+    if (P.air) { P.y += P.vy * dt; const h = headroom(P.x, P.y, P.z); if (P.y > h) { P.y = h; P.vy = Math.min(P.vy, 0); } if (P.y <= f && P.vy < 0) { P.y = f; P.air = false; P.vy = 0; sound.land(); } } else if (P.y - f > 0.5) { P.air = true; P.vy = 0; } else P.y += (f - P.y) * damp(22, dt);
     if (P.y < -60) { Object.assign(P, { ...HOME, y: floor(HOME.x, HOME.z) + 7, vy: 0, air: true, speed: 0 }); view.yaw = 0; view.pitch = 0.3; blend = 1; } // fell off: drop back into the square
   };
   const lobbyCam = (t: number) => {
@@ -290,7 +327,7 @@ function start() {
     if (eye === 2 && !(P.air && P.y < -1.5)) { const b = calm.matches ? 0 : Math.sin(clock * 11) * 0.02 * Math.min(1, P.speed / 4); want.set(P.x, P.y + (act?.k === 'lie' ? 0.5 : act?.k === 'ground' ? 1.14 : 1.24) + b, P.z); aim.set(want.x - dx, want.y - dy, want.z - dz); falling = false; return; }
     let d = 0.6; for (; d < view.dist; d += 0.25) if (V.walls.inside(aim.x + dx * d, aim.y + dy * d, aim.z + dz * d, 0.3)) break;
     d = Math.max(1, Math.min(d, view.dist)); if (cut) { back = d; cut = false; } back += (d - back) * damp(d < back ? 16 : 4, dt); d = back; want.set(aim.x + dx * d, aim.y + dy * d, aim.z + dz * d); if (edge(want.x, want.z) < 1) want.y = Math.max(want.y, ground(want.x, want.z) + 0.35);
-    if (P.air && P.y < -1.5) { // over the edge: swing out and look back at the cliff as you drop past it
+    if (P.air && P.y < -1.5 && own.worn !== 'pigeon') { // over the edge: swing out and look back at the cliff as you drop past it
       if (!falling) { falling = true; glide(); } const k = 1 + 11 / (Math.hypot(P.x, P.z) || 1); want.set(P.x * k, P.y + 5, P.z * k); aim.y = P.y + 2;
     } else falling = false;
   };
@@ -300,7 +337,7 @@ function start() {
     if (mode === 'play') walk(dt); else if (drag.id < 0) { spin += spinV * dt; spinV *= Math.exp(-3 * dt); if (Math.abs(spinV) < 0.3) { spin = Math.atan2(Math.sin(spin), Math.cos(spin)); spin *= Math.exp(-1.2 * dt); } }
     me.root.position.set(P.x, P.y, P.z); me.root.rotation.y = mode === 'play' ? P.ry : spin; me.pose(t, mode === 'play' ? P.speed : 0, P.air, dt, act?.k, act ? t - act.at : 0); me.blink(t); me.talk(net?.level ?? 0, dt); if (mode === 'play' && eye === 2 && !falling) me.inside(view.pitch);
     if (act?.k === 'clap') { const n = Math.floor((t - act.at) / 0.26); if (n !== claps) { claps = n; sound.clap(); } }
-    V.update(t, dt, P); if (mode === 'play') mining(); look1(); for (const [i, c] of crew.entries()) { const u = (t + i * 3) % 7; c.p.pose(t + i, 0, false, dt, near(c) < 7 && u < 2.4 && mode === 'play' ? 'hello' : null, u); c.p.blink(t + 1.7 + i); }
+    V.update(t, dt, P); me.armor(mode === 'play' ? wearCode(own.worn) : 0); V.beasts.update(t, dt, { x: P.x, y: P.y, z: P.z, fox: own.worn === 'fox', safe: mode !== 'play' || panel.open || life.down > 0 }, (n, a) => wound(n, a), (g, n) => gain(g, n, 'animal')); calls(); live(dt); if (mode === 'play') mining(); look1(); for (const [i, c] of crew.entries()) { const u = (t + i * 3) % 7; c.p.pose(t + i, 0, false, dt, near(c) < 7 && u < 2.4 && mode === 'play' ? 'hello' : null, u); c.p.blink(t + 1.7 + i); }
     if (mode === 'play') { playCam(dt); V.woods.veil(cam.position, head.set(P.x, P.y + 1.1, P.z)); } else lobbyCam(t);
     look0.position.copy(want); look0.up.set(0, 1, 0); q.setFromRotationMatrix(new THREE.Matrix4().lookAt(want, aim, look0.up));
     if (blend < 1) { blend = Math.min(1, blend + dt / 0.9); const k = blend * blend * (3 - 2 * blend); cam.position.lerpVectors(from.p, want, k); cam.quaternion.slerpQuaternions(from.q, q, k); } else { cam.position.copy(want); cam.quaternion.copy(q); }
@@ -312,9 +349,9 @@ function start() {
     for (const c of crew) people.pin(c.tag, mode === 'play' && prefs.tags && (cam.position.x - c.x) * Math.sin(c.ry) + (cam.position.z - c.z) * Math.cos(c.ry) > 0 ? people.spot(cam, c.x, c.y + 1.82, c.z, 24) : null); guide.update(t, mode === 'play', view.yaw);
     shade.follow(P.x, P.z, mode === 'lobby'); if (+V.woods.changed | +V.turf.changed | +V.farm.changed) shade.redraw(); renderer.render(V.scene, cam);
     if (mode === 'play') { map(P, view.yaw, people.all.values(), guide.spot); people.bubbles(cam, (u) => { const o = u === S.store?.me.uid ? (eye === 2 ? null : P) : people.all.get(u); return o ? { x: o.x, y: o.y + (o === P ? 1.95 : 1.78), z: o.z } : null; }); }
-    if (mode === 'play' && !tag.hidden) {
+    marks(); over.hidden = mode !== 'play' || eye === 2; if (mode === 'play') {
       tag.style.visibility = eye === 2 || !prefs.tags ? 'hidden' : ''; tag.classList.toggle('loud', (net?.level ?? 0) > 0.12);
-      head.set(P.x, P.y + (act?.k === 'lie' ? 1.1 : 1.95), P.z).project(cam); tag.style.transform = `translate(${((head.x + 1) / 2) * size.w}px, ${((1 - head.y) / 2) * size.h}px) translate(-50%, -100%)`;
+      head.set(P.x, P.y + (act?.k === 'lie' ? 1.1 : 1.95), P.z).project(cam); const x = ((head.x + 1) / 2) * size.w, y = ((1 - head.y) / 2) * size.h; over.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`; tag.style.transform = `translate(${x}px, ${y - 19}px) translate(-50%, -100%)`;
     }
   };
   resize();
@@ -327,7 +364,7 @@ function start() {
   document.fonts?.ready.then(resize);
   if (new URLSearchParams(location.search).has('enter')) { enter(); blend = 1; }
   try { const b = JSON.parse(sessionStorage.getItem('village.back') ?? 'null'); sessionStorage.removeItem('village.back'); if (b && Date.now() - b.at < 30000 && canStand(b.x, b.z)) { enter(); Object.assign(P, { x: b.x, z: b.z, y: floor(b.x, b.z), ry: b.ry }); view.yaw = b.yaw; blend = 1; } } catch { /* private window */ }
-  (window as unknown as Record<string, unknown>).village = { P, view, me, enter, toLobby, setEdit, renderer, people, doAct, sit, nextView, get act() { return act; }, get eye() { return eye; }, get net() { return net; }, get safety() { return S.store?.safety; }, get mode() { return mode; }, own, press, mine: V.mine, woods: V.woods, turf: V.turf, farm: V.farm, guide, crew, pick, store, cam, sun: V.sun, shade, beat, get look() { return look; } };
+  (window as unknown as Record<string, unknown>).village = { P, view, me, enter, toLobby, setEdit, renderer, people, doAct, sit, nextView, get act() { return act; }, get eye() { return eye; }, get net() { return net; }, get safety() { return S.store?.safety; }, get mode() { return mode; }, own, press, mine: V.mine, woods: V.woods, turf: V.turf, farm: V.farm, beasts: V.beasts, life, wound, guide, crew, pick, store, cam, sun: V.sun, shade, beat, get look() { return look; } };
 }
 
 canvas.tabIndex = -1;

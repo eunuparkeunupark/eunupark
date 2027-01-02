@@ -24,6 +24,7 @@ const APPS = {
   games: { port: 8772, dir: 'apps/games' },
   village: { port: 8795, dir: 'apps/games' }, // Games 의 Village(3D·P2P)
   villagemine: { port: 8796, dir: 'apps/games' }, // Village 의 상점·광산·땅 파기·무기고
+  villagehunt: { port: 8797, dir: 'apps/games' }, // Village 의 동물·가죽갑바·체력
   studio: { port: 8773, dir: 'apps/studio' },
   design: { port: 8774, dir: 'apps/studio' },
   video: { port: 8775, dir: 'apps/studio' },
@@ -64,7 +65,7 @@ function serve(dir, port) {
 }
 
 // world(3D 장면)·studio(House 3D)는 무겁고(village 도 3D) chill 은 시나리오가 많아 CI 러너에서 3분을 넘긴다
-const LIMIT = { village: 420000, villagemine: 420000, world: 420000, worldhome: 420000, worldmeet: 420000, studio: 420000, chill: 480000, connect: 300000 };
+const LIMIT = { village: 420000, villagemine: 420000, villagehunt: 420000, world: 420000, worldhome: 420000, worldmeet: 420000, studio: 420000, chill: 480000, connect: 300000 };
 
 function run(file) {
   return new Promise((ok) => {
