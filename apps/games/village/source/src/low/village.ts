@@ -6,10 +6,10 @@ import { buildMine, caveTone } from './mine';
 import { makeFarm } from './farm';
 import { makeTurf, type Grid, type Sprout } from './turf';
 import { SORTS, makeWoods } from './woods';
+import { LIGHT, SUN, glowing, makeCorners, makeSky } from './light';
 import { DARK, ROCK, STONE, WOOD, roof, windowAt } from './parts';
 import { buildPlace } from './places';
 
-export const SKY = { top: '#4f9fe0', low: '#cfeaf6' };
 const GRASS = ['#7cb850', '#71ae49', '#88c159', '#68a445'], DIRT = '#d5b37c';
 
 // ---------- ground ----------
@@ -111,7 +111,7 @@ function plaza(L: Lump) {
   }
 }
 function lamp(L: Lump, x: number, z: number) {
-  L.at({ at: [x, ground(x, z), z] }, () => L.cyl(0.14, 0.2, 0.3, 6, '#2f3a36').cyl(0.06, 0.08, 2.5, 6, '#2f3a36', { at: [0, 0.3, 0] }).cyl(0.26, 0.15, 0.48, 6, '#ffe9a8', { at: [0, 2.8, 0], tint: 0.03 }).cyl(0, 0.36, 0.28, 6, '#2f3a36', { at: [0, 3.28, 0] }));
+  L.at({ at: [x, ground(x, z), z] }, () => L.cyl(0.14, 0.2, 0.3, 6, '#2f3a36').cyl(0.06, 0.08, 2.5, 6, '#2f3a36', { at: [0, 0.3, 0] }).cyl(0.26, 0.15, 0.48, 6, glowing('#ffbf6e', 2.3), { at: [0, 2.8, 0], tint: 0.03 }).cyl(0, 0.36, 0.28, 6, '#2f3a36', { at: [0, 3.28, 0] }));
 }
 function bench(L: Lump, x: number, z: number, ry: number) {
   L.at({ at: [x, ground(x, z) + 0.1, z], rot: [0, ry, 0] }, () => {
@@ -173,14 +173,14 @@ function makeBird() {
 export interface Seat { x: number; y: number; z: number; ry: number }
 export function buildVillage(opts: { light: boolean }) {
   const scene = new THREE.Scene(), walls = new Walls(), r = rng(77), smokeAt: THREE.Vector3[] = [];
-  // sky: a faceted dome, pale at the horizon
-  const dome = new THREE.Mesh(new Lump(6).add(new THREE.IcosahedronGeometry(1, 3), (y) => new THREE.Color(SKY.low).lerp(new THREE.Color(SKY.top), smooth(-0.15, 0.62, y)), { tint: 0.008 }).geometry(), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
-  dome.scale.setScalar(290); dome.renderOrder = -1; scene.add(dome);
-  const sun = new THREE.DirectionalLight('#fff3dc', 2.35); sun.castShadow = true;
-  sun.shadow.mapSize.setScalar(opts.light ? 1024 : 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06;
-  Object.assign(sun.shadow.camera, { near: 1, far: 120 });
-  scene.add(sun, sun.target, new THREE.HemisphereLight('#e9f3ff', '#c3c29a', 1.95));
-  sun.position.set(24, 46, 30); // the way it shines; play/gfx.ts moves it along with us
+  scene.add(makeSky()); scene.fog = new THREE.Fog(LIGHT.haze, 30, 290); // the evening haze: far things lean towards the sky's gold
+  // the sun lights us; `wide` only keeps the shadows of the whole island, for everything further off than the sharp ones reach (play/gfx.ts)
+  const sun = new THREE.DirectionalLight(LIGHT.sun, LIGHT.power), wide = new THREE.DirectionalLight('#000000', 0); sun.castShadow = wide.castShadow = true;
+  sun.shadow.mapSize.setScalar(opts.light ? 1024 : 2048); sun.shadow.bias = -0.0007; /* enough that a nose throws no ragged shadow on its own cheek */ sun.shadow.normalBias = 0.05;
+  wide.shadow.mapSize.set(opts.light ? 1024 : 2048, opts.light ? 512 : 1024); wide.shadow.bias = -0.0008; wide.shadow.normalBias = 0.16;
+  const fill = new THREE.HemisphereLight(LIGHT.sky, LIGHT.earth, LIGHT.fill), day = [fill.color.clone(), fill.groundColor.clone()], den = [new THREE.Color('#ffe3c4'), new THREE.Color('#d9ab84')]; let deep = 0;
+  scene.add(sun, sun.target, wide, wide.target, fill);
+  sun.position.copy(SUN).multiplyScalar(90); // the way it shines; play/gfx.ts moves it along with us
   const still = new THREE.Group(); const grid = makeGround(); still.add(grid.group); scene.add(still); // never moves: its shadows are drawn once and kept
 
   const L = new Lump(40), seats: Seat[] = [], places = new THREE.Group(); scene.add(places);
@@ -266,7 +266,9 @@ export function buildVillage(opts: { light: boolean }) {
     for (const s of [-1, 1]) for (const y of [0.3, 0.62]) L.box(2.2, 0.1, 0.05, '#fbf7ee', { at: [s * 2.42, y, h.d / 2 + 2.3] });
   });
   for (const h of [HOUSES[5], HOUSES[9], HOUSES[10]]) { const ry = faceSquare(h.x, h.z), o = h.d / 2 + 2.3; for (const s of [-1, 1]) walls.add({ x: h.x + s * 2.42 * Math.cos(ry) + o * Math.sin(ry), z: h.z - s * 2.42 * Math.sin(ry) + o * Math.cos(ry), w: 2.2, d: 0.14, ry, h: 1 }); }
-  const plain = L.cells(24); still.add(plain); const forest = new THREE.Group(); still.add(forest); const woods = makeWoods(scene, forest, T, grove, walls), turf = makeTurf(scene, still, grid, walls, plain, grown), farm = makeFarm(scene, still);
+  const plain = L.cells(24); still.add(plain); const forest = new THREE.Group(); still.add(forest); const woods = makeWoods(scene, forest, T, grove, walls);
+  { const corners = makeCorners(), dark = (x: number, z: number) => inMine(x, z), solid = [...grid.group.children, ...plain.children] as THREE.Mesh[], trees = [...woods.meshes.values()]; solid.forEach((m) => corners.add(m)); solid.forEach((m) => corners.shade(m, 0.62, dark)); if (!opts.light) { trees.forEach((m) => corners.add(m)); trees.forEach((m) => corners.shade(m, 0.5)); } }
+  const turf = makeTurf(scene, still, grid, walls, plain, grown), farm = makeFarm(scene, still);
 
   // things that move
   const N = smokeAt.length * 5, smoke = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.42, 0), new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#aab4bd', emissiveIntensity: 0.5, flatShading: true, transparent: true, opacity: 0.9 }), N);
@@ -281,6 +283,7 @@ export function buildVillage(opts: { light: boolean }) {
 
   const o = new THREE.Object3D();
   const update = (t: number, dt: number, me: { x: number; z: number }) => {
+    { const k = inMine(me.x, me.z) ? smooth(MINE.z + MINE.r, MINE.z + MINE.cave - 2, me.z) : 0; if (Math.abs(k - deep) > 0.002) { deep += (k - deep) * Math.min(1, dt * 5); fill.color.copy(day[0]).lerp(den[0], deep); fill.groundColor.copy(day[1]).lerp(den[1], deep); fill.intensity = LIGHT.fill + 0.75 * deep; sun.intensity = sun.castShadow ? LIGHT.power : LIGHT.power * (1 - deep); } } // in the mine only the lanterns count
     mine.update(t, dt); woods.update(t, dt); turf.update(t, dt, me); farm.update(t, dt);
     blades.rotation.z = -t * 0.55;
     flames.forEach((m, i) => { m.scale.set(1, 1 + Math.sin(t * (9 + i * 2.3) + i) * 0.18, 1); m.rotation.y = t * (1.5 + i); });
@@ -305,5 +308,5 @@ export function buildVillage(opts: { light: boolean }) {
     }
     for (const s of flock) { s.g.position.set(s.x, ground(s.x, s.z), s.z); s.g.rotation.y = s.ry; }
   };
-  return { scene, walls, sun, still, seats, mine, woods, turf, farm, update, FLAT, PATHS };
+  return { scene, walls, sun, wide, still, seats, mine, woods, turf, farm, update, FLAT, PATHS };
 }

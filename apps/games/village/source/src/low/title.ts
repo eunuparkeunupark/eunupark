@@ -47,6 +47,6 @@ export function makeTitle() {
   // light baked into the facets, so the letters stay pure white in any scene light
   const g = L.geometry(), n = g.attributes.normal, c = g.attributes.color;
   for (let i = 0; i < n.count; i++) { const k = n.getZ(i) > 0.99 ? 1 : 0.72 + 0.34 * n.getY(i) - 0.1 * n.getX(i); c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k); }
-  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false }));
   return { mesh: m, width: W, height: H * 2 + 0.12 };
 }

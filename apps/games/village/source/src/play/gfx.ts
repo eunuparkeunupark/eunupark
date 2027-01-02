@@ -51,37 +51,73 @@ export function lightShadows(src: string) {
 }
 THREE.ShaderChunk[CHUNK] = lightShadows(THREE.ShaderChunk[CHUNK]);
 
-const HALF = 32, CELL = 4; // the sun's box is 64 m wide and moves in 4 m steps: whole texels, so edges never crawl
+/** the picture follows one sharp map round us and, where that ends, a coarser one of the whole island; the second light only carries the map.
+ *  Faces turned away from the sun are done at once, without reading any. Against the sun, edges and the ground ahead catch its light */
+export function farShadows(src: string) {
+  const a = src.indexOf('#if defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_DIR_LIGHT_SHADOWS )'), end = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );', b = src.indexOf(end, a); if (a < 0 || b < 0) return src;
+  const read = (i: string) => `getShadow( directionalShadowMap[ ${i} ], directionalLightShadows[ ${i} ].shadowMapSize, directionalLightShadows[ ${i} ].shadowBias, 1.0, vDirectionalShadowCoord[ ${i} ] )`;
+  return `${src.slice(0, a)}#if UNROLLED_LOOP_INDEX == 0
+		if ( dot( geometryNormal, directLight.direction ) > 0.0 ) {
+			#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 2
+			if ( receiveShadow ) {
+				vec2 away = abs( vDirectionalShadowCoord[ 0 ].xy * 2.0 - 1.0 );
+				float far = smoothstep( 0.8, 0.97, max( away.x, away.y ) ), lit = 0.0;
+				if ( far < 1.0 ) lit += ( 1.0 - far ) * ${read('0')};
+				if ( far > 0.0 ) lit += far * ${read('1')};
+				directLight.color *= lit;
+			}
+			#elif defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 1
+			directLight.color *= receiveShadow ? ${read('0')} : 1.0;
+			#endif
+			${end}
+			float rim = 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ); rim *= rim * rim * saturate( - dot( geometryViewDir, directLight.direction ) );
+			reflectedLight.directDiffuse += rim * 0.12 * directLight.color * ( material.diffuseColor + 0.12 );
+		} else { // leaves let some of it through
+			float leaf = smoothstep( 0.02, 0.12, material.diffuseColor.g - max( material.diffuseColor.r, material.diffuseColor.b ) );
+			reflectedLight.directDiffuse += leaf * 0.2 * saturate( - dot( geometryViewDir, directLight.direction ) ) * saturate( 0.2 - dot( geometryNormal, directLight.direction ) ) * directLight.color * material.diffuseColor * vec3( 1.5, 1.15, 0.5 );
+		}
+		#elif NUM_DIR_LIGHT_SHADOWS < 2
+		${end}
+		#endif${src.slice(b + end.length)}`;
+}
+THREE.ShaderChunk.lights_fragment_begin = farShadows(THREE.ShaderChunk.lights_fragment_begin);
+
+// The sharp box, seen from the sun: 48 m across and 30 m along, which a low sun stretches to some 70 m on the ground; half of that in the lobby, where faces are close.
+// It moves in steps of whole texels, so edges never crawl
+const HX = 24, HY = 15, CX = 3, CY = 1.875, REST = 2500; // ms between two drawings of the whole island
 /**
  * The ground and buildings never move, so their shadows are drawn once per step of the box and kept.
  * Every frame starts from a copy of that and adds only what moves: people, sheep, ducks, the windmill.
  */
-export function makeShade(renderer: THREE.WebGLRenderer, scene: THREE.Scene, sun: THREE.DirectionalLight, still: THREE.Object3D) {
+export function makeShade(renderer: THREE.WebGLRenderer, scene: THREE.Scene, sun: THREE.DirectionalLight, wide: THREE.DirectionalLight, still: THREE.Object3D) {
   const sm = renderer.shadowMap as any, gl = renderer.getContext() as WebGL2RenderingContext, sh = sun.shadow, draw = sm.render, clear = renderer.clear;
   const Z = sun.position.clone().sub(sun.target.position), far = Z.length(), X = new THREE.Vector3(0, 1, 0).cross(Z.normalize()).normalize(), Y = Z.clone().cross(X), p = new THREE.Vector3();
-  Object.assign(sh.camera, { left: -HALF, right: HALF, top: HALF, bottom: -HALF });
+  Object.assign(wide.shadow.camera, { left: -78, right: 78, top: 42, bottom: -42, near: 1, far: 260 }); wide.target.position.set(0, 0, -11); wide.position.copy(wide.target.position).addScaledVector(Z, 130);
   const fbo = (t: THREE.WebGLRenderTarget) => (renderer.properties.get(t) as any).__webglFramebuffer as WebGLFramebuffer;
-  let kept: THREE.WebGLRenderTarget | null = null, live: THREE.WebGLRenderTarget | null = null, stale = true, u = NaN, v = NaN, redrawn = 0, level = -1;
+  let kept: THREE.WebGLRenderTarget | null = null, live: THREE.WebGLRenderTarget | null = null, stale = true, old = true, drawnAt = -1e9, u = NaN, v = NaN, redrawn = 0, level = -1, k = 0;
   sm.render = (lights: THREE.Light[], root: THREE.Scene, cam: THREE.Camera) => {
-    if (!sm.enabled || lights.length !== 1 || lights[0] !== sun) { draw.call(sm, lights, root, cam); return; }
-    if (stale) { stale = false; redrawn++; (sh as any).map = kept; draw.call(sm, lights, still, cam); kept = sh.map as any; }
+    if (!sm.enabled || !lights.includes(sun)) { draw.call(sm, lights, root, cam); return; }
+    if (old && performance.now() - drawnAt > REST) { old = false; drawnAt = performance.now(); draw.call(sm, [wide], still, cam); }
+    if (stale) { stale = false; redrawn++; (sh as any).map = kept; draw.call(sm, [sun], still, cam); kept = sh.map as any; }
     (sh as any).map = live; still.visible = false;
     renderer.clear = (...a) => { const to = sh.map as any; if (renderer.getRenderTarget() !== to) { clear.apply(renderer, a); return; } gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fbo(kept!)); gl.blitFramebuffer(0, 0, to.width, to.height, 0, 0, to.width, to.height, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fbo(to)); };
-    try { draw.call(sm, lights, root, cam); } finally { renderer.clear = clear; still.visible = true; live = sh.map as any; }
+    try { draw.call(sm, [sun], root, cam); } finally { renderer.clear = clear; still.visible = true; live = sh.map as any; }
   };
-  renderer.domElement.addEventListener('webglcontextrestored', () => { stale = true; });
+  const again = () => { stale = old = true; drawnAt = -1e9; };
+  renderer.domElement.addEventListener('webglcontextrestored', again);
   return {
     get redrawn() { return redrawn; },
     /** something in `still` left it or came back */
-    redraw() { stale = true; },
+    redraw() { stale = old = true; },
     /** the box follows whoever we watch */
-    follow(x: number, z: number) {
-      p.set(x, 0, z); const a = p.dot(X), b = p.dot(Y); if (Math.abs(a - u) < CELL * 0.6 && Math.abs(b - v) < CELL * 0.6) return;
-      u = Math.round(a / CELL) * CELL; v = Math.round(b / CELL) * CELL; stale = true; sun.target.position.set(0, 0, 0).addScaledVector(X, u).addScaledVector(Y, v).addScaledVector(Z, p.dot(Z)); sun.position.copy(sun.target.position).addScaledVector(Z, far);
+    follow(x: number, z: number, near = false) {
+      const n = near ? 0.5 : 1; if (n !== k) { k = n; u = NaN; Object.assign(sh.camera, { left: -HX * k, right: HX * k, top: HY * k, bottom: -HY * k, near: 1, far: far * 2 }); sh.camera.updateProjectionMatrix(); }
+      p.set(x, 0, z); const a = p.dot(X), b = p.dot(Y), cx = CX * k, cy = CY * k; if (Math.abs(a - u) < cx * 0.6 && Math.abs(b - v) < cy * 0.6) return;
+      u = Math.round(a / cx) * cx; v = Math.round(b / cy) * cy; stale = true; sun.target.position.set(0, 0, 0).addScaledVector(X, u).addScaledVector(Y, v).addScaledVector(Z, p.dot(Z)); sun.position.copy(sun.target.position).addScaledVector(Z, far);
     },
     /** 0 none, 1 light, 2 soft */
     set(n: number) {
-      if (n === level) return; level = n; sun.castShadow = n > 0; sm.type = n === 2 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; stale = true;
+      if (n === level) return; level = n; sun.castShadow = wide.castShadow = n > 0; sm.type = n === 2 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; again();
       scene.traverse((o) => { const m = (o as THREE.Mesh).material; for (const k of Array.isArray(m) ? m : m ? [m] : []) k.needsUpdate = true; });
     },
   };

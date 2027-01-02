@@ -45,12 +45,12 @@ import(/* @vite-ignore */ new URL('../wae/wae-fullscreen.js', location.href).hre
 
 function start() {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: prefs.aa });
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = true; renderer.toneMapping = THREE.CustomToneMapping; // the colour grading, low/light.ts
   const V = buildVillage({ light: touch }), cam = new THREE.PerspectiveCamera(40, 1, 0.2, 600), me = makePerson(look);
   V.scene.add(me.root, cam);
   /** the height feet stand on, holes you have dug included */
   const floor = (x: number, z: number) => level(x, z) - V.turf.depth(x, z);
-  const beat = makeBeat(), shade = makeShade(renderer, V.scene, V.sun, V.still);
+  const beat = makeBeat(), shade = makeShade(renderer, V.scene, V.sun, V.wide, V.still);
   const title = makeTitle(); cam.add(title.mesh);
 
   // ---------- who and where ----------
@@ -310,7 +310,7 @@ function start() {
     if (title.mesh.visible) { title.mesh.rotation.set(calm.matches ? 0 : Math.sin(t * 0.8) * 0.02, calm.matches ? 0 : Math.sin(t * 0.55) * 0.07, 0); }
     if (net) { cam.updateMatrixWorld(); people.update(net, t, dt, cam, P); net.mixAudio(P.x, P.z); if (t > rollT) { rollT = t + 0.5; roll(); } }
     for (const c of crew) people.pin(c.tag, mode === 'play' && prefs.tags && (cam.position.x - c.x) * Math.sin(c.ry) + (cam.position.z - c.z) * Math.cos(c.ry) > 0 ? people.spot(cam, c.x, c.y + 1.82, c.z, 24) : null); guide.update(t, dt, mode === 'play', view.yaw);
-    shade.follow(P.x, P.z); if (+V.woods.changed | +V.turf.changed | +V.farm.changed) shade.redraw(); renderer.render(V.scene, cam);
+    shade.follow(P.x, P.z, mode === 'lobby'); if (+V.woods.changed | +V.turf.changed | +V.farm.changed) shade.redraw(); renderer.render(V.scene, cam);
     if (mode === 'play') { map(P, view.yaw, people.all.values(), guide.spot); people.bubbles(cam, (u) => { const o = u === S.store?.me.uid ? (eye === 2 ? null : P) : people.all.get(u); return o ? { x: o.x, y: o.y + (o === P ? 1.95 : 1.78), z: o.z } : null; }); }
     if (mode === 'play' && !tag.hidden) {
       tag.style.visibility = eye === 2 || !prefs.tags ? 'hidden' : ''; tag.classList.toggle('loud', (net?.level ?? 0) > 0.12);

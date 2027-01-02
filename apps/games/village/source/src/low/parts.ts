@@ -1,6 +1,7 @@
 // Pieces shared by houses and the village's places.
 import * as THREE from 'three';
 import { Lump } from './kit';
+import { glowing } from './light';
 
 export const WOOD = '#8a5f3b', DARK = '#6b472b', STONE = '#b9b3a8', ROCK = '#a39b8f';
 export function roof(L: Lump, span: number, len: number, rise: number, color: string, r: () => number) {
@@ -18,9 +19,10 @@ export function roof(L: Lump, span: number, len: number, rise: number, color: st
   });
   L.cyl(0.17, 0.17, len + 0.12, 6, new THREE.Color(color).multiplyScalar(0.72), { at: [0, 0.2, -len / 2 - 0.06], rot: [Math.PI / 2, 0, 0] });
 }
+let panes = 0; const LIT = glowing('#ffc06e', 1.9); // somebody is home behind two windows out of three
 export function windowAt(L: Lump, x: number, y: number, z: number, ry: number, shutter: string, box: boolean) {
   L.at({ at: [x, y, z], rot: [0, ry, 0] }, () => {
-    L.box(0.86, 0.96, 0.14, '#fbf7ee').box(0.68, 0.78, 0.1, '#8fd0ee', { at: [0, 0, 0.06], tint: 0.1 }).box(0.07, 0.78, 0.08, '#fbf7ee', { at: [0, 0, 0.1] }).box(0.68, 0.07, 0.06, '#fbf7ee', { at: [0, 0, 0.1] });
+    L.box(0.86, 0.96, 0.14, '#fbf7ee').box(0.68, 0.78, 0.1, panes++ % 3 ? LIT : '#8fd0ee', { at: [0, 0, 0.06], tint: 0.1 }).box(0.07, 0.78, 0.08, '#fbf7ee', { at: [0, 0, 0.1] }).box(0.68, 0.07, 0.06, '#fbf7ee', { at: [0, 0, 0.1] });
     for (const s of [-1, 1]) L.box(0.32, 0.94, 0.1, shutter, { at: [s * 0.61, 0, 0.03] });
     if (!box) return;
     L.box(0.98, 0.22, 0.3, WOOD, { at: [0, -0.62, 0.16] });

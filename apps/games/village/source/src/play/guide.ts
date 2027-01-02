@@ -44,7 +44,7 @@ export function makeGuide(V: Village, me: { x: number; z: number }, own: Bag, np
   };
   const quit = () => { i = STEPS.length; n = 0; save(); state = 'off'; box.hidden = true; spot = null; arrow.visible = false; };
   box.addEventListener('click', (e) => { if ((e.target as Element).closest('button')) quit(); });
-  const L = new Lump(91); L.cyl(0.46, 0, 0.62, 4, '#ffcf3a', { at: [0, 0, 0], tint: 0.06 }).cyl(0.2, 0.2, 0.5, 4, '#ffcf3a', { at: [0, 0.62, 0], tint: 0.06 }); const arrow = L.mesh(); arrow.castShadow = false; arrow.visible = false; V.scene.add(arrow);
+  const L = new Lump(91); L.cyl(0.46, 0, 0.62, 4, '#ffcf3a', { at: [0, 0, 0], tint: 0.06 }).cyl(0.2, 0.2, 0.5, 4, '#ffcf3a', { at: [0, 0.62, 0], tint: 0.06 }); const arrow = new THREE.Mesh(L.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })); arrow.castShadow = false; arrow.visible = false; V.scene.add(arrow);
   const paint = (s: Step) => {
     const c = count(s), d = spot ? Math.hypot(spot.x - me.x, spot.z - me.z) : 0, turn = spot ? Math.atan2(spot.x - me.x, -(spot.z - me.z)) + yaw : 0, now = `${c} ${Math.round(d)} ${turn.toFixed(1)}`; if (now === seen) return; seen = now;
     const bar = box.querySelector<HTMLElement>('.g-b')!; bar.hidden = !s.need || s.need === 1; if (!bar.hidden) { bar.style.setProperty('--p', String(c / s.need!)); bar.dataset.n = `${c}/${s.need}`; }
