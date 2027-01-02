@@ -3,7 +3,7 @@
 // 새 게임은 WORDS 에 사람들이 부를 만한 말을 넣는다(화면에는 안 나옴, 테스트 tests/unit/chill-search.test.mjs 가 빠진 게임을 잡음).
 export const WORDS = {
   race: '얼굴 레이스,카트라이더,카트,마리오카트,자동차 경주,레이싱,운전,달리기 게임,부스터,고개 운전,face race,kart,car racing,driving',
-  rope: '한 줄 탈출,줄 탈출,점프맵,로프,밧줄,협동,같이 점프,픽셀파크,파쿠르,rope escape,jump map,pico park,chained together,parkour,co-op',
+  rope: '한 줄 탈출,줄 탈출,점프맵,로프,밧줄,협동,같이 점프,스테이지,단계,사막,공원,도서관,학교,감옥,stage,픽셀파크,파쿠르,rope escape,jump map,pico park,chained together,parkour,co-op',
   dub: '더빙 게임,성우,목소리 연기,녹음,만화 더빙,애니,대사,dubbing,voice acting,voice over',
   iron: '철인 3종,철인삼종,트라이애슬론,허들,수영,자전거,장애물 달리기,올림픽,점프,triathlon,running,hurdles,olympics',
   snake: '지렁이 게임,지렁이 키우기,지렁이,뱀,뱀 게임,스네이크,슬리더,snake battle,snake,slither io,worms',
