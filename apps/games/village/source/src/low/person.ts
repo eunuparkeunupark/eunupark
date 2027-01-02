@@ -6,7 +6,7 @@ import { FACE0, cleanFace, openFace } from '../../../../../world/js/low/facelook
 import { HAIR } from '../../../../../world/js/low/hair.js';
 import { K, handAt, shapes } from '../../../../../world/js/low/folk.js';
 import { Lump as WLump } from '../../../../../world/js/low/kit.js';
-import { apron } from '../../../../../world/js/low/uniform.js';
+import { patch, shade } from '../../../../../world/js/low/wear.js';
 import { FLAT, Lump } from './kit';
 import { toolMesh } from './tools';
 import { play, rest, toolIn, type Rig } from '../play/moves';
@@ -54,6 +54,11 @@ export interface Person {
   dispose(): void;
 }
 
+/** the smith's apron: a bib, a skirt and the string round the waist */
+function apron(color: string) {
+  const L = new WLump(4), d = shade(color, 0.86), o = 0.056; patch(L, -1.15, 1.15, 0.13, 0.44, o + 0.01, color, { cols: 6, rows: 2, base: 0 }); patch(L, 0, Math.PI * 2, 0.425, 0.465, o + 0.016, d, { cols: 16, base: 0 }); patch(L, -0.5, 0.5, 0.27, 0.36, o + 0.018, d, { cols: 2 });
+  patch(L, -0.72, 0.72, 0.46, 0.665, o - 0.006, color, { cols: 4, base: 0 }); for (const s of [-1, 1]) patch(L, s * 0.62 - 0.09, s * 0.62 + 0.09, 0.66, 0.83, o - 0.008, d, { rows: 2, base: 0 }); return L.geometry(K);
+}
 /** the head is a little smaller than EP World's; its chin stays where it sat on the body */
 const HEAD_K = 0.92, HEAD_AT = 1.172 - 0.42 * (1 - HEAD_K);
 export function makePerson(look: Look, more: { bd?: number; hc?: string; apron?: string } = {}): Person {
@@ -76,7 +81,7 @@ export function makePerson(look: Look, more: { bd?: number; hc?: string; apron?:
     const g = shapes(worn(l, more)) as any; put(skull, g.head); put(gaze, g.eyes); put(hair, g.hair); put(trunk, g.body[0]); mouth.position.fromArray(g.mouth); wide = g.mouthW;
     for (const i of [0, 1]) { put(lids[i], g.lid[i]); lids[i].position.y = g.lidY; lids[i].visible = false; put(brows[i], g.brow[i]); put(limbs[i][0], g.arm[i][0]); put(limbs[i][1], g.arm[i][1]); put(hands[i], g.hand[i]); put(shoes[i], g.foot); }
   };
-  set(look); if (more.apron) apron({ extra: (_p: string, _k: string, draw: (l: any) => void) => { const l = new WLump(4); draw(l); part(body).geometry = l.geometry(K); } }, more.apron);
+  set(look); if (more.apron) part(body).geometry = apron(more.apron);
   let acting = false, phase = 0, swing = 0, said = 0;
   return {
     root, head, set, feetY: 0,
