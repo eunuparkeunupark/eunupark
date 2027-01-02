@@ -11,8 +11,7 @@ import * as THREE from 'three';
 import * as CUT from './cut.js';
 import { flattenSteps } from './aquarium.js';
 import { lotMid, FRONT_X } from './lots.js';
-import { tex, M, box, cyl, plane, frame, rng, glowTex, roomSeen } from './bkit.js';
-import { makeAvatar } from './avatar.js';
+import { tex, M, box, cyl, plane, frame, rng, glowTex, roomSeen, meltKids, farOff } from './bkit.js';
 import { NOW } from './daytime.js';
 import { DOLL_KEYS, TOY_KEYS, TOY_ODDS, TOYS, DOLLS, dollMesh, toyMesh } from './prizes.js';
 import { createArcadeGames } from './arcadegames.js';
@@ -48,17 +47,8 @@ const signPlane = (p, t, w, h, x, y, z, o = {}) => { const m = plane(p, w, h, ne
 // ── 텍스처 ──
 const carpetTex = () => tex(1024, 1024, CUT.cut((x, w, h) => {
   const r = rng(11); CUT.shards(x, w, h, ['#1d1442', '#241a50', '#191038'], 9, 11, 0.03);
-  const C = ['#ff2fd6', '#00e5ff', '#ffe600', '#39ff14', '#ff7a1a'];
-  x.lineWidth = 7; x.lineCap = 'round';
-  for (let i = 0; i < 70; i++) {
-    const c = C[i % 5], cx = r() * w, cy = r() * h, s = 18 + r() * 26, k = Math.floor(r() * 5); x.strokeStyle = c; x.fillStyle = c; x.save(); x.translate(cx, cy); x.rotate(r() * TAU);
-    if (k === 0) { x.beginPath(); x.moveTo(-s, s); x.lineTo(0, -s); x.lineTo(s, s); x.closePath(); x.stroke(); }
-    else if (k === 1) { x.beginPath(); x.arc(0, 0, s * 0.8, 0, TAU); x.stroke(); }
-    else if (k === 2) { x.beginPath(); for (let j = 0; j < 5; j++) x.lineTo(-s * 1.4 + j * s * 0.7, (j % 2 ? -1 : 1) * s * 0.5); x.stroke(); }
-    else if (k === 3) { x.beginPath(); for (let j = 0; j <= 10; j++) { const a = j * Math.PI / 5 - HP, rr = j % 2 ? s * 0.4 : s; x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } x.fill(); }
-    else { x.fillRect(-s * 0.15, -s, s * 0.3, s * 2); x.fillRect(-s, -s * 0.15, s * 2, s * 0.3); }
-    x.restore();
-  }
+  const C = ['#ff2fd6', '#00e5ff', '#ffe600', '#39ff14', '#ff7a1a']; // 드문드문 놓인 네온 조각(세모·마름모)
+  for (let i = 0; i < 15; i++) { const s = 34 + r() * 30, k = i % 2 ? 3 : 4; x.save(); x.translate((i % 4 + 0.2 + r() * 0.6) * w / 4, (Math.floor(i / 4) + 0.2 + r() * 0.6) * h / 4); x.rotate(r() * TAU); x.fillStyle = C[i % 5]; x.beginPath(); for (let j = 0; j < k; j++) { const a = j / k * TAU, q = k === 4 && j % 2 ? s * 0.5 : s; x.lineTo(Math.cos(a) * q, Math.sin(a) * q); } x.closePath(); x.fill(); x.restore(); }
 }), [5, 5]);
 const wallTex = (c0, rep) => tex(256, 256, CUT.paint(CUT.shards, [c0], 6, 5, 0.04), rep);
 
@@ -287,7 +277,7 @@ function* exterior(g, dyn) {
   for (const s of [-1, 1]) { box(g, 0.16, 3.2, 0.3, chrome(), s * (DOOR + 0.06), 1.6, 0.02); yield; } yield; box(g, 2 * DOOR + 0.3, 0.16, 0.3, chrome(), 0, 3.2, 0.02);
   signPlane(dyn, 'OPEN  24H', 2.4, 0.42, 0, 3.6, 0.2, { glow: '#39ff14', fg: '#eaffea', w: 512, h: 96, font: '900 60px Impact, sans-serif' });
   const leaves = [];
-  for (const s of [-1, 1]) { const lf = new THREE.Group(); lf.position.set(s * DOOR / 2, 0, -0.2); dyn.add(lf); leaves.push({ g: lf, s }); box(lf, DOOR, 3.0, 0.06, glassM(), 0, 1.5, 0).renderOrder = 4; for (const y of [0.05, 2.95]) box(lf, DOOR, 0.1, 0.08, blackM(), 0, y, 0); for (const x of [-DOOR / 2 + 0.05, DOOR / 2 - 0.05]) box(lf, 0.1, 3.0, 0.08, blackM(), x, 1.5, 0); box(lf, 0.04, 0.9, 0.06, chrome(), -s * (DOOR / 2 - 0.18), 1.2, 0.07); yield; } yield;
+  for (const s of [-1, 1]) { const lf = new THREE.Group(); lf.position.set(s * DOOR / 2, 0, -0.2); dyn.add(lf); leaves.push({ g: lf, s }); box(lf, DOOR, 3.0, 0.06, glassM(), 0, 1.5, 0).renderOrder = 4; for (const y of [0.05, 2.95]) box(lf, DOOR, 0.1, 0.08, blackM(), 0, y, 0); for (const x of [-DOOR / 2 + 0.05, DOOR / 2 - 0.05]) box(lf, 0.1, 3.0, 0.08, blackM(), x, 1.5, 0); box(lf, 0.04, 0.9, 0.06, chrome(), -s * (DOOR / 2 - 0.18), 1.2, 0.07); meltKids(lf); yield; } yield;
   for (const s of [-1, 1]) { const cx = s * (WX0 + WX1) / 2; plane(g, WX1 - WX0, WY1 - WY0, glassM(), cx, (WY0 + WY1) / 2, -0.05).renderOrder = 4; for (const y of [WY0, WY1]) box(g, WX1 - WX0 + 0.1, 0.12, 0.16, chrome(), cx, y, 0.06); for (const k of [-1, 0, 1]) box(g, 0.08, WY1 - WY0, 0.14, chrome(), cx + k * (WX1 - WX0) / 3, (WY0 + WY1) / 2, 0.06); yield; } yield;
   // 바닥 앞 깔판(보라·흰 줄)
   const mt = plane(g, 4.2, 1.2, M('#3d2a6e', { rough: 0.9 }), 0, 0.015, 0.75); mt.rotation.x = -HP;
@@ -344,7 +334,7 @@ function* interior(g, L, M2) {
     // 코인 교환기
     const cm = { x: 3.0, z: -1.2, ry: Math.PI }; const cg = grp(g, cm); box(cg, 0.6, 1.7, 0.45, M('#ffcf33', { rough: 0.35, metal: 0.3 }), 0, 0.85, 0); yield; signPlane(cg, 'TOKEN', 0.5, 0.16, 0, 1.5, 0.23, { glow: '#ff7a1a', w: 256, h: 64, font: '900 50px Impact, sans-serif' }); box(cg, 0.3, 0.2, 0.03, blackM(), 0, 1.05, 0.23); box(cg, 0.2, 0.1, 0.06, chrome(), 0, 0.6, 0.24); rects.push(footRect(cm, 0.32, 0.25));
   }
-  return { rects, seats, mach, booth, staffL: { lx: PC.x, lz: PC.z - 0.95 }, counterL: PC };
+  return { rects, seats, mach, booth, counterL: PC };
 }
 
 export function* buildArcade(statics, scene) {
@@ -361,30 +351,23 @@ export function* buildArcade(statics, scene) {
   const inner = new THREE.Group(), live = new THREE.Group(); room.add(inner); room.add(live);
   const inn = yield* interior(inner, live);
   const flat = yield* flattenSteps(inner); room.remove(inner); room.add(flat);
-  const staff = makeAvatar({ seed: 'ar-staff', look: { hs: 3, hc: 1, top: 3, tc: 7, bot: 1, bc: 2, bd: 0, ow: 0, ew: 0 } }); yield;
-  { const w = Fm.toW(inn.staffL.lx, inn.staffL.lz); staff.g.position.set(w.x, 0, w.z); staff.g.rotation.y = Fm.ryW(0); scene.add(staff.g); }
   const mach = [...outside, ...inn.mach].map((o, i) => { o.i = i; const f = toB(o.m, 0, o.k === 'dance' ? 2.4 : o.k === 'race' ? 1.6 : o.k === 'booth' ? 0 : 0.9), c = toB(o.m, 0, 0); o.face = Fm.toW(f.x, f.z); o.c = { ...Fm.toW(c.x, c.z), y: o.k === 'gacha' ? (o.y0 || 0) + 0.25 : o.k === 'hockey' ? 0.8 : 1.15 }; o.ryW = Fm.ryW(o.m.ry); o.out = i < outside.length; return o; }); yield;
-  const out = { seats: inn.seats, colliders: [], rects: [...Fm.wallRects(), ...inn.rects, ...orects, Fm.rectW(-W, -DOOR - 0.15, 0.2, 0.3), Fm.rectW(DOOR + 0.15, W, 0.2, 0.3)].filter(Boolean), labels: [{ n: '오락실', ...Fm.toW(0, -D / 2) }], rooms: [room], Fm, mach, staff, booth: inn.booth };
+  const out = { seats: inn.seats, colliders: [], rects: [...Fm.wallRects(), ...inn.rects, ...orects, Fm.rectW(-W, -DOOR - 0.15, 0.2, 0.3), Fm.rectW(DOOR + 0.15, W, 0.2, 0.3)].filter(Boolean), labels: [{ n: '오락실', ...Fm.toW(0, -D / 2) }], rooms: [room], Fm, mach, booth: inn.booth };
   out.clampWalk = (P) => { const L = Fm.toL(P.x, P.z); if (L.lz > 0.3 && L.lz < 1.6 && Math.abs(L.lx) < W) return false; return Fm.clampWalk(P); };
   out.inside = Fm.inside; out.camBox = (x, z) => { const b = Fm.camBox(x, z); if (!b) return null; const bt = inn.booth.inner; if (x > bt.x0 && x < bt.x1 && z > bt.z0 && z < bt.z1) return { ...b, ...bt, ceil: 2.3 }; return b; }; yield;
   out.ground = (x, z) => { for (const m of mach) if (m.plat && x > m.plat.x0 && x < m.plat.x1 && z > m.plat.z0 && z < m.plat.z1) return 0.15; return 0; };
   out.near = (x, z) => Math.hypot(x - (AR.x - D / 2), z - AR.Z0) < 26;
   let vis = true, open = 0;
-  out.showNear = (cx, cz) => { vis = roomSeen(Fm.box, cx, cz, Math.hypot(cx - (AR.x - D / 2), cz - AR.Z0) < 85, 40); room.visible = vis; staff.g.visible = vis; };
+  out.showNear = (cx, cz) => { vis = roomSeen(Fm.box, cx, cz, Math.hypot(cx - (AR.x - D / 2), cz - AR.Z0) < 85, 40); room.visible = vis; farOff(dyn, cx, cz); };
   out.vis = () => vis;
-  out.staffHead = (o) => staff.head.getWorldPosition(o); out.staffShown = () => vis; yield;
-  out.say = null; let greetAt = 0, waveT = 0;
+  yield;
   out.update = (t, dt, P) => {
     const L = P ? Fm.toL(P.x, P.z) : { lx: 99, lz: 99 }, want = Math.abs(L.lx) < 2.4 && Math.abs(L.lz) < 2.4 ? 1 : 0;
     open += (want - open) * Math.min(1, dt * 4); for (const lf of ex.leaves) lf.g.position.x = lf.s * (DOOR / 2 + open * (DOOR - 0.1));
     ex.halo.material.opacity = 0.35 + 0.5 * NOW.night;
     const ph = Math.floor(performance.now() / 220) % 2; if (ph !== ex.ph) { ex.ph = ph; ex.bulbs.forEach((b, i) => { b.visible = (i + ph) % 2 === 0; }); }
     if (!vis || !P) return;
-    const w = staff.g.position, ins = Fm.inside(P.x, P.z), a = ins ? Math.atan2(P.x - w.x, P.z - w.z) : Fm.ryW(0);
-    let d = a - staff.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); staff.g.rotation.y += d * Math.min(1, dt * 3);
     const tt = performance.now() / 1000;
-    if (ins && Math.hypot(P.x - w.x, P.z - w.z) < 5.5 && tt > greetAt) { greetAt = tt + 30; waveT = 2.5; out.say?.('ar-staff', '어서 와요! 기계 앞에서 클릭하면 바로 할 수 있어요'); }
-    waveT = Math.max(0, waveT - dt); staff.update(dt, { moving: false, pose: waveT > 0 ? 'emo:hello' : null });
     // 에어하키: 퍽이 혼자 튕기고 두 채가 따라감
     for (const m of mach) if (m.k === 'hockey') { const q = tt * 0.9 + m.i; const px = Math.sin(q * 2.3) * 0.5, pz = Math.sin(q * 1.1) * 0.95; m.puck.position.set(px, 0.775, pz); m.mal[0].position.set(px * 0.7, 0.785, -0.85 + Math.max(0, -pz) * 0.2); m.mal[1].position.set(px * 0.7, 0.785, 0.85 - Math.max(0, pz) * 0.2); }
   };

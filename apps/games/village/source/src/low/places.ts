@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { Lump } from './kit';
 import { faceSquare, ground, type HouseDef, type PlaceId, type Walls } from './land';
-import { pickaxe } from './mine';
+import { toolMesh } from './tools';
 import { DARK, STONE, WOOD, roof, windowAt } from './parts';
 import { sign } from './signs';
 
@@ -37,7 +37,7 @@ const DRAW: Record<PlaceId, (c: Ctx) => void> = {
     const n = 11, w = (h.w + 0.5) / n; L.at({ at: [0, Y + 2.32, f + 0.02], rot: [0.5, 0, 0] }, () => { for (let i = 0; i < n; i++) { const x = -(h.w + 0.5) / 2 + (i + 0.5) * w, col = i % 2 ? '#fff8ec' : '#c8342a'; L.box(w, 0.08, 1.5, col, { at: [x, 0, 0.75], tint: 0.02 }).cyl(0.001, w * 0.56, 0.3, 4, col, { at: [x, -0.02, 1.46], rot: [Math.PI - 0.5, Math.PI / 4, 0], tint: 0.02 }); } });
     c.board('shop', 2.9, 0, top + 0.72, f + 0.24); L.box(3.1, 1.12, 0.16, DARK, { at: [0, top + 0.72, f + 0.13] });
     lampOn(L, -2.85, Y + 2.5, f); lampOn(L, 2.85, Y + 2.5, f);
-    const big = pickaxe(1); big.scale.setScalar(3.1); c.put(big, 0, top + 1.2, 0.5, 0, Math.PI / 2, 0);
+    const big = toolMesh(11); big.scale.setScalar(3.1); c.put(big, 0, top + 1.2, 0.5, 0, Math.PI / 2, 0);
     for (const [x, col] of [[0.1, '#e5484d'], [1.15, '#f0a33c'], [2.2, '#8cc152']] as const) { L.box(0.92, 0.5, 0.72, '#b98a57', { at: [x, 0.25, f + 1.1], rot: [0.18, 0, 0], tint: 0.08 }); for (let i = 0; i < 7; i++) L.ico(0.14, 0, col, { at: [x - 0.3 + (i % 4) * 0.2, 0.56 - Math.floor(i / 4) * 0.02, f + 0.95 + Math.floor(i / 4) * 0.24], tint: 0.1 }); }
     c.solid(1.15, f + 1.1, 3.1, 0.8, 0.7); barrel(L, 3.35, f + 0.3); c.solid(3.35, f + 0.3, 0.6, 0.6, 1);
   },

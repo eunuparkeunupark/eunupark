@@ -84,8 +84,29 @@ const starGeo = (n, inner, drop) => {
   return g;
 };
 const shadeC = new THREE.Color();
+const bM = new THREE.Matrix4(), bP = new THREE.Vector3(), bQ = new THREE.Quaternion(), bE = new THREE.Euler(), bS = new THREE.Vector3(), bC = new THREE.Color(), bV = new Float64Array(9), BALLS = {};
+function ball(d) { // 단위 공: 자리와 '같은 꼭짓점' 번호
+  if (BALLS[d]) return BALLS[d];
+  const a = new THREE.IcosahedronGeometry(1, d).attributes.position, seen = new Map(), id = new Uint16Array(a.count), f = (x) => x.toFixed(3);
+  for (let i = 0; i < a.count; i++) { const k = f(a.getX(i)) + f(a.getY(i)) + f(a.getZ(i)); if (!seen.has(k)) seen.set(k, seen.size); id[i] = seen.get(k); }
+  return (BALLS[d] = { p: a.array, id, n: seen.size });
+}
 export class Patch extends Lump {
   get n() { return this.col.length; }
+  /** Lump.blob 과 같은 모양을 빠르게: 나무 잎이 천 덩이가 넘어 공원 짓는 시간의 3분의 1 이었다(꼭짓점 묶음을 한 번만 셈, 복사 없음) */
+  blob(r, detail, rough, color, { at = [0, 0, 0], rot = [0, 0, 0], s = [1, 1, 1], tint = 0.05 } = {}) {
+    const B = ball(detail), k = new Float64Array(B.n); for (let i = 0; i < B.n; i++) k[i] = r * (1 + (this.r() * 2 - 1) * rough);
+    const e = bM.compose(bP.set(...at), bQ.setFromEuler(bE.set(...rot)), bS.set(...s)).elements, { p, id } = B, { pos, nor, col } = this, v = bV;
+    bC.set(color); const { r: R, g: G, b: H } = bC;
+    for (let i = 0; i < id.length; i += 3) {
+      const c = 1 + (this.r() * 2 - 1) * tint;
+      for (let j = 0; j < 3; j++) { const q = (i + j) * 3, m = k[id[i + j]], x = p[q] * m, y = p[q + 1] * m, z = p[q + 2] * m; for (let a = 0; a < 3; a++) v[j * 3 + a] = e[a] * x + e[4 + a] * y + e[8 + a] * z + e[12 + a]; }
+      const ax = v[3] - v[0], ay = v[4] - v[1], az = v[5] - v[2], bx = v[6] - v[0], by = v[7] - v[1], bz = v[8] - v[2];
+      const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx, l = Math.hypot(nx, ny, nz); if (l < 1e-7) continue;
+      for (let j = 0; j < 9; j += 3) { pos.push(v[j], v[j + 1], v[j + 2]); nor.push(nx / l, ny / l, nz / l); col.push(R * c, G * c, H * c); }
+    }
+    return this;
+  }
   /** from 부터 더한 것을 아래는 어둡게 위는 밝게 */
   grade(from, y0, y1, lo = 0.84, hi = 1.05) { for (let i = from; i < this.col.length; i += 9) { const y = (this.pos[i + 1] + this.pos[i + 4] + this.pos[i + 7]) / 3, k = lo + (hi - lo) * Math.max(0, Math.min(1, (y - y0) / (y1 - y0))); for (let j = 0; j < 9; j++) this.col[i + j] *= k; } return this; }
   /** 잎 덩이: 울퉁불퉁하고 뾰족한 공 */

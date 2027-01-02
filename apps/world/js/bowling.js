@@ -12,7 +12,7 @@ import * as CUT from './cut.js';
 import { PARK } from './map.js';
 import { flattenSteps } from './aquarium.js';
 import { lotMid } from './lots.js';
-import { tex, M, box, cyl, plane, textTex, frame, rng, rbox, roomSeen } from './bkit.js';
+import { tex, M, box, cyl, plane, textTex, frame, rng, rbox, roomSeen, meltKids, farOff } from './bkit.js';
 import { NOW } from './daytime.js';
 
 const W = 14, D = 46, H = 7.5, DOOR = 1.3, LI = 0.03, WX0 = 3.8, WX1 = 11.4, WY0 = 0.72, WY1 = 3.38; // WX·WY: 앞 큰 창 구멍 // LI: 겉벽을 구획 경계 안쪽으로(옆 건물과 같은 평면 겹침 방지)
@@ -108,7 +108,7 @@ function* exterior(g, dyn) {
   box(g, 2 * DOOR + 0.32, 0.16, 0.3, chrome, 0, 3.1, 0.02);
   const leaves = [];
   for (const s of [-1, 1]) { const lf = new THREE.Group(); lf.position.set(s * DOOR / 2, 0, -0.2); dyn.add(lf); leaves.push({ g: lf, s });
-    box(lf, DOOR, 2.9, 0.06, glass, 0, 1.45, 0).renderOrder = 4; for (const y of [0.05, 2.85]) box(lf, DOOR, 0.1, 0.08, dark, 0, y, 0); for (const x of [-DOOR / 2 + 0.05, DOOR / 2 - 0.05]) box(lf, 0.1, 2.9, 0.08, dark, x, 1.45, 0); box(lf, 0.04, 0.9, 0.06, chrome, -s * (DOOR / 2 - 0.18), 1.2, 0.07); yield; } yield;
+    box(lf, DOOR, 2.9, 0.06, glass, 0, 1.45, 0).renderOrder = 4; for (const y of [0.05, 2.85]) box(lf, DOOR, 0.1, 0.08, dark, 0, y, 0); for (const x of [-DOOR / 2 + 0.05, DOOR / 2 - 0.05]) box(lf, 0.1, 2.9, 0.08, dark, x, 1.45, 0); box(lf, 0.04, 0.9, 0.06, chrome, -s * (DOOR / 2 - 0.18), 1.2, 0.07); meltKids(lf); yield; } yield;
   // 큰 창 둘: 투명 유리(안이 그대로 보임) + 크롬 멀리언
   for (const s of [-1, 1]) { const cx = s * 7.6; plane(g, WX1 - WX0, WY1 - WY0, glass, cx, (WY0 + WY1) / 2, -0.05).renderOrder = 4;
     for (const y of [0.72, 3.38]) box(g, 7.8, 0.14, 0.16, chrome, cx, y, 0.06); for (const x of [-3.85, -1.3, 1.3, 3.85]) box(g, 0.1, 2.72, 0.14, chrome, cx + x, 2.05, 0.06); yield; } yield;
@@ -129,10 +129,10 @@ function* interior(g) {
   const rects = [], seats = [], colliders = [], glows = [], lcol = [], lbox = [];
   const IW = W - 0.46, chromeM = M('#d9dde2', { rough: 0.15, metal: 0.9 }); // 실내 벽 면(구조 벽 안쪽 면보다 안)
   // 바닥: 라운지 전체가 원목 마루(어프로치는 밝은 메이플)
-  const oak = M('#ffffff', { map: plankTex(), rough: 0.35 }); oak.map.wrapS = oak.map.wrapT = THREE.RepeatWrapping; oak.map.repeat.set(4, 3);
+  const oak = M('#ffffff', { map: plankTex(), rough: 0.35 });
   const fl = plane(g, 2 * IW, -FOUL - 4.8, oak, 0, 0.02, (-0.41 + FOUL + 4.4) / 2); fl.rotation.x = -Math.PI / 2;
   const app = M('#ffffff', { map: appTex(), rough: 0.22 });
-  { const a = plane(g, 2 * IW, 4.4, app, 0, 0.024, FOUL + 2.2); a.rotation.x = -Math.PI / 2; app.map.wrapS = THREE.RepeatWrapping; app.map.repeat.set(6, 1); } yield;
+  { const a = plane(g, 2 * IW, 4.4, app, 0, 0.024, FOUL + 2.2); a.rotation.x = -Math.PI / 2; } yield;
   // 천장: 짙은 남색 + 블랙라이트(보라) 줄 + 핀 쪽 LED 줄
   const ce = plane(g, 2 * IW, D - 0.8, M('#0c0e22', { emissive: '#0a0c1c', ei: 0.6 }), 0, H - 1.2, -D / 2); ce.rotation.x = Math.PI / 2;
   const blk = M('#ffffff', { emissive: '#9fc4ff', ei: 1.5, tm: false });
@@ -287,7 +287,7 @@ export function* buildBowling(statics, scene) {
   const out = { seats: inn.seats, colliders: [...inn.colliders, ...ex.posts.map((p) => ({ ...Fm.toW(p.x, p.z), r: p.r }))], rects: [...Fm.wallRects(), ...inn.rects], labels: [{ n: '볼링장', ...Fm.toW(0, -D / 2) }], rooms: [room] };
   out.clampWalk = Fm.clampWalk; out.inside = Fm.inside; out.camBox = Fm.camBox; out.Fm = Fm; out.lanes = lanes; out.balls = balls; out.lcol = inn.lcol; out.lbox = inn.lbox; out.pads = pads; out.arrow = arrow;
   let vis = true;
-  out.showNear = (cx, cz) => { vis = roomSeen(Fm.box, cx, cz, Math.hypot(cx - BW.x, cz - (BW.Z0 - D / 2)) < 90, 40); room.visible = vis; for (const b of balls) b.mesh.visible = vis && b.mesh.visible; }; yield;
+  out.showNear = (cx, cz) => { farOff(dyn, cx, cz); vis = roomSeen(Fm.box, cx, cz, Math.hypot(cx - BW.x, cz - (BW.Z0 - D / 2)) < 90, 40); room.visible = vis; for (const b of balls) b.mesh.visible = vis && b.mesh.visible; }; yield;
   out.near = () => vis;
   let open = 0;
   out.update = (t, dt, P) => {

@@ -1,10 +1,12 @@
 // 새 건물(의회 내부·도서관·꽃집·볼링장)이 같이 쓰는 도구: 텍스처·상자·재질, 건물 local ↔ 세계 좌표, 걷기 제한·카메라 상자.
 // 건물 local: 앞면 z=0, 안쪽 -z, 앞에서 볼 때 오른쪽 +x. rot 0 = 앞면이 세계 +z(북쪽 줄), rot 1 = 앞면이 세계 -z(남쪽 줄), rot 2 = 앞면이 세계 +x(서쪽 줄), rot 3 = 앞면이 세계 -x(동쪽 줄).
 import * as THREE from 'three';
-import { mk, lazyTex, boxGeo, surface } from './gfx.js';
+import { mk, lazyTex, boxGeo, surface, toneTex } from './gfx.js';
+export { meltKids } from './gfx.js';
 import { Q } from './quality.js';
 
 export const tex = (w, h, draw, rep) => {
+  if (rep || draw.pat) { const t = toneTex(w, h, draw); if (t) return t; }
   const t = lazyTex(w, h, rep ? surface(draw) : draw); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); }
   return t;
@@ -32,8 +34,10 @@ export const glowTex = () => tex(64, 64, (x, w, h) => { const g = x.createRadial
 // 건물 안을 그릴지: 휴대폰은 건물 상자까지의 거리로 lim m 안일 때만(문·유리로 보이는 만큼), 카메라가 다른 건물 안이면 벽에 가려지니 끈다.
 // PC 는 각 건물이 정한 거리(base) 그대로
 const ROOMS = [];
+// 문·간판처럼 밖에 있는 움직이는 묶음: 보는 거리 밖이면 끈다(안개 너머인데 늘 그려지던 것)
+export const farOff = (o, cx, cz) => { o.visible = Math.hypot(o.position.x - cx, o.position.z - cz) < (Q.view || 300) + 20; };
 export function roomSeen(r, cx, cz, base, lim = 32) {
-  if (!Q.touch) return base;
+  void base; if (!Q.touch) lim *= 1.25; // PC 도 안은 가까울 때만(다른 건물 안에 있으면 안 그림)
   if (!ROOMS.includes(r)) ROOMS.push(r);
   for (const o of ROOMS) if (o !== r && cx > o.x0 + 0.6 && cx < o.x1 - 0.6 && cz > o.z0 + 0.6 && cz < o.z1 - 0.6) return false;
   return Math.hypot(Math.max(r.x0 - cx, 0, cx - r.x1), Math.max(r.z0 - cz, 0, cz - r.z1)) < lim;
@@ -72,14 +76,14 @@ export function frame({ x, Z0, rot = 0, W, D, doors = [], ceil = 4 }) {
   return F;
 }
 // 모서리 둥근 상자(쿠션·소파): 상자 정점을 안쪽 상자에 붙인 뒤 반지름 r 만큼 바깥으로
-export function rboxGeo(w, h, d, r = 0.05, seg = 3) {
-  r = Math.min(r, w / 2, h / 2, d / 2);
-  const g = new THREE.BoxGeometry(w, h, d, seg * 2, seg * 2, seg * 2), p = g.attributes.position, n = g.attributes.normal;
-  const hx = w / 2 - r, hy = h / 2 - r, hz = d / 2 - r, v = new THREE.Vector3(), c = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i); c.set(Math.max(-hx, Math.min(hx, v.x)), Math.max(-hy, Math.min(hy, v.y)), Math.max(-hz, Math.min(hz, v.z)));
-    v.sub(c); if (v.lengthSq() < 1e-12) continue; v.normalize(); n.setXYZ(i, v.x, v.y, v.z); v.multiplyScalar(r).add(c); p.setXYZ(i, v.x, v.y, v.z);
-  }
-  return g;
+// 모서리를 한 번 깎은 상자(면 26개): 둥근 상자 대신
+export function rboxGeo(w, h, d, r = 0.05) {
+  const c = Math.min(Math.max(r * 0.8, Math.min(w, h, d) * 0.16), Math.min(w, h, d) * 0.3), H = [w / 2, h / 2, d / 2], P = [], V = (s, k) => s.map((q, i) => q * (H[i] - (i === k ? 0 : c)));
+  const face = (pts) => { const [a, b, e] = pts, u = b.map((q, i) => q - a[i]), v = e.map((q, i) => q - a[i]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], out = n[0] * a[0] + n[1] * a[1] + n[2] * a[2] > 0; const q = out ? pts : [...pts].reverse(); for (let i = 2; i < q.length; i++) P.push(...q[0], ...q[i - 1], ...q[i]); };
+  for (let k = 0; k < 3; k++) { const a = (k + 1) % 3, b = (k + 2) % 3, S = (x, y, z) => { const s = [0, 0, 0]; s[k] = x; s[a] = y; s[b] = z; return s; };
+    for (const x of [-1, 1]) face([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([y, z]) => V(S(x, y, z), k)));
+    for (const y of [-1, 1]) for (const z of [-1, 1]) face([V(S(-1, y, z), a), V(S(1, y, z), a), V(S(1, y, z), b), V(S(-1, y, z), b)]); }
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) face([0, 1, 2].map((k) => V([x, y, z], k)));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); g.computeVertexNormals(); return g;
 }
 export const rbox = (p, w, h, d, r, m, x, y, z) => { const o = mk(rboxGeo(w, h, d, r), m); o.position.set(x, y, z); p.add(o); return o; };

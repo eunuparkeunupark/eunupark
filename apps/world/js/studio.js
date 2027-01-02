@@ -8,10 +8,9 @@
 import * as THREE from 'three';
 import * as CUT from './cut.js';
 import { PARK } from './map.js';
-import { mk, rng, lazyTex, surface, boxGeo } from './gfx.js';
+import { mk, rng, lazyTex, surface, toneTex, boxGeo } from './gfx.js';
 import { tmat } from './v/tex.js';
 import { flattenSteps } from './aquarium.js';
-import { makeAvatar } from './avatar.js';
 import { cafeInside, CAFE } from './cafe.js';
 import { lotMid } from './lots.js';
 import { roomSeen } from './bkit.js';
@@ -32,7 +31,7 @@ const toW = (b, lx, lz) => ({ x: b.x + SG * lx, z: Z0 + SG * lz });
 const toL = (b, x, z) => ({ lx: SG * (x - b.x), lz: SG * (z - Z0) });
 const rectW = (b, lx0, lx1, lz0, lz1) => { const a = toW(b, lx0, lz0), c = toW(b, lx1, lz1); return { x0: Math.min(a.x, c.x), x1: Math.max(a.x, c.x), z0: Math.min(a.z, c.z), z1: Math.max(a.z, c.z) }; };
 
-const tex = (w, h, draw, rep) => { const t = lazyTex(w, h, rep ? surface(draw) : draw); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); } return t; };
+const tex = (w, h, draw, rep) => { const q = (rep || draw.pat) && toneTex(w, h, draw); if (q) return q; const t = lazyTex(w, h, rep ? surface(draw) : draw); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); } return t; };
 const noise = (x, w, h, n, a, r) => { for (let i = 0; i < n; i++) { x.fillStyle = r() < 0.5 ? `rgba(0,0,0,${a * r()})` : `rgba(255,255,255,${a * r()})`; x.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); } };
 const plaster = (c, rep, seed = 1) => tex(256, 256, CUT.paint(CUT.shards, [c], 5, seed, 0.025), rep);
 const planks = (c, rep, seed = 3, vert = false) => tex(512, 512, CUT.paint(CUT.planks, c, 5, { across: !vert, seed, cuts: 2 }), rep);
@@ -303,7 +302,7 @@ export function* buildStudios(statics, scene) {
     const wood = M('#8a6a44', { rough: 0.7 }), dark = M('#3a2716', { rough: 0.7 }), easW = M('#b08155', { rough: 0.7 });
     let cafe = null;
     if (b.kind === 'cafe') {
-      cafe = yield* cafeInside(inner, { W, IW: W - 0.42, bx, cyl, M, tex, toW: (lx, lz) => toW(b, lx, lz), RY, mkAvatar: makeAvatar });
+      cafe = yield* cafeInside(inner, { W, IW: W - 0.42, bx, cyl, M, tex, toW: (lx, lz) => toW(b, lx, lz), RY });
       out.seats.push(...cafe.seats); out.colliders.push(...cafe.colliders);
       const c = toW(b, 0, -D / 2); cafe.near = (x, z) => Math.hypot(x - c.x, z - c.z) < 30;
       out.cafe = cafe;
@@ -336,7 +335,6 @@ export function* buildStudios(statics, scene) {
     yield;
   } yield;
     const flat = yield* flattenSteps(inner); room.remove(inner); room.add(flat);
-    if (cafe) room.add(cafe.staff.g); // 직원은 합치지 않음(움직임)
     rooms.push(room);
     // 벽(문 자리 비움)
     out.rects.push(...(b.open ? [rectW(b, -W - 0.1, -DW, -0.42, 0.06), rectW(b, DW, W + 0.1, -0.42, 0.06)] : [rectW(b, -W - 0.1, W + 0.1, -0.42, 0.06)]), rectW(b, -W - 0.1, -W + 0.4, -D - 0.1, 0), rectW(b, W - 0.4, W + 0.1, -D - 0.1, 0), rectW(b, -W, W, -D - 0.1, -D + 0.4));

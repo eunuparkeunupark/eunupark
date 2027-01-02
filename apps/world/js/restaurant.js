@@ -13,16 +13,14 @@
 import * as THREE from 'three';
 import * as CUT from './cut.js';
 import { PARK } from './map.js';
-import { mk, rng, lazyTex, surface, boxGeo, icoGeo } from './gfx.js';
+import { mk, rng, lazyTex, surface, toneTex, boxGeo, icoGeo } from './gfx.js';
 import { flattenSteps } from './aquarium.js';
 import { NOW } from './daytime.js';
 import { Q } from './quality.js';
-import { makeAvatar } from './avatar.js';
 import { h } from './panel.js';
 import { offer, withdraw } from './lightpool.js';
 import { lotMid } from './lots.js';
 import { roomSeen } from './bkit.js';
-import { apron, bistro, toque } from './low/uniform.js';
 
 export const RS = { x: lotMid('restaurant'), Z0: -(PARK.z1 + 24.5), W: 15, D: 22, H: 8, CEIL: 7 };
 export const REST_SPAN = [RS.x - 15, RS.x + 15]; // city.js 가 북쪽 줄에서 비우는 x 범위
@@ -39,7 +37,7 @@ const toL = (x, z) => ({ lx: x - RS.x, lz: z - RS.Z0 });
 const rectW = (lx0, lx1, lz0, lz1) => ({ x0: RS.x + lx0, x1: RS.x + lx1, z0: RS.Z0 + lz0, z1: RS.Z0 + lz1 });
 
 // ── 텍스처 ──
-const tex = (w, h, draw, rep) => { const t = lazyTex(w, h, rep ? surface(draw) : draw); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); } return t; };
+const tex = (w, h, draw, rep) => { const q = (rep || draw.pat) && toneTex(w, h, draw); if (q) return q; const t = lazyTex(w, h, rep ? surface(draw) : draw); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); } return t; };
 const noise = (x, w, h, n, a, r) => { for (let i = 0; i < n; i++) { x.fillStyle = r() < 0.5 ? `rgba(0,0,0,${a * r()})` : `rgba(255,255,255,${a * r()})`; x.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); } };
 function veins(x, w, h, r, col, n, wid) { // 대리석 결: 흔들리는 가는 선
   for (let i = 0; i < n; i++) {
@@ -356,7 +354,6 @@ function* interior(inner, T) {
   const LX = -W + 0.45, RX = W - 0.45; // 실내 벽 면(구조 벽 안쪽에서 띄움)
   // 바닥: 다이아몬드 상감 대리석(홀) + 검은 대리석 테두리 + 가운데 메달리온, 키친은 짙은 타일
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(RX - LX, -KZ - 0.45), T.floor); fl.rotation.x = -Math.PI / 2; fl.position.set(0, 0.05, (KZ - 0.45) / 2); inner.add(fl);
-  fl.material.map.wrapS = fl.material.map.wrapT = THREE.RepeatWrapping; fl.material.map.repeat.set((RX - LX) / 4.8, (-KZ - 0.45) / 4.8);
   const fd = (w, d, x, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), T.floorDark); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.054, z); inner.add(m); };
   fd(RX - LX, 0.5, 0, -0.7); yield; fd(0.5, -KZ - 1.4, LX + 0.25, (KZ - 0.95) / 2); fd(0.5, -KZ - 1.4, RX - 0.25, (KZ - 0.95) / 2);
   const kf = new THREE.Mesh(new THREE.PlaneGeometry(RX - LX, D + KZ - 0.45), T.kfloor); kf.rotation.x = -Math.PI / 2; kf.position.set(0, 0.05, (KZ + (-D + 0.45)) / 2); inner.add(kf);
@@ -505,28 +502,6 @@ function* kitchen(p, T, LX, RX) {
   for (let x = -10.5; x <= 10.5; x += 3.5) { p.add(cyl(0.008, 0.008, 1.2, T.iron, x, CEIL - 0.6, iz, null, 4)); const sh = mk(new THREE.CylinderGeometry(0.08, 0.22, 0.2, 16, 1, true), T.iron); sh.material.side = THREE.DoubleSide; sh.position.set(x, CEIL - 1.25, iz); p.add(sh); p.add(sph(0.06, T.coolBulb, x, CEIL - 1.32, iz, null, 10, 8)); glows.push({ x, y: CEIL - 1.36, z: iz, s: 0.8 }); yield; }
   return glows;
 }
-const CHEF_SPOTS = (() => { // 요리사가 서는 자리(local)와 바라보는 쪽·포즈
-  const BZ = -D + 0.45, lz = BZ + 1.25, iz = (KZ + BZ) / 2 + 0.2;
-  return {
-    burnL: { x: -12.2, z: lz, ry: Math.PI, pose: 'cook' }, burnR: { x: -9.6, z: lz, ry: Math.PI, pose: 'cook' }, burnM: { x: -7.0, z: lz, ry: Math.PI, pose: 'cook' },
-    oven: { x: 0.6, z: BZ + 2.15, ry: Math.PI, pose: 'cook' }, prep1: { x: 5.0, z: lz, ry: Math.PI, pose: 'chop' }, prep2: { x: 8.2, z: lz, ry: Math.PI, pose: 'chop' }, prep3: { x: 11.4, z: lz, ry: Math.PI, pose: 'chop' },
-    isl1: { x: -5.5, z: iz - 0.8, ry: 0, pose: 'chop' }, isl2: { x: 4.0, z: iz - 0.8, ry: 0, pose: 'chop' },
-    passL: { x: -5.0, z: PASS.z - 0.75, ry: 0, pose: 'deal' }, passR: { x: 4.5, z: PASS.z - 0.75, ry: 0, pose: 'deal' },
-  };
-})();
-const CHEF_ROUTES = [['burnL', 'burnR', 'passL', 'burnM', 'isl1', 'burnL'], ['oven', 'isl2', 'passR', 'oven', 'prep1', 'passL'], ['prep2', 'prep3', 'isl2', 'passR', 'prep1', 'prep2']];
-
-// ── 직원(요리사 3·웨이터): room 안의 살아 있는 아바타 ──
-const dressChef = (av) => { toque(av.folk); apron(av.folk, '#f7f5f0'); };
-function dressWaiter(av, T) {
-  bistro(av.folk);
-  const tray = new THREE.Group(); tray.visible = false; av.g.add(tray);
-  cyl(0.24, 0.24, 0.012, T.silver, 0, 0, 0, tray, 28);
-  lathe([[0, 0], [0.17, 0], [0.165, 0.05], [0.12, 0.11], [0.05, 0.135], [0, 0.14]], T.silver, 0, 0.006, 0, tray, 20); sph(0.016, T.silver, 0, 0.155, 0, tray, 8, 6);
-  tray.position.set(0, 1.05, 0.38);
-  return tray;
-}
-
 // ── 요리(접시 + 음식 조각): bite(n) 이면 조각이 줄어든다. food 묶음이 먹는 동안 손으로 간다 ──
 export const DISHES = [
   { k: 'steak', n: '안심 스테이크', e: 'Beef Tenderloin', p: 68000, d: '드라이 에이징 한우 안심, 트러플 감자 퓌레·레드 와인 소스' },
@@ -601,26 +576,7 @@ function glowPoints(list, size, opacity) {
   const p = new THREE.Points(g, m); p.renderOrder = 5; return p;
 }
 
-// ── 웨이터 길: 대기 자리 → 뒤 통로 → 테이블 사이 세로 통로 → 테이블 대각선 자리 ──
-const STATION = { x: 13.3, z: -15.2 }, LANE = -13.9, WSPD = 1.3;
-const COOK = 0; // 주문하면 바로: 웨이터가 주문을 받고 돌아가자마자 패스에서 요리를 들고 옴
-function wRoute(ti) {
-  const [cx, cz] = TABLES[ti], sx = cx < 10 ? 1 : -1, ax = cx + sx * 4.125, stand = { x: cx + sx * 1.15, z: cz - 1.15 };
-  const pts = [STATION, { x: STATION.x, z: LANE }, { x: ax, z: LANE }, { x: ax, z: stand.z }, stand];
-  let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
-  return { pts, len, face: Math.atan2(cx - stand.x, cz - stand.z) };
-}
-const ROUTES = TABLES.map((_, i) => wRoute(i));
-function along(pts, d) { // 꺾은선 위 거리 d 의 자리·방향
-  for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], L = Math.hypot(b.x - a.x, b.z - a.z); if (d <= L || i === pts.length - 1) { const f = L ? Math.min(1, d / L) : 1; return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, ry: Math.atan2(b.x - a.x, b.z - a.z) }; } d -= L; }
-  return { ...pts[pts.length - 1], ry: 0 };
-}
-// 키친 안 길(작업대를 돌아서): 뒤 줄 z -19.6 / 앞 줄 z -17.4, 작업대 사이 틈으로 넘어감
-function kPath(A, B) {
-  const lane = (p) => (p.z > -18.6 ? -17.4 : -19.6), la = lane(A), lb = lane(B), pts = [A, { x: A.x, z: la }];
-  if (la !== lb) { const m = (A.x + B.x) / 2, gx = [-9.6, -0.9, 9.0].reduce((q, g) => (Math.abs(g - m) < Math.abs(q - m) ? g : q)); pts.push({ x: gx, z: la }, { x: gx, z: lb }); }
-  pts.push({ x: B.x, z: lb }, B); return pts;
-}
+const COOK = 1500; // 주문하고 이만큼(ms) 뒤에 요리가 자리에 놓인다
 
 export function* buildRestaurant(statics, scene) {
   const T = mats();
@@ -634,10 +590,6 @@ export function* buildRestaurant(statics, scene) {
   const outGlow = glowPoints(ex.glows, 1.4, 0.6); room.add(outGlow); yield;
   // 실제 빛(가까울 때만, 품질 예산 안에서): 홀 주황 둘 + 키친 흰 빛 하나. 장면에 두고 세기만 바꾼다(개수가 바뀌면 셰이더 재컴파일)
   const lights = [[-1.5, -6.5, '#ff9c4a'], [8, -11, '#ff9c4a'], [0, -18.6, '#fff1dc']].map(([x, z, c]) => ({ x: RS.x + x, y: 4.2, z: RS.Z0 + z, c })); // lightpool.js 후보
-  // 요리사 3 + 웨이터
-  const chefs = []; for (let i = 0; i < 3; i++) { const a = makeAvatar({ seed: 'rs-chef' + i, look: { hs: i === 1 ? 1 : 0, hc: 4, top: 3, tc: 5, bot: 3, bc: 7, bd: i === 2 ? 2 : 0, ow: 0, ew: 0 } }); dressChef(a); room.add(a.g); chefs.push(a); yield; }
-  const waiter = makeAvatar({ seed: 'rs-waiter', look: { hs: 3, hc: 4, top: 3, tc: 5, bot: 3, bc: 7, bd: 0, ow: 5, oc: 7, ew: 0 } }); yield;
-  const wTray = dressWaiter(waiter, T); room.add(waiter.g); waiter.g.position.set(STATION.x, 0, STATION.z);
 
   const out = { seats: inn.seats, colliders: [...inn.colliders, ...ex.posts.map((p) => { const w = toW(p.x, p.z); return { x: w.x, z: w.z, r: p.r ?? 0.12 }; })], rects: [], labels: [], rooms: [room] };
   // 벽: 앞(문 자리 비움)·옆 + 키친 전체(직원 공간)
@@ -658,21 +610,8 @@ export function* buildRestaurant(statics, scene) {
   let near = true, ft = 0;
   const BOX = rectW(-W, W, -D, 0);
   out.showNear = (cx, cz) => { const d = Math.hypot(cx - RS.x, cz - (RS.Z0 - D / 2)); near = d < 45; room.visible = roomSeen(BOX, cx, cz, d < (Q.view ? Math.min(Q.view, 100) : 160), 50); };
-  // 요리사: Date.now() 9초 걸음마다 다음 자리로(걸어가서 젓기·썰기·접시 올리기)
-  const SPOT = CHEF_SPOTS;
-  function chefTick(dt, now) {
-    chefs.forEach((c, i) => {
-      const R = CHEF_ROUTES[i], step = 9000, tt = now + i * 3100, k = Math.floor(tt / step), f = (tt % step) / 1000;
-      const A = SPOT[R[(k + R.length - 1) % R.length]], B = SPOT[R[k % R.length]];
-      const pts = kPath(A, B); let len = 0; for (let j = 1; j < pts.length; j++) len += Math.hypot(pts[j].x - pts[j - 1].x, pts[j].z - pts[j - 1].z);
-      const wt = Math.min(4.5, len / 1.4);
-      if (f < wt && len > 0.05) { const q = along(pts, (f / wt) * len); c.g.position.set(q.x, 0, q.z); c.g.rotation.y = q.ry; c.update(dt, { moving: true, pose: null }); }
-      else { c.g.position.set(B.x, 0, B.z); c.g.rotation.y = B.ry; c.update(dt, { moving: false, pose: B.pose }); }
-    });
-  }
-  // 웨이터·주문: start() 전에는 대기 자리에 서 있기만
+  // 주문: start() 전에는 대기 자리에 서 있기만
   out.eating = () => false; yield; out.canEat = () => false; out.click = () => false; out.hint = () => ''; out.onSit = () => {}; out.onMessage = () => {};
-  out.waiterHead = (o) => waiter.head.getWorldPosition(o); out.waiterShown = () => room.visible;
   let live = null;
   out.update = (dt) => {
     ft += dt; const n = NOW.night;
@@ -680,10 +619,9 @@ export function* buildRestaurant(statics, scene) {
     outGlow.material.opacity = 0.25 + 0.6 * n; glow.material.opacity = 0.55 + 0.35 * n + Math.sin(ft * 9) * 0.03 + Math.sin(ft * 23) * 0.02;
     lights.forEach((l, i) => offer('rs:' + i, l.x, l.y, l.z, l.c, near ? (14 + 10 * n) * (1 + Math.sin(ft * 7 + l.x) * 0.03) : 0, 18, 1.6, 3));
     const now = Date.now();
-    if (near) chefTick(dt, now);
-    if (live) live(dt, now, near); else if (near) waiter.update(dt, { moving: false, pose: null });
+    live?.(dt, now, near);
   }; yield;
-  out.start = (ctx) => { live = dining(out, ctx, { T, room, waiter, wTray, bells: inn.bells }); };
+  out.start = (ctx) => { live = dining(out, ctx, { T, room, bells: inn.bells }); };
   return out;
 }
 
@@ -714,8 +652,8 @@ function css() {
 }
 const SEAT_RE = /^rs:(\d):(\d)$/;
 const seatOf = (id) => { const m = SEAT_RE.exec(id || ''); return m ? { ti: +m[1], k: +m[2] } : null; };
-function dining(out, ctx, { T, room, waiter, wTray, bells }) {
-  const { net, me, P, aimRay, handPos, sound, bubble, panel, controls, toast, mobile } = ctx;
+function dining(out, ctx, { T, room, bells }) {
+  const { net, me, P, aimRay, handPos, sound, panel, controls, toast, mobile } = ctx;
   css();
   const chip = document.createElement('div'); chip.id = 'rsWait'; chip.className = 'hide'; document.body.appendChild(chip);
   let st = null; // 내 자리 상태 { s, c, x, a, it, b, e, l }
@@ -735,38 +673,11 @@ function dining(out, ctx, { T, room, waiter, wTray, bells }) {
     if (v.c && (!old || old.c !== v.c) && Date.now() - v.c < 5000) { const bl = bells[seatOf(v.s).ti]; sound.bell?.(bl.x, bl.y, bl.z); }
     remote.set(uid, { st: v, seen: 0 });
   }
-  // 웨이터 일정: 모든 자리 상태의 '받으러 가기'(벨)·'가져다주기'(주문 + 5분) 일을 시각 순으로 하나씩
-  function schedule(now) {
-    const all = []; if (st) all.push([me.uid, st]); for (const [u, r] of remote) all.push([u, r.st]);
-    const tasks = [];
-    for (const [u, s] of all) {
-      const ti = seatOf(s.s).ti;
-      if (s.c && now - s.c < 20 * 60000) tasks.push({ u, ti, kind: 'take', t: s.c, until: Math.min(s.a > s.c ? s.a : Infinity, s.x > s.c ? s.x : Infinity) });
-      if (s.a && s.a + COOK > now - 10 * 60000) tasks.push({ u, ti, kind: 'serve', t: s.a + COOK });
-    }
-    tasks.sort((a, b) => a.t - b.t || (a.u < b.u ? -1 : 1));
-    let free = -Infinity; const segs = [], times = new Map();
-    for (const k of tasks) {
-      const R = ROUTES[k.ti], dur = (R.len / WSPD) * 1000, start = Math.max(k.t, free), arrive = start + dur;
-      const leave = k.kind === 'take' ? Math.max(arrive + 1500, Math.min(k.until, arrive + 45000)) : arrive + 2500;
-      const back = leave + dur; free = back;
-      segs.push({ ...k, R, start, arrive, leave, back, dur });
-      const tm = times.get(k.u) || {}; tm[k.kind] = arrive; times.set(k.u, tm);
-    }
-    return { segs, times };
-  }
-  function waiterAt(segs, now) {
-    for (const s of segs) {
-      if (now < s.start || now >= s.back) continue;
-      if (now < s.arrive) { const q = along(s.R.pts, ((now - s.start) / s.dur) * s.R.len); return { ...q, moving: true, tray: s.kind === 'serve' }; }
-      if (now < s.leave) { const q = s.R.pts[s.R.pts.length - 1]; return { x: q.x, z: q.z, ry: s.R.face, moving: false, tray: s.kind === 'serve' && now < s.arrive + 1200, at: s }; }
-      const back = [...s.R.pts].reverse(); const q = along(back, ((now - s.leave) / s.dur) * s.R.len); return { ...q, moving: true, tray: false };
-    }
-    return { x: STATION.x, z: STATION.z, ry: -Math.PI / 2 - 0.4, moving: false, tray: false };
-  }
+  // 주문한 요리는 COOK 뒤에 자리에 놓인다. 시각만으로 정해져 모두에게 같다
+  const served1 = (s, now) => !!s.a && now >= s.a + COOK;
 
   // ── 메뉴 창 ──
-  let menuFor = 0, cart = [], menuEl = null;
+  let cart = [], menuEl = null;
   function paintMenu() {
     if (!menuEl) return;
     const cnt = new Map(); for (const k of cart) cnt.set(k, (cnt.get(k) || 0) + 1);
@@ -780,7 +691,6 @@ function dining(out, ctx, { T, room, waiter, wTray, bells }) {
     if (!cart.length || !st) return;
     st.a = Date.now(); st.it = cart.slice(); st.b = st.it.map(() => 0); st.e = -1; st.x = 0; cart = [];
     send(); const done = menuEl; menuEl = null; if (done) panel.close();
-    bubble?.('rs-waiter', `알겠습니다. ${COOK >= 60000 ? Math.round(COOK / 60000) + '분' : '잠시'} 뒤에 가져다 드릴게요`);
   }
   function openMenu() {
     cart = [];
@@ -788,7 +698,7 @@ function dining(out, ctx, { T, room, waiter, wTray, bells }) {
     const go = h('button', { class: 'rs-go', onclick: () => placeOrder() }, 'ORDER');
     menuEl = h('div', { class: 'rs-menu' }, h('h2', {}, 'Fancy Life'), h('div', { class: 'rs-sub' }, 'MENU'), ...rows, h('div', { class: 'rs-foot' }, h('span', { class: 'rs-tot' }), go), h('div', { class: 'rs-keys' }, mobile ? '눌러서 담기 · ORDER' : '1–8 담기 · Backspace 빼기 · Enter 주문 · Esc 닫기'));
     paintMenu();
-    panel.open(menuEl, () => { if (menuEl) { menuEl = null; if (st && !st.a) { st.x = Date.now(); send(); bubble?.('rs-waiter', '천천히 보시고 다시 불러 주세요'); } } });
+    panel.open(menuEl, () => { if (menuEl) { menuEl = null; if (st && !st.a) { st.x = Date.now(); send(); } } });
   }
   addEventListener('keydown', (e) => {
     if (!menuEl || !panel.isOpen) return;
@@ -812,8 +722,7 @@ function dining(out, ctx, { T, room, waiter, wTray, bells }) {
     sound.bell?.(bl.x, bl.y, bl.z);
     const now = Date.now();
     if (st.a && (now < st.a + COOK || st.b.some((n) => n < BITES))) { if (now < st.a + COOK) toast?.('요리를 준비하고 있어요'); else toast?.('남은 요리를 다 드시면 더 주문할 수 있어요'); return true; }
-    if (st.c && !st.x && !st.a) return true; // 이미 부름
-    st = { s: st.s, c: now, x: 0, a: 0, it: [], b: [], e: -1, l: 0 }; menuFor = 0; send(); return true;
+    st = { s: st.s, c: now, x: 0, a: 0, it: [], b: [], e: -1, l: 0 }; send(); openMenu(); return true;
   }
   function onSit(id) {
     const so = seatOf(id);
@@ -830,11 +739,11 @@ function dining(out, ctx, { T, room, waiter, wTray, bells }) {
     const L = [[0.5, 0], [0.3, -0.27], [0.3, 0.27], [0.25, 0]][i]; return { x: cx + dx * L[0] + rx * L[1], z: cz + dz * L[0] + rz * L[1] }; };
   function drop(p) { for (const d of p.g) { room.remove(d); d.traverse((o) => o.geometry?.dispose()); } }
   const hp = new THREE.Vector3();
-  function syncPlates(now, times) {
+  function syncPlates(now) {
     const want = new Map(); if (st) want.set(me.uid, st); for (const [u, r] of remote) want.set(u, r.st);
     for (const [u, p] of plates) if (!want.has(u)) { drop(p); plates.delete(u); }
     for (const [u, s] of want) {
-      const served = s.a && (times.get(u)?.serve ?? s.a + COOK) <= now && (!s.l || now - s.l < 60000);
+      const served = served1(s, now) && (!s.l || now - s.l < 60000);
       let p = plates.get(u); const key = s.s + '|' + s.a + '|' + s.it.join(',');
       if (!served) { if (p) { drop(p); plates.delete(u); } continue; }
       if (!p || p.key !== key) { if (p) drop(p); p = { key, g: s.it.map((k, i) => { const d = makeDish(k, T), q = slotPos(s.s, i); d.position.set(q.x, TOP + 0.012, q.z); d.userData.home.set(q.x, TOP + 0.012, q.z); room.add(d); return d; }), b: [] }; plates.set(u, p); }
@@ -847,7 +756,7 @@ function dining(out, ctx, { T, room, waiter, wTray, bells }) {
     }
   }
   // ── 먹기(카페와 같은 들고 먹기) ──
-  const served = () => !!(st && st.a && Date.now() >= (lastTimes.get(me.uid)?.serve ?? st.a + COOK));
+  const served = () => !!st && served1(st, Date.now());
   const nextMeal = () => (st ? st.b.findIndex((n) => n < BITES) : -1);
   const canEat = () => !!(st && P.sit === st.s && served() && nextMeal() >= 0);
   function eatStart() {
@@ -861,32 +770,14 @@ function dining(out, ctx, { T, room, waiter, wTray, bells }) {
     send(); return st.b[i] < BITES;
   }
   // ── 매 프레임 ──
-  let lastTimes = new Map(), sendT = 0, said = 0, wasMoving = false;
+  let sendT = 0, said = '', was = false;
   function tick(dt, now, near) {
     for (const [u, r] of remote) { r.seen += dt; if (r.seen > 10 || !net.remote.has(u)) remote.delete(u); }
     if (st && st.l && now - st.l > 60000) { st = null; send(); }
-    const { segs, times } = schedule(now); lastTimes = times;
-    if (near || st) {
-      const w = waiterAt(segs, now);
-      waiter.g.position.set(w.x, 0, w.z);
-      let dd = w.ry - waiter.g.rotation.y; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); waiter.g.rotation.y += dd * Math.min(1, dt * 8);
-      wTray.visible = w.tray; waiter.update(dt, { moving: w.moving, pose: w.tray ? 'tray' : null });
-      if (wasMoving && !w.moving && w.at && w.at.u === me.uid && w.at.kind === 'serve') bubble?.('rs-waiter', '주문하신 요리 나왔습니다. 맛있게 드세요');
-      wasMoving = w.moving;
-    }
-    // 내 주문 받으러 도착 → 메뉴
-    if (st && st.c && !st.a && !st.x && P.sit === st.s) {
-      const ar = times.get(me.uid)?.take;
-      if (ar && now >= ar && menuFor !== st.c) { menuFor = st.c; bubble?.('rs-waiter', '주문하시겠어요?'); openMenu(); }
-    }
-    // 기다리는 시간
-    let txt = '';
-    if (st && P.sit === st.s) {
-      if (st.c && !st.a && !st.x) txt = menuEl || menuFor === st.c ? '' : '웨이터가 오고 있어요';
-      else if (st.a) { const sv = times.get(me.uid)?.serve ?? st.a + COOK, left = sv - now; if (left > 0) { const s = Math.ceil(left / 1000); txt = now < st.a + COOK ? `Ready in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '웨이터가 요리를 가져오고 있어요'; } }
-    }
+    const up = served(); if (up && !was && near) sound.bell?.(P.x, 1, P.z); was = up;
+    const txt = st && st.a && P.sit === st.s && !up ? '요리를 준비하고 있어요' : '';
     if (txt !== said) { said = txt; chip.textContent = txt; chip.classList.toggle('hide', !txt); }
-    if (near || st) syncPlates(now, times);
+    if (near || st) syncPlates(now);
     if (st) { sendT += dt; if (sendT > 3) { sendT = 0; send(); } }
   }
   Object.assign(out, {
@@ -895,7 +786,7 @@ function dining(out, ctx, { T, room, waiter, wTray, bells }) {
     hint: () => { if (!P.sit || !seatOf(P.sit)) return ''; if (bellTarget()) return 'Click  Ring bell'; if (canEat()) return st.e >= 0 ? 'Shift  Bite   Space  Stand up' : 'Shift  Eat   Space  Stand up'; return ''; },
     resend: send,
   });
-  window.__rest = { get st() { return st; }, remote, schedule, COOK, ring: () => { const so = seatOf(P.sit); if (!so) return false; st = { s: P.sit, c: Date.now(), x: 0, a: 0, it: [], b: [], e: -1, l: 0 }; send(); return true; }, order: (ks) => { cart = ks.slice(); placeOrder(); } };
+  window.__rest = { get st() { return st; }, remote, COOK, ring: () => { const so = seatOf(P.sit); if (!so) return false; st = { s: P.sit, c: Date.now(), x: 0, a: 0, it: [], b: [], e: -1, l: 0 }; send(); return true; }, order: (ks) => { cart = ks.slice(); placeOrder(); } };
   void controls;
   return tick;
 }
