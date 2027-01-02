@@ -1,57 +1,91 @@
-// The shop window, what I am carrying (E), and the list under the profile that shows what I just picked up.
-import { AXES, GOODS, GOOD_IDS, PICKS, buy, saveBag, sell, short, type Bag, type Good, type Tool } from './bag';
+// The shop, the smith, what I am carrying (E) with the five slots along the bottom, and the list under the profile that shows what I just picked up.
+import { GOODS, GOOD_IDS, KINDS, METALS, NEED, SLOTS, TIER, TOOLS, buy, forge, has, isKind, mix, nameOf, place, saveBag, sell, short, toolName, type Bag, type Good, type Item, type Kind } from './bag';
 import { panel } from './hud';
+import { coin, goodIcon, itemIcon, sack, toolIcon } from './icons';
 import { sound } from './sound';
 
 const $ = (id: string) => document.getElementById(id)!;
-const svg = (b: string) => `<svg viewBox="0 0 32 32" aria-hidden="true">${b}</svg>`;
-const dark = (c: string, k: number) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
-/** little cut-stone pictures in the same flat facets as the 3D */
-const log = svg('<path fill="#8a5a33" d="M3 20L19 6l8 9-16 13z"/><path fill="#a9713f" d="M3 20L19 6l4 4L7 24z"/><path fill="#e6bf8a" d="M3 20l4-2 5 5-1 5-5-1z"/><path fill="#c9975f" d="M5 21l3-1 2 3-1 2-3-1z"/>');
-const gem = (o: Good) => { const c = GOODS[o].color; return o === 'wood' ? log : svg(`<path fill="${c}" d="M9 6l9-2 8 8-9 5z"/><path fill="${dark(c, 0.86)}" d="M9 6l8 11-6 11-7-12z"/><path fill="${dark(c, 0.72)}" d="M26 12l2 9-8 7-3-11z"/><path fill="${dark(c, 0.6)}" d="M17 17l3 11-9 0z"/>`); };
-const coin = svg('<path fill="#ffd75a" d="M10 3h12l7 7v12l-7 7H10l-7-7V10z"/><path fill="#e0a92c" d="M12 8h8l4 4v8l-4 4h-8l-4-4v-8z"/><path fill="#ffe48c" d="M14 11h4l3 3v4l-3 3h-4l-3-3v-4z"/>');
-const pickIcon = (n: number) => { const [a, w] = [['#d3a064', '#8a5a33'], ['#c3ccd6', '#8a5f3b'], ['#f4c542', '#6b472b']][n - 1]; return svg(`<path fill="${w}" d="M7 28l-3-3 15-15 3 3z"/><path fill="${a}" d="M9 4l12 2 5 5 2 12-4-7-9-8z"/><path fill="${dark(a, 0.8)}" d="M9 4l6 4 2 2 5-4z"/>`); };
-const axeIcon = svg('<path fill="#8a5a33" d="M7 29l-3-3L19 7l3 3z"/><path fill="#d3a064" d="M14 9l5-6 9 7c1 5-1 9-5 11l-3-6z"/><path fill="#e6bf8a" d="M25 7l3 3c1 5-1 9-5 11l-1-2c3-3 4-7 3-12z"/>');
-const sack = svg('<path fill="#8a5a33" d="M11 9V5h10v4h-3V7h-4v2z"/><path fill="#b98a57" d="M6 11l4-3h12l4 3 1 17H5z"/><path fill="#9c7346" d="M6 11h20l.4 7-10.4 3-10.4-3z"/><path fill="#f4c542" d="M14 18h4v5h-4z"/>');
 const cross = '<button type="button" class="w-icon-btn" data-x aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
 const won = (n: number) => n.toLocaleString('en-US');
-const SLOTS = 20, STAY = 6000;
+const ROOM = 15, STAY = 6000;
 
 export function makeStore(b: Bag, o: { closed: () => void; changed: () => void }) {
-  const box = $('store'), inv = $('inv'), purse = $('purse'), feed = $('got'), rows = new Map<Good, { el: HTMLElement; n: number; off: number }>();
+  const box = $('store'), inv = $('inv'), smithy = $('forge'), purse = $('purse'), feed = $('got'), bar = $('bar5'), said = $('held'), rows = new Map<Good, { el: HTMLElement; n: number; off: number }>();
   const head = (t: string) => `<header><h2>${t}</h2><span class="c">${coin}<b title="${won(b.coins)}">${short(b.coins)}</b></span>${cross}</header>`;
+  /** on the smith's table */
+  let tool: Kind | null = null, metal: Good | null = null, made = 0, picked: Item | null = null;
+  const many = (i: Item) => (isKind(i) ? '' : `<b>${short(b.goods[i])}</b>`);
+  const slots = (at: (n: number) => string) => b.bar.map((i, n) => `<button type="button" data-s="${n}" class="${at(n)}" aria-label="${n + 1}번 칸${i ? ' ' + nameOf(b, i) : ''}"><i>${n + 1}</i>${i ? itemIcon(b, i) + many(i) : ''}</button>`).join('');
   const paint = () => {
-    purse.innerHTML = `${sack}<span class="c">${coin}<b>${short(b.coins)}</b></span>`;
-    if (!box.hidden) shop(); if (!inv.hidden) bag();
+    purse.innerHTML = `${sack}<span class="c">${coin}<b>${short(b.coins)}</b></span>`; bar.innerHTML = slots((n) => (n === b.on ? 'on' : ''));
+    if (!box.hidden) shop(); if (!inv.hidden) bag(); if (!smithy.hidden) smith();
   };
   const shop = () => {
-    const good = (kind: Tool, n: number, it: { name: string; price: number }, icon: string, sub: string) => { const have = n <= b[kind]; return `<li>${icon}<div><b>${it.name}</b><small>${sub}</small></div><button type="button" class="w-btn${have ? '' : ' w-primary'}" data-buy="${kind}" data-n="${n}" ${have || b.coins < it.price ? 'disabled' : ''}>${have ? '있음' : won(it.price)}</button></li>`; };
-    // the wooden tools first; a better pickaxe shows up once you have both
-    const top = b.pick && b.axe ? b.pick + 1 : Math.max(1, b.pick), have = GOOD_IDS.filter((i) => b.goods[i]), total = have.reduce((n, i) => n + b.goods[i] * GOODS[i].price, 0), at = box.querySelector('.st')?.scrollTop ?? 0;
+    const have = GOOD_IDS.filter((i) => b.goods[i]), total = have.reduce((n, i) => n + b.goods[i] * GOODS[i].price, 0), at = box.querySelector('.st')?.scrollTop ?? 0;
+    const ware = (k: Kind) => `<li>${toolIcon(k, b[k] || 1)}<div><b>${toolName(k, b[k] || 1)}</b><small>${TOOLS[k].why}</small></div><button type="button" class="w-btn${b[k] ? '' : ' w-primary'}" data-buy="${k}" ${b[k] || b.coins < TOOLS[k].price ? 'disabled' : ''}>${b[k] ? '있음' : won(TOOLS[k].price)}</button></li>`;
     box.innerHTML = `<div class="st" role="dialog" aria-label="상점">${head('상점')}
-      <ul>${PICKS.map((p, i) => (i + 1 >= Math.max(1, b.pick) && i < top ? good('pick', i + 1, p, pickIcon(i + 1), '광산에서 캐기') : '')).join('')}${good('axe', 1, AXES[0], axeIcon, '나무 베기')}</ul>
-      ${have.length ? `<h3>팔기</h3><ul>${have.map((i) => `<li>${gem(i)}<div><b>${GOODS[i].name} ${short(b.goods[i])}</b><small>하나에 ${GOODS[i].price}</small></div><button type="button" class="w-btn" data-sell="${i}">${short(b.goods[i] * GOODS[i].price)}</button></li>`).join('')}</ul><button type="button" class="w-btn w-primary all" data-sell="all">모두 팔기 ${short(total)}</button>` : ''}</div>`;
+      <ul>${KINDS.map(ware).join('')}</ul>
+      ${have.length ? `<h3>팔기</h3><ul>${have.map((i) => `<li>${goodIcon(i)}<div><b>${GOODS[i].name} ${short(b.goods[i])}</b><small>하나에 ${GOODS[i].price}</small></div><button type="button" class="w-btn" data-sell="${i}">${short(b.goods[i] * GOODS[i].price)}</button></li>`).join('')}</ul><button type="button" class="w-btn w-primary all" data-sell="all">모두 팔기 ${short(total)}</button>` : ''}</div>`;
     box.querySelector('.st')!.scrollTop = at;
   };
+  const mine = (): Item[] => [...KINDS, ...GOOD_IDS].filter((i) => has(b, i));
   const bag = () => {
-    const mine = [...(b.pick ? [[PICKS[b.pick - 1].name, pickIcon(b.pick), 0] as const] : []), ...(b.axe ? [[AXES[b.axe - 1].name, axeIcon, 0] as const] : []), ...GOOD_IDS.filter((i) => b.goods[i]).map((i) => [GOODS[i].name, gem(i), b.goods[i]] as const)];
-    inv.innerHTML = `<div class="st" role="dialog" aria-label="내 아이템">${head('내 아이템')}<ul class="slots">${Array.from({ length: Math.max(SLOTS, mine.length) }, (_, i) => { const m = mine[i]; return m ? `<li title="${m[0]}${m[2] ? ' ' + won(m[2]) : ''}">${m[1]}<small>${m[0]}</small>${m[2] ? `<b>${short(m[2])}</b>` : ''}</li>` : '<li></li>'; }).join('')}</ul></div>`;
+    const all = mine(), at = inv.querySelector('.st')?.scrollTop ?? 0;
+    inv.innerHTML = `<div class="st" role="dialog" aria-label="내 아이템">${head('내 아이템')}<ul class="slots">${Array.from({ length: Math.max(ROOM, Math.ceil(all.length / 5) * 5) }, (_, n) => { const i = all[n]; return i ? `<li data-i="${i}" role="button" tabindex="0" class="${picked === i ? 'on' : ''}" title="${nameOf(b, i)}${isKind(i) ? '' : ' ' + won(b.goods[i])}">${itemIcon(b, i)}<small>${nameOf(b, i)}</small>${many(i)}</li>` : '<li></li>'; }).join('')}</ul><div class="bar5">${slots((n) => (b.bar[n] && b.bar[n] === picked ? 'on' : ''))}</div></div>`;
+    inv.querySelector('.st')!.scrollTop = at;
+  };
+  const smith = () => {
+    if (tool && !b[tool]) tool = null; if (metal && !b.goods[metal]) metal = null; const t = mix(b, tool, metal), few = !!metal && b.goods[metal] < NEED, at = smithy.querySelector('.st')?.scrollTop ?? 0;
+    const line = made ? '자, 다 됐다!' : tool && metal && !t ? '지금 게 더 좋은 거야.' : few ? `${GOODS[metal!].name} ${NEED}개는 있어야지.` : t ? '좋아, 합쳐 줄까?' : '도구랑 금속을 하나씩 올려 봐.', list: Item[] = [...KINDS.filter((k) => b[k]), ...(Object.keys(METALS) as Good[]).filter((m) => b.goods[m])];
+    const pad = (what: string, i: Item | null, n = '') => `<button type="button" data-off="${what}" ${i ? '' : 'disabled'} aria-label="${i ? nameOf(b, i) + ' 내리기' : '빈 자리'}">${i ? itemIcon(b, i) + `<small>${nameOf(b, i)}</small>` + n : ''}</button>`;
+    smithy.innerHTML = `<div class="st" role="dialog" aria-label="무기고">${head('무기고')}<p class="say">${line}</p>
+      <div class="mix">${pad('tool', made ? null : tool)}<em>+</em>${pad('metal', made ? null : metal, metal ? `<b class="${few ? 'few' : ''}">${short(b.goods[metal])}/${NEED}</b>` : '')}<em>=</em><span class="${made ? 'new' : t && !few ? 'ok' : ''}">${made && tool ? itemIcon(b, tool) + `<small>${nameOf(b, tool)}</small>` : t ? toolIcon(tool!, t) + `<small>${toolName(tool!, t)}</small>` : ''}</span></div>
+      <button type="button" class="w-btn w-primary all" data-forge ${t && !few && !made ? '' : 'disabled'}>합치기</button>
+      <ul class="slots">${list.map((i) => `<li data-i="${i}" role="button" tabindex="0" class="${!made && (i === tool || i === metal) ? 'on' : ''}">${itemIcon(b, i)}<small>${nameOf(b, i)}</small>${many(i)}</li>`).join('') || '<li></li>'}</ul></div>`;
+    smithy.querySelector('.st')!.scrollTop = at;
   };
   const after = () => { saveBag(b); paint(); o.changed(); };
+  /** the slot in my hand; its name shows for a moment */
+  const pick = (n: number) => { b.on = ((n % SLOTS) + SLOTS) % SLOTS; const i = b.bar[b.on]; said.textContent = i ? nameOf(b, i) : ''; said.style.animation = 'none'; void said.offsetWidth; said.style.animation = ''; after(); };
   /** under the profile: what came in just now, and how many there are altogether */
   const got = (i: Good, n: number) => {
     let r = rows.get(i); if (!r) { const el = document.createElement('div'); rows.set(i, (r = { el, n: 0, off: 0 })); } r.n += n; clearTimeout(r.off);
-    r.el.innerHTML = `${gem(i)}<span>${GOODS[i].name}</span><em>+${short(r.n)}</em><b>${short(b.goods[i])}</b>`; r.el.style.animation = 'none'; feed.prepend(r.el); void r.el.offsetWidth; r.el.style.animation = ''; const was = r; r.off = window.setTimeout(() => { was.el.remove(); rows.delete(i); }, STAY);
+    r.el.innerHTML = `${goodIcon(i)}<span>${GOODS[i].name}</span><em>+${short(r.n)}</em><b>${short(b.goods[i])}</b>`; r.el.style.animation = 'none'; feed.prepend(r.el); void r.el.offsetWidth; r.el.style.animation = ''; const was = r; r.off = window.setTimeout(() => { was.el.remove(); rows.delete(i); }, STAY);
   };
+  // ---------- E: an item goes into a slot by pressing one and then the other, by dragging it, or with 1..5 ----------
+  const settle = (i: Item | null, n: number) => { place(b, i, n); picked = null; sound.pop(); after(); };
+  const grab = { id: -1, i: null as Item | null, s: -1, x: 0, y: 0, ghost: null as HTMLElement | null };
+  const spot = (e: Event) => { const t = e.target as Element, s = t.closest<HTMLElement>('[data-s]'), i = t.closest<HTMLElement>('[data-i]'); return { s: s ? +s.dataset.s! : -1, i: (s ? b.bar[+s.dataset.s!] : i ? (i.dataset.i as Item) : null) ?? null }; };
+  const tap = (s: number, i: Item | null) => { if (s >= 0) { if (picked && picked !== b.bar[s]) { settle(picked, s); return; } if (picked) settle(null, s); else { picked = i; bag(); } } else { picked = picked === i ? null : i; bag(); } };
+  inv.addEventListener('pointerdown', (e) => { const { s, i } = spot(e); if (e.button || (s < 0 && !i)) return; Object.assign(grab, { id: e.pointerId, i, s, x: e.clientX, y: e.clientY }); });
+  addEventListener('pointermove', (e) => {
+    if (e.pointerId !== grab.id || !grab.i) return; if (!grab.ghost) { if (Math.hypot(e.clientX - grab.x, e.clientY - grab.y) < 7) return; grab.ghost = document.createElement('div'); grab.ghost.className = 'ghost'; grab.ghost.innerHTML = itemIcon(b, grab.i); document.body.append(grab.ghost); }
+    grab.ghost.style.translate = `${e.clientX - 24}px ${e.clientY - 24}px`;
+  });
+  const drop = (e: PointerEvent) => {
+    if (e.pointerId !== grab.id) return; const { i, s, ghost } = grab; grab.id = -1; grab.ghost = null; ghost?.remove(); if (e.type === 'pointercancel' || inv.hidden) return;
+    if (!ghost) { tap(s, i); return; } const to = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('#inv [data-s]'); if (to) settle(i, +to.dataset.s!); else if (s >= 0) settle(null, s); // dropped anywhere else: out of the slot
+  };
+  addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
+  const lay = (i: Item) => { if (made) { made = 0; tool = metal = null; } if (isKind(i)) tool = tool === i ? null : i; else metal = metal === i ? null : i; sound.pop(); smith(); };
   const click = (e: Event) => {
-    const t = e.target as Element, c = t.closest<HTMLElement>('[data-buy]'), s = t.closest<HTMLElement>('[data-sell]');
-    if (c) { if (buy(b, c.dataset.buy as Tool, +c.dataset.n!)) { sound.coin(); after(); } } else if (s) { if (sell(b, s.dataset.sell as Good | 'all')) { sound.coin(); after(); } } else if (t === box || t === inv || t.closest('[data-x]')) panel.close();
+    const t = e.target as Element, c = t.closest<HTMLElement>('[data-buy]'), s = t.closest<HTMLElement>('[data-sell]'), off = t.closest<HTMLElement>('[data-off]'), i = t.closest<HTMLElement>('#forge [data-i]');
+    if (c) { if (buy(b, c.dataset.buy as Kind)) { sound.coin(); after(); } } else if (s) { if (sell(b, s.dataset.sell as Good | 'all')) { sound.coin(); after(); } }
+    else if (i) lay(i.dataset.i as Item); else if (off) { if (off.dataset.off === 'tool') tool = null; else metal = null; smith(); }
+    else if (t.closest('[data-forge]')) { if (tool && metal && forge(b, tool, metal)) { made = 1; sound.forge(); after(); } }
+    else if (t === box || t === inv || t === smithy || t.closest('[data-x]')) panel.close();
   };
-  box.addEventListener('click', click); inv.addEventListener('click', click); paint();
+  for (const w of [box, inv, smithy]) { w.addEventListener('click', click); w.addEventListener('keydown', (e) => { const i = (e.target as Element).closest<HTMLElement>('li[data-i]')?.dataset.i as Item | undefined; if (i && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); e.stopPropagation(); w === inv ? tap(-1, i) : lay(i); w.querySelector<HTMLElement>(`li[data-i=${i}]`)?.focus(); } else if (w === inv && e.target instanceof HTMLButtonElement && e.target.dataset.s && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); e.stopPropagation(); tap(+e.target.dataset.s, b.bar[+e.target.dataset.s]); } }); }
+  bar.addEventListener('pointerdown', (e) => { const t = (e.target as Element).closest<HTMLElement>('[data-s]'); if (t) { e.preventDefault(); pick(+t.dataset.s!); } }); paint();
+  const show = (w: HTMLElement) => { panel.show(w, o.closed); paint(); w.querySelector<HTMLElement>('button:not([disabled]):not([data-x])')?.focus({ preventScroll: true }); };
   return {
-    open() { panel.show(box, o.closed); paint(); box.querySelector<HTMLElement>('button:not([disabled]):not([data-x])')?.focus({ preventScroll: true }); },
+    open() { show(box); },
+    /** the smith's table, cleared */
+    forge() { tool = metal = null; made = 0; for (const k of KINDS) if (b.bar[b.on] === k && b[k] && b[k] < TIER.length) tool = k; show(smithy); },
     /** E: everything I have */
-    bag() { if (!inv.hidden) { panel.close(); return; } panel.show(inv, o.closed); paint(); },
-    after, got,
+    bag() { if (!inv.hidden) { panel.close(); return; } picked = null; panel.show(inv, o.closed); paint(); },
+    /** 1..5 while E is open: the item I chose, or the one under the mouse, goes there */
+    key(n: number) { if (inv.hidden) return; const i = picked ?? (inv.querySelector<HTMLElement>('li[data-i]:hover')?.dataset.i as Item | undefined); if (i) settle(i, n); },
+    after, got, pick,
   };
 }

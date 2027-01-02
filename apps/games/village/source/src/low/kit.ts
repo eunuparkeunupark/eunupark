@@ -99,14 +99,21 @@ export class Lump {
   }
   /** the same triangles as one mesh per square of `cell` metres: what is behind us is skipped, and what is near is drawn first */
   cells(cell: number) {
-    const bins = new Map<string, number[]>(), g = new THREE.Group(), P = this.pos;
+    const bins = new Map<string, number[]>(), g = new THREE.Group(), P = this.pos, where = new Int32Array((P.length / 9) * 2); g.userData.where = where;
     for (let i = 0; i < P.length; i += 9) { const k = Math.floor((P[i] + P[i + 3] + P[i + 6]) / 3 / cell) + ',' + Math.floor((P[i + 2] + P[i + 5] + P[i + 8]) / 3 / cell); const b = bins.get(k); if (b) b.push(i); else bins.set(k, [i]); }
     const pick = (src: number[], at: number[]) => { const out = new Float32Array(at.length * 9); at.forEach((i, n) => { for (let k = 0; k < 9; k++) out[n * 9 + k] = src[i + k]; }); return new THREE.BufferAttribute(out, 3); };
-    for (const at of bins.values()) { const m = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', pick(P, at)).setAttribute('normal', pick(this.nor, at)).setAttribute('color', pick(this.col, at)), FLAT); m.castShadow = m.receiveShadow = true; g.add(m); }
+    for (const at of bins.values()) { at.forEach((i, n) => { where[(i / 9) * 2] = g.children.length; where[(i / 9) * 2 + 1] = n; }); const m = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', pick(P, at)).setAttribute('normal', pick(this.nor, at)).setAttribute('color', pick(this.col, at)), FLAT); m.castShadow = m.receiveShadow = true; g.add(m); }
     return g;
   }
   mesh(cast = true, receive = true) {
     const m = new THREE.Mesh(this.geometry(), FLAT);
     m.castShadow = cast; m.receiveShadow = receive; return m;
   }
+}
+
+/** take some triangles out of a cells() group; calling what it returns puts them back */
+export function pluck(g: THREE.Object3D, tris: number[]) {
+  const where = g.userData.where as Int32Array, kept = tris.map((t) => { const at = (g.children[where[t * 2]] as THREE.Mesh).geometry.attributes.position as THREE.BufferAttribute, i = where[t * 2 + 1] * 9; return { at, i, was: (at.array as Float32Array).slice(i, i + 9) }; });
+  const write = (f: (k: (typeof kept)[number]) => void) => { for (const k of kept) { f(k); k.at.addUpdateRange(k.i, 9); k.at.needsUpdate = true; } };
+  write((k) => (k.at.array as Float32Array).fill(0, k.i, k.i + 9)); return () => write((k) => (k.at.array as Float32Array).set(k.was, k.i));
 }

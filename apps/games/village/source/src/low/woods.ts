@@ -10,17 +10,6 @@ import { WOOD } from './parts';
 export const TREE = { hits: 4, n: 3, back: 60 };
 export interface Tree { x: number; z: number; s: number; r: number; /** leaf colour */ leaf: string; /** its square, and its corners in that mesh */ cell: string; from: number; to: number; left: number; back: number }
 
-const made: THREE.BufferGeometry[] = [];
-/** the wooden axe (shared) */
-export function axe() {
-  if (!made[0]) {
-    const L = new Lump(37), w = '#8a5a33', h = '#d3a064';
-    L.at({ s: 0.8 }, () => { L.cyl(0.026, 0.034, 0.76, 5, w, { at: [0, -0.16, 0], tint: 0.08 }).box(0.09, 0.15, 0.12, h, { at: [0, 0.49, 0], tint: 0.05 }).cyl(0.17, 0.07, 0.17, 4, h, { at: [0, 0.49, 0.05], rot: [Math.PI / 2, Math.PI / 4, 0], s: [0.3, 1, 1], tint: 0.07 }).box(0.03, 0.3, 0.05, '#e6bf8a', { at: [0, 0.49, 0.235], tint: 0.04 }); });
-    made[0] = L.geometry(); made[0].userData.shared = true;
-  }
-  const m = new Lump().mesh(); m.geometry = made[0]; return m;
-}
-
 export function makeWoods(scene: THREE.Object3D, home: THREE.Object3D, lumps: Map<string, Lump>, list: Omit<Tree, 'left' | 'back'>[], walls: Walls) {
   const meshes = new Map([...lumps].map(([k, L]) => { const m = L.mesh(); m.geometry.computeBoundingSphere(); home.add(m); return [k, m] as const; })), chips = makeChips(scene), axis = new THREE.Vector3();
   const trees = list.map((t) => { const solid = { x: t.x, z: t.z, r: t.r, h: 4.2 * t.s }; walls.add(solid); return { ...t, left: TREE.hits, back: 0, y: ground(t.x, t.z), solid: solid as Solid & { h: number }, m: null as THREE.Mesh | null, crown: FLAT, fade: 1, veil: false, stump: null as THREE.Mesh | null, shake: 0, fall: -1, grow: 1, dx: 0, dz: 1 }; });
@@ -43,9 +32,9 @@ export function makeWoods(scene: THREE.Object3D, home: THREE.Object3D, lumps: Ma
     get changed() { const c = changed; changed = false; return c; },
     /** the standing tree within reach, roughly ahead */
     near(x: number, z: number, ry: number) { let best: T | null = null, bd = 1e9; for (const t of trees) { if (t.back) continue; const dx = t.x - x, dz = t.z - z, d = Math.hypot(dx, dz), gap = d - t.r; if (gap > 1.3) continue; const k = gap + (1 - (dx * Math.sin(ry) + dz * Math.cos(ry)) / (d || 1)) * 0.9; if (k < bd) { bd = k; best = t; } } return bd < 2 ? best : null; },
-    /** one blow; true when it comes down */
-    hit(t: T, from: { x: number; z: number }) {
-      if (t.back) return false; if (!t.m) lift(t); changed = true; const d = Math.hypot(from.x - t.x, from.z - t.z) || 1; t.dx = (from.x - t.x) / d; t.dz = (from.z - t.z) / d; t.left--; t.shake = 1; const done = t.left <= 0;
+    /** one blow of `power`; true when it comes down */
+    hit(t: T, from: { x: number; z: number }, power = 1) {
+      if (t.back) return false; if (!t.m) lift(t); changed = true; const d = Math.hypot(from.x - t.x, from.z - t.z) || 1; t.dx = (from.x - t.x) / d; t.dz = (from.z - t.z) / d; t.left -= power; t.shake = 1; const done = t.left <= 0;
       chips.burst(t.x + t.dx * t.r, t.y + 0.75, t.z + t.dz * t.r, t.dx, t.dz, 6, ['#e0b984', WOOD]); chips.burst(t.x, t.y + 2.1 * t.s, t.z, t.dx, t.dz, done ? 14 : 5, [t.leaf]);
       if (done) { t.back = clock + TREE.back; t.fall = 0; t.solid.h = 0.5; cut(t); } return done;
     },

@@ -6,6 +6,7 @@
 //  · 좌표는 m. 소리 워크릿(voice/)은 번들에 넣지 않고 페이지 옆 파일로 불러온다.
 import { parsePeer } from '../../../../../../packages/wae-ui/wae-peer.js';
 import { KINDS } from '../play/moves';
+import { isCode } from '../low/tools';
 import { isFace } from '../../../../../world/js/low/facelook.js';
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
 export const FRESH_MS = 35000;
@@ -179,6 +180,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
       since: Math.max(0, num(m.as, 1e5)), // 그 동작을 시작한 지 몇 초
       look: typeof m.look === 'string' && /^\d{6}$/.test(m.look) ? m.look : r.look || null,
       fc: p2p ? (isFace(m.fc) ? m.fc : '') : r.fc || '', // 얼굴 커스텀: 접속 표시에는 없고(규칙) P2P·릴레이로만
+      hd: p2p && isCode(m.hd) ? m.hd : 0, // 손에 든 것(low/tools.ts 번호), 역시 P2P·릴레이로만
       via: p2p ? via || 'p2p' : 'presence',
     });
     if (p2p) addSample(r, r.at, +m.ts); else r.buf = null;
@@ -232,7 +234,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
   const tx = setInterval(() => {
     const s = getState();
     if (tick++ % 2) return;
-    const m = { ts: 0, x: round(s.x), y: round(s.y), z: round(s.z), ry: round(s.ry), mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20, look: s.look, ...(s.fc ? { fc: s.fc } : {}), ...(s.air ? { ai: 1 } : {}), ...(s.act ? { a: s.act } : {}) };
+    const m = { ts: 0, x: round(s.x), y: round(s.y), z: round(s.z), ry: round(s.ry), mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20, look: s.look, ...(s.fc ? { fc: s.fc } : {}), ...(s.hd ? { hd: s.hd } : {}), ...(s.air ? { ai: 1 } : {}), ...(s.act ? { a: s.act } : {}) };
     let j = JSON.stringify(m), now = Date.now();
     if (j === lastSent && now - lastAt < 1000) return;
     lastSent = j; lastAt = now;

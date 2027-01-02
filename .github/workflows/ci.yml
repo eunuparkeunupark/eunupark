@@ -44,12 +44,13 @@ jobs:
           - { name: world, apps: world }
           - { name: worldhome, apps: worldhome }
           - { name: worldmeet, apps: worldmeet }
+          - { name: village, apps: village villagemine }
           - { name: light-chill, apps: lightworld chill }
           - { name: studio, apps: studio }
           - { name: studio-tools, apps: design video music imageedit }
           - { name: react, apps: hot pin study, build: hot pin study }
           # 나머지 전부: 새 앱을 tests/sso/run.cjs 의 APPS 에 넣으면 저절로 여기서 돈다
-          - { name: rest, apps: --except world worldhome worldmeet lightworld chill studio design video music imageedit hot pin study }
+          - { name: rest, apps: --except village villagemine world worldhome worldmeet lightworld chill studio design video music imageedit hot pin study }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

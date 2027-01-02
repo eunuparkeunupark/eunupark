@@ -1,14 +1,15 @@
 // The Village character: the same low-poly person as EP World (apps/world/js/low: face, hair, clothes), here always in a white T-shirt and black trousers.
-// The hair and its colour, the skin, the eyes and every part of the face (apps/world/js/low/facelook.js) can be chosen; never clothes, hats or ears. In the mine a pickaxe is in the right hand (`tool`).
+// The hair and its colour, the skin, the eyes and every part of the face (apps/world/js/low/facelook.js) can be chosen; never clothes, hats or ears. What is in the chosen slot is in the right hand (`tool`).
 import * as THREE from 'three';
 import { BROW, IRISES, SKINS } from '../../../../../world/js/low/face.js';
 import { FACE0, cleanFace, openFace } from '../../../../../world/js/low/facelook.js';
 import { HAIR } from '../../../../../world/js/low/hair.js';
 import { K, handAt, shapes } from '../../../../../world/js/low/folk.js';
+import { Lump as WLump } from '../../../../../world/js/low/kit.js';
+import { apron } from '../../../../../world/js/low/uniform.js';
 import { FLAT, Lump } from './kit';
-import { pickaxe } from './mine';
-import { axe } from './woods';
-import { play, rest, type Rig } from '../play/moves';
+import { toolMesh } from './tools';
+import { play, rest, toolIn, type Rig } from '../play/moves';
 
 export { IRISES, SKINS };
 /** saved looks keep the number, so new styles go at the end */
@@ -35,8 +36,8 @@ export const openLook = (s: string | null, fc = ''): Look => {
   const face = openFace(fc); if (!s || !/^\d{6}$/.test(s)) return cleanLook({ face }); const d = [...s].map(Number);
   return cleanLook(d[5] === 9 ? { skin: d[0], hair: d[1] + d[2] * 10, eye: d[3], hc: d[4], face } : { hair: d[1] + (d[2] >= 5 ? 10 : 0), face });
 };
-/** the parts of this look, for shapes() */
-const worn = (l: Look) => ({ hair: HAIR_KEYS[l.hair], hc: HAIR_COLORS[l.hc], face: l.face, fr: 0, ln: 0, bd: 0, skin: SKINS[l.skin], iris: IRISES[l.eye], top: 'tee', tc: '#ffffff', bot: 'pants', bc: '#000000', ow: null, ew: null, ch: null, wt: null });
+/** the parts of this look, for shapes(); `more` is only for the village's own people */
+const worn = (l: Look, more: object) => ({ hair: HAIR_KEYS[l.hair], hc: HAIR_COLORS[l.hc], face: l.face, fr: 0, ln: 0, bd: 0, skin: SKINS[l.skin], iris: IRISES[l.eye], top: 'tee', tc: '#ffffff', bot: 'pants', bc: '#000000', ow: null, ew: null, ch: null, wt: null, ...more });
 
 export interface Person {
   root: THREE.Group; head: THREE.Group; feetY: number;
@@ -48,15 +49,14 @@ export interface Person {
   blink(t: number): void;
   /** how loud this one is talking, 0..1 */
   talk(level: number, dt: number): void;
-  /** the tool in the right hand: 0 none, 1.. which pickaxe, AXE */
+  /** what is in the right hand: 0 nothing, or a number from tools.ts */
   tool(n: number): void;
   dispose(): void;
 }
 
-export const AXE = 9;
 /** the head is a little smaller than EP World's; its chin stays where it sat on the body */
 const HEAD_K = 0.92, HEAD_AT = 1.172 - 0.42 * (1 - HEAD_K);
-export function makePerson(look: Look): Person {
+export function makePerson(look: Look, more: { bd?: number; hc?: string; apron?: string } = {}): Person {
   const root = new THREE.Group(), all = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group(), feet: THREE.Group[] = [], arms: THREE.Group[] = [];
   root.add(all); all.add(body); body.add(head); head.position.y = HEAD_AT; head.scale.setScalar(HEAD_K);
   // shapes() draws in EP World's unit: 1 / K brings it to ours. The shapes are shared, never thrown away
@@ -70,18 +70,18 @@ export function makePerson(look: Look): Person {
     limbs.push([part(a), part(a)]); for (const m of limbs[limbs.length - 1]) m.quaternion.copy(q); hands.push(part(a, ...h));
   }
   const rig: Rig = { body, head, arms, feet, all };
-  let held: THREE.Mesh | null = null, has = 0, wide = 1;
+  let held: THREE.Mesh | null = null, has = 0, wide = 1, digging = false;
   const put = (m: THREE.Mesh, g: THREE.BufferGeometry | null) => { m.visible = !!g; if (g) m.geometry = g; };
   const set = (l: Look) => {
-    const g = shapes(worn(l)) as any; put(skull, g.head); put(gaze, g.eyes); put(hair, g.hair); put(trunk, g.body[0]); mouth.position.fromArray(g.mouth); wide = g.mouthW;
+    const g = shapes(worn(l, more)) as any; put(skull, g.head); put(gaze, g.eyes); put(hair, g.hair); put(trunk, g.body[0]); mouth.position.fromArray(g.mouth); wide = g.mouthW;
     for (const i of [0, 1]) { put(lids[i], g.lid[i]); lids[i].position.y = g.lidY; lids[i].visible = false; put(brows[i], g.brow[i]); put(limbs[i][0], g.arm[i][0]); put(limbs[i][1], g.arm[i][1]); put(hands[i], g.hand[i]); put(shoes[i], g.foot); }
   };
-  set(look);
+  set(look); if (more.apron) apron({ extra: (_p: string, _k: string, draw: (l: any) => void) => { const l = new WLump(4); draw(l); part(body).geometry = l.geometry(K); } }, more.apron);
   let acting = false, phase = 0, swing = 0, said = 0;
   return {
     root, head, set, feetY: 0,
     pose(t, speed, air, dt, act = null, since = 0) {
-      if (held) { if (act === 'chop') held.rotation.set(1.3, 0, -0.5); else if (act?.startsWith('mine')) held.rotation.set(1.35, 0, 0); else held.rotation.set(-0.25, 0, 0.5); } // carried, or swung
+      if (held) { held.scale.setScalar(1.2); held.position.set(-0.15, -0.35, 0.06); const k = Math.floor(toolIn(act) / 10); digging = k === 3; if (k === 2) held.rotation.set(1.3, 0, -0.5); else if (k === 1) held.rotation.set(1.35, 0, 0); else if (k === 3) held.rotation.set(2.15, 0, 0.1); else if (has > 40) held.rotation.set(0.5, 0, 0); else held.rotation.set(-0.25, 0, 0.5); } // carried, or swung
       head.visible = trunk.visible = true; acting = !!act; rest(rig); if (act) { swing = 0; play(rig, act, since); return; }
       const k = Math.min(1, speed / 4.5); swing += (k - swing) * (1 - Math.exp(-12 * dt)); phase += dt * (5 + speed * 1.3);
       const s = Math.sin(phase) * swing;
@@ -97,13 +97,15 @@ export function makePerson(look: Look): Person {
       head.visible = trunk.visible = false;
       const c = Math.cos(pitch), n = Math.sin(pitch), y = 0.31 - 1.24, z = 0.16; body.rotation.set(pitch, 0, 0); body.position.set(0, 1.24 + y * c - z * n, y * n + z * c); // the arms turn with the view, about the eyes
       if (!acting) for (const [i, a] of arms.entries()) a.rotation.set(-1.28 + a.rotation.x * 0.22, (i ? 1 : -1) * -0.1, (i ? 1 : -1) * -0.06);
+      if (held && acting && digging) for (const a of arms) a.rotation.x -= 0.5; // the strokes stay in sight
+      if (held && !acting) { if (has > 40) { held.scale.setScalar(0.5); held.position.set(-0.11, -0.44, 0.1); held.rotation.set(1.75, 0, -0.1); } else { held.scale.setScalar(0.8); held.rotation.set(2.05, has > 30 ? 0.5 : 0, -0.5); } } // standing up out of the hand, leaning in
     },
     blink(t) { const b = t % 3.9, shut = b < 0.16 ? Math.sin((b / 0.16) * Math.PI) : 0; for (const m of lids) { m.visible = shut > 0.02; m.scale.y = Math.max(0.001, shut) / K; } },
     talk(level, dt) { // the head swells a little, as in EP World, and the mouth opens
       said += (Math.min(1, level) - said) * (1 - Math.exp(-(level > said ? 26 : 12) * dt)); if (said < 0.01) said = 0;
       head.scale.setScalar(HEAD_K * (1 + said * 0.14)); mouth.visible = said > 0.06; mouth.scale.set((0.052 - said * 0.012) * wide, 0.008 + said * 0.036, 0.024);
     },
-    tool(n) { if (n === has) return; has = n; held?.removeFromParent(); held = n === AXE ? axe() : n ? pickaxe(n) : null; if (held) { held.scale.setScalar(1.2); held.position.set(-0.15, -0.35, 0.06); arms[0].add(held); } },
+    tool(n) { if (n === has) return; has = n; held?.removeFromParent(); held = n ? toolMesh(n) : null; if (held) arms[0].add(held); },
     dispose() { root.removeFromParent(); },
   };
 }
