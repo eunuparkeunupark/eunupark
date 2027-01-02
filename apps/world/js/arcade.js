@@ -47,17 +47,8 @@ const signPlane = (p, t, w, h, x, y, z, o = {}) => { const m = plane(p, w, h, ne
 // ── 텍스처 ──
 const carpetTex = () => tex(1024, 1024, CUT.cut((x, w, h) => {
   const r = rng(11); CUT.shards(x, w, h, ['#1d1442', '#241a50', '#191038'], 9, 11, 0.03);
-  const C = ['#ff2fd6', '#00e5ff', '#ffe600', '#39ff14', '#ff7a1a'];
-  x.lineWidth = 7; x.lineCap = 'round';
-  for (let i = 0; i < 70; i++) {
-    const c = C[i % 5], cx = r() * w, cy = r() * h, s = 18 + r() * 26, k = Math.floor(r() * 5); x.strokeStyle = c; x.fillStyle = c; x.save(); x.translate(cx, cy); x.rotate(r() * TAU);
-    if (k === 0) { x.beginPath(); x.moveTo(-s, s); x.lineTo(0, -s); x.lineTo(s, s); x.closePath(); x.stroke(); }
-    else if (k === 1) { x.beginPath(); x.arc(0, 0, s * 0.8, 0, TAU); x.stroke(); }
-    else if (k === 2) { x.beginPath(); for (let j = 0; j < 5; j++) x.lineTo(-s * 1.4 + j * s * 0.7, (j % 2 ? -1 : 1) * s * 0.5); x.stroke(); }
-    else if (k === 3) { x.beginPath(); for (let j = 0; j <= 10; j++) { const a = j * Math.PI / 5 - HP, rr = j % 2 ? s * 0.4 : s; x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } x.fill(); }
-    else { x.fillRect(-s * 0.15, -s, s * 0.3, s * 2); x.fillRect(-s, -s * 0.15, s * 2, s * 0.3); }
-    x.restore();
-  }
+  const C = ['#ff2fd6', '#00e5ff', '#ffe600', '#39ff14', '#ff7a1a']; // 드문드문 놓인 네온 조각(세모·마름모)
+  for (let i = 0; i < 15; i++) { const s = 34 + r() * 30, k = i % 2 ? 3 : 4; x.save(); x.translate((i % 4 + 0.2 + r() * 0.6) * w / 4, (Math.floor(i / 4) + 0.2 + r() * 0.6) * h / 4); x.rotate(r() * TAU); x.fillStyle = C[i % 5]; x.beginPath(); for (let j = 0; j < k; j++) { const a = j / k * TAU, q = k === 4 && j % 2 ? s * 0.5 : s; x.lineTo(Math.cos(a) * q, Math.sin(a) * q); } x.closePath(); x.fill(); x.restore(); }
 }), [5, 5]);
 const wallTex = (c0, rep) => tex(256, 256, CUT.paint(CUT.shards, [c0], 6, 5, 0.04), rep);
 
